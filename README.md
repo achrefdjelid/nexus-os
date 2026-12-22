@@ -1,5 +1,10 @@
 # NEXUS OS
 
+![Python 91.6%](https://img.shields.io/badge/Python-91.6%25-3572A5)
+![Shell 5.2%](https://img.shields.io/badge/Shell-5.2%25-89e051)
+![CSS 2.8%](https://img.shields.io/badge/CSS-2.8%25-663399)
+![Makefile 0.4%](https://img.shields.io/badge/Makefile-0.4%25-427819)
+
 A Linux-based operating system with its own desktop, applications, installer and recovery tools. It boots from an
 ISO image as a live system, installs to a disk (BIOS or UEFI, Secure Boot, optional disk encryption) and is then a
 normal, updatable system.
@@ -76,6 +81,17 @@ also covers encryption, dual-boot limits and how to remove NEXUS OS again.
 - [docs/PLUGINS.md](docs/PLUGINS.md): writing a desktop widget, search provider or quick-settings switch
 - [docs/RELEASING.md](docs/RELEASING.md): sharing the image, hosting the update channel, the signing key
 - [docs/STATUS.md](docs/STATUS.md): what was tested and how, what was not, and known limits
+
+## Written in
+
+| Language | Share of the code | Used for |
+|---|---|---|
+| Python (GTK 4) | 91.6% | desktop shell, applications, assistant, system service, installer steps, tests |
+| Shell | 5.2% | building the image, start-up, installation, recovery |
+| CSS | 2.8% | the glass look of the desktop, applications and installer |
+| Makefile | 0.4% | build and test commands |
+
+Counted by file size for version 1.1.0.
 
 ## Build it yourself
 
