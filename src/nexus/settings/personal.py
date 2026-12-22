@@ -9,8 +9,9 @@ import gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf  # noqa: E402
 
-from ..core import ai, fonts, localai, paths, plugins, theme  # noqa: E402
+from ..core import ai, fonts, localai, looks, paths, plugins, theme  # noqa: E402
 from ..core.config import ACCENT_PAIRS, ACCENTS  # noqa: E402
+from ..core.gallery import Gallery  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, button, find_app, label, software_rendering  # noqa: E402
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry  # noqa: E402
 
@@ -65,10 +66,40 @@ class Animations(Page):
             w.set_sensitive(self.settings.get("motion.on"))
 
 
+class Templates(Page):
+    """Whole designs, each shown by a picture of the desktop that wears it."""
+
+    def build(self):
+        s = self.settings
+        g = self.group("", "Every template changes the colours, the glass, the icons, the wallpaper and the arrangement of the desktop. Each has a day and a night. "
+                           "What you change in one of them stays with it.")
+        row = Adw.ActionRow(title="Style", subtitle="Night is dark, Day is light")
+        self.modes = {}
+        modes = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
+        for key, text in (("dark", "Night"), ("light", "Day")):
+            b = self.modes[key] = Gtk.ToggleButton(label=text, group=next(iter(self.modes.values()), None))
+            b.connect("toggled", lambda b, key=key: b.get_active() and s.get("appearance.scheme") != key and s.set("appearance.scheme", key))
+            modes.append(b)
+        row.add_suffix(modes)
+        g.add(row)
+        g = self.group("Designs")
+        g.add(Gallery(s))
+        g = self.group("This template")
+        _row, self.back = action(g, "Start again with it", "Forgets the colours, the wallpaper and the arrangement you chose while it was in use", "Reset", lambda: s.reset(*looks.KEYS))
+        action(g, "Colours, wallpaper and text", "Change parts of the template", "Appearance", lambda: self.app.open_page("appearance"))
+        s.on_change(lambda key, _v: key in looks.KEYS + ("appearance.template",) and self.refresh())
+        self.refresh()
+
+    def refresh(self):
+        self.modes[self.settings.get("appearance.scheme")].set_active(True)
+        self.back.set_sensitive(any(k in self.settings._values for k in looks.KEYS))
+
+
 class Appearance(Page):
     def build(self):
         s = self.settings
         g = self.group("Theme")
+        action(g, "Template", f"In use: {looks.of(s.get('appearance.template')).name}", "Templates", lambda: self.app.open_page("templates"))
         row = Adw.ActionRow(title="Style", subtitle="Night is dark, Day is light")
         modes = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
         first = None
@@ -84,8 +115,9 @@ class Appearance(Page):
         first = None
         css = Gtk.CssProvider()
         css.load_from_string("".join(f".swatch-{k} {{ background-image: linear-gradient(135deg, {v}, {ACCENT_PAIRS[k]}); }}" for k, v in ACCENTS.items()))
+        own, foreign = looks.of(s.get("appearance.template")).accent, {v.accent for v in looks.LOOKS.values()} - {"lagoon"}
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 3)
-        for key in ACCENTS:
+        for key in (own, *(k for k in ACCENTS if k != own and (k not in foreign or k == s.get("appearance.accent")))):      # the template's own colour comes first
             b = Gtk.ToggleButton(css_classes=["swatch", f"swatch-{key}"], tooltip_text=key.capitalize(), active=s.get("appearance.accent") == key, group=first)
             first = first or b
             b.update_property([Gtk.AccessibleProperty.LABEL], [f"{key} accent colour"])
@@ -117,7 +149,7 @@ class Appearance(Page):
         while c := self.walls.get_first_child():
             self.walls.remove(c)
         chosen = self.settings.get("appearance.wallpaper")
-        files = sorted((paths.SHARE / "wallpapers").glob("*.jpg"), key=lambda p: (not p.stem.startswith("terrace"), not p.stem.startswith("ridge"), not p.stem.startswith("plain"), p.stem))
+        files = sorted((paths.SHARE / "wallpapers").glob("*.jpg"), key=lambda p: (p.name not in looks.of(self.settings.get("appearance.template")).walls, not p.stem.startswith("terrace"), not p.stem.startswith("ridge"), not p.stem.startswith("plain"), p.stem))
         if chosen and Path(chosen) not in files and Path(chosen).is_file():
             files.append(Path(chosen))
         first = None
@@ -129,7 +161,7 @@ class Appearance(Page):
             b = Gtk.ToggleButton(css_classes=["wall"], group=first, tooltip_text=f.stem.replace("-", " ").capitalize(),
                                  child=Gtk.Picture(paintable=Gdk.Texture.new_for_pixbuf(pix), content_fit=Gtk.ContentFit.COVER, height_request=104, can_shrink=True))
             first = first or b
-            b.set_active(str(f) == chosen or (not chosen and f == theme.wallpaper(self.settings.get("appearance.scheme"))))
+            b.set_active(str(f) == chosen or (not chosen and f == theme.wallpaper(self.settings.get("appearance.scheme"), self.settings.get("appearance.template"))))
             b.connect("toggled", lambda b, f=f: b.get_active() and self.settings.set("appearance.wallpaper", str(f)))
             self.walls.append(b)
 
@@ -327,5 +359,5 @@ class Plugins(Page):
         self.list.set(rows or [Adw.ActionRow(title="No plugins are installed")])
 
 
-PAGES = {"appearance": Appearance, "animations": Animations, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
+PAGES = {"templates": Templates, "appearance": Appearance, "animations": Animations, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
 __all__ = ["PAGES", "label", "info"]

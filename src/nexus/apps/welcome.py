@@ -7,6 +7,8 @@ from pathlib import Path
 
 from ..core import account
 from ..core.config import ACCENT_PAIRS, ACCENTS
+from ..core.gallery import Gallery
+from ..core.looks import LOOKS
 from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, box, button, label
 
 SHORTCUTS = [("Super", "Launcher and search"), ("Super + A", "Quick settings"), ("Super + N", "Notifications and calendar"), ("Super + Space", "Assistant"),
@@ -39,15 +41,17 @@ class Welcome(NexusApp):
         self.carousel.append(self.page("Welcome to Ashref OS", intro, *[box(*first, halign=Gtk.Align.CENTER)] if first else [], art=account.figure(190)))
 
         modes = box(spacing=10, halign=Gtk.Align.CENTER, css=("linked",))
-        group = None
+        group, self.modes = None, {}
         for key, text in (("dark", "Night (dark)"), ("light", "Day (light)")):
             b = Gtk.ToggleButton(label=text, active=s.get("appearance.scheme") == key, group=group)
-            group = group or b
-            b.connect("toggled", lambda b, key=key: b.get_active() and s.set("appearance.scheme", key))
+            group, self.modes[key] = group or b, b
+            b.connect("toggled", lambda b, key=key: b.get_active() and s.get("appearance.scheme") != key and s.set("appearance.scheme", key))
             modes.append(b)
         swatches = box(spacing=12, halign=Gtk.Align.CENTER)
         group = None
         for key, colors in ACCENTS.items():
+            if key != "lagoon" and any(look.accent == key for look in LOOKS.values()):
+                continue                                 # the colour of a template comes with the template
             b = Gtk.ToggleButton(css_classes=["swatch"], tooltip_text=key.capitalize(), active=s.get("appearance.accent") == key, group=group)
             group = group or b
             css = Gtk.CssProvider()
@@ -57,7 +61,9 @@ class Welcome(NexusApp):
             b.update_property([Gtk.AccessibleProperty.LABEL], [f"{key} accent colour"])
             b.connect("toggled", lambda b, key=key: b.get_active() and s.set("appearance.accent", key))
             swatches.append(b)
-        self.carousel.append(self.page("Make it yours", "Pick a theme and an accent colour. Everything changes immediately, and you can change it again in Settings.", modes, swatches))
+        s.on_change(lambda key, _v: key == "appearance.scheme" and self.modes[s.get(key)].set_active(True))      # a template may bring its own
+        self.carousel.append(self.page("Choose a design", "Every design has a night and a day. The desktop changes at once, and you can change it again in Settings.", modes, Gallery(s, (4, 4), 88, about=False)))
+        self.carousel.append(self.page("Make it yours", "Pick another accent colour if you like, or keep the one that comes with the design.", swatches))
 
         keys = Gtk.Grid(row_spacing=8, column_spacing=22, halign=Gtk.Align.CENTER)
         for n, (combo, what) in enumerate(SHORTCUTS):

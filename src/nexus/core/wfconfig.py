@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import fonts, motion, paths, theme
+from . import fonts, looks, motion, paths, theme
 
 DO = "busctl --user call org.nexusos.Shell /org/nexusos/Shell org.nexusos.Shell Do s "
 KEYS = [  # name, binding, shell action or command
@@ -48,7 +48,7 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
     def yes(key: str) -> str:
         return str(g(key)).lower()
     fx = effects(g("appearance.effects"), software)
-    t = theme.tokens(g("appearance.scheme"), g("appearance.accent"), g("appearance.high_contrast"))
+    t = theme.of(settings)
 
     def span(kind: str, base: int, still: int = 1) -> str:
         return f"{motion.ms(settings, base) if motion.on(settings, kind) else still}ms circle"
@@ -58,7 +58,7 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
                "oswitch session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
     plugins += (["animate"] if g("motion.on") else []) + (["blur"] if fx == "full" else []) + (["wobbly"] if elastic else [])
     plugins += (["cube"] if cube else []) + (["stipc"] if testing else [])
-    bg = _color(t["view"])
+    bg, bars = _color(t["view"]), looks.of(g("appearance.template")).title
     # Ashref OS apps draw their own title bars and say so. Programs that leave the choice open (Qt, some X11 ones) get
     # the compositor's title bar, styled in the [decoration] section, so every window can be moved and closed.
     s: dict[str, dict[str, object]] = {
@@ -73,8 +73,8 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
                   "cursor_theme": "Adwaita", "cursor_size": g("appearance.cursor_size"), "modifier_binding_timeout": 300},
         "autostart": {"autostart_wf_shell": "false", "session": "nexus-session-start"},
         "idle": {"screensaver_timeout": -1, "dpms_timeout": g("power.screen_off_after") or -1},
-        # Wayfire writes the titles in white whatever the colour, so these bars are slate by day as well.
-        "decoration": {"active_color": _color("#2b4159"), "inactive_color": _color("#4a617a"), "font": fonts.family(settings), "title_height": 26, "border_size": 1,
+        # Wayfire writes the titles in white whatever the colour, so these bars are dark by day as well.
+        "decoration": {"active_color": _color(bars[0]), "inactive_color": _color(bars[1]), "font": fonts.family(settings), "title_height": 26, "border_size": 1,
                        "button_order": "minimize maximize close"},
         "grid": {"duration": span("snap", 280, 0), "type": "crossfade" if motion.on(settings, "snap") else "none", "slot_l": "<super> KEY_LEFT", "slot_r": "<super> KEY_RIGHT", "slot_c": "<super> KEY_UP",
                  "restore": "<super> KEY_DOWN"},

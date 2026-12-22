@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from . import paths
+from . import looks, paths
 
 log = logging.getLogger("nexus.config")
 
@@ -43,11 +43,16 @@ class Opt:
 ACCENTS = {  # every accent is a pair: surfaces that glow blend from the first colour into the second
     "lagoon": "#3b858c", "violet": "#7c3aed", "cobalt": "#3b82f6", "orchid": "#a855f7", "rose": "#f0447a", "copper": "#f0762f",
     "verdigris": "#12b5a2", "moss": "#5fae3a", "slate": "#64748b",
+    # the colours that belong to the templates
+    "azure": "#7ba5dc", "lilac": "#b3a4f0", "sage": "#547459", "flame": "#f4764a", "sky": "#5cc6fa", "electric": "#1d6ad0", "mauve": "#935c8c",
 }
 ACCENT_PAIRS = {"lagoon": "#4a7fb0", "violet": "#9d5cf8", "cobalt": "#8b5cf6", "orchid": "#ec4899", "rose": "#fb923c", "copper": "#f0447a",
-                "verdigris": "#3b82f6", "moss": "#12b5a2", "slate": "#94a3b8"}
+                "verdigris": "#3b82f6", "moss": "#12b5a2", "slate": "#94a3b8",
+                "azure": "#9cc3ee", "lilac": "#a6dccb", "sage": "#4c6d7a", "flame": "#f6a35c", "sky": "#8fb4f8", "electric": "#5a5fd8", "mauve": "#6f5f9c"}
 
 SCHEMA: dict[str, Opt] = {
+    "appearance.template": Opt("ashref", tuple(looks.LOOKS)),        # a whole design; it decides the start values of looks.KEYS
+    "appearance.kept": Opt({}),                                      # what the person had changed in the templates that are not in use
     "appearance.scheme": Opt("light", ("dark", "light")),
     "appearance.accent": Opt("lagoon", tuple(ACCENTS)),
     "appearance.wallpaper": Opt(""),
@@ -193,8 +198,15 @@ class Settings:
         return {}
 
     def get(self, key: str) -> Any:
-        opt = SCHEMA[key]
-        return copy.deepcopy(self._values.get(key, opt.default))
+        return copy.deepcopy(self._values[key] if key in self._values else self.default(key))
+
+    def default(self, key: str) -> Any:
+        """What a setting is while nobody has chosen: the template has a say in how things look and where they are."""
+        return self._default(self._values, key)
+
+    @staticmethod
+    def _default(values: dict[str, Any], key: str) -> Any:
+        return looks.of(values.get("appearance.template", "")).defaults.get(key, SCHEMA[key].default)
 
     # -- writing
     def set(self, key: str, value: Any) -> None:
@@ -202,24 +214,53 @@ class Settings:
 
     def update(self, changes: dict[str, Any]) -> None:
         checked = {k: SCHEMA[k].check(v) for k, v in changes.items()}
+        self._write(lambda values: values.update(copy.deepcopy(checked)))
+
+    def reset(self, *keys: str) -> None:
+        """Back to what they are while nobody has chosen."""
+        self._write(lambda values: [values.pop(k, None) for k in keys])
+
+    def choose(self, template: str) -> None:
+        """Change the whole design. What the person changed in the one before is put away and comes back with it."""
+        SCHEMA["appearance.template"].check(template)
+
+        def change(values):
+            old = values.get("appearance.template", SCHEMA["appearance.template"].default)
+            if old == template:
+                return
+            kept = values.get("appearance.kept", {})
+            kept[old] = {k: values.pop(k) for k in looks.KEYS if k in values}
+            mine = kept.pop(template, {})
+            for key, value in mine.items() if isinstance(mine, dict) else ():
+                try:
+                    if key in looks.KEYS:
+                        values[key] = SCHEMA[key].check(value)
+                except ValueError as e:
+                    log.warning("ignoring what was kept of %s for %s: %s", key, template, e)
+            values["appearance.template"] = template
+            values["appearance.kept"] = {k: v for k, v in kept.items() if v}
+        self._write(change)
+
+    def _write(self, change: Callable[[dict[str, Any]], Any]) -> None:
         paths.ensure(self.path.parent)
         with open(self.path.parent / ".settings.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            merged = self._load() | copy.deepcopy(checked)
+            merged = self._load()
+            change(merged)
             if self.path.exists() and not self.recovered:
                 paths.atomic_write(self.path.with_suffix(".json.bak"), self.path.read_bytes())
             paths.atomic_write(self.path, json.dumps(merged, indent=2, sort_keys=True))
             self.recovered = False
         self._apply(merged)
 
-    def reset(self, key: str) -> None:
-        self.set(key, copy.deepcopy(SCHEMA[key].default))
-
     def _apply(self, new: dict[str, Any]) -> None:
         old, self._values = self._values, new
-        for key in sorted(set(old) | set(new)):
-            before = old.get(key, SCHEMA[key].default)
-            after = new.get(key, SCHEMA[key].default)
+        keys = set(old) | set(new)
+        if old.get("appearance.template") != new.get("appearance.template"):
+            keys |= set(looks.KEYS)
+        for key in sorted(keys):
+            before = old[key] if key in old else self._default(old, key)
+            after = new[key] if key in new else self._default(new, key)
             if before != after:
                 for listener in list(self._listeners):
                     try:

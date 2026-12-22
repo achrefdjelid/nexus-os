@@ -160,7 +160,7 @@ class Editor(NexusApp):
         content = box(Adw.TabBar(view=self.tabs, autohide=False), self.find_bar, self.tabs, status, vertical=True)
         self.win = self.window(content, header)
         self.win.connect("close-request", self.on_close_window)
-        self.settings.on_change(lambda key, _v: key == "appearance.scheme" and [self.style(d) for d in self.docs.values()])
+        self.settings.on_change(lambda key, _v: key in ("appearance.scheme", "appearance.template") and [self.style(d) for d in self.docs.values()])
         if not self.docs:
             self.add(Document(self))
         return self.win
@@ -180,7 +180,7 @@ class Editor(NexusApp):
         dark, known = self.settings.get("appearance.scheme") == "dark", GtkSource.StyleSchemeManager.get_default()
         if (own := str(paths.SHARE / "styles")) not in known.get_search_path():
             known.append_search_path(own)
-        doc.buffer.set_style_scheme(known.get_scheme("ashref-dark" if dark else "ashref-light") or known.get_scheme("Adwaita-dark" if dark else "Adwaita"))
+        doc.buffer.set_style_scheme(known.get_scheme(f"ashref-{self.settings.get('appearance.template')}-{'dark' if dark else 'light'}") or known.get_scheme("ashref-dark" if dark else "ashref-light") or known.get_scheme("Adwaita-dark" if dark else "Adwaita"))
 
     def add(self, doc: Document) -> Document:
         page = self.tabs.append(doc.widget)

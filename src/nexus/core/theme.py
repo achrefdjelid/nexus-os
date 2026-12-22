@@ -10,7 +10,10 @@ What is behind a pane depends on the material:
 """
 from __future__ import annotations
 
-from . import paths
+import re
+from pathlib import Path
+
+from . import looks, paths
 from .config import ACCENT_PAIRS, ACCENTS
 
 INK, PAPER = "#10202f", "#ffffff"
@@ -31,7 +34,8 @@ PANEL = {"rail": "#2d435c", "rail-low": "#1b2e45", "rail-fg": "#eef4fa", "rail-d
 HUES = {"mint": "#8fc6c1", "ice": "#d3e7f1", "sky": "#9dbbdb", "lilac": "#b0aed6"}
 # Slices and bars, told apart by lightness as well as by hue.
 SERIES = ("#4a8cc4", "#4aa3a2", "#8a7fc4", "#9ec4d8", "#7f93a6")
-GNOME_ACCENT = {"lagoon": "teal", "violet": "purple", "copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate", "rose": "pink"}
+GNOME_ACCENT = {"lagoon": "teal", "violet": "purple", "copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate", "rose": "pink",
+                "azure": "blue", "lilac": "purple", "sage": "green", "flame": "orange", "sky": "blue", "electric": "blue", "mauve": "purple"}
 MATERIALS = ("blur", "mica", "solid")
 # (thin surfaces such as the taskbar, surfaces that carry text) for each material
 ALPHA = {"blur": {"dark": (0.56, 0.74), "light": (0.56, 0.78)}, "mica": {"dark": (0.60, 0.78), "light": (0.60, 0.82)},
@@ -39,9 +43,26 @@ ALPHA = {"blur": {"dark": (0.56, 0.74), "light": (0.56, 0.78)}, "mica": {"dark":
 WINDOW_ALPHA = 0.88   # application windows under the blur material
 
 
-def wallpaper(scheme: str):
-    """The picture that goes with a scheme when the person has chosen none."""
-    return paths.SHARE / "wallpapers" / ("terrace-night.jpg" if scheme == "dark" else "terrace-day.jpg")
+def wallpaper(scheme: str, look: str = "ashref"):
+    """The picture that goes with a template and a scheme when the person has chosen none."""
+    return paths.SHARE / "wallpapers" / looks.of(look).walls[scheme != "dark"]
+
+
+def picture(settings):
+    """The wallpaper in use: the person's own, or the one that goes with the template."""
+    chosen = settings.get("appearance.wallpaper")
+    if chosen and Path(chosen).is_file():
+        return Path(chosen)
+    return wallpaper(settings.get("appearance.scheme"), settings.get("appearance.template"))
+
+
+def series(settings) -> tuple:
+    return looks.of(settings.get("appearance.template")).series or SERIES
+
+
+def of(settings) -> dict[str, str]:
+    """The colours in use."""
+    return tokens(settings.get("appearance.scheme"), settings.get("appearance.accent"), settings.get("appearance.high_contrast"), settings.get("appearance.template"))
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -72,8 +93,8 @@ def material(effects: str, high_contrast: bool = False) -> str:
     return "solid" if high_contrast else "blur" if effects == "full" else "mica"
 
 
-def tokens(scheme: str = "dark", accent: str = "lagoon", high_contrast: bool = False) -> dict[str, str]:
-    t = dict(DARK if scheme == "dark" else LIGHT)
+def tokens(scheme: str = "dark", accent: str = "lagoon", high_contrast: bool = False, look: str = "ashref") -> dict[str, str]:
+    t = dict(DARK if scheme == "dark" else LIGHT) | PANEL | HUES | looks.table(look, scheme)
     if high_contrast:
         t |= {"window": "#000000", "view": "#000000", "header": "#0c0c0c", "raised": "#1c1c1c", "popover": "#0c0c0c",
               "fg": "#ffffff", "dim": "#e0e0e0", "line": "rgba(255,255,255,0.55)", "glass": "0,0,0", "edge": "rgba(255,255,255,0.7)",
@@ -84,7 +105,6 @@ def tokens(scheme: str = "dark", accent: str = "lagoon", high_contrast: bool = F
               "edge-soft": "rgba(0,0,0,0.6)", "sheen": "rgba(255,255,255,0)", "fill": "rgba(0,0,0,0.08)", "fill-strong": "rgba(0,0,0,0.18)"}
     if high_contrast:
         t |= {"lit": t["edge-soft"], "lift": "rgba(0,0,0,0)", "pill": t["fg"], "pill-low": t["fg"], "pill-ink": t["window"]}
-    t |= PANEL | HUES
     if high_contrast:
         t |= {"rail": "#000000", "rail-low": "#000000", "rail-fg": "#ffffff", "rail-dim": "#e0e0e0", "rail-line": "rgba(255,255,255,0.55)"}
     base = ACCENTS[accent]
@@ -103,12 +123,13 @@ def tokens(scheme: str = "dark", accent: str = "lagoon", high_contrast: bool = F
     return t | {"accent": fill, "accent2": partner, "accent-ink": ink, "accent-text": text, "glow": rgba(base, 0.45 if scheme == "dark" else 0.34)}
 
 
-def css_variables(scheme="dark", accent="lagoon", high_contrast=False, material="mica", app=False) -> str:
+def css_variables(scheme="dark", accent="lagoon", high_contrast=False, material="mica", app=False, look="ashref") -> str:
     """The colour variables. `app` selects the table for application windows, which are glass only under 'blur'."""
-    t = tokens(scheme, accent, high_contrast)
+    t = tokens(scheme, accent, high_contrast, look)
     if high_contrast or material not in MATERIALS:
         material = "solid"
-    thin, thick = ALPHA[material][scheme if scheme in ("dark", "light") else "dark"]
+    scheme, design = "light" if scheme == "light" else "dark", looks.of(look)
+    thin, thick = (design.alpha.get(material) or ALPHA[material])[scheme]
     own = {f"--nx-{k}": v for k, v in t.items() if k != "glass"}
     own |= {"--nx-glass": f"rgba({t['glass']},{thin})", "--nx-glass-strong": f"rgba({t['glass']},{thick})",
             "--nx-well": "rgba(6,14,24,0.24)" if scheme == "dark" else "rgba(24,46,72,0.08)",      # a sunken part of a surface
@@ -117,10 +138,25 @@ def css_variables(scheme="dark", accent="lagoon", high_contrast=False, material=
             "--nx-raise": f"inset 0 1px 0 0 {t['lit']}, 0 3px 9px {t['lift']}",      # what makes a card or a key stand out
             "--nx-accent-fill": f"linear-gradient(to bottom, color-mix(in srgb, {t['accent']} 86%, white), {t['accent']})",
             "--nx-accent-blend": f"linear-gradient(135deg, {t['accent']}, {t['accent2']})"}
+    # what a template may put in the place of a plain colour: the material of cards, keys and of what is chosen
+    parts = {"key": "var(--nx-raise)", "key-fill": f"linear-gradient(to bottom, {t['sheen']}, rgba(255,255,255,0) 90%)", "key-ground": t["fill-strong"], "key-deep": t["fill-strong"], "key-ink": t["fg"],
+             "press": f"inset 0 1px 0 0 rgba(255,255,255,0.36), 0 3px 9px {t['lift']}", "window-fill": "none",
+             "tab-fill": "var(--nx-accent-fill)", "tab-ink": t["accent-ink"], "tab-shadow": "var(--nx-press)",
+             "pick-fill": "linear-gradient(to bottom, #d5e2ee, #b1c5d7)", "pick-ink": "#15273a", "pick-icon": "#35607c", "pick-dim": "#3a5066",
+             "pick-shadow": "inset 0 1px 0 0 rgba(255,255,255,0.75), 0 3px 9px rgba(5,12,21,0.34)",
+             "rail-key": t["rail-fill-soft"], "rail-hover": "color-mix(in srgb, currentColor 12%, transparent)", "rail-lit": "inset 0 1px 0 0 rgba(255,255,255,0.20)",
+             "rail-raise": "inset 0 1px 0 0 rgba(255,255,255,0.17)", "hue-ink": "#15273a", "hue-dim": "#2b4156", "toast": "#263b52", "toast-ink": "#eef4fa"}
+    if not high_contrast:
+        parts |= design.night_css if scheme == "dark" else design.day_css
+    own |= {f"--nx-{k}": v for k, v in parts.items()} | {f"--nx-r-{k}": f"{v}px" for k, v in design.corners.items()}
     see = app and material == "blur"
     win = rgba(t["window"], WINDOW_ALPHA) if see else t["window"]
-    side = rgba(t["header"], 0.0) if see else t["header"]
-    head = rgba(t["header"], 0.35) if see else t["header"]
+    if see and parts["window-fill"] != "none":       # the gradient lies over the colour: together they are as opaque as the colour alone
+        win = rgba(t["window"], 0.30)
+        own["--nx-window-fill"] = re.sub(r"#[0-9a-f]{6}", lambda m: rgba(m[0], 1 - (1 - WINDOW_ALPHA) / 0.70), parts["window-fill"])
+    through = parts["window-fill"] != "none"          # the window has a gradient of its own, so its bars let it show
+    side = rgba(t["header"], 0.0) if see or through else t["header"]
+    head = rgba(t["header"], 0.35 if see else 0.0) if see or through else t["header"]
     card = rgba(t["raised"], 0.62) if see else t["raised"]
     view = rgba(t["view"], 0.78) if see else t["view"]
     adw = {"accent-bg-color": t["accent"], "accent-fg-color": t["accent-ink"], "accent-color": t["accent-text"],
@@ -129,6 +165,18 @@ def css_variables(scheme="dark", accent="lagoon", high_contrast=False, material=
            "card-bg-color": card, "card-fg-color": t["fg"], "dialog-bg-color": t["popover"], "dialog-fg-color": t["fg"],
            "popover-bg-color": t["popover"], "popover-fg-color": t["fg"], "sidebar-bg-color": side,
            "sidebar-fg-color": t["fg"], "sidebar-backdrop-color": side, "secondary-sidebar-bg-color": side,
-           "secondary-sidebar-backdrop-color": side, "window-radius": "20px"}
+           "secondary-sidebar-backdrop-color": side, "window-radius": f"{min(design.corners['pane'], 26) - (4 if look == 'ashref' else 0)}px"}
     lines = [f"  {k}: {v};" for k, v in own.items()] + [f"  --{k}: {v};" for k, v in adw.items()]
     return ":root {\n" + "\n".join(lines) + "\n}\n"
+
+
+def cover(sheet: str, look: str = "ashref", accent: str = "") -> str:
+    """The style sheet of the login or the lock screen with its colours filled in. Both are dark by day as well: they stand
+    alone before the night picture of the template."""
+    accent = accent if accent in ACCENTS else looks.of(look).accent
+    t = tokens("dark", accent, look=look)
+    colors = {"pane": rgba(_mix(t["raised"], "#ffffff", 0.10), 0.80), "pane-low": rgba(t["window"], 0.86), "pane-lit": rgba(_mix(t["raised"], "#ffffff", 0.24), 0.92),
+              "well": rgba(_mix(t["view"], "#000000", 0.30), 0.54), "note": rgba(_mix(t["view"], "#000000", 0.30), 0.80), "edge": t["edge-soft"], "ink": t["fg"],
+              "accent-text": t["accent-text"], "glow": rgba(t["accent-text"], 0.34), "key": _mix(t["accent"], "#ffffff", 0.10), "key-low": t["accent"], "key-ink": t["accent-ink"],
+              "pill": t["pill"], "pill-low": t["pill-low"], "pill-ink": t["pill-ink"]}
+    return re.sub(r"@([a-z-]+)@", lambda m: colors[m[1]], sheet)

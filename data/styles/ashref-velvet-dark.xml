@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-velvet-dark" name="Velvet dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#faf5fb" background="#1a151c"/>
+  <style name="selection" foreground="#ffffff" background="#935c8c"/>
+  <style name="cursor" foreground="#bb98b6"/>
+  <style name="current-line" background="#2a252c"/>
+  <style name="current-line-number" foreground="#faf5fb" background="#2a252c" bold="true"/>
+  <style name="line-numbers" foreground="#8a858c" background="#1a151c"/>
+</style-scheme>

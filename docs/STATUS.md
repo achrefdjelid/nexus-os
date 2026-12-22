@@ -1,10 +1,24 @@
-# Status of Ashref OS 3.0.0
+# Status of Ashref OS 3.1.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
-**The full test run on the 3.0.0 image is not finished.** The numbers in the table below are those of 1.2.0, unless they say
-otherwise. Done with 3.0.0: the unit tests (192; those that need the running system were run inside it), the full desktop suite (194 of 194 checks), and the update of an installed
-2.1.0 with Secure Boot, from a copy of the signed channel (14 of 14 checks).
+The image of this version, built on 23 December 2026:
+
+    nexus-os-3.1.0-amd64.iso    1636364288 bytes
+    SHA-256  c3109ecd4705aea470262a9c5d45181f37df40054b1cbf6d5c6d8ec5018d7685
+
+**The full test run on the 3.1.0 image is not finished, and a new installation from it was not tested.** The numbers in the table
+below are those of 1.2.0, the last version whose installer went through its full test, unless they say otherwise. Done with 3.1.0:
+the unit tests (201, of which 13 were skipped on the build computer), the desktop suite in part (templates, layouts, shell, windows, animations and sessions; 166 checks passed before the run was stopped in the applications section, and the 8 of the session section after it; one check of the lock screen failed because the check itself was wrong, it has been corrected and not run again; files, software installation and several displays were not run), and the update of an installed 3.0.0 with Secure Boot,
+from a copy of the signed channel (16 of 16 checks).
+
+## What is new since 3.0.0
+
+- **Seven templates** beside the design of 3.0: Clear Glass, Aurora, Clay, Ember, Skyline, Orbit and Velvet, each with a night and a day.
+  The unit tests measure the contrast of the text in each, with every accent colour. The desktop suite switches through all of them
+  with a window open and looks for errors in the log.
+- The lock screen, the login screen and the text editor follow the template. Live blur, which needs a 3D driver, was not looked at with
+  the new templates.
 
 ## What is new since 2.1.0
 

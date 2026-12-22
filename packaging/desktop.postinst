@@ -18,7 +18,7 @@ key=/usr/share/keyrings/brave-browser-archive-keyring.gpg
 [ -s "$key" ] || install -Dm644 /usr/share/nexus/brave-browser-archive-keyring.gpg "$key"
 systemctl enable nexus-extras.timer >/dev/null 2>&1 || true
 # Icons, file associations and boot splash
-for theme in hicolor Ashref; do gtk-update-icon-cache -qf /usr/share/icons/$theme 2>/dev/null || true; done
+for theme in /usr/share/icons/hicolor /usr/share/icons/Ashref*; do gtk-update-icon-cache -qf "$theme" 2>/dev/null || true; done
 update-desktop-database -q 2>/dev/null || true
 if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme nexus || true; fi
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true

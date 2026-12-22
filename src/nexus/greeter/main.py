@@ -1,22 +1,38 @@
 """Login screen. Runs as the unprivileged _greetd user inside cage; greetd and PAM do the authentication."""
 from __future__ import annotations
 
+import json
 import pwd
 import sys
 import time
 
-from ..core import account, paths, system, theme, ui
+from pathlib import Path
+
+from ..core import account, looks, paths, system, theme, ui
+from ..core.config import ACCENTS
 from ..core.log import setup
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, box, button, label
 from .greetd import AuthError, Greetd
 
 SESSION = ["/usr/bin/nexus-session"]
+LOOK = Path("/var/lib/nexus/login-look.json")
 
 
 def users() -> list[tuple[str, str]]:
     found = [(u.pw_name, u.pw_gecos.split(",")[0] or u.pw_name) for u in pwd.getpwall()
              if 1000 <= u.pw_uid < 60000 and not u.pw_shell.endswith(("nologin", "false"))]
     return sorted(found, key=lambda u: u[1].casefold())
+
+
+def login_look() -> tuple[str, str]:
+    """The template and the accent colour the login screen wears: those of the person who chose last (see nexusd, SetLoginLook)."""
+    try:
+        found = json.loads(LOOK.read_text())
+        look, accent = found["template"], found["accent"]
+    except (OSError, ValueError, KeyError, TypeError):
+        look, accent = "ashref", ""
+    look = look if look in looks.LOOKS else "ashref"
+    return look, accent if accent in ACCENTS else looks.of(look).accent
 
 
 class Greeter(Adw.Application):
@@ -27,7 +43,8 @@ class Greeter(Adw.Application):
     def do_activate(self):
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
-        for css in (theme.css_variables("dark"), (paths.SHARE / "css/greeter.css").read_text()):
+        look, accent = login_look()
+        for css in (theme.css_variables("dark", accent, look=look), theme.cover((paths.SHARE / "css/greeter.css").read_text(), look, accent)):
             p = Gtk.CssProvider()
             p.load_from_string(css)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_USER)
@@ -60,7 +77,7 @@ class Greeter(Adw.Application):
             ("weather-clear-night-symbolic", "Suspend", "Suspend"), ("system-reboot-symbolic", "Restart", "Reboot"), ("system-shutdown-symbolic", "Shut down", "PowerOff")) if system.can(m)],
             spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END, margin_end=28, margin_bottom=28)
         mark = box(Gtk.Image(icon_name="nexus-mark-symbolic", pixel_size=22), label("Ashref OS", "g-mark"), spacing=10, halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=28, margin_bottom=34)
-        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(paths.SHARE / "wallpapers/terrace-night.jpg")), content_fit=Gtk.ContentFit.COVER))
+        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(theme.wallpaper("dark", look))), content_fit=Gtk.ContentFit.COVER))
         for w in (box(hexpand=True, vexpand=True, css=("g-shade",)), top, form, foot, mark):
             layers.add_overlay(w)
         self.win = Gtk.ApplicationWindow(application=self, child=layers, decorated=False)

@@ -7,6 +7,7 @@ import pwd
 from pathlib import Path
 
 from ..core import account, fileops, system, usage, validate
+from ..core.looks import LOOKS
 from ..core.search import PAGES as ALL
 from ..core.ui import Adw, Gio, GLib, Gtk, Pango, box, button, find_app, icon_for, label, run_async
 from .widgets import Page, Rows, action, info, note
@@ -71,7 +72,7 @@ class Home(Page):
             line("updates", f"Version {new} is available" if new else f"Version {up['installed']}")
         run_async(read, show, lambda e: self.app.log.warning("overview: %s", e))
         self.lines["taskbar"].set_label("Dock and side panel" if s.get("bar.layout") == "studio" else f"At the {s.get('bar.position')}")
-        self.lines["appearance"].set_label(("Dark" if s.get("appearance.scheme") == "dark" else "Light") + f", {s.get('appearance.accent')}")
+        self.lines["appearance"].set_label(("Dark" if s.get("appearance.scheme") == "dark" else "Light") + f", {LOOKS[s.get('appearance.template')].name}")
         self.lines["keyboard"].set_label("Layout " + s.get("input.kb_layout").replace(",", " and ").upper())
         self.lines["mouse"].set_label("Pointer and scrolling")
         self.lines["security"].set_label("Firewall and checks")

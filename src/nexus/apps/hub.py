@@ -58,7 +58,7 @@ class Chart(Gtk.DrawingArea):
 
         def paint(_area, cr, w, h):
             s = app.settings
-            t = theme.tokens(s.get("appearance.scheme"), s.get("appearance.accent"), s.get("appearance.high_contrast"))
+            t = theme.of(s)
 
             def color(value, alpha=1.0):
                 c = Gdk.RGBA()
@@ -94,7 +94,7 @@ class Hub(NexusApp):
         w.set_size_request(720, 420)
         w.connect("map", lambda *_: self.start())
         w.connect("unmap", lambda *_: self.stop())
-        self.settings.on_change(lambda key, _v: (self.set_wallpaper() if key in ("appearance.wallpaper", "appearance.scheme") else None, self.bars.queue_draw(), self.ring.queue_draw()))
+        self.settings.on_change(lambda key, _v: (self.set_wallpaper() if key in ("appearance.wallpaper", "appearance.scheme", "appearance.template") else None, self.bars.queue_draw(), self.ring.queue_draw()))
         return w
 
     def start(self):
@@ -183,9 +183,8 @@ class Hub(NexusApp):
         return box(left, over, spacing=16)
 
     # -- drawing
-    @staticmethod
-    def hue(i: int) -> str:
-        return theme.SERIES[i]
+    def hue(self, i: int) -> str:
+        return theme.series(self.settings)[i]
 
     def dot(self, cr, w, h, t, color, i):
         color(self.hue(i) if i < 4 else t["fg"], 1.0 if i < 4 else 0.22)
@@ -218,7 +217,7 @@ class Hub(NexusApp):
             if minutes:
                 tall = max(tall, 5)
                 rounded(cr, x - wide / 2, head + room - tall, wide, tall, 7)
-                color(t["accent"] if day == today else theme.SERIES[3])
+                color(t["accent"] if day == today else self.hue(3))
                 cr.fill()
                 rounded(cr, x - wide / 2 + 1, head + room - tall + 1, wide - 2, min(tall - 2, 10) if tall > 4 else 1, 6)
                 color("#ffffff", 0.22)
@@ -320,8 +319,7 @@ class Hub(NexusApp):
 
     def set_wallpaper(self):
         s = self.settings
-        chosen = Path(s.get("appearance.wallpaper")) if s.get("appearance.wallpaper") else None
-        path = chosen if chosen and chosen.is_file() else theme.wallpaper(s.get("appearance.scheme"))
+        path = theme.picture(s)
 
         def read():
             from gi.repository import GdkPixbuf

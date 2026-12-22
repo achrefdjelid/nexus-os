@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402,F401
 
-from . import fonts, motion, paths, theme, wfconfig  # noqa: E402
+from . import fonts, looks, motion, paths, theme, wfconfig  # noqa: E402
 from .config import Settings  # noqa: E402
 from .log import setup  # noqa: E402
 
@@ -45,15 +45,27 @@ class Styler:
         self.vars, self.extra = Gtk.CssProvider(), Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(display, self.vars, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         Gtk.StyleContext.add_provider_for_display(display, self.extra, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
-        self.extras = {name: (paths.SHARE / "css" / f"{name}.css").read_text() for name in ("depth",)
-                       if (paths.SHARE / "css" / f"{name}.css").is_file()}
+        depth = paths.SHARE / "css/depth.css"
+        self.extras = {"depth": depth.read_text() if depth.is_file() else ""}
+        self.look = Gtk.CssProvider()                        # the style sheet of the template: above the common ones, below what moves
+        self.look.connect("parsing-error", lambda _p, sec, err: log.warning("template css: %s: %s", sec.to_string(), err.message))
+        Gtk.StyleContext.add_provider_for_display(display, self.look, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         for name in sheets:
             p = Gtk.CssProvider()
             p.connect("parsing-error", lambda _p, sec, err: log.warning("css: %s: %s", sec.to_string(), err.message))
             p.load_from_path(str(paths.SHARE / "css" / name))
             Gtk.StyleContext.add_provider_for_display(display, p, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.apply()
-        settings.on_change(lambda key, _v: key.startswith(("appearance.", "motion.")) and self.apply())
+        self.due = 0
+        settings.on_change(lambda key, _v: key.startswith(("appearance.", "motion.")) and self.soon())
+
+    def soon(self):
+        """A template changes many settings at once; the styles are put together once for all of them."""
+        def now():
+            self.due = 0
+            self.apply()
+            return False
+        self.due = self.due or GLib.idle_add(now, priority=GLib.PRIORITY_DEFAULT)
 
     def apply(self):
         s = self.settings
@@ -64,7 +76,10 @@ class Styler:
         self.material = theme.material(self.effects, s.get("appearance.high_contrast"))
         self.depth = not self.software and self.effects != "off"   # GTK draws perspective only with a GPU renderer
         self.vars.load_from_string(theme.css_variables(scheme, s.get("appearance.accent"), s.get("appearance.high_contrast"),
-                                                       self.material, self.app))
+                                                       self.material, self.app, s.get("appearance.template")))
+        sheet = paths.SHARE / "css/looks" / f"{s.get('appearance.template')}.css"
+        self.look.load_from_string(sheet.read_text() if sheet.is_file() and not s.get("appearance.high_contrast") else "")
+        Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-icon-theme-name", looks.of(s.get("appearance.template")).icons)
         # depth.css holds the rules that need a GPU renderer; motion.css() the ones that say what moves, and how fast.
         self.extra.load_from_string((self.extras.get("depth", "") if self.depth else "") + fonts.css(s) + motion.css(s))
         self.set_type()

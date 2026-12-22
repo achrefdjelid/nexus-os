@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-clay-light" name="Clay light" parent-scheme="Adwaita" version="1.0">
+  <style name="text" foreground="#1e2224" background="#d9d6d1"/>
+  <style name="selection" foreground="#ffffff" background="#547459"/>
+  <style name="cursor" foreground="#3e5542"/>
+  <style name="current-line" background="#ccc9c5"/>
+  <style name="current-line-number" foreground="#1e2224" background="#ccc9c5" bold="true"/>
+  <style name="line-numbers" foreground="#565858" background="#d9d6d1"/>
+</style-scheme>

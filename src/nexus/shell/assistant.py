@@ -11,6 +11,7 @@ import psutil
 
 from ..core import ai, calendar, fileops, localai, notes, reminders, security, system, ui
 from ..core.config import ACCENTS
+from ..core.looks import LOOKS
 from ..core.index import Index
 from ..core.search import PAGES
 from ..core.ui import Adw, GLib, Gtk, Pango, box, button, label  # noqa: F401
@@ -64,6 +65,10 @@ def make_tools(shell) -> list[ai.Tool]:
     def set_accent(color: str) -> str:
         set_key("appearance.accent", color)
         return f"The accent colour is now {color}."
+
+    def set_template(name: str) -> str:
+        on_main(lambda: shell.settings.choose(name))
+        return f"The desktop now wears the template {LOOKS[name].name}."
 
     def set_night_light(on: bool) -> str:
         set_key("display.night_light", on)
@@ -213,6 +218,7 @@ def make_tools(shell) -> list[ai.Tool]:
         ai.Tool("open_settings", "Open one page of the Settings app.", {"page": {"type": "string", "enum": sorted(PAGE_TITLES)}}, open_settings),
         ai.Tool("find_software", "Open the Store with a search, so the user can install software. Does not install anything itself.", {"name": text}, find_software),
         ai.Tool("set_theme", "Switch the desktop between dark and light mode.", {"scheme": {"type": "string", "enum": ["dark", "light"]}}, set_theme),
+        ai.Tool("set_template", "Change the whole design of the desktop to one of its templates.", {"name": {"type": "string", "enum": list(LOOKS)}}, set_template),
         ai.Tool("set_accent", "Change the accent colour of the desktop.", {"color": {"type": "string", "enum": list(ACCENTS)}}, set_accent),
         ai.Tool("set_night_light", "Turn the warm night-time screen colour on or off.", {"on": flag}, set_night_light),
         ai.Tool("set_do_not_disturb", "Turn Do not disturb on or off.", {"on": flag}, set_do_not_disturb),
@@ -244,7 +250,7 @@ def make_tools(shell) -> list[ai.Tool]:
 DESCRIBE = {
     "open_app": lambda a: f"Open “{a['name']}”", "open_settings": lambda a: f"Open the {a['page']} settings",
     "find_software": lambda a: f"Open the Store and search for “{a['name']}”",
-    "set_theme": lambda a: f"Switch to {a['scheme']} mode", "set_accent": lambda a: f"Change the accent colour to {a['color']}",
+    "set_template": lambda a: f"Change the design of the desktop to {a['name']}", "set_theme": lambda a: f"Switch to {a['scheme']} mode", "set_accent": lambda a: f"Change the accent colour to {a['color']}",
     "set_night_light": lambda a: f"Turn night light {'on' if a['on'] else 'off'}", "set_do_not_disturb": lambda a: f"Turn Do not disturb {'on' if a['on'] else 'off'}",
     "set_volume": lambda a: f"Set the volume to {a['percent']}%", "set_mute": lambda a: "Mute the sound" if a["on"] else "Turn the sound back on",
     "step_volume": lambda a: f"Make the sound {'louder' if a['up'] else 'quieter'}", "step_brightness": lambda a: f"Make the screen {'brighter' if a['up'] else 'darker'}",

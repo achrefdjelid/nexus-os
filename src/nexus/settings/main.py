@@ -12,12 +12,12 @@ from ..core.search import PAGES
 from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, Pango, box, label
 
 GROUPS = [("Overview", "This computer at a glance", "go-home-symbolic", ["home"]),
-          ("Personal", "Look, animations, taskbar", "preferences-desktop-appearance-symbolic", ["appearance", "animations", "taskbar", "desktop", "account"]),
+          ("Personal", "Look, animations, taskbar", "preferences-desktop-appearance-symbolic", ["templates", "appearance", "animations", "taskbar", "desktop", "account"]),
           ("Devices", "Displays, sound, keyboard", "preferences-system-devices-symbolic", ["display", "sound", "keyboard", "mouse", "power", "storage"]),
           ("Connections", "Network and Bluetooth", "network-wireless-symbolic", ["network", "bluetooth"]),
           ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "assistant", "search", "plugins", "accessibility"]),
           ("System", "Updates, security, backup", "preferences-system-symbolic", ["updates", "security", "users", "backup", "services", "about"])]
-ALIASES = {"input": "keyboard", "bar": "taskbar", "notifications": "home", "motion": "animations"}      # names that older shortcuts may still use
+ALIASES = {"themes": "templates", "input": "keyboard", "bar": "taskbar", "notifications": "home", "motion": "animations"}      # names that older shortcuts may still use
 TABS = {"desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "updates": "Updates", "services": "Services", "about": "About"}   # short names
 
 
@@ -91,6 +91,7 @@ class SettingsApp(NexusApp):
         self.action("page", self.open_page, param="s")
         w.connect("close-request", lambda *_: (self.current and self.pages[self.current].hidden()) and False)
         self.area = None
+        self.settings.on_change(lambda key, _v: key == "appearance.template" and self.forget("home", "appearance", "taskbar", "desktop"))
         self.open_page(self.want or "home")
         return w
 
@@ -159,6 +160,12 @@ class SettingsApp(NexusApp):
     def head_of(self, ident: str):
         self.heading.set_label(self.info[ident][0])
         self.show_tabs(ident)
+
+    def forget(self, *idents: str):
+        """Build these pages again the next time they are opened: a template has changed what they show."""
+        for ident in idents:
+            if ident != self.current and (page := self.pages.pop(ident, None)):
+                self.stack.remove(page)
 
     def open_page(self, ident: str):
         ident = ALIASES.get(ident, ident)

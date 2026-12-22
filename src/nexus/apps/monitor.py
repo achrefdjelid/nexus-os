@@ -30,7 +30,7 @@ class Graph(Gtk.DrawingArea):
         self.queue_draw()
 
     def draw(self, _area, cr, w, h):
-        t = theme.tokens(self.app.settings.get("appearance.scheme"), self.app.settings.get("appearance.accent"), self.app.settings.get("appearance.high_contrast"))
+        t = theme.of(self.app.settings)
         def rgb(value, alpha=1.0):
             c = Gdk.RGBA(); c.parse(value); cr.set_source_rgba(c.red, c.green, c.blue, alpha)
         top = self.ceiling or max(1.0, max(max(d) for d in self.data) * 1.15)

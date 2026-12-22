@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-skyline-dark" name="Skyline dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#ffffff" background="#383c45"/>
+  <style name="selection" foreground="#10202f" background="#5cc6fa"/>
+  <style name="cursor" foreground="#87d5fa"/>
+  <style name="current-line" background="#464a52"/>
+  <style name="current-line-number" foreground="#ffffff" background="#464a52" bold="true"/>
+  <style name="line-numbers" foreground="#a5a7ab" background="#383c45"/>
+</style-scheme>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-clear-dark" name="Clear Glass dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#f5f7f9" background="#17191c"/>
+  <style name="selection" foreground="#10202f" background="#7ba5dc"/>
+  <style name="cursor" foreground="#7ba5dc"/>
+  <style name="current-line" background="#27292b"/>
+  <style name="current-line-number" foreground="#f5f7f9" background="#27292b" bold="true"/>
+  <style name="line-numbers" foreground="#86888a" background="#17191c"/>
+</style-scheme>

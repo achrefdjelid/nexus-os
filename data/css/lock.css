@@ -1,18 +1,18 @@
-/* gtklock (GTK 3) */
-window { background-size: cover; background-position: center; font-family: "Inter Display", "Inter", sans-serif; color: #eef4fa; }
-#window-box { padding: 34px 44px; border-radius: 28px; background-image: linear-gradient(to bottom, rgba(62, 88, 117, 0.80), rgba(30, 48, 71, 0.86)); border: 1px solid rgba(214, 232, 250, 0.20);
+/* gtklock (GTK 3). The words between @ signs are colours that nexus.core.theme.cover() fills in for the template in use. */
+window { background-size: cover; background-position: center; font-family: "Inter Display", "Inter", sans-serif; color: @ink@; }
+#window-box { padding: 34px 44px; border-radius: 28px; background-image: linear-gradient(to bottom, @pane@, @pane-low@); border: 1px solid @edge@;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 24px 50px rgba(6, 15, 28, 0.42); }
 #clock-label { font-family: "Inter Display", "Inter"; font-size: 88px; font-weight: 700; }
 #date-label { font-size: 18px; font-weight: 500; }
 #input-label { font-size: 0; }
-#input-field { min-width: 270px; min-height: 44px; border-radius: 22px; padding: 0 18px; background: rgba(12, 24, 39, 0.56); color: #eef4fa; border: 1px solid rgba(214, 232, 250, 0.20); box-shadow: inset 0 2px 4px rgba(6, 15, 28, 0.36); }
-#input-field:focus { border-color: #6db5bb; box-shadow: inset 0 2px 4px rgba(6, 15, 28, 0.36), 0 0 0 4px rgba(93, 168, 175, 0.34); }
-#unlock-button { border-radius: 22px; min-height: 42px; padding: 0 24px; background-image: linear-gradient(to bottom, #44898f, #2f6f77); color: #ffffff; font-weight: 600; border: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 5px 14px rgba(6, 15, 28, 0.36); text-shadow: none; }
+#input-field { min-width: 270px; min-height: 44px; border-radius: 22px; padding: 0 18px; background: @well@; color: @ink@; border: 1px solid @edge@; box-shadow: inset 0 2px 4px rgba(6, 15, 28, 0.36); }
+#input-field:focus { border-color: @accent-text@; box-shadow: inset 0 2px 4px rgba(6, 15, 28, 0.36), 0 0 0 4px @glow@; }
+#unlock-button { border-radius: 22px; min-height: 42px; padding: 0 24px; background-image: linear-gradient(to bottom, @key@, @key-low@); color: @key-ink@; font-weight: 600; border: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 5px 14px rgba(6, 15, 28, 0.36); text-shadow: none; }
 #error-label, #warning-label { color: #ffd0cc; font-weight: 500; }
 /* What the system says while it checks the password, such as the pause after too many wrong ones. */
 #message-box { margin-top: 10px; }
-infobar, infobar.info, infobar.warning, infobar.error, infobar.question { background-color: rgba(12, 24, 39, 0.72); background-image: none; border: 1px solid rgba(214, 232, 250, 0.16); border-radius: 14px; margin-bottom: 6px; box-shadow: 0 6px 18px rgba(6, 15, 28, 0.22); }
+infobar, infobar.info, infobar.warning, infobar.error, infobar.question { background-color: @note@; background-image: none; border: 1px solid @edge@; border-radius: 14px; margin-bottom: 6px; box-shadow: 0 6px 18px rgba(6, 15, 28, 0.22); }
 infobar > revealer > box { background: none; border: none; box-shadow: none; padding: 4px 6px 4px 12px; }
-infobar label { color: #eef4fa; font-weight: 500; text-shadow: none; }
-infobar button { min-width: 26px; min-height: 26px; padding: 0; border-radius: 13px; background: rgba(255, 255, 255, 0.08); background-image: none; border: none; box-shadow: none; color: #eef4fa; }
+infobar label { color: @ink@; font-weight: 500; text-shadow: none; }
+infobar button { min-width: 26px; min-height: 26px; padding: 0; border-radius: 13px; background: rgba(255, 255, 255, 0.08); background-image: none; border: none; box-shadow: none; color: @ink@; }
 infobar button:hover { background: rgba(255, 255, 255, 0.18); }

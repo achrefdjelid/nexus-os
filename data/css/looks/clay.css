@@ -1,0 +1,33 @@
+/* Clay: matt blocks that stand on a foot. A key goes down when it is pressed. */
+.pane { box-shadow: 0 10px 22px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: none; background-image: none; box-shadow: inset 0 1px 0 0 var(--nx-lit), inset 0 -3px 0 0 var(--nx-edge-low); }
+.full.bottom .pane.bar-pane > .glass { box-shadow: inset 0 1px 0 0 var(--nx-lit); }
+.full .task-row { background-color: transparent; margin: 0; }
+.task-face { border-radius: 12px; padding: 6px 8px; }
+.bar button.task.active .task-face { background-color: transparent; background-image: var(--nx-pick-fill); color: var(--nx-pick-ink); box-shadow: var(--nx-pick-shadow); }
+.task.active .mark { background-color: transparent; }
+.bar button.bar-button, .bar button.bar-search { border-radius: 12px; background-color: var(--nx-raised); box-shadow: var(--nx-key); margin: 0 3px 3px; }
+.left .bar button.bar-button, .right .bar button.bar-button, .left .bar button.bar-search, .right .bar button.bar-search { margin: 3px 0; }
+.bar button.bar-button:hover, .bar button.bar-search:hover { background-color: color-mix(in srgb, var(--nx-raised) 88%, white); }
+.bar button.bar-button:active, .bar button.bar-search:active { box-shadow: inset 0 1px 0 0 var(--nx-lit); }
+.bar button.nx-update { background-image: var(--nx-accent-fill); box-shadow: var(--nx-press); }
+button.text-button:active, button.image-text-button:active, .calc-key:active, .nx-tile:active, .section-card:active { transform: translateY(2px); box-shadow: inset 0 1px 0 0 var(--nx-lit), 0 1px 0 0 var(--nx-lift); }
+button.text-button.flat:active { transform: none; box-shadow: none; }
+.cc-section, .nx-tile, .nx-note { background-color: var(--nx-raised); }
+.nx-tile.on { box-shadow: var(--nx-press); }
+.nx-tile:hover { background-color: color-mix(in srgb, var(--nx-raised) 88%, white); }
+.nx-search, entry { border: none; border-radius: 12px; background-color: var(--nx-raised); box-shadow: inset 0 2px 3px var(--nx-lift), 0 1px 0 0 var(--nx-lit); }
+.nx-search:focus-within, entry:focus-within { box-shadow: inset 0 2px 3px var(--nx-lift), 0 0 0 4px color-mix(in srgb, var(--nx-lilac) 85%, transparent); }
+.calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
+switch { background-image: none; background-color: color-mix(in srgb, var(--nx-fg) 20%, transparent); box-shadow: inset 0 2px 3px var(--nx-lift); }
+switch:checked { background-image: none; background-color: #3d5760; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.34); }
+switch > slider { background-color: #f3f1ed; box-shadow: 0 2px 0 0 rgba(0, 0, 0, 0.26), 0 3px 5px rgba(0, 0, 0, 0.30); }
+switch:checked > slider { background-color: #a9c6b1; }
+scale trough { box-shadow: inset 0 2px 3px var(--nx-lift); }
+scale > trough > slider, scale slider { background-color: #f3f1ed; box-shadow: 0 2px 0 0 #a49f98, 0 4px 6px rgba(0, 0, 0, 0.30); }
+.hub-stat { box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.55), 0 4px 0 0 color-mix(in srgb, var(--nx-sky) 58%, black), 0 10px 15px var(--nx-lift); }
+.hub-stat.hue-mint { box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.55), 0 4px 0 0 color-mix(in srgb, var(--nx-mint) 58%, black), 0 10px 15px var(--nx-lift); }
+.hub-stat.hue-ice { box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.55), 0 4px 0 0 color-mix(in srgb, var(--nx-ice) 62%, black), 0 10px 15px var(--nx-lift); }
+.hub-stat.hue-lilac { box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.55), 0 4px 0 0 color-mix(in srgb, var(--nx-lilac) 60%, black), 0 10px 15px var(--nx-lift); }
+.rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
+.pane.side-pane > .glass { background-image: var(--nx-rail-fill); }

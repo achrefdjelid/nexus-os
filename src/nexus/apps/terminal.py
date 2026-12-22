@@ -148,7 +148,7 @@ class TerminalWindow:
 
     def colors(self, tab: Tab):
         scheme = self.app.settings.get("appearance.scheme")
-        t = theme.tokens(scheme, self.app.settings.get("appearance.accent"), self.app.settings.get("appearance.high_contrast"))
+        t = theme.of(self.app.settings)
         tab.term.set_colors(rgba(t["fg"]), rgba(t["view"]), [rgba(c) for c in PALETTES[scheme]])
         tab.term.set_color_cursor(rgba(t["accent"]))
         tab.term.set_font_scale(self.scale)

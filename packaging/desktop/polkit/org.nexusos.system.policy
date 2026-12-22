@@ -32,6 +32,12 @@
     <icon_name>software-update-available-symbolic</icon_name>
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
   </action>
+  <action id="org.nexusos.system.login-look">
+    <description>Change the design of the login screen</description>
+    <message>Authentication is required to change the design of the login screen.</message>
+    <icon_name>preferences-desktop-appearance-symbolic</icon_name>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
   <action id="org.nexusos.system.install-update">
     <description>Install a new version of Ashref OS</description>
     <message>Authentication is required to install the new version of Ashref OS.</message>

@@ -2,6 +2,28 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 3.1.0 (23 December 2026)
+
+Seven new templates beside the design of 3.0. A template is a whole design: colours, glass, icons, wallpaper, corners, typeface and the arrangement of the desktop. Choose one in Settings, Personal, Templates; it changes at once, without signing out.
+
+### Templates
+- **Ashref**, the design of 3.0, stays as it is and stays the default.
+- **Clear Glass**: transparent glass with bright rims on pale grey, and one quiet blue.
+- **Aurora**: milky glass with mint, lilac and peach glowing through its edges.
+- **Clay**: matt moulded blocks in sage, slate and lilac, with keys that go down when you press them.
+- **Ember**: smoked amber glass in front of a warm lamp, with white pills and orange switches.
+- **Skyline**: frosted grey glass over a small town in the evening, with white keys and sky blue.
+- **Orbit**: deep navy glass with a line of blue light along every edge.
+- **Velvet**: black cards on mauve smoke, with outlined keys and a soft purple light.
+- Every template has a night and a day, a wallpaper for each, and a set of icons in its own colours.
+- What you change in a template (colour, wallpaper, typeface, dock) stays with that template. "Reset" puts it back.
+
+### Around it
+- The lock screen and the login screen follow the template, and so do the text editor, the terminal and the charts.
+- The first-run tour begins with the choice of a design.
+- The assistant changes it too: "template orbit", "قالب ember".
+- Seven new accent colours, one for each template.
+
 ## 3.0.0 (23 December 2026)
 
 A new design from the wallpaper to the last icon: soft slate, teal and lilac, raised cards, a bar at the top, a side panel and a dock. New: System Hub, which shows how your computer is doing at a glance.

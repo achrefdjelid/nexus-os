@@ -1,0 +1,38 @@
+/* Ember: smoked glass with a hair-thin warm edge. What is chosen is a white pill, what is on is orange. */
+.pane { box-shadow: 0 12px 30px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass {
+  border: 1px solid color-mix(in srgb, var(--nx-pill-low) 26%, transparent); box-shadow: none; background-image: linear-gradient(135deg, rgba(255, 214, 178, 0.13), rgba(255, 214, 178, 0) 55%); }
+.floating .pane.bar-pane, .floating .pane.bar-pane > .glass { border-radius: 28px; }
+.task-face { border-radius: 99px; padding: 7px; }
+.bar button.task.active .task-face { background-color: var(--nx-key-deep); box-shadow: none; }
+.bar button.bar-search { box-shadow: none; background-color: var(--nx-key-ground); }
+.w-clock, .clock-now, .clock-count, .set-title, .hub-hello, .title-1 { font-weight: 500; letter-spacing: -0.01em; }
+.cc-section, .nx-tile, .nx-note, flowboxchild:selected, .nx-results > row:selected { background-color: var(--nx-key-ground); box-shadow: none; }
+.nx-tile { border-radius: 24px; }
+.nx-tile:hover { background-color: var(--nx-key-deep); }
+.nx-tile.on { background-image: linear-gradient(to bottom, #ffffff, #fbf5f0); color: #2a1a11; box-shadow: 0 4px 12px var(--nx-lift); }
+.nx-tile.on .ts { color: #654a3b; }
+.nx-tile.on image { color: #c4481f; }
+.nx-search, entry { border: none; border-radius: 99px; background-color: var(--nx-key-ground); box-shadow: none; }
+.nx-search:focus-within, entry:focus-within { box-shadow: 0 0 0 3px var(--nx-glow); }
+.calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
+switch { background-image: none; background-color: var(--nx-key-deep); box-shadow: none; }
+switch:checked { background-image: linear-gradient(to bottom, #f98a5e, #ee6a3a); }
+switch > slider { background-color: #ffffff; box-shadow: 0 1px 4px rgba(22, 10, 4, 0.40); }
+scale trough { background-color: color-mix(in srgb, var(--nx-fg) 20%, transparent); }
+scale highlight, scale > trough > highlight { background-image: linear-gradient(to right, #8fd6cc, #ffd9a0 45%, #f4764a); }
+.hub-banner { background-image: linear-gradient(100deg, rgba(244, 118, 74, 0.26), rgba(244, 118, 74, 0) 60%); }
+.hub-stat { color: #fff7f0; background-image: linear-gradient(150deg, #5d463a, #3a2a21); box-shadow: 0 6px 16px var(--nx-lift); }
+.hub-stat .hub-under { color: #dfcabb; }
+.hub-stat .hub-sign { background-color: rgba(255, 255, 255, 0.14); box-shadow: none; border-radius: 99px; }
+.hub-stat.hue-ice { color: #2a1a11; background-image: linear-gradient(to bottom, #ffffff, #fbf4ee); }
+.hub-stat.hue-ice .hub-under { color: #654a3b; }
+.hub-stat.hue-ice .hub-sign { background-color: #f3e6dc; }
+.hub-stat.hue-sky { color: #2a1a11; background-image: linear-gradient(150deg, #f8cdb3, #eba684); }
+.hub-stat.hue-sky .hub-under { color: #553625; }
+.hub-stat.hue-sky .hub-sign { background-color: rgba(255, 255, 255, 0.42); }
+.calc-key { border-radius: 99px; background-color: var(--nx-key-ground); }
+.calc-key:hover { background-color: var(--nx-key-deep); }
+.badge { background-image: none; background-color: #f4764a; color: #2a1a11; }
+.rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
+.pane.side-pane > .glass { background-image: var(--nx-rail-fill); }

@@ -1,0 +1,27 @@
+/* Velvet: black cards on smoke. Keys are outlines, and the light of what is chosen fades away to the right. */
+.pane { box-shadow: 0 12px 30px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: 1px solid var(--nx-edge-soft); box-shadow: none; background-image: radial-gradient(circle farthest-corner at 82% 0%, rgba(190, 130, 184, 0.24), rgba(190, 130, 184, 0) 60%); }
+.task-face { border-radius: 99px; padding: 6px; }
+.bar button.task.active .task-face { background-color: transparent; background-image: linear-gradient(to right, #8a5f84, #57405a); color: #ffffff; box-shadow: none; }
+.task.active .mark { background-color: transparent; }
+.role-top .bar button.bar-button { box-shadow: inset 0 0 0 1px var(--nx-edge-soft); }
+.nx-side button.side-go { background-image: linear-gradient(to right, #935c8c, #6f4a6a); color: #ffffff; border-radius: 99px; box-shadow: 0 0 18px rgba(206, 132, 196, 0.36); }
+.side-card { background-image: radial-gradient(circle farthest-side at 50% 118%, rgba(214, 150, 206, 0.52), rgba(214, 150, 206, 0) 100%); }
+.nx-tile, .cc-section { box-shadow: inset 0 0 0 1px var(--nx-line); }
+.nx-tile.on { background-image: linear-gradient(to right, #935c8c, #57405a); color: #ffffff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.nx-tile.on .ts { color: #f0e4ef; opacity: 1; }
+.nx-search, entry { border: none; border-radius: 99px; background-color: var(--nx-fill); box-shadow: inset 0 0 0 1px var(--nx-edge-soft); }
+.nx-search:focus-within, entry:focus-within { box-shadow: inset 0 0 0 1px var(--nx-accent-text), 0 0 14px var(--nx-glow); }
+.calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
+.set-title, .hub-hello, .title-1, .w-clock { font-weight: 500; letter-spacing: -0.01em; }
+switch { background-image: none; background-color: color-mix(in srgb, var(--nx-fg) 18%, transparent); box-shadow: none; }
+switch:checked { background-image: linear-gradient(to right, #7c5676, #c98fc0); }
+switch > slider { background-color: #ffffff; }
+scale highlight, scale > trough > highlight, progressbar > trough > progress { background-image: linear-gradient(to right, #7c5676, #d29bc9); }
+.hub-banner { background-image: radial-gradient(circle farthest-side at 62% 120%, rgba(214, 150, 206, 0.50), rgba(214, 150, 206, 0) 100%); }
+.hub-stat { color: var(--nx-fg); background-image: radial-gradient(circle farthest-corner at 100% 0%, rgba(190, 130, 184, 0.30), rgba(190, 130, 184, 0) 62%); background-color: var(--card-bg-color); box-shadow: var(--nx-raise); }
+.hub-stat .hub-under { color: var(--nx-dim); }
+.hub-sign { background-color: var(--nx-fill); box-shadow: inset 0 0 0 1px var(--nx-line); }
+.calc-key { border-radius: 99px; }
+.rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
+.pane.side-pane > .glass { background-image: radial-gradient(circle farthest-corner at 50% 0%, rgba(190, 130, 184, 0.34), rgba(190, 130, 184, 0) 60%), var(--nx-rail-fill); }

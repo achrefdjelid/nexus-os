@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import pwd
+import re
 import shutil
 import socket
 import struct
@@ -18,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import ai, autologin, config, glprobe, plugins, search, theme, wfconfig  # noqa: E402
+from nexus.core import ai, autologin, config, glprobe, looks, plugins, search, theme, wfconfig  # noqa: E402
 from nexus.greeter import greetd  # noqa: E402
 
 try:
@@ -198,7 +199,7 @@ class Theme(unittest.TestCase):
         import re
         root = Path(__file__).resolve().parents[2]
         have = set(re.findall(r"(--[a-z0-9-]+):", theme.css_variables("dark") + theme.css_variables("light")))
-        for f in sorted((root / "data/css").glob("*.css")):
+        for f in sorted((root / "data/css").rglob("*.css")):
             text = f.read_text()
             own = set(re.findall(r"(--[a-z0-9-]+)\s*:", text))
             missing = {v for v in re.findall(r"var\((--nx-[a-z0-9-]+)\)", text)} - have - own
@@ -238,6 +239,138 @@ class Theme(unittest.TestCase):
         self.assertEqual(set(config.ACCENTS), set(config.ACCENT_PAIRS))
         self.assertEqual(set(config.ACCENTS), set(theme.GNOME_ACCENT))
         self.assertIn(config.Settings.DEFAULTS["appearance.accent"].default if hasattr(config.Settings, "DEFAULTS") else "cobalt", config.ACCENTS)
+
+
+class Templates(Temp):
+    """Every template, by day and by night, with its own colour and with every other one."""
+    def every(self):
+        for name in looks.LOOKS:
+            for scheme in ("dark", "light"):
+                yield name, scheme, f"{name}/{scheme}"
+
+    def readable(self, ink, grounds, least, where):
+        for ground in grounds:
+            with self.subTest(where, ink=ink, ground=ground):
+                self.assertGreaterEqual(round(theme.contrast(ink, ground), 2), least)
+
+    @staticmethod
+    def solid(value):
+        return re.findall(r"#[0-9a-f]{6}", value)
+
+    def test_every_template_is_readable(self):
+        for name, scheme, where in self.every():
+            for accent in config.ACCENTS:
+                t = theme.tokens(scheme, accent, look=name)
+                grounds = [t[k] for k in ("window", "view", "header", "raised", "popover")]
+                self.readable(t["fg"], grounds, 7, f"text, {where}")
+                self.readable(t["dim"], grounds, 4.5, f"dim text, {where}")
+                self.readable(t["accent-ink"], [t["accent"], t["accent2"]], 4.5, f"text on the accent {accent}, {where}")
+                self.readable(t["accent-text"], [t[k] for k in ("window", "header", "raised", "popover")], 4.5, f"accent text {accent}, {where}")
+            self.readable(t["rail-fg"], [t["rail"], t["rail-low"]], 7, f"the panel, {where}")
+            self.readable(t["rail-dim"], [t["rail"], t["rail-low"]], 4.5, f"dim text on the panel, {where}")
+            self.readable(t["pill-ink"], [t["pill"], t["pill-low"]], 7, f"pills, {where}")
+
+    def test_what_is_chosen_is_readable(self):
+        for name, scheme, where in self.every():
+            css = dict(re.findall(r"--nx-([a-z0-9-]+): (.*);", theme.css_variables(scheme, looks.of(name).accent, look=name)))
+            self.readable(css["pick-ink"], self.solid(css["pick-fill"]), 4.5, f"a chosen row, {where}")
+            self.readable(css["pick-dim"], self.solid(css["pick-fill"]), 4.5, f"small text in a chosen row, {where}")
+            self.readable(css["pick-icon"], self.solid(css["pick-fill"]), 3, f"the icon of a chosen row, {where}")
+            self.readable(css["toast-ink"], self.solid(css["toast"]), 4.5, f"a message, {where}")
+            if self.solid(css["tab-fill"]):
+                self.readable(css["tab-ink"], self.solid(css["tab-fill"]), 4.5, f"a chosen tab, {where}")
+            self.readable(css["fg"], self.solid(css["window-fill"]), 7, f"text on a window, {where}")
+            self.readable(css["dim"], self.solid(css["window-fill"]), 4.5, f"dim text on a window, {where}")
+            for hue in ("mint", "ice", "sky", "lilac"):
+                self.readable(css["hue-ink"], [css[hue]], 7, f"{hue}, {where}")
+                self.readable(css["hue-dim"], [css[hue]], 4.5, f"small text on {hue}, {where}")
+
+    def test_see_through_keys_are_readable(self):
+        """A key lets its ground through; what is seen in the end counts."""
+        def over(value, ground):
+            m = re.fullmatch(r"rgba\((\d+),(\d+),(\d+),([\d.]+)\)", value.replace(" ", ""))
+            return theme._mix(ground, "#{:02x}{:02x}{:02x}".format(*map(int, m.groups()[:3])), float(m[4])) if m else value
+        for name, scheme, where in self.every():
+            css = dict(re.findall(r"--nx-([a-z0-9-]+): (.*);", theme.css_variables(scheme, looks.of(name).accent, look=name)))
+            for ground in ("rail", "rail-low"):
+                seen = over(css["rail-key"], css[ground])
+                self.readable(css["rail-fg"], [seen], 4.5, f"a key in the panel, {where}")
+                self.readable(css["rail-dim"], [seen], 4.5, f"small text on a key in the panel, {where}")
+            for ground in ("window", "raised", "popover", "header"):
+                self.readable(css["key-ink"], [over(css["key-ground"], css[ground])], 4.5, f"a key on {ground}, {where}")
+                self.readable(css["dim"], [over(css["fill"], css[ground])], 4.5, f"dim text on a field on {ground}, {where}")
+
+    def test_the_colours_written_in_the_style_sheets_are_readable(self):
+        for f in sorted((ROOT / "data/css/looks").glob("*.css")):
+            for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", f.read_text()):
+                rule = dict(re.findall(r"(?:^|;|\s)(color|background-color|background-image):\s*([^;]+)", body))
+                if self.solid(rule.get("color", "")) and "rgba" not in rule.get("background-image", ""):
+                    self.readable(rule["color"], self.solid(rule.get("background-image", "") + rule.get("background-color", "")), 4.5, f"{f.name}: {selector.strip()}")
+
+    def test_every_template_is_complete(self):
+        self.assertEqual(len(looks.LOOKS), 8)
+        self.assertEqual(looks.LOOKS["ashref"].defaults["appearance.accent"], "lagoon")
+        for name, look in looks.LOOKS.items():
+            for wall in look.walls:
+                self.assertTrue((ROOT / "data/wallpapers" / wall).is_file(), wall)
+            self.assertTrue((ROOT / "data/icons" / look.icons / "index.theme").is_file(), look.icons)
+            self.assertIn(look.accent, config.ACCENTS)
+            self.assertLessEqual(set(look.defaults), set(looks.KEYS))
+            self.assertEqual(set(look.corners), set(looks.CORNERS))
+            for scheme in ("night", "day"):
+                self.assertTrue((ROOT / "data/looks" / f"{name}-{scheme}.jpg").is_file(), f"the picture of {name}, {scheme}")
+            if name != "ashref":
+                css = (ROOT / "data/css/looks" / f"{name}.css").read_text()
+                self.assertEqual(css.count("{"), css.count("}"), name)
+                for scheme in ("dark", "light"):                                 # the colours of the text editor
+                    xml = (ROOT / "data/styles" / f"ashref-{name}-{scheme}.xml").read_text()
+                    self.assertIn(f'background="{theme.tokens(scheme, look.accent, look=name)["view"]}"', xml, "run tools/styles.py")
+        self.assertEqual(looks.of("no such thing"), looks.LOOKS["ashref"])
+
+    def test_a_template_decides_until_the_person_does(self):
+        s = config.Settings(self.dir / "settings.json")
+        before = {k: s.get(k) for k in looks.KEYS}
+        for name, look in looks.LOOKS.items():
+            s.choose(name)
+            for key, value in look.defaults.items():
+                self.assertEqual(s.get(key), value, f"{key} in {name}")
+        s.choose("ember")
+        s.set("appearance.accent", "rose")
+        s.set("bar.size", 70)
+        s.choose("ashref")
+        self.assertEqual({k: s.get(k) for k in looks.KEYS}, before)              # nothing of the other design stays behind
+        s.choose("ember")
+        self.assertEqual((s.get("appearance.accent"), s.get("bar.size")), ("rose", 70))      # and what was changed there is still there
+        again = config.Settings(self.dir / "settings.json")
+        self.assertEqual((again.get("appearance.template"), again.get("appearance.accent"), again.get("bar.size")), ("ember", "rose", 70))
+        s.reset(*looks.KEYS)
+        self.assertEqual(s.get("appearance.accent"), looks.LOOKS["ember"].accent)
+        self.assertEqual(s.get("appearance.template"), "ember")
+
+    def test_settings_of_an_older_version_are_kept(self):
+        f = self.dir / "settings.json"
+        f.write_text(json.dumps({"appearance.accent": "rose", "bar.layout": "taskbar", "bar.style": "full", "appearance.scheme": "light"}))
+        s = config.Settings(f)
+        self.assertEqual((s.get("appearance.template"), s.get("appearance.accent"), s.get("bar.layout"), s.get("appearance.scheme")), ("ashref", "rose", "taskbar", "light"))
+
+    def test_the_login_and_the_lock_screen(self):
+        for name in looks.LOOKS:
+            for sheet in ("lock.css", "greeter.css"):
+                css = theme.cover((ROOT / "data/css" / sheet).read_text(), name)
+                self.assertNotRegex(css, r"@[a-z-]+@", f"{sheet}, {name}")
+        self.assertEqual(theme.cover("@ink@", "ashref", "no such colour"), theme.cover("@ink@"))
+
+    @unittest.skipUnless(nexusd, "needs PyGObject")
+    def test_only_designs_of_the_system_reach_the_login_screen(self):
+        f = self.dir / "state" / "login-look.json"
+        with unittest.mock.patch.object(nexusd, "LOGIN_LOOK", f):
+            nexusd.Service().SetLoginLook(1000, "orbit", "electric")
+            self.assertEqual(json.loads(f.read_text()), {"template": "orbit", "accent": "electric"})
+            self.assertEqual(f.stat().st_mode & 0o777, 0o644)
+            for template, accent in (("../../etc/passwd", "electric"), ("orbit", "x; }"), ("", "")):
+                with self.assertRaises(nexusd.Failure):
+                    nexusd.Service().SetLoginLook(1000, template, accent)
+        self.assertEqual(nexusd.action_for("SetLoginLook", 1000, ("orbit", "sky")), "org.nexusos.system.login-look")
 
 
 class Compositor(Temp):

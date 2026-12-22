@@ -50,7 +50,7 @@ class Arrangement(Gtk.DrawingArea):
         if not self.rects:
             return
         s = self.page.settings
-        t = theme.tokens(s.get("appearance.scheme"), s.get("appearance.accent"), s.get("appearance.high_contrast"))
+        t = theme.of(s)
         rgb = lambda c: tuple(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))  # noqa: E731
         k, ox, oy = self.frame(w, h)
         main = self.page.main_name()

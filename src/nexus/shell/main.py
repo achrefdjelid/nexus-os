@@ -12,7 +12,7 @@ import psutil
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, fonts, glprobe, localai, motion, paths, plugins, system, ui, usage, wfconfig
+from ..core import account, brightness, fonts, glprobe, localai, looks, motion, paths, plugins, system, ui, usage, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -63,13 +63,12 @@ class Shell(Adw.Application):
         self.struts: dict = {}
         self.dimmers: dict = {}
         self.dimmed: dict[str, int] = {}
-        self.dim_timer = self.bar_timer = 0
+        self.dim_timer = self.bar_timer = self.look_due = self.login_due = 0
 
     def do_startup(self):
         Adw.Application.do_startup(self)
         self.hold()
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
-        Gtk.Settings.get_default().set_property("gtk-icon-theme-name", "Ashref")
         self.software = glprobe.is_software(glprobe.renderer())
         paths.atomic_write(ui.look_file(), "software\n" if self.software else "gpu\n", 0o644)   # apps style themselves by this
         self.dimmed = self.settings.get("display.dim")
@@ -282,10 +281,10 @@ class Shell(Adw.Application):
 
     # -- settings that the shell applies to the system
     def on_setting(self, key, _value):
-        if key.startswith(WAYFIRE_KEYS):
-            wfconfig.write(self.settings, self.software, testing=paths.testing())
-        if key.startswith(("appearance.", "motion.", "a11y.")):
-            self.apply_desktop()
+        if key.startswith(WAYFIRE_KEYS) or key.startswith("a11y."):
+            self.look_due = self.look_due or GLib.idle_add(self.look_changed)       # once for all the settings of a template
+        if key in ("appearance.template", "appearance.accent"):
+            self.login_due = self.login_due or GLib.timeout_add(1500, self.dress_login)
         if key in ("appearance.effects", "appearance.high_contrast") or key.startswith("motion."):
             self.styler.apply()
             self.apply_look()
@@ -305,6 +304,19 @@ class Shell(Adw.Application):
         if key == "plugins.enabled":
             self.plugins.sync(self.settings.get(key), plugins.discover())
 
+    def look_changed(self) -> bool:
+        self.look_due = 0
+        wfconfig.write(self.settings, self.software, testing=paths.testing())
+        self.apply_desktop()
+        return False
+
+    def dress_login(self) -> bool:
+        """The login screen follows the template."""
+        self.login_due = 0
+        look, accent = self.settings.get("appearance.template"), self.settings.get("appearance.accent")
+        ui.run_async(lambda: system.nexusd("SetLoginLook", "ss", look, accent), failed=lambda e: self.log.warning("login screen: %s", e))
+        return False
+
     def apply_look(self):
         """Tell the glass code which material is in use and whether it may move and lean."""
         glass.state.material, glass.state.depth, glass.state.motion = self.styler.material, self.styler.depth, motion.on(self.settings, "hover")
@@ -321,7 +333,7 @@ class Shell(Adw.Application):
         dark = s.get("appearance.scheme") == "dark"
         for key, value in (("color-scheme", "prefer-dark" if dark else "prefer-light"), ("accent-color", GNOME_ACCENT[s.get("appearance.accent")]),
                            ("gtk-theme", "Nexus-dark" if dark else "Adwaita"), ("font-name", fonts.name(s)), ("monospace-font-name", "JetBrains Mono 11"),
-                           ("cursor-theme", "Adwaita"), ("icon-theme", "Ashref"), ("font-rendering", "manual" if fonts.crisp(s, [m.get_scale() for m in Gdk.Display.get_default().get_monitors()]) else "automatic"), ("font-hinting", "slight"), ("font-antialiasing", "grayscale")):
+                           ("cursor-theme", "Adwaita"), ("icon-theme", looks.of(s.get("appearance.template")).icons), ("font-rendering", "manual" if fonts.crisp(s, [m.get_scale() for m in Gdk.Display.get_default().get_monitors()]) else "automatic"), ("font-hinting", "slight"), ("font-antialiasing", "grayscale")):
             g.set_string(key, value)
         g.set_double("text-scaling-factor", s.get("appearance.text_scale"))
         g.set_int("cursor-size", s.get("appearance.cursor_size"))

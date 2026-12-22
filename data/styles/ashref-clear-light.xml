@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-clear-light" name="Clear Glass light" parent-scheme="Adwaita" version="1.0">
+  <style name="text" foreground="#0c0e12" background="#e4e5e7"/>
+  <style name="selection" foreground="#10202f" background="#7ba5dc"/>
+  <style name="cursor" foreground="#425977"/>
+  <style name="current-line" background="#d5d6d8"/>
+  <style name="current-line-number" foreground="#0c0e12" background="#d5d6d8" bold="true"/>
+  <style name="line-numbers" foreground="#626467" background="#e4e5e7"/>
+</style-scheme>

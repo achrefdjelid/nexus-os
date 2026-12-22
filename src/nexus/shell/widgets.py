@@ -31,7 +31,7 @@ class Drawing(Gtk.DrawingArea):
 
         def paint(area, cr, w, h):
             s = shell.settings
-            t = theme.tokens(s.get("appearance.scheme"), s.get("appearance.accent"), s.get("appearance.high_contrast"))
+            t = theme.of(s)
             fg = area.get_color()
             draw(cr, w, h, (fg.red, fg.green, fg.blue), rgb(t["accent-text"]), rgb(t["accent2"]))
         self.set_draw_func(paint)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-orbit-dark" name="Orbit dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#f0f6ff" background="#0a1425"/>
+  <style name="selection" foreground="#ffffff" background="#1d6ad0"/>
+  <style name="cursor" foreground="#5991dc"/>
+  <style name="current-line" background="#1a2434"/>
+  <style name="current-line-number" foreground="#f0f6ff" background="#1a2434" bold="true"/>
+  <style name="line-numbers" foreground="#7d8592" background="#0a1425"/>
+</style-scheme>

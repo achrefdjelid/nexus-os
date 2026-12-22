@@ -20,7 +20,7 @@ cp "$P/misc/nexus-portals.conf" "$D/usr/share/xdg-desktop-portal/"; cp "$P/misc/
 cp "$ROOT"/data/applications/*.desktop "$D/usr/share/applications/"
 [ -x "$WORK/llama/llama-server" ] || "$ROOT/build/engine.sh"
 cp -a "$WORK/llama" "$D/usr/lib/nexus/"        # the engine of the built-in assistant
-cp -r "$ROOT"/data/{css,wallpapers,pictures,plugins,brand,store,styles} "$D/usr/share/nexus/"; cp -r "$ROOT"/data/icons/{hicolor,Ashref} "$D/usr/share/icons/"
+cp -r "$ROOT"/data/{css,looks,wallpapers,pictures,plugins,brand,store,styles} "$D/usr/share/nexus/"; cp -r "$ROOT"/data/icons/{hicolor,Ashref*} "$D/usr/share/icons/"
 mkdir -p "$D/usr/share/nexus/icons"; cp -r "$ROOT/data/icons/hicolor" "$D/usr/share/nexus/icons/"
 cp "$ROOT"/data/plymouth/* "$D/usr/share/plymouth/themes/nexus/"
 mkdir -p "$D/usr/share/themes"; cp -r "$ROOT/data/themes/Nexus-dark" "$D/usr/share/themes/"

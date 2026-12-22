@@ -497,6 +497,55 @@ ALIASES = {        # the same picture under the other names that file types go b
 }
 
 
+# -- the same pictures in the colours of each template
+# family of hues -> (hue in degrees, times the saturation, plus the lightness)
+TINTS = {
+    "clear": dict(slate=(214, 0.42, 0.09), lilac=(214, 1.0, 0.02), teal=(208, 0.9, 0.05), sky=(214, 0.95, 0.03)),
+    "aurora": dict(slate=(252, 1.15, 0.13), lilac=(16, 1.5, 0.08), teal=(160, 0.95, 0.09), sky=(224, 0.95, 0.06)),
+    "clay": dict(slate=(196, 0.85, 0.0), lilac=(262, 0.50, 0.0), teal=(138, 0.42, 0.0), sky=(150, 0.32, 0.0)),
+    "ember": dict(slate=(20, 1.45, -0.02), lilac=(15, 1.75, -0.01), teal=(32, 1.75, 0.0), sky=(14, 1.15, 0.0)),
+    "skyline": dict(slate=(224, 0.75, 0.08), lilac=(346, 1.35, 0.05), teal=(200, 1.75, 0.06), sky=(202, 1.2, 0.04)),
+    "orbit": dict(slate=(215, 2.5, -0.03), lilac=(234, 1.35, 0.0), teal=(191, 1.6, 0.0), sky=(210, 1.35, 0.02)),
+    "velvet": dict(slate=(300, 0.62, -0.10), lilac=(312, 0.72, 0.0), teal=(326, 0.75, -0.01), sky=(280, 0.55, 0.0)),
+}
+
+
+def tint(svg: str, families: dict) -> str:
+    """The same picture with its blues, lilacs and teals moved to other hues. White, coral, yellow and the shadows stay as they are."""
+    import colorsys
+    import re
+
+    def one(m):
+        r, g, b = (int(m[0][i:i + 2], 16) / 255 for i in (1, 3, 5))
+        h, l, s = colorsys.rgb_to_hls(r, g, b)
+        deg = h * 360
+        kind = "teal" if 150 <= deg < 193 else "lilac" if 236 <= deg < 290 else "sky" if 193 <= deg < 236 and s > 0.42 and 0.3 < l < 0.9 else "slate" if 193 <= deg < 236 else None
+        if kind is None or l > 0.965 or l < 0.10:
+            return m[0]
+        hue, more, lift = families[kind]
+        fade = min(1.0, (1 - l) / 0.25)                  # what is nearly white keeps only a breath of colour
+        r, g, b = colorsys.hls_to_rgb(hue / 360, min(0.97, max(0.05, l + lift * fade)), min(1.0, s * more * (0.35 + 0.65 * fade)))
+        return "#" + "".join(f"{round(v * 255):02x}" for v in (r, g, b))
+    return re.sub(r"#[0-9a-f]{6}\b", one, svg)
+
+
+def templates():
+    for name, families in TINTS.items():
+        root = DATA / f"Ashref-{name}"
+        for source, kind in ((DATA / "hicolor/scalable/apps", "apps"), *((DATA / "Ashref/scalable" / k, k) for k in ("places", "devices", "mimetypes"))):
+            out = root / "scalable" / kind
+            out.mkdir(parents=True, exist_ok=True)
+            for old in out.glob("*.svg"):
+                old.unlink()
+            for f in sorted(source.glob("*.svg")):
+                (out / f.name).write_text(tint(f.read_text(), families))
+        dirs = ("apps", "places", "devices", "mimetypes")
+        (root / "index.theme").write_text(
+            f"[Icon Theme]\nName=Ashref {name}\nComment=The icons of Ashref OS in the colours of the template {name}\nInherits=Ashref,Adwaita,hicolor\n"
+            f"Directories={','.join('scalable/' + d for d in dirs)}\n" +
+            "".join(f"\n[scalable/{d}]\nContext={c}\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\n" for d, c in zip(dirs, ("Applications", "Places", "Devices", "MimeTypes"))))
+
+
 def main():
     import shutil
     for folder_, icons in ((DATA / "hicolor/scalable/apps", {f"org.nexusos.{k}": v for k, v in APPS.items()} | {"nexus-logo": tile}), (DATA / "Ashref/scalable/places", PLACES),
@@ -516,3 +565,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    templates()

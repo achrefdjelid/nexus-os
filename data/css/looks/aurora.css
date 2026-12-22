@@ -1,0 +1,25 @@
+/* Aurora: milky glass whose rims carry mint, lilac and peach. */
+.pane { box-shadow: 0 10px 26px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass {
+  border: 1.5px solid color-mix(in srgb, var(--nx-lilac) 62%, transparent); background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0) 50%);
+  box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -10px 18px 0 color-mix(in srgb, var(--nx-lilac) 14%, transparent); }
+.role-top .pane.bar-pane > .glass { border-color: color-mix(in srgb, var(--nx-mint) 80%, transparent); box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -8px 14px 0 color-mix(in srgb, var(--nx-mint) 20%, transparent); }
+.pane.nx-widget > .glass { border-color: color-mix(in srgb, var(--nx-ice) 85%, transparent); box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -12px 20px 0 color-mix(in srgb, var(--nx-ice) 18%, transparent); }
+.task-face { border-radius: 99px; padding: 6px; }
+.bar button.task.active .task-face { background-color: transparent; background-image: var(--nx-pick-fill); box-shadow: var(--nx-pick-shadow); }
+.role-top .bar button.nx-clock { border-radius: 99px; }
+.nx-tile { box-shadow: var(--nx-key); }
+.nx-tile.on { box-shadow: var(--nx-press); }
+.nx-search, entry { border: 1.5px solid color-mix(in srgb, var(--nx-mint) 85%, transparent); border-radius: 99px; box-shadow: inset 0 1.5px 1px 0 var(--nx-edge); }
+.nx-search:focus-within, entry:focus-within { border-color: var(--nx-lilac); box-shadow: inset 0 1.5px 1px 0 var(--nx-edge), 0 0 0 3px var(--nx-glow); }
+.calc-input, .calc-input:focus-within, row entry { background: none; border: none; box-shadow: none; border-radius: 0; }
+switch { background-image: none; background-color: var(--nx-fill-strong); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--nx-lilac) 60%, transparent); }
+switch:checked { background-image: linear-gradient(to right, color-mix(in srgb, var(--nx-accent) 55%, white), var(--nx-accent)); box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.7); }
+switch > slider { background-color: #ffffff; box-shadow: 0 1px 6px color-mix(in srgb, var(--nx-accent) 60%, transparent); }
+.hub-stat { box-shadow: inset 0 2px 1px 0 rgba(255, 255, 255, 0.85), 0 8px 16px var(--nx-lift); }
+.hub-sign { border-radius: 99px; background-color: rgba(255, 255, 255, 0.5); }
+.calc-key { border-radius: 99px; }
+.section-card, .shot-mode { box-shadow: var(--nx-key); }
+.store-card { box-shadow: var(--nx-raise); }
+.rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
+.pane.side-pane > .glass { background-image: var(--nx-rail-fill); }

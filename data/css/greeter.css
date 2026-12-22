@@ -1,19 +1,20 @@
-window { font-family: "Inter Display", "Inter", sans-serif; color: #eef4fa; }
+/* The words between @ signs are colours that nexus.core.theme.cover() fills in for the template in use. */
+window { font-family: "Inter Display", "Inter", sans-serif; color: @ink@; }
 .g-shade { background: linear-gradient(to bottom, rgba(13, 26, 42, 0.34), rgba(13, 26, 42, 0.04) 42%, rgba(13, 26, 42, 0.46)); }
 .g-clock { font-family: "Inter Display", "Inter"; font-size: 92px; font-weight: 700; letter-spacing: -0.045em; font-feature-settings: "tnum"; text-shadow: 0 3px 24px rgba(8, 18, 31, 0.40); }
 .g-date { font-size: 18px; font-weight: 550; text-shadow: 0 1px 6px rgba(8, 18, 31, 0.5); }
-.g-form { margin-top: 84px; padding: 28px 34px 24px; border-radius: 28px; background: linear-gradient(to bottom, rgba(74, 102, 132, 0.80), rgba(33, 52, 76, 0.86));
-  border: 1px solid rgba(214, 232, 250, 0.20); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 26px 60px rgba(6, 15, 28, 0.46); }
+.g-form { margin-top: 84px; padding: 28px 34px 24px; border-radius: 28px; background: linear-gradient(to bottom, @pane@, @pane-low@);
+  border: 1px solid @edge@; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 26px 60px rgba(6, 15, 28, 0.46); }
 .g-name { font-size: 23px; font-weight: 650; letter-spacing: -0.01em; }
-.g-entry { min-width: 270px; min-height: 44px; border-radius: 22px; background: rgba(12, 24, 39, 0.52); color: #eef4fa; padding: 0 18px; border: 1px solid rgba(214, 232, 250, 0.18);
+.g-entry { min-width: 270px; min-height: 44px; border-radius: 22px; background: @well@; color: @ink@; padding: 0 18px; border: 1px solid @edge@;
   box-shadow: inset 0 2px 4px rgba(6, 15, 28, 0.36); }
-.g-entry:focus-within { border-color: var(--nx-accent); outline: none; box-shadow: inset 0 2px 4px rgba(6, 15, 28, 0.36), 0 0 0 4px var(--nx-glow); }
-button.suggested-action { min-width: 44px; min-height: 44px; border-radius: 22px; background-image: var(--nx-accent-fill); color: var(--nx-accent-ink);
+.g-entry:focus-within { border-color: @accent-text@; outline: none; box-shadow: inset 0 2px 4px rgba(6, 15, 28, 0.36), 0 0 0 4px @glow@; }
+button.suggested-action { min-width: 44px; min-height: 44px; border-radius: 22px; background-image: linear-gradient(to bottom, @key@, @key-low@); color: @key-ink@;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 5px 14px rgba(6, 15, 28, 0.34); }
 .g-msg { font-size: 14px; font-weight: 550; color: #ffd0cc; }
-.g-user { border-radius: 22px; padding: 5px 16px 5px 6px; background: rgba(12, 24, 39, 0.46); color: #eef4fa; border: 1px solid rgba(214, 232, 250, 0.16); }
-.g-user:checked { background-image: linear-gradient(to bottom, #d5e2ee, #b1c5d7); color: #152739; }
-.g-power { min-width: 46px; min-height: 46px; border-radius: 23px; background: linear-gradient(to bottom, rgba(74, 102, 132, 0.84), rgba(33, 52, 76, 0.88)); color: #eef4fa; border: 1px solid rgba(214, 232, 250, 0.18);
+.g-user { border-radius: 22px; padding: 5px 16px 5px 6px; background: @well@; color: @ink@; border: 1px solid @edge@; }
+.g-user:checked { background-image: linear-gradient(to bottom, @pill@, @pill-low@); color: @pill-ink@; }
+.g-power { min-width: 46px; min-height: 46px; border-radius: 23px; background: linear-gradient(to bottom, @pane@, @pane-low@); color: @ink@; border: 1px solid @edge@;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 6px 16px rgba(6, 15, 28, 0.32); }
-.g-power:hover { background: linear-gradient(to bottom, rgba(96, 127, 160, 0.92), rgba(51, 75, 105, 0.94)); }
+.g-power:hover { background: linear-gradient(to bottom, @pane-lit@, @pane@); }
 .g-mark { font-weight: 650; letter-spacing: 0.01em; }

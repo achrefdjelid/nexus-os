@@ -61,7 +61,7 @@ class Dial(Gtk.DrawingArea):
 
     def draw(self, _a, cr, w, h):
         s = self.app.settings
-        t = theme.tokens(s.get("appearance.scheme"), s.get("appearance.accent"), s.get("appearance.high_contrast"))
+        t = theme.of(s)
         rgb = lambda k: tuple(int(t[k][i:i + 2], 16) / 255 for i in (1, 3, 5))  # noqa: E731
         r = min(w, h) / 2 - 6
         cr.translate(w / 2, h / 2)

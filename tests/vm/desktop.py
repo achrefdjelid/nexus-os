@@ -389,6 +389,67 @@ class Desktop:
         self.step("and the studio layout comes back", self.vm.until, lambda: self.state()["side"].get(head) and self.state()["bars"][head][1] == "dock", 8, 0.5, "the studio layout")
         time.sleep(1)
 
+    def templates(self) -> None:
+        """Every template, chosen the way a person does it, by night and by day, with a window open."""
+        sys.path.insert(0, str(ROOT / "src"))
+        from nexus.core import looks
+        self.close_all()
+        put = "from nexus.core.config import Settings; from nexus.core import looks; s = Settings(); "
+        home = {k: self.setting(k) for k in looks.KEYS}
+        self.vm.app("settings", "--page", "templates")
+        self.wait_view("settings")
+        time.sleep(1.5)
+        self.shot("templates-page")
+        pid = self.ush("pgrep -f 'nexus[.]settings[.]main' | head -1")
+        shell = self.ush("systemctl --user show nexus-shell -p MainPID --value")
+        mark = self.vm.sh("date +%s")[1].strip()
+        for name, look in looks.LOOKS.items():
+            self.py(put + f"s.choose({name!r})")
+            want = look.defaults | {}
+            layout, side = want.get("bar.layout", home["bar.layout"]), want.get("side.show", home["side.show"])
+            self.step(f"{name}: the desktop takes its arrangement", self.vm.until,
+                      lambda: (st := self.state())["layout"] == layout and bool([v for v in st["side"].values() if v]) == (layout == "studio" and side != "never"), 8, 0.4, "the layout")
+            for scheme, word in (("dark", "night"), ("light", "day")):
+                self.py(put + f"s.set('appearance.scheme', {scheme!r})")
+                time.sleep(1.6)
+                self.shot(f"template-{name}-{word}")
+            alive = self.ush("pgrep -f 'nexus[.]settings[.]main' | head -1"), self.ush("systemctl --user show nexus-shell -p MainPID --value")
+            self.check(f"{name}: the open window and the desktop change without starting again", alive == (pid, shell) and self.view("settings") is not None, alive)
+            self.py(put + "s.reset(*looks.KEYS)")
+        said = self.vm.sh(f"journalctl --no-pager --since @{mark} _UID=1000 | grep -E 'Theme pars|Traceback|CRITICAL|can.t be read' | tail -5")[1].strip()
+        self.check("no template leaves an error in the log", said == "", said)
+        # What a person changes in a template stays in it.
+        self.py(put + "s.choose('ember'); s.set('bar.size', 70); s.choose('orbit')")
+        away = self.setting("bar.size")
+        self.py(put + "s.choose('ember')")
+        self.check("a change made in one template stays in that template", away != 70 and self.setting("bar.size") == 70, (away, self.setting("bar.size")))
+        self.py(put + "s.reset(*looks.KEYS); s.choose('orbit')")
+        self.step("the login screen is told which template is in use", self.vm.until,
+                  lambda: "orbit" in self.vm.sh("cat /var/lib/nexus/login-look.json")[1], 8, 0.5, "the note for the login screen")
+        # The lock screen wears it too.
+        self.close_all()
+        self.ush("nexus-lock")
+        self.check("the lock screen comes up in the template", self.ush("pgrep -c gtklock") != "0" and self.ush("grep -cE '@[a-z-]+@' $XDG_RUNTIME_DIR/nexus-lock.css") == "0")
+        time.sleep(1)
+        self.vm.key("a")
+        self.vm.key("backspace")
+        time.sleep(0.6)
+        self.shot("template-lock")
+        self.vm.type(demo_password())
+        self.vm.key("enter")
+        self.step("and opens with the password", self.vm.until, lambda: self.ush("pgrep -c gtklock") == "0", 12, 0.5, "the lock screen to go")
+        # By hand: the first card on the page is the design of version 3.
+        self.vm.app("settings", "--page", "templates")
+        self.wait_view("settings")
+        x, y, w, h = self.settle("settings")
+        time.sleep(1)
+        self.vm.click(x + round(w * 0.42), y + round(h * 0.62))
+        self.step("a click on a card changes the desktop", self.vm.until, lambda: self.setting("appearance.template") == "ashref", 6, 0.4, "the template to change")
+        self.close_all()
+        time.sleep(1.5)
+        now = {k: self.setting(k) for k in looks.KEYS}
+        self.check("back in the first design everything is as it was", now == home, {k: (home[k], now[k]) for k in home if home[k] != now[k]})
+
     def slides(self, x: int, y: int, seconds: float = 2.2) -> list[int]:
         """Where the taskbar is, over and over, while the pointer goes to (x, y)."""
         code = ("import subprocess, json, time\nend = time.time() + %s\nout = []\nwhile time.time() < end:\n"
@@ -752,11 +813,14 @@ class Desktop:
 
     def session(self) -> None:
         self.close_all()
+        self.py("from nexus.core.config import Settings\nSettings().choose('ashref')")
         before = self.setting("appearance.accent")
         self.py("from nexus.core.config import Settings\nfrom nexus.core.config import ACCENTS\ns = Settings()\n"
                 "s.set('appearance.accent', next(a for a in ACCENTS if a != s.get('appearance.accent')))")
         changed = self.setting("appearance.accent")
         self.check("a setting can be changed", changed != before, (before, changed))
+        self.py("from nexus.core.config import Settings\nSettings().choose('velvet')")      # the login screen must follow
+        time.sleep(4)
         self.vm.shell("logout", user=USER)
         greeter = lambda: self.vm.sh("pgrep -fc 'nexus[.]greeter[.]main'")[1].strip() != "0"  # noqa: E731
         sessions = lambda: self.vm.sh(f"loginctl list-sessions --no-legend | grep -c ' {USER} .* user '")[1].strip()  # noqa: E731
@@ -781,6 +845,8 @@ class Desktop:
         self.vm.key("enter")
         self.step("the right password starts the desktop", self.vm.until, lambda: self.ush("systemctl --user is-active nexus-shell") == "active", 40, 1, "the desktop")
         self.vm.until(lambda: "windows" in self.state(), 20, 1, "the shell")
+        self.check("the template was kept across sessions", self.setting("appearance.template") == "velvet", self.setting("appearance.template"))
+        self.py("from nexus.core.config import Settings\nSettings().choose('ashref')")
         self.check("the changed setting was kept across sessions", self.setting("appearance.accent") == changed, self.setting("appearance.accent"))
         failed = self.ush("systemctl --user --failed --no-legend")
         self.check("no failed services in the new session", failed == "", failed)
@@ -791,7 +857,7 @@ class Desktop:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "motion", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "templates", "motion", "apps", "files", "software", "displays", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -814,7 +880,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "motion", "apps", "files", "software", "displays", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "templates", "motion", "apps", "files", "software", "displays", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

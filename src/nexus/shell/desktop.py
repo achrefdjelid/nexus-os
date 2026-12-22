@@ -19,6 +19,7 @@ class Desktop(Gtk.Window):
         self.shell, self.monitor, self.primary = shell, monitor, primary
         self.timers: list[int] = []
         attach(self, "background", "top bottom left right", "desktop", monitor, exclusive=-1, keyboard="demand")
+        self.wall_due = 0
         self.picture = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
         self.layer = Gtk.Overlay(child=self.picture)
         self.icons = Gtk.FlowBox(orientation=Gtk.Orientation.VERTICAL, homogeneous=True, halign=Gtk.Align.START, selection_mode=Gtk.SelectionMode.MULTIPLE,
@@ -94,17 +95,18 @@ class Desktop(Gtk.Window):
         self.destroy()
 
     def on_setting(self, key, _value):
-        if key in ("appearance.wallpaper", "appearance.scheme"):
-            self.load_wallpaper()
+        if key in ("appearance.wallpaper", "appearance.scheme", "appearance.template") and not self.wall_due:
+            self.wall_due = GLib.idle_add(self.load_wallpaper)
         if self.primary and key in ("desktop.icons", "desktop.trash", "desktop.icon_size"):
             self.load_icons()
         if self.primary and key in ("desktop.widgets", "plugins.enabled", "panel.clock_24h"):
             GLib.idle_add(lambda: self.load_widgets() or False)
 
     def load_wallpaper(self):
+        self.wall_due = 0
         s = self.shell.settings
         chosen = Path(s.get("appearance.wallpaper")) if s.get("appearance.wallpaper") else None
-        fallback = theme.wallpaper(s.get("appearance.scheme"))
+        fallback = theme.wallpaper(s.get("appearance.scheme"), s.get("appearance.template"))
         geo, scale = self.monitor.get_geometry(), max(1, self.monitor.get_scale_factor())
         want = (max(640, geo.width * scale), max(480, geo.height * scale))
 

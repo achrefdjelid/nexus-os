@@ -21,13 +21,15 @@ import gi
 gi.require_version("Polkit", "1.0")
 from gi.repository import Gio, GLib, Polkit  # noqa: E402
 
-from ..core import autologin, security, updates, validate  # noqa: E402
+from ..core import autologin, looks, security, updates, validate  # noqa: E402
+from ..core.config import ACCENTS  # noqa: E402
 from ..core.log import setup  # noqa: E402
 
 NAME, PATH, IFACE = "org.nexusos.System1", "/org/nexusos/System1", "org.nexusos.System1"
 AUDIT = Path(os.environ.get("NEXUS_AUDIT_LOG", "/var/log/nexus/audit.log"))
 AUTO_UPGRADES = Path("/etc/apt/apt.conf.d/20auto-upgrades")
 UPDATE_STATE = Path("/") / updates.STATE
+LOGIN_LOOK = Path("/var/lib/nexus/login-look.json")      # read by the login screen
 AUTO_VERSIONS = Path("/") / updates.AUTOMATIC
 CHANNEL_ONLY = ["-o", f"Dir::Etc::sourcelist=/{updates.SOURCE}", "-o", "Dir::Etc::sourceparts=-", "-o", "APT::Get::List-Cleanup=0",
                 "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "-o", "APT::Update::Error-Mode=any",
@@ -36,7 +38,7 @@ IDLE_EXIT = 180
 ACTIONS = {
     "firewall": "org.nexusos.system.firewall", "users": "org.nexusos.system.users",
     "own-password": "org.nexusos.system.own-password", "updates": "org.nexusos.system.updates",
-    "check-updates": "org.nexusos.system.check-updates", "install-update": "org.nexusos.system.install-update",
+    "check-updates": "org.nexusos.system.check-updates", "login-look": "org.nexusos.system.login-look", "install-update": "org.nexusos.system.install-update",
     "repair": "org.nexusos.system.repair", "audit": "org.nexusos.system.audit",
 }
 XML = f"""<node><interface name="{IFACE}">
@@ -52,6 +54,7 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="GetAutomaticUpdates"><arg type="b" direction="out"/></method>
   <method name="SetAutomaticUpdates"><arg type="b" direction="in"/></method>
   <method name="CheckForUpdates"/>
+  <method name="SetLoginLook"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
   <method name="InstallUpdate"/>
   <method name="SetAutomaticVersions"><arg type="b" direction="in"/></method>
   <method name="RepairPackages"><arg type="s" direction="out"/></method>
@@ -243,6 +246,13 @@ class Service:
         out += run(["apt-get", "--yes", "--fix-broken", "install"], timeout=1800)
         return out[-4000:]
 
+    def SetLoginLook(self, uid, template, accent):
+        """Let the login screen wear a template of the desktop. Only the names of designs that come with the system are taken."""
+        if template not in looks.LOOKS or accent not in ACCENTS:
+            raise Failure("There is no such design.")
+        LOGIN_LOOK.parent.mkdir(parents=True, exist_ok=True)
+        note(LOGIN_LOOK, json.dumps({"template": template, "accent": accent}))
+
     def GetAuditLog(self, uid, limit):
         if not AUDIT.exists():
             return "[]"
@@ -252,7 +262,7 @@ class Service:
 
 OPEN = {"GetFirewall", "GetAutomaticUpdates"}  # read-only and free of personal data
 ALONGSIDE = {"CheckForUpdates"}                # waits for the network, so other calls do not wait for it
-ROUTINE = {"GetAuditLog", "CheckForUpdates"}   # changes nothing worth a line in the audit log
+ROUTINE = {"GetAuditLog", "CheckForUpdates", "SetLoginLook"}   # changes nothing worth a line in the audit log
 
 
 def action_for(method: str, uid: int, args: tuple) -> str | None:
@@ -268,7 +278,7 @@ def action_for(method: str, uid: int, args: tuple) -> str | None:
         return ACTIONS["firewall"]
     if method == "GetAuditLog":
         return ACTIONS["audit"]
-    return ACTIONS[{"SetAutomaticUpdates": "updates", "SetAutomaticVersions": "updates", "CheckForUpdates": "check-updates",
+    return ACTIONS[{"SetAutomaticUpdates": "updates", "SetAutomaticVersions": "updates", "CheckForUpdates": "check-updates", "SetLoginLook": "login-look",
                     "InstallUpdate": "install-update", "RepairPackages": "repair"}.get(method, "users")]
 
 

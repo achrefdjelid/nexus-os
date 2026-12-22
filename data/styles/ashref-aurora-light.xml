@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-aurora-light" name="Aurora light" parent-scheme="Adwaita" version="1.0">
+  <style name="text" foreground="#131018" background="#ebeaee"/>
+  <style name="selection" foreground="#10202f" background="#b3a4f0"/>
+  <style name="cursor" foreground="#615982"/>
+  <style name="current-line" background="#dcdbdf"/>
+  <style name="current-line-number" foreground="#131018" background="#dcdbdf" bold="true"/>
+  <style name="line-numbers" foreground="#69676e" background="#ebeaee"/>
+</style-scheme>

@@ -1,0 +1,28 @@
+/* Skyline: broad panes of grey frosted glass, white keys, and coral for what wants attention. */
+.pane { box-shadow: 0 12px 28px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: none; box-shadow: inset 0 0 0 1px var(--nx-line); background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0)); }
+.role-top .bar button.bar-button, .role-top .bar button.bar-search { background-color: var(--nx-glass-strong); box-shadow: 0 3px 10px var(--nx-lift); }
+.role-top .bar button.bar-button:hover, .role-top .bar button.bar-search:hover { background-color: color-mix(in srgb, var(--nx-window) 80%, white); }
+.role-top .spaces { background-color: var(--nx-glass-strong); border-radius: 99px; padding: 6px 12px; margin: 4px 0; }
+.task-face { border-radius: 99px; padding: 6px; }
+.bar button.task.active .task-face { background-color: transparent; background-image: var(--nx-pick-fill); box-shadow: var(--nx-pick-shadow); }
+.nx-search, entry { border: none; border-radius: 99px; background-color: var(--nx-fill); box-shadow: none; }
+.nx-search:focus-within, entry:focus-within { box-shadow: 0 0 0 3px var(--nx-glow); }
+.calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
+.nx-tile, .cc-section { box-shadow: none; }
+.nx-tile.on { background-image: linear-gradient(to bottom, #ffffff, #f0f2f6); color: #1a1f2b; box-shadow: 0 4px 12px var(--nx-lift); }
+.nx-tile.on .ts { color: #475062; }
+.nx-tile.on image { color: #1a6f9f; }
+switch { background-image: none; background-color: color-mix(in srgb, var(--nx-fg) 24%, transparent); box-shadow: none; }
+switch:checked { background-image: var(--nx-accent-fill); }
+switch > slider { background-color: #ffffff; }
+.badge, .nx-clock .badge { background-image: none; background-color: #d23f48; color: #ffffff; }
+.cal-day { background-color: transparent; box-shadow: none; border-radius: 16px; }
+.cal-day:hover { background-color: var(--nx-fill); }
+.cal-day.picked { background-color: color-mix(in srgb, #4c9aa3 34%, transparent); border-color: transparent; }
+.cal-day.today .cal-num, .w-month .today { background-image: linear-gradient(to bottom, #8fd8fd, #5cc6fa); color: #10202f; }
+.hub-stat { box-shadow: 0 7px 17px var(--nx-lift); }
+.hub-sign { border-radius: 99px; background-color: rgba(255, 255, 255, 0.62); }
+.store-card button, .store-card button.text-button { border-radius: 99px; }
+.rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
+.pane.side-pane > .glass { background-image: var(--nx-rail-fill); }

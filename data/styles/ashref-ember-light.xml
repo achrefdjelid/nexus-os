@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-ember-light" name="Ember light" parent-scheme="Adwaita" version="1.0">
+  <style name="text" foreground="#2a1a11" background="#f4e9e0"/>
+  <style name="selection" foreground="#10202f" background="#f4764a"/>
+  <style name="cursor" foreground="#92462c"/>
+  <style name="current-line" background="#e6dbd2"/>
+  <style name="current-line-number" foreground="#2a1a11" background="#e6dbd2" bold="true"/>
+  <style name="line-numbers" foreground="#716259" background="#f4e9e0"/>
+</style-scheme>

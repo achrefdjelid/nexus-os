@@ -1,0 +1,33 @@
+[Icon Theme]
+Name=Ashref orbit
+Comment=The icons of Ashref OS in the colours of the template orbit
+Inherits=Ashref,Adwaita,hicolor
+Directories=scalable/apps,scalable/places,scalable/devices,scalable/mimetypes
+
+[scalable/apps]
+Context=Applications
+Size=64
+Type=Scalable
+MinSize=8
+MaxSize=512
+
+[scalable/places]
+Context=Places
+Size=64
+Type=Scalable
+MinSize=8
+MaxSize=512
+
+[scalable/devices]
+Context=Devices
+Size=64
+Type=Scalable
+MinSize=8
+MaxSize=512
+
+[scalable/mimetypes]
+Context=MimeTypes
+Size=64
+Type=Scalable
+MinSize=8
+MaxSize=512

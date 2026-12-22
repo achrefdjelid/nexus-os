@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import calc, paths
+from .looks import LOOKS
 
 log = logging.getLogger("nexus.ai")
 VENDOR = Path("/usr/lib/nexus/vendor")
@@ -180,6 +181,8 @@ class Offline:
              lambda m: {"scheme": {"sombre": "dark", "clair": "light"}.get(m[1].lower(), m[1].lower())}),
             (r"(?:ال)?وضع (?:ال)?(ليلي|داكن|مظلم|نهاري|فاتح)|(?:ال)?(داكن|فاتح)", "set_theme",
              lambda m: {"scheme": "light" if (m[1] or m[2]) in ("نهاري", "فاتح") else "dark"}),
+            (rf"(?:use |set |change )?(?:the )?(?:template|design|look|قالب|القالب|تصميم|التصميم)(?: to)?\s+({'|'.join(LOOKS)})(?: glass)?|({'|'.join(LOOKS)}) (?:template|design|look)", "set_template",
+             lambda m: {"name": (m[1] or m[2]).lower()}),
             (r"(?:set )?(?:the )?(?:accent|couleur|لون)(?: colou?r)?(?: to)?\s+(\w+)", "set_accent", lambda m: {"color": m[1].lower()}),
             (r"(?:set )?(?:the |le |ال)?(?:volume|صوت)(?: to| à)?\s+(\d{1,3})\s*%?", "set_volume", lambda m: {"percent": min(100, int(m[1]))}),
             (r"(louder|volume up|turn (?:it|the volume|the sound) up|monte le son|plus fort|(?:زيد|علي|ارفع)(?: في)? (?:ال)?صوت)(?: شويه)?|(?:quieter|softer|volume down|turn (?:it|the volume|the sound) down|baisse le son|moins fort|(?:نقص|هبط|اخفض)(?: من| في)? (?:ال)?صوت)(?: شويه)?",
