@@ -12,19 +12,30 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 |---|---|
 | Kernel, drivers, firmware, package archive | Debian 13 (Linux 6.12), signed packages, security updates |
 | Compositor | Wayfire (Wayland), configured entirely by NEXUS |
-| Desktop shell | NEXUS: panel, launcher and search, quick settings, notifications, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
+| Desktop shell | NEXUS: glass top bar and floating dock, launcher and search, quick settings, notifications, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
 | Applications | NEXUS: Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Notes, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome |
 | System service | NEXUS `nexusd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
 | Installer, boot, recovery | Calamares with NEXUS configuration and steps; themed boot menu and splash; a recovery mode |
+| Updates | Debian's signed security updates daily; NEXUS's own packages through a signed channel ([docs/RELEASING.md](docs/RELEASING.md)) |
+
+Version 1.1 redrew the desktop as translucent glass with depth and motion, extended the assistant (commands in
+English, French and Arabic, reminders, file and calendar tools, optional web search and screen reading with
+Claude), added the signed update channel, and tightened security (a pause after wrong passwords, LUKS2 with
+Argon2id, stricter kernel settings, no memory dumps, a live security check in Settings).
+
+![The desktop, launcher, assistant, quick settings, security check and lock screen with 3D acceleration](docs/screenshots/overview-3d.jpg)
+
+Taken from the 1.1.0 image in a virtual machine with 3D acceleration. Without it the same desktop uses a tinted
+material instead of blur ([more pictures](docs/screenshots/overview-more.jpg)).
 
 ## Try it
 
-Download `nexus-os-1.0.0-amd64.iso` (1.14 GB) and `nexus-os-1.0.0-amd64.iso.sha256` from the
-[1.0.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v1.0.0), or [build the image yourself](#build-it-yourself). Check the download
+Download `nexus-os-1.1.0-amd64.iso` (1.14 GB) and `nexus-os-1.1.0-amd64.iso.sha256` from the
+[1.1.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v1.1.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c nexus-os-1.0.0-amd64.iso.sha256
+sha256sum -c nexus-os-1.1.0-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -37,11 +48,20 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+```
+
+That command draws the desktop with the processor, which shows the glass look without live blur. For the blurred
+glass, the depth effects and the 3D workspace cube, give the machine 3D acceleration (QEMU with virgl; `make run-gl`
+does the same):
+
+```bash
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `nexus` and its password is `live` (asked for by
-the lock screen, by administrator prompts and after signing out). Nothing is written to a disk until you run
+the lock screen, by administrator prompts and after signing out; six wrong tries pause the account for five
+minutes). Nothing is written to a disk until you run
 **Install NEXUS OS** from the desktop or the Welcome window.
 
 On a real computer, write the image to a USB stick and boot from it: see [docs/INSTALL.md](docs/INSTALL.md), which
@@ -54,6 +74,7 @@ also covers encryption, dual-boot limits and how to remove NEXUS OS again.
 - [docs/RECOVERY.md](docs/RECOVERY.md): recovery mode, a desktop that will not start, lost passwords, boot repair, backups
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the system is put together, security model, source layout
 - [docs/PLUGINS.md](docs/PLUGINS.md): writing a desktop widget, search provider or quick-settings switch
+- [docs/RELEASING.md](docs/RELEASING.md): sharing the image, hosting the update channel, the signing key
 - [docs/STATUS.md](docs/STATUS.md): what was tested and how, what was not, and known limits
 
 ## Build it yourself

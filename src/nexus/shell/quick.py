@@ -93,7 +93,7 @@ class Quick(Overlay):
         s.on_change(lambda *_: self.get_visible() and self.load())
 
     def refresh(self):
-        self.place("end", "end" if self.shell.settings.get("panel.position") == "bottom" else "start")
+        self.place("end", "start")
         ui.clear(self.grid)
         tiles = list(self.tiles)
         for _p, t in self.shell.plugins.call("toggle"):

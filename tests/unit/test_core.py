@@ -70,14 +70,14 @@ class Settings(Temp):
         self.assertEqual(self.make().get("workspaces.count"), 5)
 
     def test_invalid_entries_fall_back(self):
-        self.write("settings.json", json.dumps({"workspaces.count": "many", "panel.position": "top", "junk": 1}))
+        self.write("settings.json", json.dumps({"workspaces.count": "many", "appearance.accent": "rose", "junk": 1}))
         s = self.make()
-        self.assertEqual((s.get("workspaces.count"), s.get("panel.position")), (4, "top"))
+        self.assertEqual((s.get("workspaces.count"), s.get("appearance.accent")), (4, "rose"))
 
     def test_two_writers_do_not_lose_changes(self):
         a, b = self.make(), self.make()
         a.set("workspaces.count", 2)
-        b.set("panel.position", "top")
+        b.set("appearance.accent", "rose")
         self.assertEqual(self.make().get("workspaces.count"), 2)
 
     def test_defaults_cannot_be_mutated(self):

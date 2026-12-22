@@ -1,14 +1,33 @@
-"""Design tokens. One table drives the shell, the apps, the greeter and the lock screen."""
+"""Design tokens. One table drives the shell, the apps, the greeter and the lock screen.
+
+The look is glass: translucent surfaces with a bright upper edge, a soft shadow and a glow in the accent colour.
+What is behind a surface depends on the material:
+
+  blur   the compositor blurs whatever is behind the surface (needs a 3D-accelerated driver)
+  mica   the shell paints a blurred copy of the wallpaper behind its own surfaces (no per-frame cost)
+  solid  opaque, for high contrast
+"""
 from __future__ import annotations
 
-from .config import ACCENTS
+from .config import ACCENT_PAIRS, ACCENTS
 
-INK, PAPER = "#15110e", "#ffffff"
-DARK = {"window": "#1a1d1e", "view": "#141718", "header": "#1f2324", "raised": "#282d2e", "popover": "#232829",
-        "fg": "#eceae4", "dim": "#a3aaa7", "line": "rgba(236,234,228,0.10)", "glass": "26,29,30", "shade": "rgba(0,0,0,0.45)"}
-LIGHT = {"window": "#f4f1eb", "view": "#fcfaf6", "header": "#ebe7df", "raised": "#ffffff", "popover": "#fbf9f5",
-         "fg": "#1d2122", "dim": "#59605e", "line": "rgba(29,33,34,0.13)", "glass": "246,243,237", "shade": "rgba(40,32,24,0.18)"}
-GNOME_ACCENT = {"copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate"}
+INK, PAPER = "#0d1017", "#ffffff"
+DARK = {"window": "#171a21", "view": "#11141a", "header": "#1c2029", "raised": "#262b37", "popover": "#1f232d",
+        "fg": "#f3f5f9", "dim": "#a9b1bf", "line": "rgba(255,255,255,0.10)", "glass": "24,27,36", "shade": "rgba(5,7,14,0.42)",
+        "edge": "rgba(255,255,255,0.30)", "edge-soft": "rgba(255,255,255,0.13)", "edge-low": "rgba(0,0,0,0.32)",
+        "sheen": "rgba(255,255,255,0.11)", "shadow": "rgba(0,0,0,0.46)", "fill": "rgba(255,255,255,0.08)",
+        "fill-strong": "rgba(255,255,255,0.15)"}
+LIGHT = {"window": "#f2f4f8", "view": "#fbfcfe", "header": "#e8ecf2", "raised": "#ffffff", "popover": "#f7f9fc",
+         "fg": "#141820", "dim": "#535c6b", "line": "rgba(20,24,32,0.12)", "glass": "246,248,252", "shade": "rgba(40,50,70,0.18)",
+         "edge": "rgba(255,255,255,0.90)", "edge-soft": "rgba(255,255,255,0.60)", "edge-low": "rgba(20,30,50,0.12)",
+         "sheen": "rgba(255,255,255,0.50)", "shadow": "rgba(30,40,70,0.24)", "fill": "rgba(20,24,32,0.06)",
+         "fill-strong": "rgba(20,24,32,0.12)"}
+GNOME_ACCENT = {"copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate", "rose": "pink"}
+MATERIALS = ("blur", "mica", "solid")
+# (thin surfaces such as the bar and the dock, surfaces that carry text) for each material
+ALPHA = {"blur": {"dark": (0.50, 0.66), "light": (0.54, 0.72)}, "mica": {"dark": (0.60, 0.76), "light": (0.62, 0.78)},
+         "solid": {"dark": (1.0, 1.0), "light": (1.0, 1.0)}}
+WINDOW_ALPHA = 0.80   # application windows under the blur material
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -30,37 +49,62 @@ def _mix(a: str, b: str, t: float) -> str:
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(_rgb(a), _rgb(b)))
 
 
-def tokens(scheme: str = "dark", accent: str = "copper", high_contrast: bool = False) -> dict[str, str]:
+def rgba(color: str, alpha: float) -> str:
+    return "rgba({},{},{},{:.3g})".format(*_rgb(color), alpha)
+
+
+def material(effects: str, high_contrast: bool = False) -> str:
+    """The material that goes with an effects level ('full', 'reduced' or 'off', see wfconfig.effects)."""
+    return "solid" if high_contrast else "blur" if effects == "full" else "mica"
+
+
+def tokens(scheme: str = "dark", accent: str = "cobalt", high_contrast: bool = False) -> dict[str, str]:
     t = dict(DARK if scheme == "dark" else LIGHT)
     if high_contrast:
         t |= {"window": "#000000", "view": "#000000", "header": "#0c0c0c", "raised": "#1c1c1c", "popover": "#0c0c0c",
-              "fg": "#ffffff", "dim": "#e0e0e0", "line": "rgba(255,255,255,0.55)"} if scheme == "dark" else \
+              "fg": "#ffffff", "dim": "#e0e0e0", "line": "rgba(255,255,255,0.55)", "glass": "0,0,0", "edge": "rgba(255,255,255,0.7)",
+              "edge-soft": "rgba(255,255,255,0.55)", "sheen": "rgba(255,255,255,0)", "fill": "rgba(255,255,255,0.12)",
+              "fill-strong": "rgba(255,255,255,0.24)"} if scheme == "dark" else \
              {"window": "#ffffff", "view": "#ffffff", "header": "#f2f2f2", "raised": "#ffffff", "popover": "#ffffff",
-              "fg": "#000000", "dim": "#262626", "line": "rgba(0,0,0,0.6)"}
+              "fg": "#000000", "dim": "#262626", "line": "rgba(0,0,0,0.6)", "glass": "255,255,255", "edge": "rgba(0,0,0,0.7)",
+              "edge-soft": "rgba(0,0,0,0.6)", "sheen": "rgba(255,255,255,0)", "fill": "rgba(0,0,0,0.08)", "fill-strong": "rgba(0,0,0,0.18)"}
     base = ACCENTS[accent]
     fill = base
     ink = max((INK, PAPER), key=lambda c: contrast(fill, c))
     away = PAPER if ink == INK else "#000000"
     while contrast(fill, ink) < 4.6:
         fill = _mix(fill, away, 0.05)
+    partner = ACCENT_PAIRS[accent]
+    while contrast(partner, ink) < 4.6:  # text sits on the whole blend, so its far end must carry it too
+        partner = _mix(partner, away, 0.05)
     text, toward = base, "#ffffff" if scheme == "dark" else "#000000"
     worst = (t["window"], t["raised"], t["header"], t["popover"])
     while min(contrast(text, w) for w in worst) < 4.6:  # accent used as text must stay readable everywhere
         text = _mix(text, toward, 0.05)
-    return t | {"accent": fill, "accent-ink": ink, "accent-text": text}
+    return t | {"accent": fill, "accent2": partner, "accent-ink": ink, "accent-text": text, "glow": rgba(base, 0.45 if scheme == "dark" else 0.34)}
 
 
-def css_variables(scheme="dark", accent="copper", high_contrast=False, glass=True, text_scale=1.0) -> str:
+def css_variables(scheme="dark", accent="cobalt", high_contrast=False, material="mica", app=False) -> str:
+    """The colour variables. `app` selects the table for application windows, which are glass only under 'blur'."""
     t = tokens(scheme, accent, high_contrast)
-    alpha = 1.0 if high_contrast or not glass else 0.74
+    if high_contrast or material not in MATERIALS:
+        material = "solid"
+    thin, thick = ALPHA[material][scheme if scheme in ("dark", "light") else "dark"]
     own = {f"--nx-{k}": v for k, v in t.items() if k != "glass"}
-    own["--nx-glass"] = f"rgba({t['glass']},{alpha})"
-    own["--nx-glass-strong"] = f"rgba({t['glass']},{max(alpha, 0.88)})"
+    own |= {"--nx-glass": f"rgba({t['glass']},{thin})", "--nx-glass-strong": f"rgba({t['glass']},{thick})",
+            "--nx-accent-blend": f"linear-gradient(135deg, {t['accent']}, {t['accent2']})"}
+    see = app and material == "blur"
+    win = rgba(t["window"], WINDOW_ALPHA) if see else t["window"]
+    side = rgba(t["header"], 0.0) if see else t["header"]
+    head = rgba(t["header"], 0.35) if see else t["header"]
+    card = rgba(t["raised"], 0.62) if see else t["raised"]
+    view = rgba(t["view"], 0.78) if see else t["view"]
     adw = {"accent-bg-color": t["accent"], "accent-fg-color": t["accent-ink"], "accent-color": t["accent-text"],
-           "window-bg-color": t["window"], "window-fg-color": t["fg"], "view-bg-color": t["view"], "view-fg-color": t["fg"],
-           "headerbar-bg-color": t["header"], "headerbar-fg-color": t["fg"], "headerbar-backdrop-color": t["header"],
-           "card-bg-color": t["raised"], "card-fg-color": t["fg"], "dialog-bg-color": t["popover"], "dialog-fg-color": t["fg"],
-           "popover-bg-color": t["popover"], "popover-fg-color": t["fg"], "sidebar-bg-color": t["header"],
-           "sidebar-fg-color": t["fg"], "sidebar-backdrop-color": t["header"], "secondary-sidebar-bg-color": t["header"]}
+           "window-bg-color": win, "window-fg-color": t["fg"], "view-bg-color": view, "view-fg-color": t["fg"],
+           "headerbar-bg-color": head, "headerbar-fg-color": t["fg"], "headerbar-backdrop-color": head,
+           "card-bg-color": card, "card-fg-color": t["fg"], "dialog-bg-color": t["popover"], "dialog-fg-color": t["fg"],
+           "popover-bg-color": t["popover"], "popover-fg-color": t["fg"], "sidebar-bg-color": side,
+           "sidebar-fg-color": t["fg"], "sidebar-backdrop-color": side, "secondary-sidebar-bg-color": side,
+           "secondary-sidebar-backdrop-color": side, "window-radius": "16px"}
     lines = [f"  {k}: {v};" for k, v in own.items()] + [f"  --{k}: {v};" for k, v in adw.items()]
     return ":root {\n" + "\n".join(lines) + "\n}\n"

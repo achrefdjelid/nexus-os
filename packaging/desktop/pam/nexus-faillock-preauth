@@ -1,0 +1,6 @@
+Name: NEXUS: refuse sign-in while an account is paused after wrong passwords
+Default: yes
+Priority: 1024
+Auth-Type: Primary
+Auth:
+	[success=ok new_authtok_reqd=ok ignore=ignore service_err=ignore default=die]	pam_faillock.so preauth conf=/etc/security/nexus-faillock.conf

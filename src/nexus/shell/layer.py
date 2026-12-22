@@ -46,8 +46,8 @@ class Overlay(Gtk.Window):
         click.connect("pressed", lambda *_: self.close_panel())
         backdrop.add_controller(click)
         self.root.set_child(backdrop)
-        self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["nx-card", f"nx-{self.kind}"],
-                            overflow=Gtk.Overflow.HIDDEN)
+        from . import glass
+        self.card = glass.Pane("nx-card", f"nx-{self.kind}")
         self.root.add_overlay(self.card)
         self.set_child(self.root)
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
@@ -58,12 +58,13 @@ class Overlay(Gtk.Window):
         a = {"start": Gtk.Align.START, "end": Gtk.Align.END, "center": Gtk.Align.CENTER, "fill": Gtk.Align.FILL}
         self.card.set_halign(a[halign])
         self.card.set_valign(a[valign])
-        bar = self.shell.panel_height + margin
-        bottom = self.shell.settings.get("panel.position") == "bottom"
-        self.card.set_margin_top(margin if bottom else bar)
-        self.card.set_margin_bottom(bar if bottom else margin)
+        self.card.set_margin_top(self.shell.bar_height + margin)
+        self.card.set_margin_bottom(self.shell.dock_rest + margin)
         self.card.set_margin_start(margin)
         self.card.set_margin_end(margin)
+        for name in ("from-top", "from-bottom", "from-side"):   # the direction a card arrives from
+            self.card.remove_css_class(name)
+        self.card.add_css_class("from-side" if valign == "fill" else "from-top" if valign == "start" else "from-bottom")
 
     def on_key(self, _c, key, _code, _state) -> bool:
         if key == Gdk.KEY_Escape:
@@ -77,6 +78,7 @@ class Overlay(Gtk.Window):
     def open_panel(self, monitor=None) -> None:
         if monitor is not None:
             Layer.set_monitor(self, monitor)
+            self.card.monitor = monitor
         self.refresh()
         self.card.remove_css_class("shown")
         self.present()

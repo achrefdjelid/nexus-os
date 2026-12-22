@@ -4,6 +4,7 @@ from __future__ import annotations
 from ..core import system, ui
 from ..core.clipboard import History
 from ..core.ui import Gdk, GLib, Gtk, Pango, box, button, label
+from . import glass
 from .layer import Overlay, attach
 
 SHORTCUTS = [("Super", "Open the launcher"), ("Super + A", "Quick settings"), ("Super + N", "Notifications and calendar"),
@@ -12,7 +13,7 @@ SHORTCUTS = [("Super", "Open the launcher"), ("Super + A", "Quick settings"), ("
              ("Super + W", "Show all workspaces"), ("Super + D", "Show the desktop"), ("Alt + Tab", "Switch windows"),
              ("Super + 1 … 9", "Go to a workspace"), ("Super + Shift + 1 … 9", "Move the window to a workspace"),
              ("Super + O", "Go to the next display"), ("Super + Shift + O", "Move the window to the next display"),
-             ("Super + Arrow keys", "Snap, maximise or restore the window"), ("Super + H", "Minimise the window"),
+             ("Ctrl + Super + ← →", "Turn to the next workspace"), ("Ctrl + Alt + drag", "Spin the workspaces"), ("Super + Arrow keys", "Snap, maximise or restore the window"), ("Super + H", "Minimise the window"),
              ("Super + Q", "Close the window"), ("Super + Scroll", "Magnify the screen"), ("Print", "Screenshot"),
              ("Shift + Print", "Screenshot of an area"), ("Ctrl + Alt + Delete", "Power menu"), ("Super + /", "This list")]
 
@@ -118,11 +119,15 @@ class Osd(Gtk.Window):
     """Brief volume and brightness indicator."""
     def __init__(self, shell):
         super().__init__(application=shell, css_classes=["nx-popups"], focusable=False)
-        attach(self, "overlay", "bottom", "osd", margins={"bottom": 120})
+        attach(self, "overlay", "bottom", "osd", margins={"bottom": 110})
         self.icon, self.bar = Gtk.Image(pixel_size=20), Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)
         self.text = label(css="tnum", width_chars=5, xalign=1)
         self.bar.set_size_request(180, -1)
-        self.set_child(box(self.icon, self.bar, self.text, spacing=14, css=("nx-card", "shown", "nx-osd")))
+        m = Gdk.Display.get_default().get_monitors().get_item(0)
+        card = glass.Pane("nx-card", "shown", "nx-osd", margin_start=30, margin_end=30, margin_top=20, margin_bottom=30, vertical=False,
+                          origin=lambda: ((m.get_geometry().width - self.get_width()) // 2, m.get_geometry().height - 110 - self.get_height()) if m else (0, 0))
+        card.append(box(self.icon, self.bar, self.text, spacing=14, css=("osd-row",)))
+        self.set_child(card)
         self.timer = 0
 
     def flash(self, icon: str, value: int | None, text: str | None = None):

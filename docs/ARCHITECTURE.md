@@ -9,7 +9,7 @@ recovery tools written for it. This document describes how the parts fit togethe
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ NEXUS applications      Files  Terminal  Browser  Editor  Store  Settings … │  Python, GTK 4, libadwaita
 ├──────────────────────────────────────────────────────────────────────────────┤
-│ NEXUS shell             panel · launcher/search · quick settings ·          │  one process, layer-shell
+│ NEXUS shell             top bar · dock · launcher/search · quick settings · │  one process, layer-shell
 │                         notifications · clipboard · widgets · assistant ·   │
 │                         administrator prompts          lock + login screens │
 ├───────────────────────────────┬──────────────────────────────────────────────┤
@@ -73,6 +73,23 @@ Methods: firewall on/off and rules, create/delete users, administrator rights, p
 automatic updates, package repair, reading the audit log. Polkit actions are in
 `packaging/desktop/polkit/org.nexusos.system.policy`.
 
+## The look: glass, depth and motion
+
+Every surface of the shell (top bar, floating dock, launcher, quick settings, notifications, assistant, widgets) is a
+translucent sheet over the wallpaper. How it is drawn depends on what the computer can do, decided once per session
+by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`:
+
+| Material | When | What is drawn |
+|---|---|---|
+| **blur** | a 3D driver is present | The compositor blurs what lies behind each sheet (Wayfire's blur plugin); sheets get a light edge, a specular highlight and soft shadows; `depth.css` adds perspective tilts, and the compositor adds wobbly windows, the 3D workspace cube and the rotating window switcher |
+| **mica** | drawn by the processor (most virtual machines) | No live blur: sheets are tinted with a softened copy of the wallpaper colours, so the look holds without the cost |
+| **solid** | high contrast is switched on | Opaque sheets with strong borders |
+
+Motion follows the same rule: full animations with a 3D driver, short fades without, none when "Reduce motion" is
+on (`still.css`). Accent colours are gradient pairs, and the wallpapers (`tools/make_art.py`) are generated glass
+prisms in six colourways. The style sheets are in `data/css/`; `nexus.core.theme` turns the user's settings into the
+variables they use.
+
 ## Security model
 
 What protects the system, and what does not:
@@ -80,14 +97,29 @@ What protects the system, and what does not:
 - **Accounts**: `root` has no password. The first user is in the `sudo` group; further users are standard
   unless made administrators. Home folders are private (mode 0700, umask 077).
 - **Authentication**: PAM for login, lock screen, `sudo` and polkit. One place decides.
+- **Password guessing**: after 6 wrong passwords within 15 minutes an account refuses every sign-in for 5 minutes,
+  the right password included (`pam_faillock`, settings in `/etc/security/nexus-faillock.conf`). It covers the
+  login screen, the lock screen and administrator prompts; the count is kept on the drive, so a restart does not
+  clear it, and an administrator can release an account at once. The login screen says how long is left.
 - **Lock screen**: a session-lock client. If it crashes the compositor keeps the screen blank instead of
   revealing the desktop.
-- **Disk encryption**: LUKS for the system partition, optional at installation. `/boot` stays unencrypted so the
-  kernel can start; Secure Boot protects the boot loader and kernel, but the initramfs on `/boot` is not signed,
-  which is the usual limit of this layout.
+- **Disk encryption**: LUKS2 for the system partition, optional at installation. The passphrase is stretched with
+  Argon2id, which needs a large amount of memory for every guess. `/boot` stays unencrypted so the kernel can
+  start; Secure Boot protects the boot loader and kernel, but the initramfs on `/boot` is not signed, which is the
+  usual limit of this layout. The boot loader cannot open such a partition, so the installer stops a manual layout
+  that puts `/boot` inside it (the `nexuscheck` step, right after partitioning and before anything is copied).
+- **Kernel settings** (`/etc/sysctl.d/60-nexus.conf`, generated from one table in `nexus.core.security`): a program
+  may not read or debug another program's memory unless it started it; the kernel log and kernel addresses are
+  closed to ordinary users; loading programs into the kernel (eBPF) and replacing the running kernel (kexec) need
+  privilege or are off; redirects and source-routed packets are ignored, reverse-path filtering is on, and IPv6
+  uses temporary addresses.
+- **No memory dumps**: a crashing program leaves no copy of its memory, which could hold passwords and keys.
 - **Firewall**: on by default, incoming connections refused, outgoing allowed (ufw/nftables).
 - **Software**: packages come from Debian's archive and are verified with its keys by apt. Security updates
   install automatically by default.
+- **NEXUS updates**: an image built with an update channel carries the publisher's public key. apt accepts NEXUS
+  packages only when the channel's index is signed with that key, and a pin keeps the channel from replacing
+  anything but `nexus-*` packages. See [RELEASING.md](RELEASING.md).
 - **Web content** runs in WebKit's sandbox (bubblewrap), apart from the browser's own process.
 - **AppArmor** is enabled with Debian's profiles.
 - **Untrusted programs** can be started with `nexus-sandbox PROGRAM`: read-only system, a private home, no D-Bus,
@@ -96,22 +128,43 @@ What protects the system, and what does not:
 - **Input validation**: user names, host names, ports and similar values are checked against strict patterns
   before they reach a tool, in the interface and again in the service; archives are extracted so that a hostile
   one cannot write outside the chosen folder.
+- **Security check**: Settings > Security reads the state of all of the above from the running system each time it
+  opens (`nexus.core.security.checks`) and marks what is missing. The assistant's "security status" gives the same
+  readings. Nothing on that page is a fixed label.
 
-Not provided, and not claimed: ordinary applications are **not** isolated from each other or from your files.
-A program you run can read what you can read, as on any conventional desktop. Plugins are the same (see
-[PLUGINS.md](PLUGINS.md)). There is no antivirus and no mandatory per-app permission system.
+Not provided, and not claimed: ordinary applications are **not** isolated from your files. A program you run can
+read what you can read, as on any conventional desktop; what it can no longer do is read another running program's
+memory. Plugins are the same (see [PLUGINS.md](PLUGINS.md)). There is no antivirus and no mandatory per-app
+permission system. The pause after wrong passwords slows guessing at the keyboard; it does nothing against someone
+who takes the drive out, which is what disk encryption is for.
 
 ## The assistant
 
-Off the network by default: a built-in parser understands commands such as "open settings", "dark mode", "volume
-40", calculations and file searches. Two optional back ends can be chosen in Settings > Assistant:
+Off the network by default. The built-in part understands typed commands in English, French and Arabic ("open
+settings", "mode sombre", "ذكرني بعد 10 دقائق"), does sums, sets reminders, and uses 25 desktop tools: opening
+apps and Settings pages, theme and accent, volume, brightness, night light, do not disturb, screenshots, locking,
+workspaces, reminders, searching and reading the user's own files, notes, calendar, system and security status,
+finding software in the Store. "What can you do?" lists them.
 
-- **Claude** (Anthropic API, model `claude-opus-5-6`) with the user's own API key, kept in the keyring.
-  Requests stream; the model may propose desktop actions (open an app, change a setting, find a file), and every
-  action that changes something is shown for confirmation before it runs.
+Two optional back ends can be chosen in Settings > Assistant:
+
+- **Claude** (Anthropic API, model `claude-opus-5-6`) with the user's own API key, kept in the login keyring.
+  Answers stream and are shown with light formatting. The model can call the same tools, and three more that only a
+  model can use well: writing a new file, adding a calendar event, and looking at the screen. Web search by the
+  service is a separate switch, off by default; answers that used it list their sources.
 - **Ollama** running on this computer.
 
-Nothing is sent anywhere unless the user picks a back end and asks something.
+What keeps it in bounds:
+
+- Nothing is sent anywhere unless the user picks a back end and asks something.
+- **Every tool call a model asks for is shown first** with what it would do and what it would share, and runs only
+  after "Allow". That includes read-only ones: reading a file means sending its text to the model. A declined call
+  is final for that request. The screen is captured only after such a yes.
+- File tools stay inside the user's home folder, refuse hidden files and folders (keys, configuration), follow
+  symbolic links before deciding, read text only, and never replace an existing file.
+- Tool arguments are checked against each tool's schema; a truncated or malformed call is not run.
+- The conversation is kept in `~/.local/state/nexus/assistant.json`, readable by the user only; "New conversation"
+  erases it, and "Remember the conversation" can be switched off.
 
 ## Data
 
@@ -122,16 +175,18 @@ Nothing is sent anywhere unless the user picks a back end and asks something.
 | Notes, calendar, search index | `~/.local/share/nexus/` (SQLite; calendar as a standard `.ics` file) |
 | User plugins | `~/.local/share/nexus/plugins/` |
 | Clipboard history | `$XDG_RUNTIME_DIR` (memory; gone at logout) |
+| Assistant conversation, reminders | `~/.local/state/nexus/` (`assistant.json`, `reminders.json`; mode 0600) |
+| Count of wrong passwords | `/var/lib/faillock/` (one small file per account) |
 | Backups | dated folders on the drive the user chose (rsync, hard links) |
 | Audit log | `/var/log/nexus/audit.log` |
 
 ## Performance choices
 
-- The shell is one process; panels, launcher and overlays are windows of it, not separate programs.
+- The shell is one process; the bar, the dock, the launcher and the overlays are windows of it, not separate programs.
 - Privileged and heavy services start on demand and stop when idle (`nexusd`, PackageKit).
 - The indexer is incremental (by modification time), runs at idle priority and has a memory ceiling.
-- No GPU: the session detects software rendering, switches effects off, and uses cheaper drawing paths, so the
-  desktop stays responsive in a plain virtual machine.
+- No GPU: the session detects software rendering, uses the mica material instead of live blur, switches the 3D
+  effects off and shortens animations, so the desktop stays responsive in a plain virtual machine.
 - The boot option `nexus.safe` ("safe graphics") forces the same reduced mode on a computer that does have a 3D
   driver, and makes applications draw with the processor. The compositor itself still hands finished windows to
   that driver: wlroots 0.18 has no switch to make it draw in software while a hardware driver answers, and Mesa's
@@ -149,8 +204,10 @@ Measured figures are in [STATUS.md](STATUS.md).
 ```
 src/nexus/
   core/       logic without windows: settings, search, index, file operations, archives, calculator,
-              calendar, notes, backup, plugins, assistant back ends, compositor client, validation, theme
-  shell/      the desktop shell (panel, launcher, quick settings, notifications, tray, polkit agent, …)
+              calendar, notes, backup, plugins, assistant back ends, reminders, security readings, update
+              channel, compositor client, validation, theme
+  shell/      the desktop shell (bar, dock, glass surfaces, launcher, quick settings, notifications, tray,
+              assistant, polkit agent, …)
   apps/       one module per application
   settings/   the Settings application and its pages
   greeter/    login screen
@@ -164,9 +221,11 @@ packaging/    what turns the above into three Debian packages
               (present on the live medium only; removed from an installed system)
 build/        the four build stages
 tools/        vm.py (drive a QEMU virtual machine: keys, pointer, screenshots, commands), make_art.py
+              (wallpapers and artwork), release.py (sign and check the update repository)
 tests/unit/   logic and packaging tests, no VM needed
-tests/vm/     desktop.py (the running desktop), medium.py (the image's boot menu) and install.py (installation,
-              first start, recovery)
+tests/vm/     desktop.py (the running desktop), medium.py (the image's boot menu), install.py (installation,
+              first start, recovery), security.py (the protections, tried out) and updates.py (the update
+              channel, including forged updates)
 ```
 
 ## Build pipeline
@@ -193,5 +252,12 @@ Everything runs as an ordinary user inside user namespaces.
   in at the login screen, exercise the system service (firewall, accounts, updates, audit log, refusals), use
   recovery mode and start the safe-graphics entry. BIOS, UEFI with Secure Boot, encrypted and automatic-login
   variants.
+
+- **Security tests** (`tests/vm/security.py`): read back what is in force, then try what it should stop: reading
+  another program's memory, loading a kernel program without privilege, leaving a memory dump, and guessing a
+  password at a test account, at the lock screen and at the login screen, including the pause ending by itself.
+- **Update tests** (`tests/vm/updates.py`): a throw-away key and a local web server stand in for the publisher; a
+  running system joins the channel, receives a new version through its own daily job, and refuses changed files,
+  a foreign signature and a missing signature.
 
 What these cover and what they do not is listed in [STATUS.md](STATUS.md).

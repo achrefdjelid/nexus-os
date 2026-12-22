@@ -10,13 +10,14 @@ import psutil
 
 from ..core import calendar, fileops, notes, paths, ui
 from ..core.ui import Gdk, Gio, GLib, Gtk, Pango, box, button, label
+from . import glass
 from .layer import attach
 
 WIDGETS = {"clock": "Clock", "system": "System load", "agenda": "Agenda", "notes": "Pinned note"}
 
 
 def default_wallpaper(scheme: str) -> Path:
-    return paths.SHARE / "wallpapers" / ("strata-dark.jpg" if scheme == "dark" else "strata-light.jpg")
+    return paths.SHARE / "wallpapers" / ("prism-dark.jpg" if scheme == "dark" else "prism-light.jpg")
 
 
 class Desktop(Gtk.Window):
@@ -27,8 +28,7 @@ class Desktop(Gtk.Window):
         attach(self, "background", "top bottom left right", "desktop", monitor, exclusive=-1, keyboard="demand")
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
         self.layer = Gtk.Overlay(child=self.picture)
-        bar, bottom = shell.panel_height + 12, shell.settings.get("panel.position") == "bottom"
-        inset = {"margin_top": 16 if bottom else bar, "margin_bottom": bar if bottom else 16, "margin_start": 16, "margin_end": 16}
+        inset = {"margin_top": shell.bar_height + 14, "margin_bottom": shell.dock_rest + 10, "margin_start": 18, "margin_end": 18}
         self.icons = Gtk.FlowBox(orientation=Gtk.Orientation.VERTICAL, homogeneous=True, halign=Gtk.Align.START, selection_mode=Gtk.SelectionMode.MULTIPLE,
                                  activate_on_single_click=False, column_spacing=4, row_spacing=4, max_children_per_line=40, **inset)
         self.icons.connect("child-activated", lambda _f, c: self.open(c.path))
@@ -109,15 +109,19 @@ class Desktop(Gtk.Window):
                     try:  # decode at screen size: a 4K picture on a small screen would waste tens of megabytes
                         _f, w, h = GdkPixbuf.Pixbuf.get_file_info(str(p))
                         k = max(want[0] / w, want[1] / h)
-                        return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), round(w * min(k, 1)), round(h * min(k, 1)), True)
+                        picture = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), round(w * min(k, 1)), round(h * min(k, 1)), True)
+                        soft = glass.frosted(picture, geo.width, geo.height)
+                        return picture, soft, glass.brightness(soft)
                     except (GLib.Error, ZeroDivisionError) as e:
                         self.shell.log.warning("wallpaper %s: %s", p, e)
             return None
 
-        def show(pixbuf):
-            if pixbuf:
-                fmt = Gdk.MemoryFormat.R8G8B8A8 if pixbuf.get_has_alpha() else Gdk.MemoryFormat.R8G8B8
-                self.picture.set_paintable(Gdk.MemoryTexture.new(pixbuf.get_width(), pixbuf.get_height(), fmt, pixbuf.read_pixel_bytes(), pixbuf.get_rowstride()))
+        def show(found):
+            if found:
+                self.picture.set_paintable(glass.texture(found[0]))
+                glass.set_backdrop(self.monitor.get_connector(), found[1], geo.width, geo.height)   # what glass shows under the mica material
+                # Text that sits straight on the picture (icon names, the clock) is white on a dark picture and dark on a light one.
+                (self.add_css_class if found[2] > 0.62 else self.remove_css_class)("on-bright")
         ui.run_async(decode, show)
 
     # -- icons
@@ -208,10 +212,17 @@ class Desktop(Gtk.Window):
         ui.clear(self.widgets)
         for name in self.shell.settings.get("desktop.widgets"):
             if name in WIDGETS:
-                self.widgets.append(getattr(self, f"widget_{name}")())
+                w = getattr(self, f"widget_{name}")()
+                self.widgets.append(w if w.has_css_class("w-plain") else self.framed(w))
         for _p, w in self.shell.plugins.call("widget"):
             if isinstance(w, Gtk.Widget) and w.get_parent() is None:
-                self.widgets.append(box(w, css=("nx-widget",)))
+                self.widgets.append(self.framed(box(w, css=("w-body",))))
+
+    def framed(self, content: Gtk.Widget) -> Gtk.Widget:
+        """A widget's content on a pane of glass that leans towards the pointer."""
+        pane = glass.Pane("nx-widget", monitor=self.monitor, inlaid=True)
+        pane.append(content)
+        return glass.Tilt(pane, angle=5.0, radius=20, halign=Gtk.Align.END)
 
     def every(self, seconds: int, fn):
         fn()
@@ -224,11 +235,11 @@ class Desktop(Gtk.Window):
             now.set_label(time.strftime("%H:%M" if self.shell.settings.get("panel.clock_24h") else "%-I:%M"))
             day.set_label(time.strftime("%A, %-d %B"))
         self.every(5, tick)
-        return box(now, day, vertical=True, css=("w-plain",))
+        return box(now, day, vertical=True, css=("w-plain",), halign=Gtk.Align.END)
 
     def widget_system(self):
         rows = {}
-        col = box(vertical=True, spacing=9, css=("nx-widget",))
+        col = box(vertical=True, spacing=9, css=("w-body",))
         for key, text in (("cpu", "Processor"), ("mem", "Memory"), ("disk", "Disk")):
             value, bar = label(css=("small", "tnum"), xalign=1), Gtk.ProgressBar()
             rows[key] = value, bar
@@ -245,7 +256,7 @@ class Desktop(Gtk.Window):
         return col
 
     def widget_agenda(self):
-        col = box(vertical=True, spacing=5, css=("nx-widget",))
+        col = box(vertical=True, spacing=5, css=("w-body",))
 
         def tick():
             ui.clear(col)
@@ -268,4 +279,4 @@ class Desktop(Gtk.Window):
             store.db.close()
             text.set_label(pinned["body"].strip() if pinned else "Pin a note in Notes to see it here.")
         self.every(15, tick)
-        return box(text, css=("nx-widget",))
+        return box(text, css=("w-body",))

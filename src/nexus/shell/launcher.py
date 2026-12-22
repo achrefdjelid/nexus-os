@@ -46,7 +46,7 @@ class Launcher(Overlay):
         self.card.append(box(self.entry, css=("nx-searchbar",)))
         self.card.append(self.stack)
         self.card.append(foot)
-        self.card.set_size_request(640, 580)
+        self.card.set_size_request(700, 600)
         Gio.AppInfoMonitor.get().connect("changed", lambda *_: (ui.refresh_apps(), self.fill()))
         self.fill()
 
@@ -56,7 +56,7 @@ class Launcher(Overlay):
     def fill(self):
         self.grid.remove_all()
         for a in self.apps():
-            tile = box(Gtk.Image(gicon=a.get_icon() or Gio.ThemedIcon.new("application-x-executable"), pixel_size=44),
+            tile = box(Gtk.Image(gicon=a.get_icon() or Gio.ThemedIcon.new("application-x-executable"), pixel_size=54),
                        label(a.get_display_name(), xalign=0.5, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END,
                              justify=Gtk.Justification.CENTER, max_width_chars=11), vertical=True, spacing=7, css=("tile",))
             child = Gtk.FlowBoxChild(child=tile, tooltip_text=a.get_description())
@@ -69,7 +69,7 @@ class Launcher(Overlay):
     def tile_menu(self, app, parent):
         pinned, ident = self.shell.settings.get("panel.pinned"), app.get_id()
         on = ident in pinned
-        b = button(label="Unpin from panel" if on else "Pin to panel", css=("flat",))
+        b = button(label="Remove from the dock" if on else "Keep in the dock", css=("flat",))
         pop = Gtk.Popover(child=b)
         b.connect("clicked", lambda *_: (self.shell.settings.set(
             "panel.pinned", [p for p in pinned if p != ident] if on else [*pinned, ident]), pop.popdown()))
@@ -78,7 +78,7 @@ class Launcher(Overlay):
         pop.popup()
 
     def refresh(self):
-        self.place("start", "end" if self.shell.settings.get("panel.position") == "bottom" else "start")
+        self.place("center", "end", 14)
         self.entry.set_text("")
         self.update()
         self.entry.grab_focus()

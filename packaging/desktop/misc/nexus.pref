@@ -1,0 +1,9 @@
+Explanation: The NEXUS update channel supplies NEXUS OS's own packages and nothing else. Whatever else a copy of
+Explanation: that repository may offer (a "newer" libc6, say) is never installed from it.
+Package: nexus-*
+Pin: release o=NEXUS OS
+Pin-Priority: 500
+
+Package: *
+Pin: release o=NEXUS OS
+Pin-Priority: -1

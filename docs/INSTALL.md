@@ -46,11 +46,19 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -m 3072 -smp 2 -cdrom nexus-os-1.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
-UEFI: add `-bios /usr/share/ovmf/OVMF.fd` (the path differs between distributions). For 3D acceleration in the guest
-use `-device virtio-vga-gl -display gtk,gl=on`.
+Run both in the folder that holds the image. `-machine q35 -cpu host` is what the tests used; on a host with less
+than 8 GB of memory use `-m 2200`.
+
+UEFI: add `-bios /usr/share/ovmf/OVMF.fd` (the path differs between distributions).
+
+**The look depends on 3D acceleration.** With the command above the desktop is drawn by the processor: the glass
+surfaces are tinted instead of blurred, animations are short, and the 3D effects (wobbly windows, the workspace
+cube, the rotating window switcher) are off. To see all of it, give the machine 3D acceleration by replacing
+`-device virtio-vga` with `-device virtio-vga-gl -display gtk,gl=on`. A real computer with a working graphics driver
+gets the full look by itself.
 
 Other hypervisors were **not tested**. The image is a standard hybrid BIOS/UEFI ISO and the kernel carries the
 VirtualBox, VMware and Hyper-V display and disk drivers, so they are expected to work: in VirtualBox choose type
@@ -63,10 +71,10 @@ After installing, remove the ISO from the virtual drive (or start with `-boot c`
 
 **Back up first.** The installer's automatic mode erases the whole disk you pick.
 
-1. Check the download: `sha256sum -c nexus-os-1.0.0-amd64.iso.sha256`
+1. Check the download: `sha256sum -c nexus-os-1.1.0-amd64.iso.sha256`
 2. Write it to a USB stick of 2 GB or more. Everything on the stick is replaced.
    - Linux or macOS: find the stick's device name (`lsblk` on Linux, `diskutil list` on macOS), then
-     `sudo dd if=nexus-os-1.0.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
+     `sudo dd if=nexus-os-1.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
      place of `sdX`. A wrong name destroys that disk instead, so read it twice.
    - Windows: Rufus (choose *DD image* mode when asked) or balenaEtcher.
 3. Start the computer from the stick. The key for the boot menu is usually F12, F9, Esc or F2, shown briefly at
@@ -81,10 +89,14 @@ Start **Install NEXUS OS** from the desktop. It needs no internet connection.
 3. **Keyboard**: layout, with a field to try it. The choice applies to the running session at once.
 4. **Partitions**
    - *Erase disk* uses the whole disk: an EFI partition on UEFI computers, a 1 GB `/boot` and the rest for the system.
-   - *Encrypt system* (with *Erase disk*) encrypts everything except `/boot`. You are asked for the passphrase on
-     the boot splash at every start. There is no way around a forgotten passphrase.
+   - *Encrypt system* (with *Erase disk*) encrypts everything except `/boot` (LUKS2; the passphrase is stretched
+     with Argon2id, which makes every guess expensive). You are asked for the passphrase on the boot splash at every
+     start. There is no way around a forgotten passphrase.
    - *Manual partitioning* lets you choose partitions yourself. The file system is ext4. Give the system 12 GB or
-     more; on UEFI also an EFI system partition (FAT32, 300 MB, flag `boot`) mounted at `/boot/efi`.
+     more; on UEFI also an EFI system partition (FAT32, 300 MB, flag `boot`) mounted at `/boot/efi`. If you encrypt
+     the system partition yourself, also make an **unencrypted** ext4 partition of 1 GiB mounted at `/boot`: the
+     boot loader cannot open the encrypted one. The installer stops right after partitioning, before copying
+     anything, when that partition is missing, and says so.
    - Swap: memory is compressed in RAM (zram), so no swap partition is made unless you ask for a small one.
 5. **Users**: your name, a login name, the computer's name and a password. This account can administer the computer.
    The `root` account has no password and cannot log in. *Log in automatically* skips the login screen at start-up

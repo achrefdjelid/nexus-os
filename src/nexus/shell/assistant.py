@@ -2,14 +2,22 @@
 from __future__ import annotations
 
 import datetime as dt
+import subprocess
+import tempfile
 import threading
+from pathlib import Path
 
 import psutil
 
-from ..core import ai, calendar, fileops, notes, system, ui
+from ..core import ai, calendar, fileops, notes, reminders, security, system, ui
+from ..core.config import ACCENTS
 from ..core.index import Index
-from ..core.ui import Adw, GLib, Gtk, Pango, box, button, label
+from ..core.search import PAGES
+from ..core.ui import Adw, GLib, Gtk, Pango, box, button, label  # noqa: F401
 from .layer import Overlay
+
+PAGE_TITLES = {page[0]: page[1] for page in PAGES}
+STARTERS = ("System status", "Security status", "Take a screenshot", "Remind me in 10 minutes to take a break", "What can you do?")
 
 
 def make_tools(shell) -> list[ai.Tool]:
@@ -34,6 +42,9 @@ def make_tools(shell) -> list[ai.Tool]:
             raise out["error"]
         return out["value"]
 
+    def set_key(key, value):
+        on_main(lambda: shell.settings.set(key, value))
+
     def open_app(name: str) -> str:
         from ..core import search
         def go():
@@ -46,12 +57,63 @@ def make_tools(shell) -> list[ai.Tool]:
         return on_main(go)
 
     def set_theme(scheme: str) -> str:
-        on_main(lambda: shell.settings.set("appearance.scheme", scheme))
+        set_key("appearance.scheme", scheme)
         return f"Switched to {scheme} mode."
+
+    def set_accent(color: str) -> str:
+        set_key("appearance.accent", color)
+        return f"The accent colour is now {color}."
+
+    def set_night_light(on: bool) -> str:
+        set_key("display.night_light", on)
+        return "Night light is on." if on else "Night light is off."
+
+    def set_do_not_disturb(on: bool) -> str:
+        set_key("notifications.dnd", on)
+        return "Do not disturb is on: notifications wait in the notification centre." if on else "Do not disturb is off."
 
     def set_volume(percent: int) -> str:
         system.set_volume(max(0, min(100, percent)))
         return f"Volume set to {max(0, min(100, percent))}%."
+
+    def set_mute(on: bool) -> str:
+        system.set_mute(on)
+        return "Sound is muted." if on else "Sound is on again."
+
+    def set_brightness(percent: int) -> str:
+        if system.backlight() is None:
+            return "This screen has no brightness control the system can reach."
+        system.set_backlight(max(1, min(100, percent)))
+        return f"Brightness set to {max(1, min(100, percent))}%."
+
+    def take_screenshot() -> str:
+        on_main(lambda: shell.screenshot(False))
+        return "Screenshot taken. It is saved in Pictures › Screenshots and copied to the clipboard."
+
+    def lock_screen() -> str:
+        on_main(lambda: shell.do("lock"))
+        return "The screen is locked."
+
+    def switch_workspace(number: int) -> str:
+        def go():
+            ws = shell.windows.workspace()
+            if not ws or not 1 <= number <= ws[2]:
+                return f"There {'are' if ws and ws[2] != 1 else 'is'} {ws[2] if ws else 'no'} workspace{'' if ws and ws[2] == 1 else 's'}."
+            shell.windows.switch(number - 1, shell.windows.outputs[0]["id"] if shell.windows.outputs else 0)
+            return f"Workspace {number}."
+        return on_main(go)
+
+    def open_settings(page: str) -> str:
+        on_main(lambda: shell.settings_page(page))
+        return f"Opened Settings › {PAGE_TITLES.get(page, page.capitalize())}."
+
+    def find_software(name: str) -> str:
+        on_main(lambda: shell.spawn(["nexus-app", "store", f"--search={name[:80]}"]))
+        return f"The Store is looking for “{name}”. Install it from there."
+
+    def set_reminder(seconds: int, text: str) -> str:
+        item = on_main(lambda: shell.remind(seconds, text))
+        return f"I'll remind you in {reminders.spoken(seconds)}: {item['text']}"
 
     def search_files(query: str) -> str:
         ix = Index()
@@ -59,16 +121,50 @@ def make_tools(shell) -> list[ai.Tool]:
         ix.close()
         return "\n".join(found) if found else f"No files match “{query}”."
 
+    def read_file(path: str) -> str:
+        return ai.read_text(ai.user_path(path))
+
+    def list_folder(path: str) -> str:
+        folder = ai.user_path(path)
+        if not folder.is_dir():
+            raise ValueError(f"{folder.name} is not a folder")
+        names = sorted((p.name + ("/" if p.is_dir() else "") for p in folder.iterdir() if not p.name.startswith(".")), key=str.casefold)
+        return "\n".join(names[:200]) + (f"\n… and {len(names) - 200} more" if len(names) > 200 else "") if names else "The folder is empty."
+
+    def write_file(path: str, text: str) -> str:
+        target = ai.user_path(path, must_exist=False)
+        if target.exists():
+            raise ValueError(f"{target.name} already exists; the assistant never replaces a file")
+        if not target.parent.is_dir():
+            raise ValueError(f"the folder {target.parent.name} does not exist")
+        with open(target, "x", encoding="utf-8") as f:
+            f.write(text)
+        return f"Saved {target.relative_to(Path.home())}."
+
     def create_note(text: str) -> str:
         store = notes.Notes()
         store.add(text)
         store.db.close()
         return "Saved to Notes."
 
+    def find_notes(query: str) -> str:
+        store = notes.Notes()
+        found = [f"• {store.title(r['body'])}" + (f"\n  {' '.join(r['body'].split())[:160]}" if len(r["body"]) > 80 else "") for r in store.list(query)[:10]]
+        store.db.close()
+        return "\n".join(found) if found else f"No notes mention “{query}”."
+
     def add_event(title: str, start: str, minutes: int) -> str:
         begin = dt.datetime.fromisoformat(start).replace(tzinfo=None)
         calendar.Calendar().put(title, begin, begin + dt.timedelta(minutes=max(5, min(minutes, 1440))))
         return f"Added “{title}” on {begin:%A, %-d %B at %H:%M}."
+
+    def list_events(days: int) -> str:
+        first = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        days = max(1, min(days, 31))
+        found = calendar.Calendar().between(first, first + dt.timedelta(days=days))
+        if not found:
+            return "Nothing is in the calendar for " + ("today." if days == 1 else f"the next {days} days.")
+        return "\n".join(f"• {when:%a %-d %b, %H:%M}  {e.title}" for when, e in found[:40])
 
     def system_status() -> str:
         m, d, s = psutil.virtual_memory(), psutil.disk_usage("/"), system.summary()
@@ -78,23 +174,78 @@ def make_tools(shell) -> list[ai.Tool]:
                                        f"Processor: {s['cpu']}, {psutil.cpu_percent(0.3):.0f}% busy",
                                        f"Memory: {h(m.total - m.available)} of {h(m.total)} used", f"Disk: {h(d.free)} of {h(d.total)} free",
                                        f"Battery: {b['percent']}%{' (charging)' if b['charging'] else ''}" if b else ""]))
-    text = {"type": "string"}
+
+    def security_status() -> str:
+        try:
+            firewall = system.firewall()
+        except Exception:               # the system service is not reachable: the reading says so
+            firewall = None
+        return security.as_text(security.checks(on_main(lambda: shell.settings.get("power.lock_after")), firewall))
+
+    def look_at_screen() -> ai.Picture:
+        """The screen as it is now, made smaller so it costs less to send."""
+        from gi.repository import GdkPixbuf
+        with tempfile.TemporaryDirectory() as d:
+            shot = Path(d) / "screen.png"
+            subprocess.run(["grim", str(shot)], check=True, capture_output=True, timeout=10)
+            w, h = GdkPixbuf.Pixbuf.get_file_info(str(shot))[1:]
+            k = min(1.0, 1568 / max(w, h))
+            small = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(shot), round(w * k), round(h * k), True)
+            ok, data = small.save_to_bufferv("jpeg", ["quality"], ["82"])
+        if not ok:
+            raise RuntimeError("the screenshot could not be encoded")
+        return ai.Picture(bytes(data), f"The user's whole screen right now ({w}×{h} pixels, shown smaller).", "image/jpeg")
+
+    text, number, flag = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
     return [
         ai.Tool("open_app", "Open an installed application by its name.", {"name": text}, open_app),
+        ai.Tool("open_settings", "Open one page of the Settings app.", {"page": {"type": "string", "enum": sorted(PAGE_TITLES)}}, open_settings),
+        ai.Tool("find_software", "Open the Store with a search, so the user can install software. Does not install anything itself.", {"name": text}, find_software),
         ai.Tool("set_theme", "Switch the desktop between dark and light mode.", {"scheme": {"type": "string", "enum": ["dark", "light"]}}, set_theme),
-        ai.Tool("set_volume", "Set the output volume in percent, 0 to 100.", {"percent": {"type": "integer"}}, set_volume),
+        ai.Tool("set_accent", "Change the accent colour of the desktop.", {"color": {"type": "string", "enum": list(ACCENTS)}}, set_accent),
+        ai.Tool("set_night_light", "Turn the warm night-time screen colour on or off.", {"on": flag}, set_night_light),
+        ai.Tool("set_do_not_disturb", "Turn Do not disturb on or off.", {"on": flag}, set_do_not_disturb),
+        ai.Tool("set_volume", "Set the output volume in percent, 0 to 100.", {"percent": number}, set_volume),
+        ai.Tool("set_mute", "Mute or unmute the sound output.", {"on": flag}, set_mute),
+        ai.Tool("set_brightness", "Set the screen brightness in percent, 1 to 100 (laptops and screens with a backlight).", {"percent": number}, set_brightness),
+        ai.Tool("take_screenshot", "Save a screenshot to the user's Pictures folder. You do not see the picture; use look_at_screen for that.", {}, take_screenshot),
+        ai.Tool("lock_screen", "Lock the screen.", {}, lock_screen),
+        ai.Tool("switch_workspace", "Go to a workspace by its number, starting at 1.", {"number": number}, switch_workspace),
+        ai.Tool("set_reminder", "Show the user a reminder after a number of seconds (60 = one minute, 3600 = one hour). It also fires if they sign out and in again.",
+                {"seconds": number, "text": text}, set_reminder),
         ai.Tool("search_files", "Search the names and text of files in the user's home folder. Returns up to 10 paths.", {"query": text}, search_files),
+        ai.Tool("read_file", "Read a text file from the user's home folder (up to 20,000 characters). Hidden files and folders are refused.", {"path": text}, read_file),
+        ai.Tool("list_folder", "List the files and folders inside a folder of the user's home folder.", {"path": text}, list_folder),
+        ai.Tool("write_file", "Create a new text file in the user's home folder. Never replaces an existing file.", {"path": text, "text": text}, write_file, model_only=True),
         ai.Tool("create_note", "Save a note in the Notes app.", {"text": text}, create_note),
+        ai.Tool("find_notes", "Search the user's notes. Returns titles and the beginning of up to 10 notes.", {"query": text}, find_notes),
         ai.Tool("add_event", "Add a calendar event. start is local time in ISO 8601, for example 2026-03-14T15:00. Call system_status first if you need today's date.",
-                {"title": text, "start": text, "minutes": {"type": "integer"}}, add_event),
+                {"title": text, "start": text, "minutes": number}, add_event, model_only=True),
+        ai.Tool("list_events", "Read the user's calendar from today on, for a number of days (1 = today only).", {"days": number}, list_events),
         ai.Tool("system_status", "Read the current time, OS version, processor, memory, disk and battery state.", {}, system_status),
+        ai.Tool("security_status", "Read this computer's protection state: firewall, updates, disk encryption, screen lock, app confinement, sign-in protection.", {}, security_status),
+        ai.Tool("look_at_screen", "See a picture of the user's screen as it is right now. Use it when they ask about something they are looking at.", {}, look_at_screen, model_only=True),
     ]
 
 
-DESCRIBE = {"open_app": lambda a: f"Open “{a['name']}”", "set_theme": lambda a: f"Switch to {a['scheme']} mode",
-            "set_volume": lambda a: f"Set the volume to {a['percent']}%", "search_files": lambda a: f"Search your files for “{a['query']}” and share the matching file names with the model",
-            "create_note": lambda a: f"Save a note: “{a['text'][:200]}”", "add_event": lambda a: f"Add “{a['title']}” to your calendar at {a['start']}",
-            "system_status": lambda _a: "Share this computer's hardware and usage summary with the model"}
+DESCRIBE = {
+    "open_app": lambda a: f"Open “{a['name']}”", "open_settings": lambda a: f"Open the {a['page']} settings",
+    "find_software": lambda a: f"Open the Store and search for “{a['name']}”",
+    "set_theme": lambda a: f"Switch to {a['scheme']} mode", "set_accent": lambda a: f"Change the accent colour to {a['color']}",
+    "set_night_light": lambda a: f"Turn night light {'on' if a['on'] else 'off'}", "set_do_not_disturb": lambda a: f"Turn Do not disturb {'on' if a['on'] else 'off'}",
+    "set_volume": lambda a: f"Set the volume to {a['percent']}%", "set_mute": lambda a: "Mute the sound" if a["on"] else "Turn the sound back on",
+    "set_brightness": lambda a: f"Set the brightness to {a['percent']}%", "take_screenshot": lambda _a: "Save a screenshot to your Pictures folder",
+    "lock_screen": lambda _a: "Lock the screen", "switch_workspace": lambda a: f"Go to workspace {a['number']}",
+    "set_reminder": lambda a: f"Remind you in {reminders.spoken(max(1, a['seconds']))}: “{a['text'][:120]}”",
+    "search_files": lambda a: f"Search your files for “{a['query']}” and share the matching file names with the model",
+    "read_file": lambda a: f"Read “{a['path']}” and send its text to the model", "list_folder": lambda a: f"Share the names of what is in “{a['path']}” with the model",
+    "write_file": lambda a: f"Create the file “{a['path']}” ({len(a['text'])} characters)",
+    "create_note": lambda a: f"Save a note: “{a['text'][:200]}”", "find_notes": lambda a: f"Search your notes for “{a['query']}” and share what matches with the model",
+    "add_event": lambda a: f"Add “{a['title']}” to your calendar at {a['start']}", "list_events": lambda a: f"Share your calendar for the next {a['days']} day(s) with the model",
+    "system_status": lambda _a: "Share this computer's hardware and usage summary with the model",
+    "security_status": lambda _a: "Share this computer's protection state with the model",
+    "look_at_screen": lambda _a: "Send a picture of everything on your screen right now to the model",
+}
 
 
 class Assistant(Overlay):
@@ -104,32 +255,49 @@ class Assistant(Overlay):
         super().__init__(shell)
         self.tools = make_tools(shell)
         self.backend = None
+        self.memory = ai.Transcript()
         self.stop = threading.Event()
         self.running = False
-        self.where = label(css=("dim", "small"))
+        self.where = label(css=("dim", "small"), wrap=True, xalign=0)
         self.log = box(vertical=True, spacing=10, css=("pad",), valign=Gtk.Align.END, vexpand=True)
         self.scroll = Gtk.ScrolledWindow(child=self.log, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.scroll.get_vadjustment().connect("changed", lambda a: a.set_value(a.get_upper()))
+        # Follow the conversation. The new position is set after the layout pass that reported the new height:
+        # set during that pass, the list keeps showing the old position until something else redraws it.
+        self.scroll.get_vadjustment().connect("changed", lambda a: GLib.idle_add(lambda: a.set_value(a.get_upper() - a.get_page_size()) and False))
         self.entry = Gtk.Entry(placeholder_text="Ask or give a command", hexpand=True, css_classes=["nx-search"])
         self.entry.connect("activate", lambda *_: self.send())
         self.go = button("go-up-symbolic", tip="Send", click=self.send, css=("circular", "suggested-action"))
-        head = box(box(label("Assistant", "h2"), self.where, vertical=True, hexpand=True),
+        head = box(Gtk.Image(icon_name="nexus-spark-symbolic", pixel_size=22, css_classes=["spark"], valign=Gtk.Align.CENTER),
+                   box(label("Assistant", "h2"), self.where, vertical=True, hexpand=True),
                    button("edit-clear-all-symbolic", tip="New conversation", click=self.reset, css=("flat", "circular")),
-                   button("emblem-system-symbolic", tip="Assistant settings", click=lambda: (self.close_panel(), shell.settings_page("assistant")), css=("flat", "circular")), css=("nx-foot",), spacing=4)
+                   button("emblem-system-symbolic", tip="Assistant settings", click=lambda: (self.close_panel(), shell.settings_page("assistant")), css=("flat", "circular")),
+                   css=("nx-foot",), spacing=8)
+        self.chips = (Adw.WrapBox(child_spacing=6, line_spacing=6, natural_line_length=380, css_classes=["chips"]) if hasattr(Adw, "WrapBox")
+                      else Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, column_spacing=6, row_spacing=6, css_classes=["chips"]))
+        for text in STARTERS:
+            self.chips.append(button(label=text, click=lambda text=text: self.send(text), css=("chip",)))
         self.card.append(head)
         self.card.append(self.scroll)
+        self.card.append(self.chips)
         self.card.append(box(self.entry, self.go, spacing=8, css=("nx-searchbar",)))
-        self.card.set_size_request(400, -1)
+        self.card.set_size_request(420, -1)
         shell.settings.on_change(lambda k, _v: k.startswith("ai.") and self.connect_backend())
         self.connect_backend()
-        self.say("bot", ai.Offline.HELP if shell.settings.get("ai.provider") == "local-commands" else "How can I help?")
+        earlier = self.memory.load() if shell.settings.get("ai.remember") else []
+        for who, text in earlier[-40:]:
+            self.say(who, text)
+        if not earlier:
+            self.say("bot", "Hello. Ask me to do something on this computer, or pick one of the suggestions below.")
+        self.chips.set_visible(not earlier)
 
     def connect_backend(self):
         s = self.shell.settings
         self.backend = None
         self.where.set_label({"local-commands": "Offline commands. Nothing leaves this computer.",
-                              "anthropic": f"Claude ({s.get('ai.model')}). Messages are sent to Anthropic.",
+                              "anthropic": f"Claude ({s.get('ai.model')}). Messages are sent to Anthropic" + (", and it may search the web." if s.get("ai.web_search") else "."),
                               "ollama": f"Ollama at {s.get('ai.ollama_url')}"}[s.get("ai.provider")])
+        if not s.get("ai.remember"):
+            self.memory.clear()
 
     def refresh(self):
         self.place("end", "fill")
@@ -139,43 +307,67 @@ class Assistant(Overlay):
         self.stop.set()
         if self.backend:
             self.backend.reset()
+        self.memory.clear()
         ui.clear(self.log)
+        self.chips.set_visible(True)
 
     def say(self, who: str, text: str) -> Gtk.Label:
-        l = label(text, ("bubble", who), wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, max_width_chars=42,
+        l = label("", ("bubble", who), wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, max_width_chars=44, xalign=0,
                   halign=Gtk.Align.END if who == "me" else Gtk.Align.START)
         l.set_focusable(False)
+        self.show_text(l, text, rich=who == "bot")
         self.log.append(l)
         return l
 
-    def send(self):
+    @staticmethod
+    def show_text(bubble: Gtk.Label, text: str, rich: bool = True) -> None:
+        """Answers show light Markdown. Text that would not parse as markup is shown as it is."""
+        if rich:
+            marked = ai.markup(text)
+            try:
+                Pango.parse_markup(ai.without_links(marked), -1, "\0")
+                bubble.set_markup(marked)
+                return
+            except GLib.Error:
+                pass
+        bubble.set_text(text)
+
+    def send(self, typed: str | None = None):
         if self.running:
             self.stop.set()
             return
-        text = self.entry.get_text().strip()
+        text = (typed if typed is not None else self.entry.get_text()).strip()
         if not text:
             return
-        self.entry.set_text("")
+        if typed is None:
+            self.entry.set_text("")
+        self.chips.set_visible(False)
         self.say("me", text)
         bubble, parts = self.say("bot", "…"), []
+        bubble.add_css_class("thinking")
         self.running, self.stop = True, threading.Event()
         self.go.set_icon_name("media-playback-stop-symbolic")
-        stop = self.stop
+        stop, remember = self.stop, bool(self.shell.settings.get("ai.remember"))
 
         def on_text(piece):
             parts.append(piece)
-            GLib.idle_add(lambda: bubble.set_label("".join(parts).strip() or "…") or False)
+            GLib.idle_add(lambda: (bubble.remove_css_class("thinking"), self.show_text(bubble, "".join(parts).strip() or "…")) and False)
 
         def work():
             if self.backend is None:
-                self.backend = ai.create(self.shell.settings, self.tools)
+                self.backend = ai.create(self.shell.settings, self.tools, self.memory.context() if remember else None)
             self.backend.ask(text, on_text, self.confirm, stop.is_set)
 
         def finish(error=None):
             self.running = False
             self.go.set_icon_name("go-up-symbolic")
-            if not "".join(parts).strip():
+            bubble.remove_css_class("thinking")
+            answer = "".join(parts).strip()
+            if not answer:
                 self.log.remove(bubble)
+            elif remember and not error:
+                self.memory.add("me", text)
+                self.memory.add("bot", answer)
             if error:
                 self.say("error", str(error) if isinstance(error, ai.AIError) else "Something went wrong. Details are in the system log.")
                 if not isinstance(error, ai.AIError):
@@ -187,7 +379,7 @@ class Assistant(Overlay):
         done, answer = threading.Event(), {"ok": False}
 
         def ask():
-            card = box(label(DESCRIBE[tool.name](args) + "?", wrap=True, max_width_chars=38), vertical=True, spacing=8, css=("bubble", "ask"))
+            card = box(label(DESCRIBE[tool.name](args) + "?", wrap=True, max_width_chars=38, xalign=0), vertical=True, spacing=8, css=("bubble", "ask"))
 
             def reply(ok):
                 answer["ok"] = ok

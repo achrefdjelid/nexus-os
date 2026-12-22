@@ -36,6 +36,19 @@ class Store(NexusApp):
     name = "Store"
     size = (1000, 700)
 
+    def __init__(self):
+        super().__init__(flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.add_main_option("search", ord("s"), GLib.OptionFlags.NONE, GLib.OptionArg.STRING, "Search for this software", "TEXT")
+
+    def do_command_line(self, cl):
+        """`--search=TEXT` opens the results for TEXT, also in a Store that is already running. Nothing is installed."""
+        wanted = cl.get_options_dict().lookup_value("search", GLib.VariantType("s"))
+        self.activate()
+        if wanted and wanted.get_string().strip():
+            self.search.set_text(wanted.get_string().strip()[:80])
+            self.find()
+        return 0
+
     def build(self):
         self.task = Pk.Task()
         self.busy_with = None

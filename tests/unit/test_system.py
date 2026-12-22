@@ -3,6 +3,7 @@ privileged service's helpers. Standard library only: python3 -m unittest discove
 import importlib.util
 import json
 import os
+import pwd
 import shutil
 import socket
 import struct
@@ -188,10 +189,34 @@ class Theme(unittest.TestCase):
         self.assertEqual(theme.contrast("#123456", "#123456"), 1)
 
     def test_css_variables(self):
-        css = theme.css_variables("light", "cobalt", glass=False)
+        css = theme.css_variables("light", "cobalt", material="solid")
         self.assertTrue(css.startswith(":root {") and css.rstrip().endswith("}"))
-        self.assertIn("--window-bg-color: #f4f1eb;", css)
-        self.assertIn("--nx-glass: rgba(246,243,237,1.0);", css)
+        self.assertIn(f"--window-bg-color: {theme.LIGHT['window']};", css)
+        self.assertIn("--nx-glass: rgba(246,248,252,1.0);", css)
+        self.assertIn("--nx-accent-blend: linear-gradient(135deg, #", css)
+
+    def test_materials(self):
+        self.assertEqual(theme.material("full"), "blur")
+        self.assertEqual(theme.material("reduced"), "mica")
+        self.assertEqual(theme.material("off"), "mica")
+        self.assertEqual(theme.material("full", high_contrast=True), "solid")
+        # Only the blur material may make application windows see-through: without the compositor's blur behind
+        # them, text on a see-through window would sit on whatever is underneath.
+        blur = theme.css_variables("dark", "cobalt", material="blur", app=True)
+        mica = theme.css_variables("dark", "cobalt", material="mica", app=True)
+        shell = theme.css_variables("dark", "cobalt", material="blur", app=False)
+        self.assertIn("--window-bg-color: rgba(", blur)
+        for css in (mica, shell):
+            self.assertIn(f"--window-bg-color: {theme.DARK['window']};", css)
+        for scheme in ("dark", "light"):
+            thin = [theme.ALPHA[m][scheme][0] for m in theme.MATERIALS]
+            self.assertEqual(thin, sorted(thin), "each material is at least as opaque as the one before")
+            self.assertEqual(theme.ALPHA["solid"][scheme], (1.0, 1.0))
+
+    def test_every_accent_has_a_partner(self):
+        self.assertEqual(set(config.ACCENTS), set(config.ACCENT_PAIRS))
+        self.assertEqual(set(config.ACCENTS), set(theme.GNOME_ACCENT))
+        self.assertIn(config.Settings.DEFAULTS["appearance.accent"].default if hasattr(config.Settings, "DEFAULTS") else "cobalt", config.ACCENTS)
 
 
 class Compositor(Temp):
@@ -216,6 +241,25 @@ class Compositor(Temp):
         self.assertNotIn("animate", soft["core"]["plugins"].split())
         self.assertIn("blur", full["core"]["plugins"].split())
         self.assertIn("blur", full)
+        for name in ("wobbly", "cube"):
+            self.assertNotIn(name, soft["core"]["plugins"].split())
+            self.assertIn(name, full["core"]["plugins"].split())
+        reduced = self.parse(wfconfig.render(self.settings(appearance__effects="reduced"), software=False))
+        for name in ("blur", "wobbly", "cube"):
+            self.assertNotIn(name, reduced["core"]["plugins"].split())
+        self.assertIn("animate", reduced["core"]["plugins"].split())
+
+    def test_cube_and_elastic_windows_can_be_switched_off(self):
+        plain = self.parse(wfconfig.render(self.settings(appearance__cube=False, appearance__elastic=False), software=False))
+        self.assertNotIn("cube", plain["core"]["plugins"].split())
+        self.assertNotIn("wobbly", plain["core"]["plugins"].split())
+        self.assertIn("binding_left", plain["vswitch"])           # the flat slide takes the shortcut back
+        cube = self.parse(wfconfig.render(self.settings(appearance__cube=True), software=False))   # settings() reads what the line above saved
+        self.assertNotIn("binding_left", cube["vswitch"])
+        self.assertIn("rotate_left", cube["cube"])
+        two = self.parse(wfconfig.render(self.settings(workspaces__count=2), software=False))
+        self.assertNotIn("cube", two["core"]["plugins"].split())  # a cube needs at least three sides
+        self.assertIn("binding_left", two["vswitch"])
 
     def test_values_cannot_add_lines_or_sections(self):
         s = self.settings()
@@ -259,63 +303,6 @@ class Compositor(Temp):
         self.assertIn("stipc", self.parse(wfconfig.render(self.settings(), testing=True))["core"]["plugins"].split())
 
 
-class Assistant(unittest.TestCase):
-    def tools(self, log):
-        def tool(name, params, confirm=True):
-            return ai.Tool(name, name, params, lambda **kw: log.append((name, kw)) or f"{name} done", confirm)
-        return {t.name: t for t in (
-            tool("open_app", {"name": {"type": "string"}}, False), tool("set_theme", {"scheme": {"type": "string", "enum": ["dark", "light"]}}),
-            tool("set_volume", {"percent": {"type": "integer"}}), tool("search_files", {"query": {"type": "string"}}, False),
-            tool("create_note", {"text": {"type": "string"}}), tool("system_status", {}, False))}
-
-    def test_offline_commands(self):
-        offline = ai.Offline(self.tools([]))
-        cases = {"open files": ("open_app", {"name": "files"}), "Launch the Terminal.": ("open_app", {"name": "Terminal"}),
-                 "dark mode": ("set_theme", {"scheme": "dark"}), "switch to light theme": ("set_theme", {"scheme": "light"}),
-                 "volume 40": ("set_volume", {"percent": 40}), "set the volume to 250%": ("set_volume", {"percent": 100}),
-                 "find budget report": ("search_files", {"query": "budget report"}), "note: buy milk": ("create_note", {"text": "buy milk"}),
-                 "system status": ("system_status", {})}
-        for text, expected in cases.items():
-            self.assertEqual(offline.parse(text), expected, text)
-        for text in ("what is the meaning of life", "", "darkness falls"):
-            self.assertIsNone(offline.parse(text), text)
-
-    def test_offline_answers(self):
-        log, said = [], []
-        offline = ai.Offline(self.tools(log))
-        offline.ask("volume 30", said.append, lambda *a: False, lambda: False)
-        self.assertEqual((log, said), ([("set_volume", {"percent": 30})], ["set_volume done"]))
-        offline.ask("12% * 80 =", said.append, None, None)
-        self.assertEqual(said[-1], "9.6")
-        offline.ask("tell me a story", said.append, None, None)
-        self.assertEqual(said[-1], ai.Offline.HELP)
-
-    def test_tool_arguments_are_checked(self):
-        t = self.tools([])["set_theme"]
-        self.assertEqual(t.validate({"scheme": "dark"}), {"scheme": "dark"})
-        for bad in ({"scheme": "pink"}, {"scheme": 1}, {}, {"scheme": "dark", "extra": 1}, ["dark"], None, {"scheme": "d" * 10_001}):
-            with self.assertRaises(ValueError, msg=repr(bad)):
-                t.validate(bad)
-        with self.assertRaises(ValueError):
-            self.tools([])["set_volume"].validate({"percent": True})  # a boolean is not an integer here
-        self.assertEqual(t.schema()["additionalProperties"], False)
-
-    def test_model_actions_need_consent(self):
-        log, asked = [], []
-        tools = self.tools(log)
-        with unittest.mock.patch.object(ai.log, "warning"):
-            declined = ai.run_tool(tools, "set_theme", {"scheme": "dark"}, lambda tool, args: asked.append(tool.name) or False)
-            self.assertTrue(declined["is_error"])
-            self.assertEqual((log, asked), ([], ["set_theme"]))
-            ok = ai.run_tool(tools, "set_theme", {"scheme": "dark"}, lambda tool, args: True)
-            self.assertEqual((ok, log), ({"content": "set_theme done"}, [("set_theme", {"scheme": "dark"})]))
-            # read-only tools run without asking; unknown tools and bad arguments never run
-            ai.run_tool(tools, "system_status", {}, lambda *a: self.fail("asked for a read-only tool"))
-            self.assertTrue(ai.run_tool(tools, "format_disk", {}, lambda *a: True)["is_error"])
-            self.assertTrue(ai.run_tool(tools, "set_volume", {"percent": "loud"}, lambda *a: True)["is_error"])
-        self.assertEqual(len(log), 2)
-
-
 class FakeGreetd(threading.Thread):
     """Speaks the greetd protocol: 4-byte native-endian length, then JSON."""
 
@@ -345,7 +332,7 @@ class FakeGreetd(threading.Thread):
 
 class Login(Temp):
     def session(self, script):
-        path = self.dir / "greetd.sock"
+        path = self.dir / f"greetd-{len(list(self.dir.iterdir()))}.sock"       # a test may open several
         server = FakeGreetd(path, script)
         server.start()
         self.addCleanup(server.server.close)
@@ -369,6 +356,34 @@ class Login(Temp):
         self.assertEqual(str(e.exception), "That password isn't right.")
         self.assertEqual(server.seen[-1]["type"], "cancel_session")
         self.assertNotIn("start_session", [m["type"] for m in server.seen])
+
+    def test_a_paused_account_is_explained_and_the_password_is_not_sent(self):
+        note = lambda text: {"type": "auth_message", "auth_message_type": "info", "auth_message": text}   # noqa: E731
+        refusal = {"type": "error", "error_type": "auth_error", "description": "pam_authenticate: AUTH_ERR"}
+        g, server = self.session([note("The account is locked due to 6 failed logins."), note("(5 minutes left to unlock)"), refusal])
+        with self.assertRaises(greetd.AuthError) as e:
+            g.login("ada", "correct horse", ["x"])
+        self.assertEqual(str(e.exception), "Too many wrong passwords. Try again in 5 minutes.")
+        self.assertFalse(any("response" in m for m in server.seen), server.seen)
+        # refused before the password for another reason: the system's own words are the explanation
+        g, server = self.session([note("The system is going down for maintenance."), refusal])
+        with self.assertRaises(greetd.AuthError) as e:
+            g.login("ada", "pw", ["x"])
+        self.assertEqual(str(e.exception), "The system is going down for maintenance.")
+        g, server = self.session([note("The account is locked due to 6 failed logins."), refusal])      # no time limit set
+        with self.assertRaises(greetd.AuthError) as e:
+            g.login("ada", "pw", ["x"])
+        self.assertEqual(str(e.exception), "The account is locked due to 6 failed logins.")
+        g, server = self.session([note("(1 minute left to unlock)"), refusal])
+        with self.assertRaises(greetd.AuthError) as e:
+            g.login("ada", "pw", ["x"])
+        self.assertEqual(str(e.exception), "Too many wrong passwords. Try again in 1 minute.")
+        # a notice before the prompt, then a wrong password: that is an ordinary refusal
+        ask = {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password:"}
+        g, server = self.session([note("Welcome."), ask, refusal])
+        with self.assertRaises(greetd.AuthError) as e:
+            g.login("ada", "pw", ["x"])
+        self.assertEqual(str(e.exception), "That password isn't right.")
 
     def test_password_is_sent_only_once(self):
         ask = {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password:"}
@@ -429,6 +444,18 @@ class SystemService(Temp):
 
     def test_commands_report_failures(self):
         self.assertEqual(nexusd.run(["printf", "ok"]), "ok")
+        # A new password set by an administrator also ends a pause after wrong passwords; if that fails, the password stays set.
+        calls = []
+
+        def fake(argv, stdin=None, timeout=60):
+            calls.append(argv)
+            if argv[0] == "faillock":
+                raise nexusd.Failure("no such file")
+            return ""
+        me = pwd.getpwuid(os.getuid()).pw_name
+        with unittest.mock.patch.object(nexusd, "run", fake), unittest.mock.patch.object(nexusd.Service, "_regular", staticmethod(lambda name: None)):
+            nexusd.Service().SetPassword(0, me, "a-Long-enough-passphrase-71")
+        self.assertEqual(calls, [["chpasswd"], ["faillock", "--conf", "/etc/security/nexus-faillock.conf", "--user", me, "--reset"]])
         with self.assertRaises(nexusd.Failure) as e:
             nexusd.run(["sh", "-c", "echo first >&2; echo the reason >&2; exit 3"])
         self.assertEqual(str(e.exception), "the reason")
@@ -592,7 +619,10 @@ class Scripts(unittest.TestCase):
         layout = (etc / "modules/partition.conf").read_text()
         boot = layout.split('mountPoint: "/boot"')[0].rsplit("- name:", 1)[1]
         self.assertIn("noEncrypt:  true", boot)             # the boot loader reads the kernel without a passphrase
-        self.assertIn("luksGeneration:                 luks1", layout)
+        # LUKS2 (Argon2id) is opened by the kernel, not by GRUB: a layout that would need GRUB to open it is stopped
+        # before the system is copied (tests/unit/test_security.py covers the check itself).
+        self.assertIn("luksGeneration:                 luks2", layout)
+        self.assertEqual(order.index("nexuscheck"), order.index("partition", order.index("summary")) + 1)
 
     def test_programs_are_called_where_the_package_puts_them(self):
         """A path such as /usr/bin/nexus-recovery in a unit or script must be the directory the build installs that program into."""

@@ -45,10 +45,13 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
     g = settings.get
     fx = effects(g("appearance.effects"), software)
     t = theme.tokens(g("appearance.scheme"), g("appearance.accent"), g("appearance.high_contrast"))
-    ms = {"full": 180, "reduced": 90, "off": 0}[fx]
+    ms = {"full": 240, "reduced": 110, "off": 0}[fx]
+    elastic = fx == "full" and g("appearance.elastic")
+    cube = fx == "full" and g("appearance.cube") and g("workspaces.count") >= 3  # a cube needs at least three faces
     plugins = ("autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
                "oswitch session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
-    plugins += (["animate"] if fx != "off" else []) + (["blur"] if fx == "full" else []) + (["stipc"] if testing else [])
+    plugins += (["animate"] if fx != "off" else []) + (["blur"] if fx == "full" else []) + (["wobbly"] if elastic else [])
+    plugins += (["cube"] if cube else []) + (["stipc"] if testing else [])
     bg = _color(t["view"])
     # NEXUS apps draw their own title bars and say so. Programs that leave the choice open (Qt, some X11 ones) get
     # the compositor's title bar, styled in the [decoration] section, so every window can be moved and closed.
@@ -74,10 +77,11 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         "scale": {"toggle": "<super> KEY_TAB", "duration": f"{ms * 2 or 1}ms circle", "spacing": 40, "outer_margin": 30, "title_overlay": "all", "include_minimized": "true",
                   "bg_color": _color(t["header"], 0.95), "text_color": _color(t["fg"]), "title_font_size": 12},
         "expo": {"toggle": "<super> KEY_W", "duration": f"{ms * 2 or 1}ms circle", "background": bg, "offset": 14},
-        "vswitch": {"duration": f"{ms or 1}ms circle", "background": bg, "binding_left": "<ctrl> <super> KEY_LEFT", "binding_right": "<ctrl> <super> KEY_RIGHT",
-                    "with_win_left": "<ctrl> <super> <shift> KEY_LEFT", "with_win_right": "<ctrl> <super> <shift> KEY_RIGHT"},
+        "vswitch": {"duration": f"{ms or 1}ms circle", "background": bg, "with_win_left": "<ctrl> <super> <shift> KEY_LEFT",
+                    "with_win_right": "<ctrl> <super> <shift> KEY_RIGHT"},
         "oswitch": {"next_output": "<super> KEY_O", "next_output_with_win": "<super> <shift> KEY_O"},
-        "switcher": {"next_view": "<alt> KEY_TAB", "prev_view": "<alt> <shift> KEY_TAB", "speed": f"{ms * 2 or 1}ms circle"},
+        "switcher": {"next_view": "<alt> KEY_TAB", "prev_view": "<alt> <shift> KEY_TAB", "speed": f"{ms * 2 or 1}ms circle",
+                     "view_thumbnail_rotation": 34 if fx == "full" else 0},
         "zoom": {"modifier": "<super>", "speed": "0.01"},
         "command": {},
     }
@@ -88,12 +92,23 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         s["command"] |= {f"binding_{name}": binding, f"command_{name}": command}
     for name, binding, command in REPEAT:
         s["command"] |= {f"repeatable_binding_{name}": binding, f"command_{name}": command}
+    turn = {"rotate_left": "<ctrl> <super> KEY_LEFT", "rotate_right": "<ctrl> <super> KEY_RIGHT"}
+    if cube:  # workspaces are the faces of a cube: the same keys turn it, and Ctrl+Alt with a drag spins it freely
+        s["cube"] = turn | {"activate": "<ctrl> <alt> BTN_LEFT", "background_mode": "simple", "background": _color(theme._mix(t["view"], "#000000", 0.55)),
+                            "light": "true", "zoom": 0.22, "deform": 0, "initial_animation": f"{ms + 110}ms", "speed_zoom": 0.07,
+                            "speed_spin_horiz": 0.02, "speed_spin_vert": 0.02}
+    else:
+        s["vswitch"] |= {"binding_left": turn["rotate_left"], "binding_right": turn["rotate_right"]}
     if fx != "off":
-        s["animate"] = {"open_animation": "zoom" if fx == "full" else "fade", "close_animation": "zoom" if fx == "full" else "fade", "duration": f"{ms}ms circle",
+        kind = "zoom" if fx == "full" else "fade"
+        s["animate"] = {"open_animation": kind, "close_animation": kind, "duration": f"{ms}ms circle",
                         "enabled_for": '(type equals "toplevel" | (type equals "x-or" & focusable equals true))', "fade_enabled_for": "none", "fade_duration": f"{ms}ms",
-                        "startup_duration": "400ms"}
-    if fx == "full":
-        s["blur"] = {"blur_by_default": 'type is "panel" | type is "overlay"', "method": "kawase", "kawase_offset": 3, "kawase_degrade": 4, "kawase_iterations": 3, "saturation": 1.25}
+                        "zoom_duration": f"{ms}ms circle", "startup_duration": "450ms"}
+    if fx == "full":  # the glass material: everything translucent shows a blurred, slightly more vivid copy of what is behind it
+        s["blur"] = {"blur_by_default": 'type is "toplevel" | type is "panel" | type is "overlay"', "method": "kawase", "kawase_offset": 3.2,
+                     "kawase_degrade": 3, "kawase_iterations": 3, "saturation": 1.35}
+    if elastic:
+        s["wobbly"] = {"friction": 3.6, "spring_k": 9.5, "grid_resolution": 8}
     for name, o in g("display.outputs").items():
         if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", name) or not isinstance(o, dict):
             continue

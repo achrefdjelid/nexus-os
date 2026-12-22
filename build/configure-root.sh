@@ -31,7 +31,7 @@ systemctl mask systemd-networkd-wait-online >/dev/null 2>&1 || true
 sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 # Compressed swap in memory: keeps machines with little RAM responsive
 printf '[zram0]\nzram-size = min(ram / 2, 4096)\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf
-printf 'vm.swappiness = 100\nkernel.dmesg_restrict = 1\nkernel.kptr_restrict = 1\nfs.protected_fifos = 2\nfs.protected_regular = 2\n' > /etc/sysctl.d/60-nexus.conf
+# Kernel settings: /etc/sysctl.d/60-nexus.conf comes with the nexus-desktop package, so updates can change it.
 mkdir -p /etc/systemd/journald.conf.d; printf '[Journal]\nSystemMaxUse=200M\n' > /etc/systemd/journald.conf.d/nexus.conf
 sed -i 's/^#\?\s*UMASK\s.*/UMASK 077/' /etc/login.defs; echo 'DIR_MODE=0700' >> /etc/adduser.conf
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades

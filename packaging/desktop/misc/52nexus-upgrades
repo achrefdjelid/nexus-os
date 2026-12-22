@@ -1,0 +1,3 @@
+// The daily update job also installs new versions of NEXUS OS's own packages. They come from the NEXUS update
+// channel (/etc/apt/sources.list.d/nexus.sources), and APT accepts them only with that channel's signature.
+Unattended-Upgrade::Origins-Pattern { "origin=NEXUS OS,label=NEXUS OS"; };

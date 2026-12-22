@@ -9,24 +9,30 @@ send personal data to the model run only after the user confirms them.
 """
 from __future__ import annotations
 
+import base64
+import datetime as dt
+import html
 import json
 import logging
 import re
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import calc
+from . import calc, paths
 
 log = logging.getLogger("nexus.ai")
 VENDOR = Path("/usr/lib/nexus/vendor")
 SYSTEM = """You are the built-in assistant of NEXUS OS, a Debian 13 based Linux distribution with a Wayland desktop \
-(Wayfire compositor, GTK 4 apps). Help the user with their computer and general questions. Keep answers short and \
-practical; they appear in a narrow side panel, so avoid tables. Software is installed with the Store app or apt. \
-Use the provided tools when the user asks you to do something on the computer, and say plainly what happened. \
+(Wayfire compositor, GTK 4 apps, a top bar and a dock). Help the user with their computer and general questions. \
+Keep answers short and practical; they appear in a narrow side panel, so avoid tables. Light Markdown is shown \
+(bold, lists, inline code). Answer in the language the user writes in. Software is installed with the Store app or \
+apt. Use the provided tools when the user asks you to do something on the computer, and say plainly what happened. \
+Tools reach only the user's own files, never hidden folders, and never anything that needs an administrator. \
 The user can decline a tool call; accept that and do not retry it."""
 MAX_ROUNDS = 8
 
@@ -36,12 +42,21 @@ class AIError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class Picture:
+    """An image a tool hands to the model, with a line that says what it shows."""
+    data: bytes
+    note: str = ""
+    media_type: str = "image/png"
+
+
+@dataclass(frozen=True)
 class Tool:
     name: str
     description: str
     params: dict[str, dict]
     run: Callable[..., str]
     confirm: bool = True
+    model_only: bool = False      # useful only to a model (it looks at the result); the offline commands leave it out
 
     def schema(self) -> dict:
         return {"type": "object", "properties": self.params, "required": list(self.params), "additionalProperties": False}
@@ -88,39 +103,114 @@ def load_key() -> str | None:
         return None
 
 
+APP_NAMES = {  # what people call the apps in French and Arabic -> the name the app carries
+    "fichiers": "Files", "paramètres": "Settings", "parametres": "Settings", "réglages": "Settings", "reglages": "Settings",
+    "navigateur": "Web Browser", "calculatrice": "Calculator", "calendrier": "Calendar", "agenda": "Calendar", "boutique": "Store",
+    "logithèque": "Store", "éditeur de texte": "Text Editor", "editeur de texte": "Text Editor", "sauvegarde": "Backup",
+    "moniteur système": "System Monitor", "visionneuse": "Image Viewer", "lecteur multimédia": "Media Player",
+    "الملفات": "Files", "ملفات": "Files", "الاعدادات": "Settings", "اعدادات": "Settings", "المتصفح": "Web Browser", "متصفح": "Web Browser",
+    "الطرفيه": "Terminal", "الحاسبه": "Calculator", "حاسبه": "Calculator", "التقويم": "Calendar", "الملاحظات": "Notes", "ملاحظات": "Notes",
+    "المتجر": "Store", "متجر": "Store", "محرر النصوص": "Text Editor", "الصور": "Image Viewer", "مراقب النظام": "System Monitor",
+}
+UNITS = {"s": 1, "sec": 1, "secs": 1, "second": 1, "seconds": 1, "seconde": 1, "secondes": 1, "ثانيه": 1, "ثواني": 1, "ثوان": 1,
+         "m": 60, "min": 60, "mins": 60, "minute": 60, "minutes": 60, "دقيقه": 60, "دقائق": 60, "دقايق": 60,
+         "h": 3600, "hr": 3600, "hour": 3600, "hours": 3600, "heure": 3600, "heures": 3600, "ساعه": 3600, "ساعات": 3600}
+_UNIT = "|".join(sorted(UNITS, key=len, reverse=True))
+ON, OFF = r"on|enable|enabled|activer?|active|شغل|فعل", r"off|disable|disabled|désactiver?|desactiver?|طفي|اطفي|اوقف|عطل"
+
+
+def plain(text: str) -> str:
+    """Typed text made comparable: Arabic letters in their bare form, digits as 0-9, no vowel marks or stretching."""
+    text = unicodedata.normalize("NFKC", text).replace("\u0640", "")
+    text = "".join(c for c in text if not unicodedata.combining(c) or c in "\u0300\u0301\u0302\u0308\u0327")
+    text = unicodedata.normalize("NFC", text)
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ة", "ه"), ("ى", "ي")):
+        text = text.replace(a, b)
+    return text.translate({ord(a): str(i) for i, a in enumerate("٠١٢٣٤٥٦٧٨٩")}).strip()
+
+
 class Offline:
-    """Understands a fixed set of commands and says so when it does not understand."""
+    """Understands a fixed set of commands, in English and in everyday French and Arabic, and says so when it does not."""
     HELP = ("I'm running offline, so I only understand commands. Try:\n"
-            "• open files\n• dark mode, or light mode\n• volume 40\n• find budget report\n• note buy milk\n"
-            "• system status\n• 12% * 80\n\nFor open questions, connect Claude or a local model in Settings › Assistant.")
+            "• open files   • settings display   • install vlc\n• dark mode   • accent rose   • night light on\n"
+            "• volume 40   • mute   • brightness 60\n• find budget report   • read notes.txt   • list Documents\n"
+            "• note buy milk   • notes about milk   • events today\n• remind me in 10 minutes to stretch\n"
+            "• screenshot   • lock   • workspace 2\n• system status   • security status   • time   • 12% * 80\n\n"
+            "The basic ones also work in French and Arabic (“ouvre fichiers”, “الوضع الليلي”, “ذكرني بعد 5 دقائق”).\n"
+            "For open questions, connect Claude or a local model in Settings › Assistant.")
 
     def __init__(self, tools: dict[str, Tool]):
         self.tools = tools
 
+    @staticmethod
+    def _seconds(amount: str, unit: str) -> int:
+        return max(1, min(int(amount) * UNITS[unit.lower()], 366 * 86400))
+
     def parse(self, text: str) -> tuple[str, dict] | None:
-        t = text.strip().rstrip(".!?")
+        t = plain(text).rstrip(".!?؟ ")
+        app = lambda m: {"name": APP_NAMES.get(m[1].strip().lower(), m[1].strip())}                     # noqa: E731
+        remind = lambda m: {"seconds": self._seconds(m[1], m[2]), "text": (m[3] or "Timer").strip()}   # noqa: E731
+        switch = lambda m: {"on": bool(re.fullmatch(ON, m[1], re.I))}                                   # noqa: E731
         rules = [
-            (r"(?:open|launch|start|run)\s+(?:the\s+)?(.+)", "open_app", lambda m: {"name": m[1]}),
-            (r"(?:use |switch to |turn on |enable )?(dark|light)(?: mode| theme)?", "set_theme", lambda m: {"scheme": m[1].lower()}),
-            (r"(?:set )?(?:the )?volume(?: to)?\s+(\d{1,3})\s*%?", "set_volume", lambda m: {"percent": min(100, int(m[1]))}),
-            (r"(?:find|search(?: for)?|look for)\s+(.+)", "search_files", lambda m: {"query": m[1]}),
+            # reminders and timers
+            (rf"(?:remind me|reminder|timer|set a timer|rappelle[- ]moi|minuteur)(?: in| for| dans| de)?\s+(\d{{1,4}})\s*({_UNIT})(?:\s+(?:to|that|about|de|d'|pour)\s*(.+))?", "set_reminder", remind),
+            (rf"(?:ذكرني|فكرني|موقت|مؤقت)(?: بعد| في)?\s+(\d{{1,4}})\s*({_UNIT})(?:\s+(?:باش |بان |ان |ب(?=ال))?\s*(.+))?", "set_reminder", remind),
+            # look and sound
+            (r"(?:use |switch to |turn on |enable |mode |thème |theme )?(dark|light|sombre|clair)(?: mode| theme)?", "set_theme",
+             lambda m: {"scheme": {"sombre": "dark", "clair": "light"}.get(m[1].lower(), m[1].lower())}),
+            (r"(?:ال)?وضع (?:ال)?(ليلي|داكن|مظلم|نهاري|فاتح)|(?:ال)?(داكن|فاتح)", "set_theme",
+             lambda m: {"scheme": "light" if (m[1] or m[2]) in ("نهاري", "فاتح") else "dark"}),
+            (r"(?:set )?(?:the )?(?:accent|couleur|لون)(?: colou?r)?(?: to)?\s+(\w+)", "set_accent", lambda m: {"color": m[1].lower()}),
+            (r"(?:set )?(?:the |le |ال)?(?:volume|صوت)(?: to| à)?\s+(\d{1,3})\s*%?", "set_volume", lambda m: {"percent": min(100, int(m[1]))}),
+            (r"(un)?mute|(?:couper|coupe) le son|(?:اكتم|كتم) الصوت", "set_mute", lambda m: {"on": not (m.lastindex and m[1])}),
+            (r"(?:set )?(?:the |la |ال)?(?:brightness|luminosité|luminosite|سطوع)(?: to| à)?\s+(\d{1,3})\s*%?", "set_brightness", lambda m: {"percent": min(100, int(m[1]))}),
+            (rf"night light\s+({ON}|{OFF})|(?:mode nuit|éclairage nocturne)\s+({ON}|{OFF})", "set_night_light", lambda m: {"on": bool(re.fullmatch(ON, m[1] or m[2], re.I))}),
+            (rf"(?:do not disturb|dnd|ne pas déranger|عدم الازعاج)\s+({ON}|{OFF})", "set_do_not_disturb", switch),
+            # the desktop
+            (r"(?:take a |take |prendre une )?(?:screenshot|capture d'écran|capture d'ecran|capture)|(?:لقطه شاشه|صور الشاشه|خذ لقطه)", "take_screenshot", lambda m: {}),
+            (r"lock(?: the screen| screen)?|verrouille(?:r)?(?: l'écran| l'ecran)?|(?:اقفل|قفل)(?: الشاشه)?", "lock_screen", lambda m: {}),
+            (r"(?:go to |switch to )?(?:workspace|bureau|مساحه العمل|سطح المكتب)\s+(\d)", "switch_workspace", lambda m: {"number": int(m[1])}),
+            (r"(?:open )?(?:the )?(\w+) settings|settings(?: for)?\s+(\w+)|(?:paramètres|parametres|réglages|اعدادات)\s+(\w+)", "open_settings",
+             lambda m: {"page": (m[1] or m[2] or m[3]).lower()}),
+            (r"(?:install|installer|installe|ثبت|نصب)\s+(.+)", "find_software", lambda m: {"name": m[1]}),
+            (r"(?:open|launch|start|run|ouvre|ouvrir|lance|lancer)\s+(?:the |le |la |les |l')?(.+)", "open_app", app),
+            (r"(?:افتح|شغل|حل)\s+(.+)", "open_app", app),
+            # files, notes, calendar
+            (r"(?:read|show|lis|lire|اقرا)\s+(.+\.\w{1,8})", "read_file", lambda m: {"path": m[1]}),
+            (r"(?:list|ls|what(?:'s| is) in|liste)\s+(?:the |my )?(.+?)(?: folder)?", "list_folder", lambda m: {"path": m[1]}),
+            (r"(?:notes? (?:about|on|with)|find notes?|search notes?(?: for)?)\s+(.+)", "find_notes", lambda m: {"query": m[1]}),
+            (r"(?:find|search(?: for)?|look for|cherche|trouve|recherche)\s+(.+)", "search_files", lambda m: {"query": m[1]}),
+            (r"(?:ابحث عن|حوس على|دور على)\s+(.+)", "search_files", lambda m: {"query": m[1]}),
             (r"(?:make a |new |add a )?note:?\s+(.+)", "create_note", lambda m: {"text": m[1]}),
-            (r"(?:system )?(?:status|info)|how is (?:my|the) (?:computer|system)", "system_status", lambda m: {}),
+            (r"(?:ملاحظه|دون|اكتب ملاحظه):?\s+(.+)", "create_note", lambda m: {"text": m[1]}),
+            (r"(?:events?|agenda|calendar|what(?:'s| is) on)(?: for)? (today|tomorrow|this week|the week)|my day|(?:agenda|évènements|evenements) (aujourd'hui|cette semaine)|مواعيد (اليوم|الاسبوع)",
+             "list_events", lambda m: {"days": 7 if "week" in (m[1] or "") or "semaine" in (m[2] or "") or m[3] == "الاسبوع" else 2 if m[1] == "tomorrow" else 1}),
+            # the computer
+            (r"security(?: status| check)?|is (?:my|this) computer (?:safe|secure)|(?:état|etat) de (?:la )?sécurité|حاله الامان|الامان", "security_status", lambda m: {}),
+            (r"(?:system )?(?:status|info)|how is (?:my|the) (?:computer|system)|battery|disk space|memory|(?:état|etat) du système|حاله (?:النظام|الجهاز)", "system_status", lambda m: {}),
         ]
         for pattern, name, args in rules:
             m = re.fullmatch(pattern, t, re.I | re.S)
             if m and name in self.tools:
-                return name, args(m)
+                try:
+                    return name, self.tools[name].validate(args(m))
+                except ValueError:
+                    continue        # "open the display settings" names no settings page of that word: let a later rule try
         return None
 
     def ask(self, text, on_text, confirm, cancelled) -> None:
         if call := self.parse(text):
             name, args = call  # typed by the user, so no second confirmation is needed
-            on_text(self.tools[name].run(**args))
+            result = self.tools[name].run(**args)
+            on_text(result.note if isinstance(result, Picture) else result)
+            return
+        t = plain(text).rstrip(".!?؟ ").lower()
+        if re.fullmatch(r"(?:what(?:'s| is) the )?(?:time|date)|what time is it|what day is it|quelle heure(?: est[- ]il)?|heure|(?:كم|شحال)(?: راهي)? الساعه|الوقت|الساعه", t):
+            on_text(f"It's {dt.datetime.now():%A, %-d %B %Y, %H:%M}.")
             return
         try:
             if re.search(r"\d", text):
-                on_text(calc.pretty(calc.evaluate(text.strip().rstrip("=?"))))
+                on_text(calc.pretty(calc.evaluate(plain(text).rstrip("=?"))))
                 return
         except calc.CalcError:
             pass
@@ -142,13 +232,17 @@ class Claude:
         extra = {"base_url": base_url} if base_url else {}
         self.client = anthropic.Anthropic(api_key=api_key, **extra) if api_key else anthropic.Anthropic(**extra)
         self.messages: list = []
+        self.web_search = False
 
     def reset(self) -> None:
         self.messages = []
 
     def _definitions(self) -> list[dict]:
-        return [{"name": t.name, "description": t.description, "input_schema": t.schema(), "eager_input_streaming": True}
-                for t in self.tools.values()]
+        own = [{"name": t.name, "description": t.description, "input_schema": t.schema(), "eager_input_streaming": True}
+               for t in self.tools.values()]
+        # Anthropic runs the search itself. Called directly (not from code it writes), which every model accepts.
+        search = [{"type": "web_search_20260318", "name": "web_search", "max_uses": 5, "allowed_callers": ["direct"]}] if self.web_search else []
+        return own + search
 
     def ask(self, text, on_text, confirm, cancelled) -> None:
         start = len(self.messages)
@@ -198,11 +292,24 @@ class Claude:
                 raise AIError("The reply was too long and was cut off.")
             calls = [b for b in reply.content if b.type == "tool_use"]
             if reply.stop_reason != "tool_use" or not calls:
+                if cited := sources(reply.content):
+                    on_text("\n\nSources:\n" + "\n".join(f"- [{title}]({url})" for title, url in cited))
                 return
             self.messages.append({"role": "user", "content": [
                 {"type": "tool_result", "tool_use_id": b.id, **run_tool(self.tools, b.name, b.input, confirm)} for b in calls]})
             on_text("\n\n")
         raise AIError("The assistant took too many steps and was stopped.")
+
+
+def sources(content) -> list[tuple[str, str]]:
+    """The web pages an answer cites, once each, in the order they are first cited."""
+    found: dict[str, str] = {}
+    for block in content:
+        for c in getattr(block, "citations", None) or []:
+            url = getattr(c, "url", None)
+            if url and re.match(r"https?://", url) and url not in found:
+                found[url] = (getattr(c, "title", None) or url).strip()
+    return [(title, url) for url, title in found.items()]
 
 
 def run_tool(tools: dict[str, Tool], name: str, args, confirm) -> dict:
@@ -213,7 +320,12 @@ def run_tool(tools: dict[str, Tool], name: str, args, confirm) -> dict:
         args = tool.validate(args)
         if tool.confirm and not confirm(tool, args):
             return {"content": "The user declined this action.", "is_error": True}
-        return {"content": tool.run(**args) or "Done."}
+        result = tool.run(**args)
+        if isinstance(result, Picture):
+            return {"content": [{"type": "image", "source": {"type": "base64", "media_type": result.media_type,
+                                                              "data": base64.standard_b64encode(result.data).decode()}},
+                                {"type": "text", "text": result.note or "The picture that was asked for."}]}
+        return {"content": result or "Done."}
     except Exception as e:
         log.warning("tool %s failed: %s", name, e)
         return {"content": f"Failed: {e}", "is_error": True}
@@ -261,11 +373,125 @@ class Ollama:
         self.messages = [*history, {"role": "assistant", "content": answer}]
 
 
-def create(settings, tools: list[Tool]):
+def user_path(raw: str, home: Path | None = None, must_exist: bool = True) -> Path:
+    """A path the assistant may use: inside the user's home folder and not in a hidden file or folder.
+
+    Links are followed first, so a link in the home folder that points elsewhere is refused like its target."""
+    home = (home or Path.home()).resolve()
+    raw = raw.strip().strip("\"'")
+    if not raw or "\x00" in raw:
+        raise ValueError("no file was named")
+    given = Path(raw).expanduser()
+    tries = [given] if given.is_absolute() else [home / given, *(home / d / given for d in ("Documents", "Desktop", "Downloads"))]
+    for candidate in tries if must_exist else tries[:1]:
+        try:
+            real = candidate.resolve(strict=must_exist)
+        except (OSError, RuntimeError):
+            continue
+        if real != home and home not in real.parents:
+            raise ValueError("only files in your home folder can be used here")
+        if any(part.startswith(".") for part in real.relative_to(home).parts):
+            raise ValueError("hidden files and folders are off limits to the assistant")
+        return real
+    raise ValueError(f"“{raw}” was not found in your home folder")
+
+
+def read_text(path: Path, limit: int = 20_000) -> str:
+    """The text of a file, or a ValueError that says why it cannot be given (a folder, not text, unreadable)."""
+    if not path.is_file():
+        raise ValueError(f"{path.name} is not a file")
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(4 * limit + 4)
+    except OSError as e:
+        raise ValueError(f"{path.name} can't be read: {e.strerror}") from e
+    if b"\x00" in raw:
+        raise ValueError(f"{path.name} is not a text file")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            text = raw[:-4].decode("utf-8")          # a character cut in half at the end of what was read
+        except UnicodeDecodeError as e:
+            raise ValueError(f"{path.name} is not a text file") from e
+    return text if len(text) <= limit else text[:limit] + f"\n… (the first {limit} characters of a longer file)"
+
+
+class Transcript:
+    """What was said, kept on this computer so a conversation is still there after the panel or the session closes."""
+
+    def __init__(self, path: Path | None = None, limit: int = 200):
+        self.path, self.limit = Path(path) if path else paths.STATE / "assistant.json", limit
+
+    def load(self) -> list[tuple[str, str]]:
+        try:
+            data = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            return []
+        if not isinstance(data, list):
+            return []
+        return [(e[0], e[1]) for e in data if isinstance(e, list) and len(e) == 2 and e[0] in ("me", "bot") and isinstance(e[1], str)]
+
+    def add(self, who: str, text: str) -> None:
+        if who in ("me", "bot") and text.strip():
+            paths.ensure(self.path.parent)
+            paths.atomic_write(self.path, json.dumps([*self.load(), [who, text.strip()[:20_000]]][-self.limit:], ensure_ascii=False))
+
+    def clear(self) -> None:
+        self.path.unlink(missing_ok=True)
+
+    def context(self, turns: int = 12) -> list[dict]:
+        """The last exchanges as plain messages a model can be given: they start with the user and alternate."""
+        out: list[dict] = []
+        for who, text in self.load():
+            role = "user" if who == "me" else "assistant"
+            if out and out[-1]["role"] == role:
+                out[-1]["content"] += "\n\n" + text
+            elif out or role == "user":
+                out.append({"role": role, "content": text})
+        if out and out[-1]["role"] == "user":       # a question that never got its answer
+            out.pop()
+        return out[-2 * turns:]
+
+
+def markup(text: str) -> str:
+    """Light Markdown as Pango markup: bold, italics, code, headings, bullets and links. Anything else stays as typed."""
+    kept: list[str] = []
+
+    def keep(fragment: str) -> str:
+        kept.append(fragment)
+        return f"\x00{len(kept) - 1}\x00"
+
+    def link(m: re.Match) -> str:
+        return keep(f'<a href="{html.escape(html.unescape(m[2]), quote=True)}">{m[1]}</a>')
+
+    t = html.escape(text.replace("\x00", ""), quote=False)
+    t = re.sub(r"```[^\n]*\n(.*?)(?:```|\Z)", lambda m: keep(f"<tt>{m[1].rstrip()}</tt>"), t, flags=re.S)
+    t = re.sub(r"`([^`\n]+)`", lambda m: keep(f"<tt>{m[1]}</tt>"), t)
+    t = re.sub(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)", link, t)
+    t = re.sub(r"^(\s*)[-*]\s+", r"\1• ", t, flags=re.M)
+    t = re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"^\s{0,3}#{1,6}\s+(.+)$", lambda m: "<b>" + re.sub(r"</?b>", "", m[1]) + "</b>", t, flags=re.M)
+    t = re.sub(r"(?<![\w*])\*(?=\S)([^*\n<>]+?)(?<=\S)\*(?![\w*])", r"<i>\1</i>", t)
+    return re.sub(r"\x00(\d+)\x00", lambda m: kept[int(m[1])], t)
+
+
+def without_links(marked: str) -> str:
+    """The markup minus its links. A label draws links itself; the text engine that checks markup does not know them."""
+    return re.sub(r"</?a\b[^>]*>", "", marked)
+
+
+def create(settings, tools: list[Tool], context: list[dict] | None = None):
+    """The back end the settings name. `context` is an earlier conversation for it to carry on from."""
     table = {t.name: t for t in tools}
     provider = settings.get("ai.provider")
     if provider == "anthropic":
-        return Claude(table, settings.get("ai.model"), load_key())
+        claude = Claude(table, settings.get("ai.model"), load_key())
+        claude.web_search = bool(settings.get("ai.web_search"))
+        claude.messages = list(context or [])
+        return claude
     if provider == "ollama":
-        return Ollama(settings.get("ai.ollama_url"), settings.get("ai.ollama_model"))
-    return Offline(table)
+        ollama = Ollama(settings.get("ai.ollama_url"), settings.get("ai.ollama_model"))
+        ollama.messages = list(context or [])
+        return ollama
+    return Offline({name: t for name, t in table.items() if not t.model_only})

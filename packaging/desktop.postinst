@@ -5,13 +5,29 @@ if [ "$1" = triggered ]; then /usr/lib/nexus/refresh-bootloader || echo "nexus-d
 [ "$1" = configure ] || exit 0
 python3 -m compileall -q /usr/lib/nexus || true
 mkdir -p /var/lib/nexus-greeter && chown _greetd:_greetd /var/lib/nexus-greeter && chmod 700 /var/lib/nexus-greeter
+# The login manager's configuration. An update must not undo the choice of automatic login that was made in the
+# installer or in Settings, so the account named there is read first and written back.
+who=$(PYTHONPATH=/usr/lib/nexus python3 -c 'from nexus.core import autologin; print(autologin.current())' 2>/dev/null || true)
 install -Dm644 /usr/share/nexus/greetd.toml /etc/greetd/config.toml
+if [ -n "$who" ] && id "$who" >/dev/null 2>&1; then
+  PYTHONPATH=/usr/lib/nexus python3 -c 'import sys; from nexus.core import autologin; autologin.set_user(sys.argv[1])' "$who" \
+    || echo "nexus-desktop: automatic login for $who was not kept" >&2
+fi
 # Icons, file associations and boot splash
 gtk-update-icon-cache -qf /usr/share/icons/hicolor 2>/dev/null || true
 update-desktop-database -q 2>/dev/null || true
 if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme nexus || true; fi
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
+# Sign-in rules: count wrong passwords and pause the account after too many (/etc/security/nexus-faillock.conf).
+chmod 755 /var/lib/faillock 2>/dev/null || true
+if command -v pam-auth-update >/dev/null; then pam-auth-update --package || echo "nexus-desktop: the sign-in rules were not updated" >&2; fi
+# Accounts that exist already (an update): let the lock screen count for them from now on, not only after their next sign-in.
+for user in $(awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' /etc/passwd); do
+  PAM_TYPE=open_session PAM_USER="$user" /usr/lib/nexus/faillock-tally || true
+done
 if [ -d /run/systemd/system ]; then
+  # On a running system (an update), put the kernel settings in force now; a fresh image gets them at start-up.
+  sysctl -q -p /etc/sysctl.d/60-nexus.conf 2>/dev/null || true
   systemctl daemon-reload || true
   systemctl reload dbus || true
   systemctl try-restart nexusd.service || true

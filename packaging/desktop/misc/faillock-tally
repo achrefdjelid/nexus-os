@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs as root each time someone's session opens (see /usr/share/pam-configs/nexus-faillock-tally).
+#
+# The count of wrong passwords is a small file per account in /var/lib/faillock. The login screen can create it, but
+# the lock screen runs as the user and may not write in that folder. With automatic login nobody passes the login
+# screen, so the file would never exist and wrong passwords at the lock screen would go uncounted. This makes the
+# file up front, owned by the account as the counting module itself makes it, and closed to everyone else.
+[ "${PAM_TYPE:-}" = open_session ] && [ "$(id -u)" = 0 ] || exit 0
+case "${PAM_USER:-}" in ""|*/*|.*) exit 0;; esac
+uid=$(id -u -- "$PAM_USER" 2>/dev/null) || exit 0
+[ "$uid" -ge 1000 ] || exit 0
+dir=/var/lib/faillock; file="$dir/$PAM_USER"
+[ -d "$dir" ] && [ ! -L "$dir" ] || exit 0
+if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+  ( umask 077; : > "$file" ) && chown -- "$uid" "$file"
+fi
+exit 0

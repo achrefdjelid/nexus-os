@@ -241,7 +241,7 @@ class BrowserWindow(Adw.ApplicationWindow):
             body{{background:{bg};color:{fg};font:15px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;padding-top:16vh}}
             h1{{font-weight:600;font-size:28px;margin:0 0 6px}} .p{{opacity:.65;margin:0 0 26px}}
             div{{display:flex;flex-wrap:wrap;gap:10px;max-width:720px;justify-content:center}}
-            a{{background:{card};color:{fg};text-decoration:none;padding:10px 16px;border-radius:10px}} a:focus,a:hover{{outline:2px solid #d9703a}}</style>
+            a{{background:{card};color:{fg};text-decoration:none;padding:10px 16px;border-radius:10px}} a:focus,a:hover{{outline:2px solid #4f93ff}}</style>
             <h1>NEXUS</h1><p class=p>Type in the address bar to search or open a site.</p>{note}<div>{marks}</div>""", HOME_PAGE)
 
     # -- navigation --------------------------------------------------------------------------------------------

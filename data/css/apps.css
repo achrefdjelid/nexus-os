@@ -1,21 +1,58 @@
-/* NEXUS apps: refinements on top of libadwaita. Colours come from nexus.core.theme. */
+/* NEXUS apps: glass on top of libadwaita. Colours and the window's opacity come from nexus.core.theme; with a 3D driver
+   the compositor blurs what is behind a window, and without one the same rules give an opaque window. */
 window { font-family: "Inter", sans-serif; }
-headerbar { min-height: 46px; box-shadow: none; border-bottom: 1px solid var(--nx-line); }
-headerbar .title { font-weight: 600; }
-button, entry, .card, listview row, .navigation-sidebar row { transition: background 120ms ease, border-color 120ms ease; }
-button { border-radius: 8px; }
-entry, searchbar entry { border-radius: 8px; }
-.card { border: 1px solid var(--nx-line); box-shadow: none; border-radius: 12px; }
+window.csd { outline: 1px solid var(--nx-edge-soft); outline-offset: -1px; }
+headerbar { min-height: 46px; box-shadow: none; border-bottom: 1px solid var(--nx-line); background-image: linear-gradient(to bottom, var(--nx-sheen), transparent 80%); }
+headerbar .title { font-weight: 650; }
+button, entry, .card, listview row, .navigation-sidebar row, row.activatable { transition: background 140ms ease, border-color 140ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.2, 1.4, 0.4, 1), filter 140ms ease; }
+
+/* buttons have a lit upper edge and press in when clicked */
+button { border-radius: 10px; }
+button:active { transform: scale(0.97); }
+button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):not(.link), button.image-text-button:not(.flat):not(.suggested-action):not(.destructive-action),
+menubutton:not(.flat) > button, splitbutton:not(.flat) > button, dropdown > button, spinbutton {
+  background-image: linear-gradient(to bottom, var(--nx-sheen), transparent 90%); box-shadow: inset 0 1px 0 var(--nx-edge-soft), 0 1px 2px rgba(0, 0, 0, 0.16); }
+button.suggested-action { background-image: var(--nx-accent-blend); color: var(--nx-accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 4px 14px var(--nx-glow); }
+button.suggested-action:hover { filter: brightness(1.09); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 20px var(--nx-glow); }
+button.destructive-action { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(224, 60, 50, 0.3); }
+button.pill { padding-left: 26px; padding-right: 26px; }
+windowcontrols > button > image { transition: background 140ms ease, transform 160ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+windowcontrols > button:hover > image { transform: scale(1.12); }
+windowcontrols > button.close:hover > image { background: #f0564a; color: #ffffff; }
+
+/* fields glow in the accent colour while they have the keyboard */
+entry, searchbar entry, text.search, spinbutton { border-radius: 10px; }
+entry:focus-within { outline: 2px solid var(--nx-accent-text); outline-offset: -2px; box-shadow: 0 0 0 4px var(--nx-glow); }
+switch { transition: background 200ms ease; }
+switch:checked { background-image: var(--nx-accent-blend); box-shadow: 0 2px 10px var(--nx-glow); }
+switch > slider { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); transition: all 220ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+scale highlight, progressbar > trough > progress, levelbar > trough > block.filled { background-image: var(--nx-accent-blend); }
+scale > trough > slider { background: #ffffff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.42); transition: transform 160ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+scale > trough > slider:hover { transform: scale(1.14); }
+checkbutton > check:checked, checkbutton > radio:checked { background-image: var(--nx-accent-blend); box-shadow: 0 2px 8px var(--nx-glow); }
+
+/* raised surfaces */
+.card, list.boxed-list, list.boxed-list-separate > row { border: 1px solid var(--nx-edge-soft); box-shadow: inset 0 1px 0 var(--nx-edge-soft), 0 6px 18px rgba(0, 0, 0, 0.13); border-radius: 14px; }
+.navigation-sidebar { background: transparent; }
+.navigation-sidebar row { border-radius: 10px; margin: 1px 6px; }
+.navigation-sidebar row:selected { background-image: linear-gradient(135deg, color-mix(in srgb, var(--nx-accent) 62%, transparent), color-mix(in srgb, var(--nx-accent2) 46%, transparent));
+  box-shadow: inset 0 1px 0 var(--nx-edge-soft), 0 3px 12px color-mix(in srgb, var(--nx-accent) 22%, transparent); }
+popover > contents { border-radius: 14px; border: 1px solid var(--nx-edge-soft); box-shadow: inset 0 1px 0 var(--nx-edge-soft); }
+popover modelbutton { border-radius: 9px; }
+tooltip { border-radius: 10px; padding: 5px 9px; }
+toast { border-radius: 16px; border: 1px solid var(--nx-edge-soft); box-shadow: inset 0 1px 0 var(--nx-edge-soft), 0 12px 30px rgba(0, 0, 0, 0.35); }
+dialog.background > sheet, window.dialog { border-radius: 20px; }
 .mono { font-family: "JetBrains Mono", monospace; }
 .dim { color: var(--nx-dim); }
 .small { font-size: 0.86em; }
 .section { font-weight: 650; font-size: 0.86em; color: var(--nx-dim); }
-.big { font-size: 1.7em; font-weight: 650; letter-spacing: -0.02em; }
-.accent-fill { background: var(--nx-accent); color: var(--nx-accent-ink); }
+.big { font-size: 1.7em; font-weight: 700; letter-spacing: -0.02em; }
+.accent-fill { background-image: var(--nx-accent-blend); color: var(--nx-accent-ink); }
 .pathbar button { padding: 2px 9px; font-weight: 500; min-height: 28px; }
 .statusbar { padding: 6px 14px; border-top: 1px solid var(--nx-line); color: var(--nx-dim); font-size: 0.86em; }
 gridview.files { background: var(--nx-view); padding: 10px; }
-gridview.files > child { border-radius: 10px; padding: 8px 4px; }
+gridview.files > child { border-radius: 12px; padding: 8px 4px; transition: background 130ms ease; }
+gridview.files > child:hover { background: var(--nx-fill); }
 gridview.files > child:selected { background: color-mix(in srgb, var(--nx-accent) 24%, transparent); color: var(--nx-fg); }
 .drop-target { box-shadow: inset 0 0 0 2px var(--nx-accent); }
 
@@ -25,16 +62,16 @@ gridview.files > child:selected { background: color-mix(in srgb, var(--nx-accent
 .calc-result.long { font-size: 30px; }
 .calc-result.longer { font-size: 22px; }
 .calc-input { font-size: 18px; background: none; border: none; outline: none; box-shadow: none; }
-.calc-key { font-size: 18px; border-radius: 12px; min-height: 46px; font-weight: 500; background: var(--nx-raised); border: 1px solid var(--nx-line); }
-.calc-key:hover { background: color-mix(in srgb, var(--nx-fg) 10%, var(--nx-raised)); }
-.calc-key.fn { background: transparent; color: var(--nx-dim); }
+.calc-key { font-size: 18px; border-radius: 14px; min-height: 46px; font-weight: 500; background-color: var(--nx-fill); background-image: linear-gradient(to bottom, var(--nx-sheen), transparent 90%); border: 1px solid var(--nx-edge-soft); box-shadow: inset 0 1px 0 var(--nx-edge-soft), 0 2px 5px rgba(0, 0, 0, 0.16); }
+.calc-key:hover { background-color: var(--nx-fill-strong); }
+.calc-key.fn { background-color: transparent; color: var(--nx-dim); }
 .calc-key.op { color: var(--nx-accent-text); }
-.calc-key.go { background: var(--nx-accent); color: var(--nx-accent-ink); }
+.calc-key.go { background-image: var(--nx-accent-blend); color: var(--nx-accent-ink); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 4px 14px var(--nx-glow); }
 
 /* calendar */
 .cal-day { border-radius: 10px; padding: 6px 8px; background: transparent; border: 1px solid transparent; }
-.cal-day:hover { background: var(--nx-raised); }
-.cal-day.today .cal-num { background: var(--nx-accent); color: var(--nx-accent-ink); border-radius: 99px; }
+.cal-day:hover { background: var(--nx-fill); }
+.cal-day.today .cal-num { background-image: var(--nx-accent-blend); color: var(--nx-accent-ink); border-radius: 99px; box-shadow: 0 2px 8px var(--nx-glow); }
 .cal-day.picked { border-color: var(--nx-accent); }
 .cal-day.other { opacity: 0.45; }
 .cal-num { min-width: 24px; min-height: 24px; font-feature-settings: "tnum"; font-weight: 550; }
@@ -46,10 +83,18 @@ gridview.files > child:selected { background: color-mix(in srgb, var(--nx-accent
 
 /* editor, terminal, media */
 .editor { font-family: "JetBrains Mono", monospace; font-size: 11pt; }
-.stage { background: #0d0f10; color: #eceae4; }
+.stage { background: #090b0f; color: #f3f5f9; }
 .note-body { font-size: 1.08em; }
-.swatch { min-width: 34px; min-height: 34px; border-radius: 99px; padding: 0; border: 2px solid transparent; }
+.swatch { min-width: 34px; min-height: 34px; border-radius: 99px; padding: 0; border: 2px solid transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25); }
+.swatch:hover { transform: scale(1.1); }
 .swatch:checked { outline: 2px solid var(--nx-fg); outline-offset: 2px; }
-.wall { border-radius: 10px; padding: 0; border: 2px solid transparent; }
-.wall:checked { border-color: var(--nx-accent); }
+.wall { border-radius: 12px; padding: 0; border: 2px solid transparent; }
+.wall:hover { transform: scale(1.03); }
+.wall:checked { border-color: var(--nx-accent-text); box-shadow: 0 0 0 4px var(--nx-glow); }
 .wall picture { border-radius: 8px; }
+
+/* Settings > Security: the mark in front of each reading */
+.nx-state { min-width: 24px; min-height: 24px; border-radius: 12px; font-weight: 800; font-size: 12px; margin: 0 2px; }
+.nx-state.good { background: alpha(@success_color, 0.20); color: @success_color; }
+.nx-state.attention { background: alpha(@warning_color, 0.26); color: @warning_color; }
+.nx-state.info { background: alpha(currentColor, 0.10); color: alpha(currentColor, 0.65); font-style: italic; font-family: serif; font-size: 14px; }

@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from ..core.config import ACCENTS
+from ..core.config import ACCENT_PAIRS, ACCENTS
 from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, box, button, label
 
 SHORTCUTS = [("Super", "Launcher and search"), ("Super + A", "Quick settings"), ("Super + N", "Notifications and calendar"), ("Super + Space", "Assistant"),
@@ -37,7 +37,7 @@ class Welcome(NexusApp):
 
         modes = box(spacing=10, halign=Gtk.Align.CENTER, css=("linked",))
         group = None
-        for key, text in (("dark", "Basalt (dark)"), ("light", "Paper (light)")):
+        for key, text in (("dark", "Night (dark)"), ("light", "Day (light)")):
             b = Gtk.ToggleButton(label=text, active=s.get("appearance.scheme") == key, group=group)
             group = group or b
             b.connect("toggled", lambda b, key=key: b.get_active() and s.set("appearance.scheme", key))
@@ -48,7 +48,7 @@ class Welcome(NexusApp):
             b = Gtk.ToggleButton(css_classes=["swatch"], tooltip_text=key.capitalize(), active=s.get("appearance.accent") == key, group=group)
             group = group or b
             css = Gtk.CssProvider()
-            css.load_from_string(f".swatch-{key} {{ background: {colors['dark'] if isinstance(colors, dict) else colors}; }}")
+            css.load_from_string(f".swatch-{key} {{ background-image: linear-gradient(135deg, {colors}, {ACCENT_PAIRS[key]}); }}")
             Gtk.StyleContext.add_provider_for_display(b.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 3)
             b.add_css_class(f"swatch-{key}")
             b.update_property([Gtk.AccessibleProperty.LABEL], [f"{key} accent colour"])
@@ -60,7 +60,7 @@ class Welcome(NexusApp):
         for n, (combo, what) in enumerate(SHORTCUTS):
             keys.attach(label(combo, ("mono", "heading"), xalign=1), 0, n, 1, 1)
             keys.attach(label(what), 1, n, 1, 1)
-        self.carousel.append(self.page("Find your way around", "The panel has three parts: the launcher and workspaces, your apps, and the system status.", keys))
+        self.carousel.append(self.page("Find your way around", "The bar at the top holds the launcher, the clock, search, the assistant and the system status. Your apps and workspaces are in the dock at the bottom.", keys))
 
         links = box(spacing=10, halign=Gtk.Align.CENTER)
         for text, app in (("Open Settings", "settings"), ("Browse the Store", "store"), ("Set up backups", "backup")):

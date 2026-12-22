@@ -56,7 +56,7 @@ class Greeter(Adw.Application):
             ("weather-clear-night-symbolic", "Suspend", "Suspend"), ("system-reboot-symbolic", "Restart", "Reboot"), ("system-shutdown-symbolic", "Shut down", "PowerOff")) if system.can(m)],
             spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END, margin_end=28, margin_bottom=28)
         mark = box(Gtk.Image(icon_name="nexus-mark-symbolic", pixel_size=22), label("NEXUS OS", "g-mark"), spacing=10, halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=28, margin_bottom=34)
-        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(paths.SHARE / "wallpapers/strata-dark.jpg")), content_fit=Gtk.ContentFit.COVER))
+        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(paths.SHARE / "wallpapers/prism-dark.jpg")), content_fit=Gtk.ContentFit.COVER))
         for w in (box(hexpand=True, vexpand=True, css=("g-shade",)), top, form, foot, mark):
             layers.add_overlay(w)
         self.win = Gtk.ApplicationWindow(application=self, child=layers, decorated=False)
@@ -102,8 +102,8 @@ class Greeter(Adw.Application):
             self.set_busy(False)
             self.entry.set_text("")
             self.message.set_label(str(e) if isinstance(e, AuthError) else "The login service isn't responding.")
-            if not isinstance(e, AuthError):
-                self.log.error("login: %s", e)
+            # The journal gets the reason for a refusal, never what was typed.
+            (self.log.error if not isinstance(e, AuthError) else self.log.warning)("login refused: %s", e)
             self.entry.grab_focus()
         ui.run_async(lambda: Greetd().login(user, secret, SESSION), lambda _r: self.quit(), failed)
 

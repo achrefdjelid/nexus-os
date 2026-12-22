@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 import threading
 from pathlib import Path
@@ -13,21 +14,39 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402,F401
 
-from . import paths, theme  # noqa: E402
+from . import paths, theme, wfconfig  # noqa: E402
 from .config import Settings  # noqa: E402
 from .log import setup  # noqa: E402
 
 log = logging.getLogger("nexus.ui")
 
 
+def look_file() -> Path:
+    return Path(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent") / "nexus-look"
+
+
+def software_rendering() -> bool:
+    """Whether the desktop is drawn without a 3D driver. The shell asks the graphics driver and notes the answer for apps;
+    without that note the session's environment says."""
+    try:
+        return look_file().read_text().strip() == "software"
+    except OSError:
+        return os.environ.get("GSK_RENDERER") == "cairo"
+
+
 class Styler:
     """Loads the stylesheets and keeps colours in step with the settings."""
 
-    def __init__(self, settings: Settings, sheets: list[str], glass: bool = True):
-        self.settings, self.glass = settings, glass
+    def __init__(self, settings: Settings, sheets: list[str], app: bool = False, software: bool | None = None):
+        """`software` says whether the desktop is drawn without a 3D driver; apps take the shell's word for it."""
+        self.settings, self.app = settings, app
+        self.software = software_rendering() if software is None else software
         display = Gdk.Display.get_default()
-        self.vars = Gtk.CssProvider()
+        self.vars, self.extra = Gtk.CssProvider(), Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(display, self.vars, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+        Gtk.StyleContext.add_provider_for_display(display, self.extra, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
+        self.extras = {name: (paths.SHARE / "css" / f"{name}.css").read_text() for name in ("depth", "still")
+                       if (paths.SHARE / "css" / f"{name}.css").is_file()}
         for name in sheets:
             p = Gtk.CssProvider()
             p.connect("parsing-error", lambda _p, sec, err: log.warning("css: %s: %s", sec.to_string(), err.message))
@@ -41,8 +60,13 @@ class Styler:
         scheme = s.get("appearance.scheme")
         Adw.StyleManager.get_default().set_color_scheme(
             Adw.ColorScheme.FORCE_DARK if scheme == "dark" else Adw.ColorScheme.FORCE_LIGHT)
-        self.vars.load_from_string(theme.css_variables(scheme, s.get("appearance.accent"),
-                                                       s.get("appearance.high_contrast"), self.glass))
+        self.effects = wfconfig.effects(s.get("appearance.effects"), self.software)
+        self.material = theme.material(self.effects, s.get("appearance.high_contrast"))
+        self.depth = not self.software and self.effects != "off"   # GTK draws perspective only with a GPU renderer
+        self.vars.load_from_string(theme.css_variables(scheme, s.get("appearance.accent"), s.get("appearance.high_contrast"),
+                                                       self.material, self.app))
+        # depth.css holds the rules that need a GPU renderer, still.css the ones that take motion away.
+        self.extra.load_from_string(self.extras.get("depth", "") if self.depth else "" if self.effects != "off" else self.extras.get("still", ""))
 
 
 def run_async(work: Callable, done: Callable | None = None, failed: Callable[[Exception], None] | None = None) -> threading.Thread:
@@ -155,7 +179,7 @@ class NexusApp(Adw.Application):
         Adw.Application.do_startup(self)
         GLib.set_application_name(self.title())
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
-        self.styler = Styler(self.settings, ["apps.css"], glass=False)
+        self.styler = Styler(self.settings, ["apps.css"], app=True)
         self.action("quit", lambda: self.quit(), "<Control>q")
         self.action("close-window", lambda: (w := self.get_active_window()) and w.close(), "<Control>w")
         self.setup()

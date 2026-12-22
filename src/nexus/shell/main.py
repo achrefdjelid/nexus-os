@@ -9,12 +9,15 @@ import time
 from pathlib import Path
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
-from ..core import glprobe, paths, plugins, system, ui, wfconfig
+from . import glass
+from ..core import glprobe, paths, plugins, system, ui, updates, wfconfig
+from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk
 from .assistant import Assistant
 from .desktop import Desktop
+from .dock import Dock
 from .launcher import Launcher
 from .notifications import Center, Notifications
 from .panel import Panel
@@ -38,7 +41,8 @@ SIGNOUT = "nexus-session.target"
 
 
 class Shell(Adw.Application):
-    panel_height = 58
+    bar_height = 34          # the bar along the top
+    dock_rest = Dock.rest    # room kept free for the dock at the bottom
 
     def __init__(self):
         super().__init__(application_id="org.nexusos.ShellUI", flags=Gio.ApplicationFlags.NON_UNIQUE)
@@ -46,6 +50,7 @@ class Shell(Adw.Application):
         self.settings = Settings()
         self.panels: dict[str, layer.Overlay] = {}
         self.bars: dict = {}
+        self.docks: dict = {}
         self.desktops: dict = {}
 
     def do_startup(self):
@@ -53,8 +58,9 @@ class Shell(Adw.Application):
         self.hold()
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
         self.software = glprobe.is_software(glprobe.renderer())
-        glass = wfconfig.effects(self.settings.get("appearance.effects"), self.software) == "full"
-        self.styler = ui.Styler(self.settings, ["shell.css"], glass=glass)
+        paths.atomic_write(ui.look_file(), "software\n" if self.software else "gpu\n", 0o644)   # apps style themselves by this
+        self.styler = ui.Styler(self.settings, ["shell.css"], software=self.software)
+        self.apply_look()
         self.windows, self.status, self.tray = Windows(), Status(), Tray()
         self.plugins = plugins.Host()
         self.plugins.sync(self.settings.get("plugins.enabled"), plugins.discover())
@@ -74,6 +80,40 @@ class Shell(Adw.Application):
         if self.settings.recovered:
             self.notifications.post("Settings restored", "The settings file was damaged, so the last good copy is in use.", "dialog-warning-symbolic")
         GLib.timeout_add(1200, self.first_steps)
+        # An update of NEXUS itself replaces the files this desktop is running from. Say so once it has happened:
+        # the new version is in use after the next sign-in.
+        self.version = updates.installed_version()
+        self.version_watch = Gio.File.new_for_path("/" + updates.VERSION).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self.version_watch.connect("changed", lambda *_: GLib.timeout_add_seconds(3, self.updated))
+        self.reminders, self.reminder_timer = Reminders(), 0
+        self.arm_reminders()
+
+    # -- reminders: kept in a file, so one that came due while signed out is shown at the next sign-in
+    def remind(self, seconds: int, text: str) -> dict:
+        item = self.reminders.add(seconds, text)
+        self.arm_reminders()
+        return item
+
+    def arm_reminders(self):
+        if self.reminder_timer:
+            GLib.source_remove(self.reminder_timer)
+        for item in self.reminders.take_due():
+            self.notifications.post("Reminder", item["text"], "alarm-symbolic", 2)
+        due = self.reminders.next_due()
+        # Wake at least every ten minutes: a timer does not count the time the computer spent asleep.
+        self.reminder_timer = GLib.timeout_add(int(max(0.25, min(due - time.time(), 600)) * 1000), self.reminders_due) if due else 0
+
+    def reminders_due(self):
+        self.reminder_timer = 0
+        self.arm_reminders()
+        return False
+
+    def updated(self):
+        new = updates.installed_version()
+        if new and new != self.version:
+            self.version = new
+            self.notifications.post(f"NEXUS OS {new} is installed", "Sign out and in again, or restart, to start using it.", "software-update-available-symbolic")
+        return False
 
     def do_activate(self):
         pass
@@ -83,6 +123,7 @@ class Shell(Adw.Application):
         current = [self.monitors.get_item(i) for i in range(self.monitors.get_n_items())]
         for m in [m for m in self.bars if m not in current]:
             self.bars.pop(m).dispose_panel()
+            self.docks.pop(m).dispose_dock()
             self.desktops.pop(m).dispose_desktop()
         for i, m in enumerate(current):
             if m not in self.bars:
@@ -90,6 +131,8 @@ class Shell(Adw.Application):
                 self.desktops[m].present()
                 self.bars[m] = Panel(self, m)
                 self.bars[m].present()
+                self.docks[m] = Dock(self, m)
+                self.docks[m].present()
         return False
 
     def first_steps(self):
@@ -112,9 +155,9 @@ class Shell(Adw.Application):
             wfconfig.write(self.settings, self.software, testing=paths.testing())
         if key.startswith(("appearance.", "a11y.")):
             self.apply_desktop()
-        if key == "appearance.effects":
-            self.styler.glass = wfconfig.effects(self.settings.get("appearance.effects"), self.software) == "full"
+        if key in ("appearance.effects", "appearance.high_contrast"):
             self.styler.apply()
+            self.apply_look()
         if key.startswith("display.night"):
             self.apply_night_light()
         if key.startswith("power."):
@@ -125,9 +168,11 @@ class Shell(Adw.Application):
             self.unit("restart" if self.settings.get("clipboard.enabled") else "stop", "nexus-clipboard.service")
         if key == "plugins.enabled":
             self.plugins.sync(self.settings.get(key), plugins.discover())
-        if key == "panel.position":
-            for p in self.panels.values():
-                p.close_panel()
+
+    def apply_look(self):
+        """Tell the glass code which material is in use and whether it may move and lean."""
+        glass.state.material, glass.state.depth, glass.state.motion = self.styler.material, self.styler.depth, self.styler.effects != "off"
+        glass.redraw()
 
     def unit(self, verb, name):
         subprocess.Popen(["systemctl", "--user", "--no-block", verb, name])
@@ -174,7 +219,8 @@ class Shell(Adw.Application):
         """Diagnostic snapshot, used by the automated tests and by `nexus-shell-state`."""
         return {"open": [k for k, p in self.panels.items() if p.get_visible()], "monitors": [m.get_connector() for m in self.bars],
                 "windows": [{"app": v["app-id"], "title": v["title"], "active": v["activated"], "minimized": v["minimized"]} for v in self.windows.views.values()],
-                "notifications": [n.title for n in self.notifications.history], "software": self.software, "tray": [i.title for i in self.tray.items.values()],
+                "notifications": [n.title for n in self.notifications.history], "software": self.software, "material": glass.state.material,
+                "depth": glass.state.depth, "backdrops": sorted(glass.backdrops), "docks": len(self.docks), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
                 "workspace": self.windows.workspace()}

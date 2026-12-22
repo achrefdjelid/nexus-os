@@ -19,6 +19,7 @@ use and never printed).
 from __future__ import annotations
 
 import argparse
+import json
 import secrets
 import string
 import subprocess
@@ -32,7 +33,7 @@ from vm import VM, VMError, WORK  # noqa: E402
 
 ACCOUNT = Path(__file__).with_name("test-account.env")
 SHOTS = WORK / "test-shots"
-ACCENT = (217, 112, 58)
+ACCENT = (79, 147, 255)
 # The installer window at 1280x800: sidebar rows and the controls the test uses.
 PAGES = {"welcome": 155, "location": 194, "keyboard": 233, "partitions": 272, "users": 311, "summary": 350, "install": 389, "finish": 428}
 NEXT, ERASE, ENCRYPT = (1009, 690), (455, 130), (336, 459)
@@ -219,8 +220,23 @@ class Run:
         log = self.sh(f"cat {LOG}")
         self.check(f"installation completed ({time.time() - started:.0f} s)", result == "done",
                    "\n".join(l for l in log.splitlines() if "ERROR" in l or "failed" in l)[-600:])
+        seen = [l for l in log.splitlines() if "nexuscheck: " in l]
+        try:
+            # the installer's log puts the line in quotes and escapes the ones inside
+            layout = json.loads(next(l for l in seen if "nexuscheck: layout " in l).split("nexuscheck: layout ", 1)[1].rstrip().rstrip('"').replace('\\"', '"'))
+        except (StopIteration, ValueError):
+            layout = {}
+        self.check("the installer's layout check ran and let this layout through", any("the layout can start" in l for l in seen) and bool(layout), "\n".join(seen)[-400:])
+        self.check("the layout check " + ("saw an encrypted system and an open /boot" if self.a.encrypt else "saw an unencrypted system and /boot"),
+                   ("luksMapperName" in layout.get("/", {})) == bool(self.a.encrypt) and layout.get("/boot", {"fsName": "?"}).get("fsName") == "ext4"
+                   and "luksMapperName" not in layout.get("/boot", {}), layout)
+        self.check("the passphrase is not in the installer's log", self.acct["TEST_PASSWORD"] not in log)
         if self.a.encrypt:
             self.check("the new system is on an encrypted partition", "crypto_LUKS" in self.sh("lsblk -no FSTYPE /dev/vda"), self.sh("lsblk -f /dev/vda"))
+            part = self.sh("lsblk -rno PATH,FSTYPE /dev/vda | awk '$2==\"crypto_LUKS\"{print $1}'")
+            dump = self.sh(f"cryptsetup luksDump {part}")
+            self.check("it is LUKS2 with an Argon2id passphrase", "Version:" in dump and dump.split("Version:")[1].split()[0] == "2" and "PBKDF:      argon2id" in dump,
+                       "\n".join(l for l in dump.splitlines() if "Version" in l or "PBKDF" in l or "Memory" in l or "cipher" in l.lower()))
         self.check("nothing is left mounted from the new system", self.sh("findmnt -rn | grep -c calamares-root") == "0")
         self.vm.sh("systemd-run --on-active=1 systemctl poweroff")   # delayed, so the agent can still answer this call
         self.vm.until(lambda: not self.vm.running(), 60, 1, "the live system to power off")
@@ -256,6 +272,21 @@ class Run:
         self.check("no live-session leftovers", self.sh("for f in /etc/sudoers.d/nexus-live /etc/polkit-1/rules.d/10-nexus-live.rules /etc/calamares /run/nexus-test; do [ -e $f ] && echo $f; done") == "")
         self.check("the live demo account does not exist", self.sh("id nexus 2>&1 | grep -c 'no such user'") == "1")
         self.check("root has no password", self.sh("passwd -S root | cut -d' ' -f2") == "L")
+        # Protection that came with the system: read back from the running kernel and the sign-in rules.
+        report = self.sh("PYTHONPATH=/usr/lib/nexus python3 -c 'import json; from nexus.core import security as s; g, r, d = s.kernel(); "
+                         "print(json.dumps(dict(good=g, read=r, total=len(s.HARDENING), differ=d, lockout=s.lockout())))'")
+        try:
+            facts = json.loads(report)
+        except ValueError:
+            facts = {}
+        self.check("every kernel protection is in force", facts.get("total", 0) > 25 and facts.get("good") == facts.get("read") == facts.get("total"), report)
+        self.check("wrong passwords are limited (6 tries, then 5 minutes)", facts.get("lockout") == {"deny": 6, "unlock": 300}, report)
+        rules = self.sh("grep -v '^#' /etc/pam.d/common-auth | grep -v '^$'")
+        order = [next((w for w in ("preauth", "authfail", "authsucc", "pam_unix", "pam_deny", "pam_permit") if w in l), "?") for l in rules.splitlines() if l.startswith("auth")]
+        self.check("the sign-in rules check the pause, then the password, then count a failure or clear the count",
+                   order[:5] == ["preauth", "pam_unix", "authfail", "pam_deny", "pam_permit"] and "authsucc" in order[5:], rules)
+        self.check("crashed programs leave no memory dump", self.sh("sysctl -n kernel.core_pattern fs.suid_dumpable | tr '\n' ' '").strip() == "|/bin/false 0"
+                   and self.sh("systemctl show -p DefaultLimitCORE --value") == "0", self.sh("sysctl kernel.core_pattern fs.suid_dumpable; systemctl show -p DefaultLimitCORE"))
         self.check("the account's password is a yescrypt hash", self.sh(f"getent shadow {user} | cut -d: -f2 | cut -c1-3") == "$y$")
         self.vm.until(lambda: self.sh("systemctl is-system-running") in ("running", "degraded"), 60, 2, "start-up to finish")
         self.check("no failed services", self.sh("systemctl --failed --no-legend | wc -l") == "0", self.sh("systemctl --failed --no-legend"))

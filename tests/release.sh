@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every suite behind docs/STATUS.md, one after the other (one virtual machine at a time), each with its own log in
 # .work/release-qa/. Prints one line per suite and exits non-zero if any of them reported a problem.
-#   tests/release.sh            everything (about 45 minutes)
+#   tests/release.sh            everything (about 55 minutes)
 #   tests/release.sh desktop    only the suites whose name contains the given word
 set -u
 cd "$(dirname "$0")/.."
@@ -10,6 +10,8 @@ suites=(
   "unit|python3 -m unittest discover -s tests/unit"
   "unit-in-image|tests/vm/unit-in-image.sh"
   "desktop|tests/vm/desktop.py"
+  "security|tests/vm/security.py"
+  "updates|tests/vm/updates.py"
   "medium-bios|tests/vm/medium.py"
   "medium-uefi-safe|tests/vm/medium.py --firmware uefi safe"
   "install-bios|tests/vm/install.py all --firmware bios --from-icon"

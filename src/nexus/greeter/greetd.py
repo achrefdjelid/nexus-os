@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import struct
 
@@ -34,7 +35,7 @@ class Greetd:
     def login(self, user: str, password: str, command: list[str]) -> None:
         """Authenticate through PAM and start the session. Raises AuthError with a message for the user."""
         reply = self.request(type="create_session", username=user)
-        answered = False
+        answered, said = False, []
         for _ in range(10):
             if reply["type"] == "success":
                 reply = self.request(type="start_session", cmd=command, env=[])
@@ -45,11 +46,18 @@ class Greetd:
             if reply["type"] == "error":
                 self._cancel()
                 wrong = reply.get("error_type") == "auth_error"
+                if wrong and not answered and any(t.strip() for t in said):
+                    # Refused before the password was even asked for. After too many wrong passwords the system
+                    # says so and how long is left ("(5 minutes left to unlock)"); otherwise its own words explain.
+                    text = " ".join(t.strip() for t in said if t.strip())
+                    left = re.search(r"\((\d+)\s", text)
+                    raise AuthError(f"Too many wrong passwords. Try again in {left[1]} minute{'' if left[1] == '1' else 's'}." if left else text[:200])
                 raise AuthError("That password isn't right." if wrong else reply.get("description", "Login failed."))
             kind = reply.get("auth_message_type")
             if kind == "secret" and not answered:
                 reply, answered = self.request(type="post_auth_message_response", response=password), True
             elif kind in ("info", "error"):
+                said.append(str(reply.get("auth_message") or ""))
                 reply = self.request(type="post_auth_message_response")
             else:
                 self._cancel()

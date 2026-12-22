@@ -1,10 +1,17 @@
 /* gtklock (GTK 3) */
-window { background-size: cover; background-position: center; font-family: "Inter", sans-serif; color: #f3f0ea; }
+window { background-size: cover; background-position: center; font-family: "Inter", sans-serif; color: #f3f5f9; }
 #window-box { padding: 40px; }
-#clock-label { font-family: "Inter Display", "Inter"; font-size: 84px; font-weight: 300; text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
-#date-label { font-size: 18px; font-weight: 500; text-shadow: 0 1px 5px rgba(0,0,0,0.6); }
+#clock-label { font-family: "Inter Display", "Inter"; font-size: 88px; font-weight: 300; text-shadow: 0 2px 22px rgba(0,0,0,0.4); }
+#date-label { font-size: 18px; font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,0.55); }
 #input-label { font-size: 0; }
-#input-field { min-width: 270px; min-height: 42px; border-radius: 13px; padding: 0 14px; background: rgba(20,24,25,0.78); color: #f3f0ea; border: 1px solid rgba(255,255,255,0.18); box-shadow: none; }
-#input-field:focus { border-color: #d9703a; }
-#unlock-button { border-radius: 13px; min-height: 40px; padding: 0 20px; background: #d9703a; color: #15110e; font-weight: 600; border: none; box-shadow: none; text-shadow: none; }
-#error-label, #warning-label { color: #ffc2ae; font-weight: 500; }
+#input-field { min-width: 270px; min-height: 44px; border-radius: 14px; padding: 0 14px; background: rgba(14,17,30,0.62); color: #f3f5f9; border: 1px solid rgba(255,255,255,0.20); box-shadow: inset 0 1px 2px rgba(0,0,0,0.4); }
+#input-field:focus { border-color: #5b8df8; box-shadow: inset 0 1px 2px rgba(0,0,0,0.4), 0 0 0 4px rgba(79,140,247,0.30); }
+#unlock-button { border-radius: 14px; min-height: 42px; padding: 0 22px; background-image: linear-gradient(135deg, #3b82f6, #8b5cf6); color: #ffffff; font-weight: 600; border: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 6px 18px rgba(79,140,247,0.35); text-shadow: none; }
+#error-label, #warning-label { color: #ffc4cf; font-weight: 500; }
+/* What the system says while it checks the password, such as the pause after too many wrong ones. */
+#message-box { margin-top: 10px; }
+infobar, infobar.info, infobar.warning, infobar.error, infobar.question { background-color: rgba(14,17,30,0.58); background-image: none; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; margin-bottom: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.22); }
+infobar > revealer > box { background: none; border: none; box-shadow: none; padding: 4px 6px 4px 12px; }
+infobar label { color: #f3f5f9; font-weight: 500; text-shadow: none; }
+infobar button { min-width: 26px; min-height: 26px; padding: 0; border-radius: 13px; background: rgba(255,255,255,0.08); background-image: none; border: none; box-shadow: none; color: #f3f5f9; }
+infobar button:hover { background: rgba(255,255,255,0.18); }

@@ -3,7 +3,7 @@
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
 title-text: ""
-+ label { left = 50%-240 top = 22% width = 480 align = "center" color = "#eceae4" font = "Inter Regular 28" text = "NEXUS OS" }
-+ boot_menu { left = 50%-240 top = 33% width = 480 height = 42% item_font = "Inter Regular 19" item_color = "#c9ccc8" selected_item_color = "#15110e" item_height = 36 item_padding = 14 item_spacing = 6 selected_item_pixmap_style = "select_*.png" scrollbar = false }
-+ label { id = "__timeout__" left = 50%-240 top = 80% width = 480 align = "center" color = "#a3aaa7" font = "Inter Regular 15" text = "Starting in %d s. Press any key to choose." }
-+ label { left = 50%-240 top = 86% width = 480 align = "center" color = "#6c7371" font = "Inter Regular 15" text = "Arrow keys choose, Enter starts, E edits an entry" }
++ label { left = 50%-240 top = 22% width = 480 align = "center" color = "#f3f5f9" font = "Inter Regular 28" text = "NEXUS OS" }
++ boot_menu { left = 50%-240 top = 33% width = 480 height = 42% item_font = "Inter Regular 19" item_color = "#c8cedb" selected_item_color = "#ffffff" item_height = 36 item_padding = 14 item_spacing = 6 selected_item_pixmap_style = "select_*.png" scrollbar = false }
++ label { id = "__timeout__" left = 50%-240 top = 80% width = 480 align = "center" color = "#a9b1bf" font = "Inter Regular 15" text = "Starting in %d s. Press any key to choose." }
++ label { left = 50%-240 top = 86% width = 480 align = "center" color = "#7b8496" font = "Inter Regular 15" text = "Arrow keys choose, Enter starts, E edits an entry" }

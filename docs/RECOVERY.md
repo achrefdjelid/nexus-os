@@ -60,6 +60,23 @@ administrator account, so the boot menu is not a way around the login password. 
 
 On an encrypted computer, recovery mode asks for the drive's passphrase first, like a normal start.
 
+## "Too many wrong passwords"
+
+After six wrong passwords within fifteen minutes an account refuses every sign-in for five minutes, the right
+password included. This covers the login screen, the lock screen, administrator prompts, `sudo` and the question
+recovery mode asks. The login screen says how long is left; the count survives a restart.
+
+- **Wait five minutes**, then type the right password. Trying during the pause does not make it longer.
+- **Another administrator** can release the account at once, in a terminal:
+
+  ```
+  sudo faillock --conf /etc/security/nexus-faillock.conf --user yourname --reset
+  ```
+
+  The same command without `--reset` lists the recorded attempts with their times. Setting a new password for the
+  account in Settings > Users or in recovery mode ends the pause too.
+- The numbers are in `/etc/security/nexus-faillock.conf`.
+
 ## A forgotten password
 
 - **Another administrator exists**: they change it in Settings > Users, or in recovery mode.

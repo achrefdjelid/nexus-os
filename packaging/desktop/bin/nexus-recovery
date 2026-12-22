@@ -23,7 +23,7 @@ while :; do
       mapfile -t users < <(awk -F: '$3>=1000 && $3<60000 {print $1; print $5}' /etc/passwd)
       [ ${#users[@]} -gt 0 ] || { whiptail --msgbox "No user accounts were found." 8 50; continue; }
       u=$(whiptail --title "$title" --menu "Choose a user" 16 60 6 "${users[@]}" 3>&1 1>&2 2>&3) || continue
-      if [ "$choice" = password ]; then clear; passwd "$u"; echo "Press Enter."; read -r; else
+      if [ "$choice" = password ]; then clear; passwd "$u" && faillock --conf /etc/security/nexus-faillock.conf --user "$u" --reset 2>/dev/null; echo "Press Enter."; read -r; else
         h=$(getent passwd "$u" | cut -d: -f6)
         if [ -d "$h/.config/nexus" ]; then mv "$h/.config/nexus" "$h/.config/nexus.before-reset-$(date +%Y%m%d%H%M%S)" && whiptail --msgbox "Done. $u starts with default settings at the next login." 8 64
         else whiptail --msgbox "$u already uses the default settings." 8 50; fi; fi;;

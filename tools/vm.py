@@ -140,7 +140,11 @@ class VM:
             args.update(device="/machine/peripheral-anon/device[7]", head=head)
         try:
             self.qmp("screendump", **args)
-        except VMError:
+        except VMError as e:
+            if "no surface" in str(e):   # a 3D-accelerated display has no picture the emulator can save: ask the compositor inside
+                import base64
+                path.write_bytes(base64.b64decode(self.ush("grim -t png /tmp/.nexus-shot.png && base64 -w0 /tmp/.nexus-shot.png", check=True)[1]))
+                return path
             if not head:
                 raise
             self.qmp("screendump", filename=str(path), format="png", device=self._video_device(), head=head)
@@ -289,7 +293,7 @@ class VM:
     def sync(self) -> None:
         """Dev mode: put the host's source tree in place of the installed copy and restart the session."""
         self.sh("mkdir -p /mnt/src && (mountpoint -q /mnt/src || mount -t 9p -o trans=virtio,ro,msize=262144 nexus-src /mnt/src)", check=True)
-        self.sh("for p in /usr/lib/nexus/nexus:src/nexus /usr/share/nexus/css:data/css /usr/share/nexus/plugins:data/plugins; do "
+        self.sh("for p in /usr/lib/nexus/nexus:src/nexus /usr/share/nexus/css:data/css /usr/share/nexus/plugins:data/plugins /usr/share/nexus/icons:data/icons /usr/share/nexus/wallpapers:data/wallpapers; do "
                 "mountpoint -q ${p%%:*} || mount --bind /mnt/src/${p##*:} ${p%%:*}; done", check=True)
         # Scripts, units and policy are plain files in the image: copy the current ones over them.
         self.sh("cd /mnt/src/packaging/desktop && for f in bin/*; do [ \"${f##*/}\" = nexus-recovery ] && install -m755 $f /usr/sbin/ || install -m755 $f /usr/bin/; done; "

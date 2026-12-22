@@ -1,0 +1,154 @@
+# Releasing NEXUS OS: sharing the image and shipping updates
+
+Two things can be published: the **installation image** (one `.iso` file with its checksum) and the **update
+repository** (a folder of static files). One thing must never be published: the **signing key**.
+
+This page is for the person who builds NEXUS OS. People who use it do nothing: their computers look for updates by
+themselves.
+
+The published images follow this channel:
+
+| | |
+|---|---|
+| Address | <https://achrefdjelid.github.io/nexus-os> (the `gh-pages` branch of this repository) |
+| Signing key | `FFA2 3B07 524E 7442 A847 B69F 65C4 496E F58D 9C7D` |
+| Images | [Releases](https://github.com/achrefdjelid/nexus-os/releases) |
+
+If you build your own edition, use your own address and key: updates signed with another key are refused.
+
+## How an update reaches a computer
+
+1. You build new packages with a higher version number and run `tools/release.py repo`. That writes a small APT
+   repository and signs its index with your key.
+2. You upload that folder to the web address the image was built with.
+3. Every installed NEXUS OS asks that address once a day (the system's own update job, with a random delay), and also
+   when someone opens the Store's Updates page. It downloads the signed index, checks the signature against the
+   public key that is part of the system, and only then downloads packages whose checksums the index lists.
+4. The packages are installed in the background. The desktop then shows a notification, "NEXUS OS was updated to
+   version …"; the new desktop code is used from the next sign-in.
+
+A file that was changed on the way, an index signed with another key, and an index without a signature are all
+refused; `tests/vm/updates.py` tries each of these against a running system. The repository can only deliver the
+packages named `nexus-*`: a pin in `/etc/apt/preferences.d/nexus` keeps it from replacing anything that belongs to
+Debian, even if it offered a package with a higher version.
+
+Debian's own packages (kernel, browser engine, libraries) do not come from you at all. They arrive from Debian's
+security archive, signed by Debian, on the same daily schedule.
+
+## Once: the key and the address
+
+Decide where the repository will live. Any static web host works; the address is built into the image, so choose one
+you will keep. Then:
+
+```bash
+tools/release.py key
+```
+
+```bash
+tools/release.py keyring --out out/nexus-archive-keyring.gpg
+```
+
+The first command creates the signing key in `~/.config/nexus-release` (or the folder in `$NEXUS_RELEASE_KEY`, or
+`--key DIR`). The second writes the public half, the only part that goes into images.
+
+About the key folder:
+
+- Whoever has a copy can publish updates that every computer running your images will install. Do not upload it, do
+  not put it in a repository, do not send it to anyone.
+- It has no passphrase, so the folder itself is the secret. Keep it on a drive you trust.
+- If it is lost, no update can be published for the images built with it; people would have to install a new image.
+  Keep a second copy offline (a USB stick in a drawer).
+
+## Building an image that follows the channel
+
+```bash
+NEXUS_UPDATE_URL=https://achrefdjelid.github.io/nexus-os NEXUS_UPDATE_KEYRING=out/nexus-archive-keyring.gpg make iso
+```
+
+Without those two variables the image has no channel: it still gets Debian's updates, and a new NEXUS version means
+installing a new image. Settings > Updates and Settings > Security show which is the case, with the key's
+fingerprint.
+
+A computer installed from an image without a channel can join one later: install the three `nexus-*.deb` packages of a
+build that has the channel (`sudo apt install ./nexus-*.deb`). That is also how the test joins.
+
+## Each release
+
+1. Raise the number in `VERSION` (and `__version__` in `src/nexus/__init__.py`). Versions must only go up: computers
+   ignore a version that is not newer than what they have.
+2. Build and test:
+
+   ```bash
+   NEXUS_UPDATE_URL=https://achrefdjelid.github.io/nexus-os NEXUS_UPDATE_KEYRING=out/nexus-archive-keyring.gpg make iso
+   ```
+
+   The two variables are needed every time: packages built without them carry no channel, and computers that install
+   them would stop receiving updates.
+
+   ```bash
+   make test-release
+   ```
+
+3. Write and sign the repository, with the image next to it:
+
+   ```bash
+   tools/release.py repo --out out/repo --iso out/nexus-os-$(cat VERSION)-amd64.iso
+   ```
+
+   Leave `--iso` out when the image is hosted elsewhere. The command checks its own result; you can check any copy
+   again, for instance after uploading and downloading it:
+
+   ```bash
+   tools/release.py verify --repo out/repo --keyring out/nexus-archive-keyring.gpg
+   ```
+
+4. Upload the contents of `out/repo` to the address, replacing the previous contents. The folder holds `dists/`
+   (the signed index), `pool/` (the packages), the public key, a small front page and, with `--iso`, the image and
+   its checksum.
+
+`--valid-days N` makes computers refuse the index N days after it was signed. That protects against someone serving
+an old copy of your repository to hold a computer back, but it obliges you to run the `repo` command and upload again
+at least that often, even when nothing changed.
+
+### Uploading to GitHub
+
+The repository goes to the `gh-pages` branch, the image to a release. In a clone of this repository, with the new
+`out/repo` next to it:
+
+```bash
+git switch gh-pages
+```
+
+Replace the branch's files with the contents of `out/repo`, commit and push. GitHub Pages publishes them within a few
+minutes, and may serve the previous copy for ten minutes more. Download the published copy and run
+`tools/release.py verify` on it. Then create the release, for example:
+
+```bash
+gh release create v1.2.0 --title "NEXUS OS 1.2.0" out/nexus-os-1.2.0-amd64.iso out/nexus-os-1.2.0-amd64.iso.sha256
+```
+
+## Where to host
+
+- **Any web server or object storage** that serves files over HTTPS.
+- **GitHub Pages** for the repository: commit the contents of `out/repo` to the branch Pages serves (the tool writes
+  the `.nojekyll` file Pages needs). GitHub refuses files over 100 MB in a repository, so do not use `--iso` there.
+- **GitHub Releases** (or any file host) for the image: attach `nexus-os-…-amd64.iso` and its `.sha256` file to a
+  release. Images do not have to live at the update address.
+
+## Giving the image to someone
+
+Send both files, `nexus-os-…-amd64.iso` and `nexus-os-…-amd64.iso.sha256`, or a link to them. `docs/INSTALL.md`
+tells the recipient how to check the download, write it to a USB stick and install.
+
+## What was tested, and what was not
+
+`tests/vm/updates.py` runs the whole path on one computer: it creates a throw-away key, serves a repository from a
+local web server, joins a running NEXUS OS to it, publishes a newer version, lets the system's own daily job install
+it, and then offers a changed package, a changed index, a repository signed with another key and one with no
+signature. Results are in `docs/STATUS.md`.
+
+The 1.1.0 image was also started against the published channel on GitHub Pages: it fetched the package list and accepted
+the signature.
+
+Not tested: a newer version arriving through the published channel; a channel followed for weeks; the `--valid-days` expiry on a
+running system (the unit tests check that the date is written).

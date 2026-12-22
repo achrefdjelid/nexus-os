@@ -21,7 +21,7 @@ import gi
 gi.require_version("Polkit", "1.0")
 from gi.repository import Gio, GLib, Polkit  # noqa: E402
 
-from ..core import autologin, validate  # noqa: E402
+from ..core import autologin, security, validate  # noqa: E402
 from ..core.log import setup  # noqa: E402
 
 NAME, PATH, IFACE = "org.nexusos.System1", "/org/nexusos/System1", "org.nexusos.System1"
@@ -159,6 +159,10 @@ class Service:
         self._regular(name)
         validate.password(password, name)
         run(["chpasswd"], stdin=f"{name}:{password}\n")
+        try:        # a pause after wrong passwords ends with the new password, so that it works at once
+            run(["faillock", "--conf", security.FAILLOCK_CONF, "--user", name, "--reset"])
+        except (Failure, OSError, subprocess.TimeoutExpired) as e:
+            log.info("the count of wrong passwords for %s was not cleared: %s", name, e)
 
     def SetAutomaticLogin(self, uid, name):
         """Log `name` in without a password when the computer starts; "" always shows the login screen."""

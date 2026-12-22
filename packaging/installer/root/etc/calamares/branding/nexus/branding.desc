@@ -24,10 +24,10 @@ images:
     productWelcome:      "welcome.png"
 
 style:
-    SidebarBackground:        "#141718"
-    SidebarText:              "#a3aaa7"
-    SidebarTextCurrent:       "#15110e"
-    SidebarBackgroundCurrent: "#d9703a"
+    SidebarBackground:        "#11141a"
+    SidebarText:              "#a9b1bf"
+    SidebarTextCurrent:       "#ffffff"
+    SidebarBackgroundCurrent: "#4f93ff"
 
 slideshow:
     - "slide1.png"

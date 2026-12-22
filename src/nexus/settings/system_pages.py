@@ -13,7 +13,7 @@ import pwd
 import subprocess
 from pathlib import Path
 
-from ..core import autologin, fileops, glprobe, paths, system, validate
+from ..core import autologin, fileops, glprobe, paths, security, system, updates, validate
 from ..core.backup import Backup, BackupError
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, box, button, label, run_async
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry
@@ -135,48 +135,22 @@ class Users(Page):
 
 
 # ---------------------------------------------------------------------------------------------------------- security
-def secure_boot() -> str:
-    if not Path("/sys/firmware/efi").exists():
-        return "Not available: this computer started in legacy BIOS mode"
-    for f in Path("/sys/firmware/efi/efivars").glob("SecureBoot-*"):
-        try:
-            return "On" if f.read_bytes()[-1] == 1 else "Off. Turn it on in the firmware setup; NEXUS starts with it enabled."
-        except OSError:
-            break
-    return "Unknown"
-
-
-def encryption() -> str:
-    try:
-        data = json.loads(subprocess.run(["lsblk", "-J", "-o", "TYPE,MOUNTPOINTS"], capture_output=True, text=True, timeout=5).stdout)["blockdevices"]
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-        return "Unknown"
-    def crypt_root(nodes, inside=False):
-        for n in nodes:
-            here = inside or n.get("type") == "crypt"
-            if here and "/" in (n.get("mountpoints") or []):
-                return True
-            if crypt_root(n.get("children") or [], here):
-                return True
-        return False
-    if Path("/run/live/medium").exists():
-        return "Not applicable to the live system. The installer offers full-disk encryption."
-    return "On: the system drive is encrypted (LUKS)" if crypt_root(data) else "Off. Encryption is chosen during installation."
-
-
 class Security(Page):
+    MARKS = {security.GOOD: "✓", security.ATTENTION: "!", security.INFO: "i"}
+
     def build(self):
+        self.state = self.group("Security check", "Read from this computer each time the page opens. A line that needs attention says what is missing.")
+        self.overall = Adw.ActionRow(title="Checking…")
+        self.state.add(self.overall)
+        self.found = Rows(self.state)
         self.fw = Adw.SwitchRow(title="Firewall", subtitle="Blocks incoming connections except the ones allowed below. Outgoing connections are not limited.")
         self.fw.connect("notify::active", self.toggle)
         g = self.group("Firewall", suffix=button("list-add-symbolic", label="Add rule", click=self.add_rule, css=("flat",)))
         g.add(self.fw)
         self.rules = Rows(g)
-        g = self.group("Protection in place")
-        self.apparmor = info(g, "Application confinement (AppArmor)", "…", False)
-        self.sb = info(g, "Secure Boot", "…", False)
-        self.enc = info(g, "Disk encryption", "…", False)
+        g = self.group("Always in place")
         info(g, "Web content", "Runs in WebKit's sandbox (bubblewrap), separated from your files", False)
-        info(g, "Software sources", "Packages are installed only when their signature matches the Debian archive keys", False)
+        info(g, "Software sources", "Packages are installed only when their signature matches the keys of their archive", False)
         g = self.group("Audit log", "Every administrative change made through NEXUS, with who asked for it and whether it was allowed. Passwords are never recorded.")
         action(g, "Recent entries", "/var/log/nexus/audit.log", "Show", self.show_audit)
         self.loading = False
@@ -195,14 +169,27 @@ class Security(Page):
             self.rules.set(rows or [Adw.ActionRow(title="No extra rules", subtitle="All incoming connections are blocked while the firewall is on")])
             self.loading = False
         run_async(system.firewall, got, lambda e: self.rules.set([Adw.ActionRow(title="The firewall state isn't available", subtitle=str(e))]))
-        def facts():
-            aa = subprocess.run(["aa-enabled"], capture_output=True, text=True).stdout.strip()
+        lock_after = self.settings.get("power.lock_after")
+
+        def read():
             try:
-                n = len(Path("/sys/kernel/security/apparmor/profiles").read_text().splitlines())
-            except OSError:
-                n = 0
-            return ("On" + (f" · {n} profiles loaded" if n else "")) if aa == "Yes" else "Off", secure_boot(), encryption()
-        run_async(facts, lambda r: (self.apparmor.set_subtitle(r[0]), self.sb.set_subtitle(r[1]), self.enc.set_subtitle(r[2])))
+                firewall = system.firewall()
+            except Exception:           # the reading then says that the firewall state isn't available
+                firewall = None
+            return security.checks(lock_after, firewall)
+
+        def show(found):
+            good, attention = security.summary(found)
+            self.overall.set_title("Nothing needs attention" if not attention else f"{attention} line{'' if attention == 1 else 's'} below need{'s' if attention == 1 else ''} attention")
+            self.overall.set_subtitle(f"{good} protections in place")
+            self.overall.remove_css_class("property")
+            rows = []
+            for c in found:
+                row = Adw.ActionRow(title=GLib.markup_escape_text(c.title), subtitle=GLib.markup_escape_text(c.text), css_classes=["property"], subtitle_selectable=True)
+                row.add_prefix(Gtk.Label(label=self.MARKS[c.state], css_classes=["nx-state", c.state], valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER))
+                rows.append(row)
+            self.found.set(rows)
+        run_async(read, show)
 
     def toggle(self, row, _p):
         if not self.loading:
@@ -388,12 +375,16 @@ class Services(Page):
 # ----------------------------------------------------------------------------------------------------------- updates
 class Updates(Page):
     def build(self):
-        g = self.group("Updates", "Updates come from the signed Debian archive.")
+        g = self.group("Updates", "Debian's packages come from the signed Debian archive, NEXUS's own from the NEXUS update channel.")
         self.auto = Adw.SwitchRow(title="Install security updates automatically", subtitle="Once a day, in the background")
         self.auto.connect("notify::active", self.toggle)
         g.add(self.auto)
         self.last = info(g, "Last checked", "…", False)
         action(g, "Check for updates now", "Opens the Store on its Updates page", "Open Store", lambda: subprocess.Popen(["nexus-app", "store"]))
+        g = self.group("NEXUS OS")
+        self.version = info(g, "Installed version", "…", False)
+        self.channel = info(g, "Update channel", "…")
+        self.key = info(g, "Signed by", "…")
         g = self.group("Repair and recovery")
         action(g, "Repair packages", "Finishes interrupted installations and fixes broken dependencies", "Repair", self.repair)
         action(g, "Reset desktop settings", "Returns the look and behaviour of your desktop to the defaults. Files and apps are not touched.", "Reset…", self.reset, ("destructive-action",))
@@ -406,6 +397,12 @@ class Updates(Page):
             self.loading = True; self.auto.set_active(bool(on)); self.loading = False
         run_async(lambda: system.nexusd("GetAutomaticUpdates"), got, lambda e: self.auto.set_subtitle(str(e)))
         stamps = [Path(p) for p in ("/var/lib/apt/periodic/update-success-stamp", "/var/lib/apt/lists/partial", "/var/cache/apt/pkgcache.bin")]
+        ch = updates.channel()
+        self.version.set_subtitle(updates.installed_version() or "Unknown")
+        self.channel.set_subtitle(ch["url"] if ch else "None: this image was built without one. NEXUS's own packages change only when a newer image or package is installed by hand.")
+        self.key.set_visible(bool(ch))
+        if ch:
+            self.key.set_subtitle(ch["problem"] or "Key " + updates.grouped(ch["fingerprint"]) + ". Anything not signed with it is refused.")
         times = [p.stat().st_mtime for p in stamps if p.exists()]
         self.last.set_subtitle(dt.datetime.fromtimestamp(max(times)).strftime("%-d %B %Y, %H:%M") if times else "Never")
 

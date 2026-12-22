@@ -40,20 +40,24 @@ class Opt:
         return value
 
 
-ACCENTS = {
-    "copper": "#d9703a", "verdigris": "#1f9d8b", "cobalt": "#3f74e0",
-    "orchid": "#b257b8", "moss": "#6f9a35", "slate": "#6b7a8c",
+ACCENTS = {  # every accent is a pair: surfaces that glow blend from the first colour into the second
+    "cobalt": "#3b82f6", "orchid": "#a855f7", "rose": "#f0447a", "copper": "#f0762f",
+    "verdigris": "#12b5a2", "moss": "#5fae3a", "slate": "#64748b",
 }
+ACCENT_PAIRS = {"cobalt": "#8b5cf6", "orchid": "#ec4899", "rose": "#fb923c", "copper": "#f0447a",
+                "verdigris": "#3b82f6", "moss": "#12b5a2", "slate": "#94a3b8"}
 
 SCHEMA: dict[str, Opt] = {
     "appearance.scheme": Opt("dark", ("dark", "light")),
-    "appearance.accent": Opt("copper", tuple(ACCENTS)),
+    "appearance.accent": Opt("cobalt", tuple(ACCENTS)),
     "appearance.wallpaper": Opt(""),
     "appearance.effects": Opt("auto", ("auto", "full", "reduced", "off")),
     "appearance.text_scale": Opt(1.0, lo=0.75, hi=2.0),
     "appearance.high_contrast": Opt(False),
     "appearance.cursor_size": Opt(24, lo=16, hi=96),
-    "panel.position": Opt("bottom", ("bottom", "top")),
+    "appearance.elastic": Opt(True),
+    "appearance.cube": Opt(True),
+    "dock.magnify": Opt(True),
     "panel.pinned": Opt(["org.nexusos.Files.desktop", "org.nexusos.Browser.desktop",
                          "org.nexusos.Terminal.desktop", "org.nexusos.Store.desktop",
                          "org.nexusos.Settings.desktop"]),
@@ -85,6 +89,8 @@ SCHEMA: dict[str, Opt] = {
     "ai.model": Opt("claude-opus-5-6"),
     "ai.ollama_url": Opt("http://127.0.0.1:11434"),
     "ai.ollama_model": Opt(""),
+    "ai.remember": Opt(True),
+    "ai.web_search": Opt(False),
     "a11y.screen_reader": Opt(False),
     "a11y.on_screen_keyboard": Opt(False),
     "plugins.enabled": Opt([]),

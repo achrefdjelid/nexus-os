@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+# Version 1.0 wrote /etc/sysctl.d/60-nexus.conf while the image was built; from 1.1 the file belongs to this package.
+# If it is still exactly as 1.0 wrote it, take it away so that the update installs the new one without stopping to
+# ask which to keep. A file someone has edited is left alone: dpkg then keeps it and puts the new one next to it.
+f=/etc/sysctl.d/60-nexus.conf
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+  if [ -f "$f" ] && [ ! -L "$f" ] && ! dpkg-query -S "$f" >/dev/null 2>&1 \
+     && [ "$(sha256sum < "$f" | cut -d' ' -f1)" = 2af5c25626c36cda065f042cb5b5f8f6d5bf6d1ec438aa2e6813695e7dd8ca01 ]; then
+    rm -f "$f"
+  fi
+fi
+exit 0

@@ -1,0 +1,2 @@
+/* Effects are off: nothing moves. */
+* { transition: none; animation: none; }

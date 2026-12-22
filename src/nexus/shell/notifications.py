@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from ..core import calendar, ui
 from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, Pango, box, button, label
+from . import glass
 from .layer import Overlay, attach
 
 XML = """<node><interface name="org.freedesktop.Notifications">
@@ -169,14 +170,16 @@ class Popups(Gtk.Window):
     def __init__(self, owner: Notifications):
         super().__init__(application=owner.shell, css_classes=["nx-popups"], resizable=False)
         self.owner, self.cards, self.timers = owner, {}, {}
-        attach(self, "overlay", "top right", "notifications", margins={"top": 10, "right": 10})
-        self.col = box(vertical=True, spacing=8)
+        self.top = owner.shell.bar_height + 2
+        attach(self, "overlay", "top right", "notifications", margins={"top": self.top, "right": 0})
+        self.col = box(vertical=True, spacing=2, margin_start=18, margin_end=14, margin_top=6, margin_bottom=22)   # room for the cards' shadows
         self.col.set_size_request(380, -1)
         self.set_child(self.col)
 
     def add(self, note: Note):
         self.drop(note.id)
-        card = box(self.owner.row(note, True), css=("nx-card", "shown", "popup"))
+        card = glass.Pane("nx-card", "shown", "popup", origin=self.origin)
+        card.append(self.owner.row(note, True))
         self.cards[note.id] = card
         self.col.prepend(card)
         for old in list(self.cards)[:-4]:
@@ -185,6 +188,10 @@ class Popups(Gtk.Window):
             ms = max(2000, min(note.timeout, 20000)) if note.timeout > 0 else 6000
             self.timers[note.id] = GLib.timeout_add(ms, self._expire, note)
         self.set_visible(True)
+
+    def origin(self) -> tuple[int, int]:
+        m = Gdk.Display.get_default().get_monitors().get_item(0)
+        return (m.get_geometry().width - self.get_width() if m else 0), self.top
 
     def clear(self):
         """Hide every popup; the notifications stay in the centre."""
@@ -227,7 +234,7 @@ class Center(Overlay):
         shell.notifications.connect("changed", lambda *_: self.get_visible() and self.load())
 
     def refresh(self):
-        self.place("end", "end" if self.shell.settings.get("panel.position") == "bottom" else "start")
+        self.place("center", "start")
         self.dnd.set_active(self.shell.settings.get("notifications.dnd"))
         if self.shell.notifications.popups:  # the same notifications are listed here
             self.shell.notifications.popups.clear()
