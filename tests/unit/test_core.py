@@ -45,9 +45,9 @@ class Settings(Temp):
     def test_persists_and_notifies(self):
         s, seen = self.make(), []
         s._listeners.append(lambda k, v: seen.append((k, v)))
-        s.set("appearance.scheme", "light")
-        self.assertEqual(self.make().get("appearance.scheme"), "light")
-        self.assertEqual(seen, [("appearance.scheme", "light")])
+        s.set("appearance.scheme", "dark")
+        self.assertEqual(self.make().get("appearance.scheme"), "dark")
+        self.assertEqual(seen, [("appearance.scheme", "dark")])
 
     def test_rejects_bad_values(self):
         s = self.make()

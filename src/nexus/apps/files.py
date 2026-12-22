@@ -136,7 +136,7 @@ class FilesWindow:
         self.free = label("")
         body = box(self.search_bar, self.views, self.progress, box(self.status, self.free, spacing=12, css=("statusbar",)), vertical=True)
         self.views.set_vexpand(True)
-        split = Adw.OverlaySplitView(sidebar=Gtk.ScrolledWindow(child=self.places, hscrollbar_policy=Gtk.PolicyType.NEVER), content=body,
+        split = Adw.OverlaySplitView(sidebar=Gtk.ScrolledWindow(child=self.places, hscrollbar_policy=Gtk.PolicyType.NEVER, css_classes=["rail-pane"]), content=body,
                                      min_sidebar_width=170, max_sidebar_width=210)
         self.win = app.window(split, header)
         self.win.files = self

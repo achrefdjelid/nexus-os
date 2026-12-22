@@ -5,7 +5,7 @@ import pwd
 import sys
 import time
 
-from ..core import paths, system, theme, ui
+from ..core import account, paths, system, theme, ui
 from ..core.log import setup
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, box, button, label
 from .greetd import AuthError, Greetd
@@ -27,13 +27,17 @@ class Greeter(Adw.Application):
     def do_activate(self):
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
-        for css in (theme.css_variables(), (paths.SHARE / "css/greeter.css").read_text()):
+        for css in (theme.css_variables("dark"), (paths.SHARE / "css/greeter.css").read_text()):
             p = Gtk.CssProvider()
             p.load_from_string(css)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.people = users()
         self.clock, self.date = label(css="g-clock", xalign=0.5), label(css="g-date", xalign=0.5)
-        self.avatar = Adw.Avatar(size=92, show_initials=True)
+        self.avatar = Adw.Avatar(size=104, show_initials=True)
+        try:
+            self.avatar.set_custom_image(Gdk.Texture.new_from_filename(str(account.FIGURE)))      # nobody's own picture can be read before they log in
+        except GLib.Error:
+            pass
         self.name = label(css="g-name", xalign=0.5)
         self.entry = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text="Password", css_classes=["g-entry"])
         self.entry.connect("activate", lambda *_: self.login())
@@ -56,7 +60,7 @@ class Greeter(Adw.Application):
             ("weather-clear-night-symbolic", "Suspend", "Suspend"), ("system-reboot-symbolic", "Restart", "Reboot"), ("system-shutdown-symbolic", "Shut down", "PowerOff")) if system.can(m)],
             spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END, margin_end=28, margin_bottom=28)
         mark = box(Gtk.Image(icon_name="nexus-mark-symbolic", pixel_size=22), label("Ashref OS", "g-mark"), spacing=10, halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=28, margin_bottom=34)
-        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(paths.SHARE / "wallpapers/ridge-night.jpg")), content_fit=Gtk.ContentFit.COVER))
+        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(paths.SHARE / "wallpapers/terrace-night.jpg")), content_fit=Gtk.ContentFit.COVER))
         for w in (box(hexpand=True, vexpand=True, css=("g-shade",)), top, form, foot, mark):
             layers.add_overlay(w)
         self.win = Gtk.ApplicationWindow(application=self, child=layers, decorated=False)

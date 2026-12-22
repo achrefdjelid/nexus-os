@@ -2,7 +2,7 @@
 """Draws the flat Ashref OS artwork: symbols (SVG), the older wallpapers, boot splash, boot menu and installer images. Needs pycairo, numpy, contourpy and Pillow,
 and the logo that brand3d.py renders.
 
-make_art.py [icons] [wallpapers] [splash] [installer]   (the first three when nothing is named)"""
+make_art.py [icons] [brand] [wallpapers] [splash] [installer]   (all but the last when nothing is named)"""
 import math
 import random
 import sys
@@ -30,6 +30,15 @@ def icons():
         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M8 1a5 5 0 0 0-3 9v2h6v-2a5 5 0 0 0-3-9zM5.500 13h5v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1z"/></svg>')
     (sym / "nexus-spark-symbolic.svg").write_text(  # the assistant: a large and a small four-pointed spark
         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M6.500 2l1.300 3.700L11.500 7 7.800 8.300 6.500 12 5.200 8.300 1.500 7l3.700-1.300zM12.500 9l.700 1.800L15 11.500l-1.800.700L12.500 14l-.700-1.800L10 11.500l1.800-.700z"/></svg>')
+
+
+def brand():
+    """The logo as a picture, for the places that cannot show SVG: from the tile that icons.py draws."""
+    import subprocess
+    svg = ROOT / "icons/hicolor/scalable/apps/nexus-logo.svg"
+    code = ("import gi, sys; gi.require_version('GdkPixbuf', '2.0'); from gi.repository import GdkPixbuf as G; "
+            "G.Pixbuf.new_from_file_at_size(sys.argv[1], 800, 800).savev(sys.argv[2], 'png', [], [])")
+    subprocess.run(["/usr/bin/python3", "-c", code, str(svg), str(ROOT / "brand/logo.png")], check=True)
 
 
 # ---- wallpapers: a field of soft light with panes and beads of glass lying on it
@@ -151,18 +160,17 @@ def splash():
         s.write_to_png(str(path))
 
     ply = ROOT / "plymouth"
-    glow = Image.open(ROOT / "brand/logo-glow.png")
-    glow.resize((260, 260), Image.LANCZOS).save(ply / "logo.png", optimize=True)
+    Image.open(ROOT / "brand/logo.png").resize((190, 190), Image.LANCZOS).save(ply / "logo.png", optimize=True)
     Image.open(ROOT / "brand/logo.png").resize((120, 120), Image.LANCZOS).save(ROOT / "grub/logo.png", optimize=True)
     # The name is a picture: with Secure Boot, GRUB refuses font files and would draw it in its small built-in lettering.
     from PIL import ImageDraw, ImageFont
-    word = Image.new("RGBA", (300, 48), (245, 243, 255, 0))
-    ImageDraw.Draw(word).text((150, 24), "Ashref OS", (245, 243, 255, 255), ImageFont.truetype(str(ROOT.parent / ".work/fonts/Inter-SemiBold.otf"), 34), "mm")
+    word = Image.new("RGBA", (300, 48), (238, 244, 250, 0))
+    ImageDraw.Draw(word).text((150, 24), "Ashref OS", (238, 244, 250, 255), ImageFont.truetype(str(ROOT.parent / ".work/fonts/Inter-SemiBold.otf"), 34), "mm")
     word.save(ROOT / "grub/name.png", optimize=True)
 
     def dot(c):
         c.arc(8, 8, 6, 0, math.tau)
-        c.set_source_rgb(*rgb("#8b52f6"))
+        c.set_source_rgb(*rgb("#44898f"))
         c.fill()
     png(ply / "dot.png", 16, 16, dot)
 
@@ -180,9 +188,9 @@ def splash():
         c.set_source_rgb(*rgb("#f3f5f9"))
         c.fill()
     png(ply / "bullet.png", 12, 12, bullet)
-    img = Image.open(ROOT / "wallpapers/ridge-night.jpg").resize((1920, 1080), Image.LANCZOS)
-    Image.blend(img, Image.new("RGB", img.size, (7, 4, 14)), 0.45).save(ROOT / "grub/background.png", optimize=True)
-    for n, color, alpha in (("select_c", "#8b52f6", 1.0),):
+    img = Image.open(ROOT / "wallpapers/terrace-night.jpg").resize((1920, 1080), Image.LANCZOS)
+    Image.blend(img, Image.new("RGB", img.size, (12, 24, 39)), 0.45).save(ROOT / "grub/background.png", optimize=True)
+    for n, color, alpha in (("select_c", "#44898f", 1.0),):
         def tile(c, color=color, alpha=alpha):
             c.set_source_rgba(*rgb(color), alpha)
             c.paint()
@@ -206,14 +214,14 @@ def installer():
         return Image.open(ROOT / "brand/logo.png").resize((size, size), Image.LANCZOS)
 
     mark_image(256).save(out / "logo.png", optimize=True)
-    wall = Image.open(ROOT / "wallpapers/ridge-night.jpg").convert("RGB")
+    wall = Image.open(ROOT / "wallpapers/terrace-night.jpg").convert("RGB")
 
-    def ground(w, h, dim):
+    def ground(w, h, dim, soft=2):
         scale = max(w / wall.width, h / wall.height)
         img = wall.resize((round(wall.width * scale), round(wall.height * scale)), Image.LANCZOS)
         x, y = (img.width - w) // 2, (img.height - h) // 2
-        img = img.crop((x, y, x + w, y + h)).filter(ImageFilter.GaussianBlur(2))
-        return Image.blend(img, Image.new("RGB", (w, h), (12, 7, 22)), dim)
+        img = img.crop((x, y, x + w, y + h)).filter(ImageFilter.GaussianBlur(soft))
+        return Image.blend(img, Image.new("RGB", (w, h), (16, 30, 48)), dim)
 
     def wrap(draw, text, face, width):
         lines, line = [], ""
@@ -248,7 +256,7 @@ def installer():
     w, h = 1600, 900
     head, body = font("SemiBold", 76), font("Regular", 38)
     for i, (title, text) in enumerate(slides, 1):
-        img = ground(w, h, 0.62)
+        img = ground(w, h, 0.55, 26)
         d = ImageDraw.Draw(img)
         m = mark_image(96)
         img.paste(m, (140, 150), m)
@@ -261,13 +269,13 @@ def installer():
             d.text((140, y), line, font=body, fill="#c2c7c3")
             y += 56
         for n in range(len(slides)):
-            d.ellipse((140 + n * 34, h - 130, 154 + n * 34, h - 116), fill="#8b52f6" if n == i - 1 else "#5a6260")
+            d.ellipse((140 + n * 34, h - 130, 154 + n * 34, h - 116), fill="#44898f" if n == i - 1 else "#5a6260")
         img.save(out / f"slide{i}.png", optimize=True)
 
 
 if __name__ == "__main__":
     for d in ("wallpapers", "plymouth", "grub", "icons/hicolor/symbolic/apps"):
         (ROOT / d).mkdir(parents=True, exist_ok=True)
-    which = sys.argv[1:] or ["icons", "wallpapers", "splash"]
+    which = sys.argv[1:] or ["icons", "brand", "wallpapers", "splash"]
     for w in which:
-        {"icons": icons, "wallpapers": wallpapers, "splash": splash, "installer": installer}[w]()
+        {"icons": icons, "brand": brand, "wallpapers": wallpapers, "splash": splash, "installer": installer}[w]()

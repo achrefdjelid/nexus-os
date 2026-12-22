@@ -2,6 +2,34 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 3.0.0 (23 December 2026)
+
+A new design from the wallpaper to the last icon: soft slate, teal and lilac, raised cards, a bar at the top, a side panel and a dock. New: System Hub, which shows how your computer is doing at a glance.
+
+### The desktop
+- **Studio layout.** A floating bar at the top (menu, workspaces, search, notifications, status, clock), a side panel with your picture
+  and the places you go to most, and a dock with your applications. The side panel is wide on large displays and a rail of icons
+  on small ones.
+- The layout of version 2 is still there: Settings, Personal, Dock and taskbar, Desktop: Taskbar. The side panel can be at the left or
+  right, wide, icons only or hidden; the dock at the bottom, left or right.
+- Maximised windows keep the same margin on every side and their round corners.
+- New look by day (the default) and by night, new accent colour "lagoon". If you chose a style, a colour or a wallpaper of your own,
+  it stays as you chose it.
+
+### System Hub
+- A new application: storage, memory, uptime and network rate, the memory by what uses it, your recent files, the state of
+  updates, and how long you were at the computer on each day of the week.
+- The time at the computer is counted in minutes, on this computer only. Settings, Personal, Desktop switches it off and deletes it.
+
+### Pictures
+- Every icon is drawn anew as a soft moulded object in the colours of the system: applications, folders, files and drives.
+- Four new wallpapers: a wall of rounded shapes with plants, by day, by night, at dusk and in mist. The earlier ones are still there.
+- A figure with headphones stands in for you until you choose a picture of your own in Settings, Personal, Account.
+
+### Windows
+- Settings, Files, Store and Notes have a deep blue list at the side. Buttons, fields, cards and switches are softer and larger.
+- The login and lock screens, the start-up picture and the installer follow the new look.
+
 ## 2.1.0 (22 December 2026)
 
 Everything moves now, and every movement has its own switch in Settings. New typeface, new icons, new wallpapers, a Store in even rows, a new Settings window, and a selection frame on the desktop.

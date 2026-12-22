@@ -73,7 +73,8 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
                   "cursor_theme": "Adwaita", "cursor_size": g("appearance.cursor_size"), "modifier_binding_timeout": 300},
         "autostart": {"autostart_wf_shell": "false", "session": "nexus-session-start"},
         "idle": {"screensaver_timeout": -1, "dpms_timeout": g("power.screen_off_after") or -1},
-        "decoration": {"active_color": _color(t["header"]), "inactive_color": _color(t["window"]), "font": fonts.family(settings), "title_height": 26, "border_size": 1,
+        # Wayfire writes the titles in white whatever the colour, so these bars are slate by day as well.
+        "decoration": {"active_color": _color("#2b4159"), "inactive_color": _color("#4a617a"), "font": fonts.family(settings), "title_height": 26, "border_size": 1,
                        "button_order": "minimize maximize close"},
         "grid": {"duration": span("snap", 280, 0), "type": "crossfade" if motion.on(settings, "snap") else "none", "slot_l": "<super> KEY_LEFT", "slot_r": "<super> KEY_RIGHT", "slot_c": "<super> KEY_UP",
                  "restore": "<super> KEY_DOWN"},

@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Draws the icons of Ashref OS: applications, folders and files, as SVG, so that they are sharp at every size.
 
-One rule for all of them: a plain picture of the thing itself, in flat solid colours, lit from above: a lighter top, one thin
-bright line along the upper edge and a darker foot. Nothing glows. The picture fills a 64 x 64 field with a margin of 4.
+One rule for all of them: a plain picture of the thing itself, as if moulded from soft matt material: slate blue, lilac, teal
+and paper white, lit from above, with a rounded bright upper edge, a darker foot and a faint shadow on the ground. The picture
+fills a 64 x 64 field with a margin of 4.
 
     tools/icons.py            writes data/icons/hicolor/scalable/apps and data/icons/Ashref/scalable/{places,mimetypes,devices}
 """
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[1] / "data/icons"
-INK, PAPER, FOLD = "#2a2f3a", "#ffffff", "#cfd6e2"
+INK, PAPER, FOLD = "#24364a", "#ffffff", "#cbd8e4"
+SLATE, DEEP, STEEL = ("#6d849c", "#3e5470"), ("#46607c", "#22364d"), ("#a9bccd", "#7189a1")          # light top, dark foot
+LILAC, TEAL, SKY = ("#b3a5e4", "#7a68bd"), ("#7cc3bd", "#3d8a90"), ("#8fbbe6", "#4a7fb8")
+MILK, CORAL, SAND = ("#fbfdff", "#cddae6"), ("#ec9a92", "#cf6a68"), ("#f0d49a", "#d3a862")
 
 
 class Art:
@@ -41,13 +45,26 @@ class Art:
     def line(self, d, color, width=3, extra=""):
         return self.path(d, "none", f'stroke="{color}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round" {extra}')
 
-    def block(self, x, y, w, h, r, top, foot, edge="#000000"):
-        """A solid body: its darker foot shows two units below, a bright line runs along the top."""
-        self.rect(x, y, w, h, r, edge, 'fill-opacity="0.001"')
+    def block(self, x, y, w, h, r, top, foot, edge=None):
+        """A moulded body: its darker foot shows below, its upper edge catches the light."""
         self.rect(x, y + 2, w, h - 2, r, foot)
-        self.path(f"M{x} {y + 2}h{w}v{h - 4 - r}a{r} {r} 0 0 1-{r} {r}h-{w - 2 * r}a{r} {r} 0 0 1-{r}-{r}z", "#000000", 'fill-opacity="0.16"')
-        self.rect(x, y, w, h - 2, r, self.tone(top, foot))
-        return self.path(f"M{x + r} {y + 0.75}h{w - 2 * r}", "none", 'stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"')
+        self.rect(x, y + 2, w, h - 2, r, "#0b1b2c", 'fill-opacity="0.22"')
+        self.rect(x, y, w, h - 2.5, r, self.tone(top, foot))
+        self.n += 1
+        self.defs.append(f'<linearGradient id="g{self.n}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0.75"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>')
+        return self.add(f'<rect x="{x + 0.8}" y="{y + 0.8}" width="{w - 1.6}" height="{h - 4.1}" rx="{max(r - 0.8, 0)}" fill="none" stroke="url(#g{self.n})" stroke-width="1.6"/>')
+
+    def ground(self, cx=32, w=25, y=60.5):
+        """The faint shadow a thing leaves where it stands."""
+        self.n += 1
+        self.defs.append(f'<radialGradient id="g{self.n}"><stop stop-color="#0b1b2c" stop-opacity="0.34"/><stop offset="1" stop-color="#0b1b2c" stop-opacity="0"/></radialGradient>')
+        return self.add(f'<ellipse cx="{cx}" cy="{y}" rx="{w}" ry="3.2" fill="url(#g{self.n})"/>')
+
+    def ball(self, x, y, r, top, foot):
+        """A round body, brightest towards the light at the upper left."""
+        self.n += 1
+        self.defs.append(f'<radialGradient id="g{self.n}" cx="0.36" cy="0.26" r="0.82"><stop stop-color="{top}"/><stop offset="1" stop-color="{foot}"/></radialGradient>')
+        return self.circle(x, y, r, f"url(#g{self.n})")
 
     def svg(self):
         defs = f"<defs>{''.join(self.defs)}</defs>" if self.defs else ""
@@ -55,23 +72,22 @@ class Art:
 
 
 # -- shapes used more than once
-def folder(a: Art, back=("#2f86e0", "#2574c9"), front=("#6cbcff", "#3f97f2")):
-    a.path("M5 15a4 4 0 0 1 4-4h14.5a4 4 0 0 1 2.9 1.2l3.2 3.3a4 4 0 0 0 2.9 1.2H55a4 4 0 0 1 4 4V48a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z", a.tone(*back))
-    a.rect(9, 20, 46, 20, 2.5, "#ffffff", 'fill-opacity="0.92"')
-    a.path("M5 28a4 4 0 0 1 4-4h46a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z", "#1f66b5")
-    a.path("M5 28a4 4 0 0 1 4-4h46a4 4 0 0 1 4 4v20.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z", a.tone(*front))
-    a.line("M9 24.75h46", "#ffffff", 1.5, 'stroke-opacity="0.55"')
+def folder(a: Art, back=("#58708a", "#435a74"), front=("#93abc2", "#5f7a95")):
+    a.ground(y=57)
+    a.path("M5 15a5 5 0 0 1 5-5h13a5 5 0 0 1 3.600 1.500l2.800 2.900a5 5 0 0 0 3.600 1.500H54a5 5 0 0 1 5 5V47a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z", a.tone(*back))
+    a.rect(9.500, 19.500, 45, 20, 3, a.tone(*MILK)).rect(40, 17.500, 11, 6, 2, a.tone(*LILAC))
+    a.block(5, 23.500, 54, 33, 6, *front)
     return a
 
 
-SIGN = "#1c64b8"
+SIGN = "#e9f1f8"
 
 
 def sign(draw):
     """A folder with a sign pressed into its front."""
     def icon():
         a = folder(Art())
-        a.add('<g transform="translate(32 38.500)">')
+        a.add('<g transform="translate(32 39)">')
         draw(a)
         a.add("</g>")
         return a
@@ -79,10 +95,10 @@ def sign(draw):
 
 
 def sheet(a: Art, band=None):
-    a.path("M12 8a4 4 0 0 1 4-4h23l13 13v41a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z", "#8e99ab")
-    a.path("M12 8a4 4 0 0 1 4-4h23l13 13v39.500a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z", a.tone("#ffffff", "#eef1f6"))
-    a.path("M39 4l13 13H42a3 3 0 0 1-3-3z", a.tone("#dfe4ec", "#bcc5d3"))
-    a.path("M12.500 8a3.500 3.500 0 0 1 3.500-3.500h22.800l12.700 12.700V56.500a3.500 3.500 0 0 1-3.500 3.500H16a3.500 3.500 0 0 1-3.500-3.500z", "none", 'stroke="#aab4c4" stroke-width="1"')
+    a.ground(w=21)
+    a.path("M12 9a5 5 0 0 1 5-5h22l13 13v38a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5z", "#8fa3b7")
+    a.path("M12 9a5 5 0 0 1 5-5h22l13 13v36.500a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5z", a.tone("#ffffff", "#e3ebf3"))
+    a.path("M39 4l13 13H43a4 4 0 0 1-4-4z", a.tone("#d6e1eb", "#a9bccd"))
     return a
 
 
@@ -111,8 +127,7 @@ def labelled(text, top, foot, draw=None):
         a = sheet(Art())
         if draw:
             draw(a)
-        a.rect(7, 38, 36, 16, 3, foot)
-        a.rect(7, 38, 36, 14.5, 3, a.tone(top, foot))
+        a.block(7, 37.500, 36, 17.500, 5, top, foot)
         return word(a, text, 25, 49.4, 11.5 if len(text) < 4 else 9.8)
     return icon
 
@@ -127,201 +142,238 @@ def files():
     return folder(Art())
 
 
-def settings():
+def cog(a, cx, cy, r, teeth, top, foot, hole):
+    """A gear with soft teeth."""
     import math
-    a, c = Art(), 32
-    teeth, pts = 8, []
+    pts = []
     for i in range(teeth):
-        for off, r in ((-0.30, 21.5), (-0.20, 28), (0.20, 28), (0.30, 21.5)):
-            t = (i + off) * 2 * math.pi / teeth
-            pts.append((c + r * math.sin(t), c - r * math.cos(t)))
+        for off, k in ((-0.29, 0.78), (-0.19, 1.0), (0.19, 1.0), (0.29, 0.78)):
+            v = (i + off) * 2 * math.pi / teeth
+            pts.append((cx + r * k * math.sin(v), cy - r * k * math.cos(v)))
     d = lambda dy: "M" + "L".join(f"{x:.2f} {y + dy:.2f}" for x, y in pts) + "z"  # noqa: E731
-    a.path(d(1.5), "#4a5568", 'stroke="#4a5568" stroke-width="3" stroke-linejoin="round"')
-    g = a.tone("#aab6c8", "#74829a")
-    a.path(d(-0.5), g, f'stroke="{g}" stroke-width="3" stroke-linejoin="round"')
-    a.circle(32, 31.5, 13.5, "#5a677d").circle(32, 32.2, 12.4, a.tone("#eef2f8", "#cdd5e2")).circle(32, 31.5, 5.6, "#5a677d")
-    return a
+    w = r * 0.16
+    a.path(d(1.8), foot, f'stroke="{foot}" stroke-width="{w:.1f}" stroke-linejoin="round"').path(d(1.8), "#0b1b2c", f'fill-opacity="0.25" stroke="#0b1b2c" stroke-opacity="0.25" stroke-width="{w:.1f}" stroke-linejoin="round"')
+    a.n += 1
+    a.defs.append(f'<linearGradient id="g{a.n}" gradientUnits="userSpaceOnUse" x1="0" y1="{cy - r}" x2="0" y2="{cy + r}"><stop stop-color="{top}"/><stop offset="1" stop-color="{foot}"/></linearGradient>')
+    a.path(d(0), f"url(#g{a.n})", f'stroke="url(#g{a.n})" stroke-width="{w:.1f}" stroke-linejoin="round"')
+    return a.circle(cx, cy + 0.6, r * hole + 1.4, "#0b1b2c", 'fill-opacity="0.28"')
+
+
+def settings():
+    a = Art().ground()
+    cog(a, 32, 31.5, 26.5, 9, *STEEL, 0.50)
+    a.circle(32, 32, 13.4, a.tone(*DEEP)).ball(32, 31.6, 8.4, *SKY)
+    return a.path("M26 28.500a7 7 0 0 1 9-3", "none", 'stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.8" stroke-linecap="round"')
 
 
 def terminal():
-    a = Art()
-    a.block(4, 9, 56, 46, 6, "#39414f", "#1b2029")
-    a.path("M4 15a6 6 0 0 1 6-6h44a6 6 0 0 1 6 6v3H4z", "#525c6d")
-    for x in (11, 17, 23):
-        a.circle(x, 13.5, 1.8, "#c3cbd8")
-    a.line("M14 28l8 6.500-8 6.500", "#4ade80", 4)
-    return a.line("M28 42h14", "#e8edf5", 4)
+    a = Art().ground()
+    a.block(5, 7, 54, 52, 13, *SLATE)
+    a.rect(10.500, 12.500, 43, 38.500, 8, a.tone("#1a2a3d", "#24384f"))
+    a.line("M18.500 24l7.500 7-7.500 7", "#8fd6cf", 4.2)
+    return a.line("M31.500 39.500h12.500", "#eaf2f9", 4.2)
 
 
 def browser():
-    a = Art()
-    a.circle(32, 33.5, 27, "#0f5fae").circle(32, 32, 27, a.tone("#4db5ff", "#1b7be0"))
-    a.path("M32 5v54M5 32h54", "none", 'stroke="#ffffff" stroke-width="2.600" stroke-opacity="0.85"')
-    a.path("M32 5c-9 8-13 17-13 27s4 19 13 27c9-8 13-17 13-27S41 13 32 5z", "none", 'stroke="#ffffff" stroke-width="2.600" stroke-opacity="0.85"')
-    a.path("M9.500 18.500c6 4 14 6 22.500 6s16.500-2 22.500-6M9.500 45.500c6-4 14-6 22.500-6s16.500 2 22.500 6", "none", 'stroke="#ffffff" stroke-width="2.600" stroke-opacity="0.85"')
-    return a
+    a = Art().ground(w=20)
+    ring = 'stroke-width="4.600" stroke-linecap="round" transform="rotate(-28 32 31.500)"'
+    a.path("M4.500 31.500a27.500 9.500 0 0 1 55 0", "none", f'stroke="#6a58ab" {ring}')
+    a.ball(32, 31.5, 20.5, "#a9cdf0", "#3f6ea6")
+    grid = 'stroke="#ffffff" stroke-opacity="0.50" stroke-width="2" transform="rotate(-28 32 31.500)"'
+    a.path("M32 11v41M32 11c-7 6-10 13-10 20.500S25 46 32 52c7-6 10-13 10-20.500S39 17 32 11zM14.500 21.500c5 2.500 11 3.700 17.500 3.700s12.500-1.200 17.500-3.700", "none", grid)
+    return a.path("M4.500 31.500a27.500 9.500 0 0 0 55 0", "none", f'stroke="{a.tone("#cbbff3", "#8b79cf")}" {ring}')
 
 
 def store():
-    a = Art()
-    a.line("M22 24v-6a10 10 0 0 1 20 0v6", "#8a4b12", 4)
-    a.path("M8.500 20h47l3 34a5 5 0 0 1-5 5.500h-43a5 5 0 0 1-5-5.500z", "#b45a0c")
-    a.path("M8.500 20h47l2.800 32.500a5 5 0 0 1-5 5.500H10.700a5 5 0 0 1-5-5.500z", a.tone("#ffb03a", "#f28518"))
-    a.line("M10 20.750h44", "#ffffff", 1.5, 'stroke-opacity="0.6"')
-    a.circle(22, 27, 2.4, "#8a4b12").circle(42, 27, 2.4, "#8a4b12")
-    return a.line("M32 33v14M25.500 41l6.500 6.500 6.500-6.500", "#ffffff", 4)
+    a = Art().ground()
+    a.line("M21.500 25v-7.500a10.500 10.500 0 0 1 21 0V25", "#37506b", 4.6)
+    a.block(6, 18, 52, 41, 10, *TEAL)
+    a.circle(21.500, 26.5, 2.6, "#24565d").circle(42.500, 26.5, 2.6, "#24565d")
+    return a.line("M32 31.500V46M25 40l7 7 7-7", "#ffffff", 4.6)
+
+
+def pencil(a, top, foot):
+    a.path("M55.500 24.500l4 4a3 3 0 0 1 0 4.200L38.500 53.700l-9.500 2.800 2.800-9.500 21-22.500a3 3 0 0 1 2.700 0z", a.tone(top, foot))
+    a.path("M31.800 47l6.700 6.700-9.500 2.800z", "#f3e2c4").path("M30 52.900l2.700 2.700-3.700 1.100z", INK)
+    return a.path("M55.500 24.500l4 4a3 3 0 0 1 0 4.200l-2.500 2.500-8.200-8.200 2.500-2.500a3 3 0 0 1 4.200 0z", a.tone(*DEEP))
 
 
 def editor():
     a = sheet(Art())
-    rows(a, "#9aa6b8", (22, 28, 34, 40), 19, 25)
-    a.path("M56.500 25.500l4.200 4.200a2.400 2.400 0 0 1 0 3.400L39 54.800l-9.200 2.400 2.400-9.200L53.100 25.500a2.400 2.400 0 0 1 3.400 0z", a.tone("#ffc845", "#f0a11a"))
-    a.path("M32.200 48l6.800 6.800-9.200 2.400z", "#f6d9ae").path("M30.800 53.400l2.800 2.800-3.800 1z", INK)
-    return a.path("M56.500 25.500l4.200 4.200a2.400 2.400 0 0 1 0 3.400l-3 3-7.600-7.600 3-3a2.400 2.400 0 0 1 3.400 0z", "#e5575f")
+    rows(a, "#9db0c3", (21, 28, 35, 42), 19, 25)
+    return pencil(a, *LILAC)
 
 
 def media():
-    a = Art()
-    a.block(4, 9, 56, 46, 6, "#e5484d", "#b3262e")
-    for y in (13, 45.500):
-        for x in range(9, 56, 8):
-            a.rect(x, y, 4.5, 4, 1, "#ffffff", 'fill-opacity="0.8"')
-    a.rect(4, 20.500, 56, 22, 0, "#8f1c24")
-    return a.path("M26.500 23.600a1.500 1.500 0 0 1 2.300-1.300l12.300 7.900a1.500 1.500 0 0 1 0 2.600l-12.300 7.900a1.500 1.500 0 0 1-2.300-1.300z", "#ffffff")
+    a = Art().ground()
+    for x, h, c in ((5, 14, SKY), (12.500, 26, LILAC), (20, 38, LILAC), (27.500, 20, SKY)):
+        a.block(x, 32 - h / 2, 5, h + 2.5, 2.5, *c)
+    a.path("M41 15.500a3 3 0 0 1 2.300-2.900l12-2.900A3 3 0 0 1 59 12.600V44h-5V21.500l-8 2V49h-5z", a.tone(*LILAC))
+    return a.ball(39, 49.5, 7.5, "#b9acea", "#6a58ab").ball(52, 44.5, 7.5, "#b9acea", "#6a58ab")
 
 
 def notes():
-    a = Art()
-    a.block(8, 6, 48, 54, 5, "#ffe07a", "#fcc935")
-    a.path("M8 11a5 5 0 0 1 5-5h38a5 5 0 0 1 5 5v7H8z", "#c98612")
-    for x in (17, 27, 37, 47):
-        a.rect(x - 1.5, 3, 3, 10, 1.5, "#5b6472")
-    rows(a, "#a6771a", (27, 34, 41, 48), 16, 32)
-    return a
+    a = Art().ground()
+    a.block(8, 7, 46, 53, 8, *MILK)
+    for x in (18, 27, 36, 45):
+        a.rect(x - 1.8, 3.5, 3.6, 9, 1.8, a.tone(*SLATE))
+    for y, c in ((22, "#7a68bd"), (33, "#3d8a90"), (44, "#4a7fb8")):
+        a.line(f"M15.500 {y}l2.500 2.500 4.500-5", c, 2.8).line(f"M28 {y}h{17 if y == 22 else 13}", "#9db0c3", 3)
+    return pencil(a, *SLATE)
 
 
 def calendar():
-    a = Art()
-    a.block(6, 8, 52, 52, 6, "#ffffff", "#e6eaf1")
-    a.path("M6 14a6 6 0 0 1 6-6h40a6 6 0 0 1 6 6v9H6z", a.tone("#f0565b", "#d8383f"))
-    for x in (19, 45):
-        a.rect(x - 2, 4, 4, 9, 2, "#5b6472")
+    a = Art().ground()
+    a.block(6, 9, 52, 51, 10, *MILK)
+    a.path("M6 19a10 10 0 0 1 10-10h32a10 10 0 0 1 10 10v5H6z", a.tone(*LILAC))
+    a.line("M15 9.800h34", "#ffffff", 1.5, 'stroke-opacity="0.6"')
+    for x in (20, 44):
+        a.rect(x - 2.2, 4, 4.4, 11, 2.2, a.tone(*DEEP))
     for j in range(3):
         for i in range(4):
             here = (i, j) == (2, 1)
-            a.rect(12.5 + i * 10.500, 28.500 + j * 9.500, 7.5, 6.5, 1.5, "#d8383f" if here else "#b9c2d0")
+            a.rect(13 + i * 10.200, 29.500 + j * 8.800, 7.4, 6, 2, "#7a68bd" if here else "#b3c3d2")
     return a
 
 
 def calculator():
-    a = Art()
-    a.block(9, 4, 46, 56, 6, "#5b6679", "#3a4252")
-    a.rect(15, 10, 34, 13, 2.5, a.tone("#c9f0d2", "#a3dcb0"))
-    word(a, "123", 39.5, 20.4, 10.5, "#22543a")
+    a = Art().ground()
+    a.block(9, 4, 46, 56, 10, *SLATE)
+    a.rect(15, 10.500, 34, 12.500, 4, a.tone("#d3eeea", "#a5d3cf"))
+    word(a, "123", 40, 20.4, 10, "#24565d")
     for j in range(3):
         for i in range(4):
-            c = "#ff9f2e" if i == 3 else "#e8ecf3"
-            a.rect(15 + i * 9, 28 + j * 9.500, 7, 7, 1.8, c)
+            a.rect(15 + i * 9, 28 + j * 9.200, 7, 7, 2.6, a.tone(*LILAC) if i == 3 else a.tone("#f4f8fc", "#c6d4e1"))
     return a
 
 
 def images():
-    a = Art()
-    a.block(4, 9, 56, 46, 5, "#ffffff", "#e3e8f0")
-    a.add('<clipPath id="c"><rect x="8.500" y="13.500" width="47" height="35" rx="2"/></clipPath><g clip-path="url(#c)">')
-    a.rect(8, 13, 48, 36, 0, a.tone("#8fd3ff", "#dff3ff")).circle(44, 22.5, 4.6, "#ffc93c")
-    a.path("M4 50l17-20a2 2 0 0 1 3 0l17 20z", "#2f9e63").path("M27 50l12-13.500a2 2 0 0 1 3 0L56 50z", "#4fc07f")
-    return a.add("</g>")
+    """The blades of a lens, in the colours of the system."""
+    import math
+    a = Art().ground(w=22)
+    colours = (SKY, ("#a9cdf0", "#6f9fd0"), LILAC, ("#8d7bcf", "#5f4ea3"), TEAL, ("#a5d9d3", "#5fa9a8"))
+    p = lambda k, r: (32 + r * math.sin(k * math.pi / 3), 31.5 - r * math.cos(k * math.pi / 3))  # noqa: E731
+    a.path("M" + "L".join("{:.2f} {:.2f}".format(*p(k, 26)) for k in range(6)) + "z", "#2f4560", 'stroke="#2f4560" stroke-width="5" stroke-linejoin="round" transform="translate(0 2)"')
+    for k, c in enumerate(colours):
+        pts = (p(k, 26.5), p(k + 1, 26.5), p(k + 1.55, 11.5), p(k + 0.55, 11.5))
+        fill = a.tone(*c)
+        a.path("M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in pts) + "z", fill, f'stroke="{fill}" stroke-width="3.400" stroke-linejoin="round"')
+    a.path("M" + "L".join("{:.2f} {:.2f}".format(*p(k + 0.55, 10.5)) for k in range(6)) + "z", a.tone("#f7fbfe", "#cddae6"), 'stroke="#eef4fa" stroke-width="2" stroke-linejoin="round"')
+    return a.line("M{:.1f} {:.1f}L{:.1f} {:.1f}".format(*p(5.08, 27.6), *p(5.92, 27.6)), "#ffffff", 1.5, 'stroke-opacity="0.6"')
 
 
 def monitor():
-    a = Art()
-    a.rect(25, 48, 14, 7, 0, "#6b7689").rect(18, 54, 28, 5, 2.5, "#8a95a8")
-    a.block(4, 7, 56, 42, 5, "#4a5467", "#2c3341")
-    a.rect(8.500, 11.500, 47, 31, 2, "#10161f")
-    return a.line("M12 30h9l4-10 6.500 18 5.500-13 3 5h12", "#4ade80", 3)
+    a = Art().ground()
+    a.rect(26, 46, 12, 9, 2, "#4a6079").rect(18, 53.500, 28, 5.500, 2.700, a.tone(*STEEL))
+    a.block(4, 6, 56, 43, 10, *SLATE)
+    a.rect(9.500, 11.500, 45, 29.500, 6, a.tone("#1a2a3d", "#24384f"))
+    return a.line("M14.500 28h7.500l4-9 6.500 16.500L38 23.500l2.800 4.500h8.700", "#8fd6cf", 3.4)
 
 
 def archive():
-    a = Art()
-    a.block(6, 18, 52, 42, 4, "#d9a15f", "#b87b3b")
-    a.path("M4 11a4 4 0 0 1 4-4h48a4 4 0 0 1 4 4v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z", a.tone("#edbb7e", "#d29a58"))
-    a.line("M8 7.750h48", "#ffffff", 1.5, 'stroke-opacity="0.55"')
-    a.rect(26, 7, 12, 27, 0, "#f6e3c4").rect(26, 21.500, 12, 1, 0, "#a56d33")
-    return a.rect(22, 42, 20, 8, 4, "#8f5e2b")
+    a = Art().ground()
+    a.block(7, 18, 50, 42, 8, *SAND)
+    a.block(4, 7, 56, 17, 6, "#f8e6bf", "#dfb97a")
+    a.rect(26.500, 7.500, 11, 27, 2, a.tone(*TEAL))
+    return a.rect(22, 43, 20, 8, 4, "#a97c3c")
+
+
+def tray(a):
+    a.block(5, 34, 54, 26, 9, *SLATE)
+    return a.line("M14 50h18", "#dfe9f2", 3.4).circle(48.5, 50, 3, "#8fd6cf")
 
 
 def backup():
-    a = Art()
-    a.block(5, 32, 54, 27, 5, "#8794a9", "#5d6a80")
-    a.line("M12 51h20", "#d9e0ea", 3).circle(50, 51, 2.6, "#4ade80")
-    a.line("M32 6v25M21.500 21L32 31.500 42.500 21", "#0f6d43", 9).line("M32 6v25M21.500 21L32 31.500 42.500 21", "#35c47b", 6)
-    return a
+    """A drive with an arrow that comes back round."""
+    a = tray(Art().ground())
+    a.path("M44.500 21.500A13 13 0 1 1 39 10.800", "none", 'stroke="#2b6870" stroke-width="8" stroke-linecap="round" transform="translate(0 1.500)"')
+    a.path("M44.500 21.500A13 13 0 1 1 39 10.800", "none", f'stroke="{TEAL[0]}" stroke-width="6" stroke-linecap="round"')
+    return a.path("M36 3l12.500 5.500-9.500 9z", TEAL[0], f'stroke="{TEAL[0]}" stroke-width="2.500" stroke-linejoin="round"')
 
 
 def screenshot():
-    a = Art()
-    a.path("M22 15l3.300-5.500a4 4 0 0 1 3.400-2h6.600a4 4 0 0 1 3.400 2L42 15z", "#454f61")
-    a.block(4, 14, 56, 42, 7, "#5d6980", "#39424f")
-    a.circle(32, 35, 15, "#e8edf4").circle(32, 35, 12, "#1c222c").circle(32, 35, 8, a.tone("#5aa9f7", "#2563c4")).circle(28.8, 31.6, 2.6, "#ffffff", 'fill-opacity="0.85"')
-    return a.rect(48.500, 19.500, 6.5, 4.5, 1.5, "#ffd257")
+    a = Art().ground()
+    a.path("M20 17l3.600-6.300A5 5 0 0 1 28 8h8a5 5 0 0 1 4.400 2.700L44 17z", a.tone("#58708a", "#3e5470"))
+    a.block(4, 14, 56, 44, 11, *SLATE)
+    a.circle(32, 35.5, 15.4, "#0b1b2c", 'fill-opacity="0.28"').circle(32, 34.8, 14.6, a.tone(*MILK)).circle(32, 34.8, 11.2, a.tone(*DEEP)).ball(32, 34.8, 8, "#b9acea", "#5f4ea3")
+    return a.circle(29, 31.6, 2.5, "#ffffff", 'fill-opacity="0.85"').rect(48, 20, 7, 4.8, 2.4, "#f0d49a")
 
 
 def clock():
-    a = Art()
-    a.circle(32, 33.5, 27, "#39424f").circle(32, 32, 27, a.tone("#667389", "#434d5e")).circle(32, 32, 21.5, a.tone("#ffffff", "#e6ebf2"))
-    for x1, y1, x2, y2 in ((32, 14, 32, 17.5), (32, 46.5, 32, 50), (14, 32, 17.5, 32), (46.5, 32, 50, 32)):
-        a.line(f"M{x1} {y1}L{x2} {y2}", "#8794a9", 2.6)
-    return a.line("M32 32V20", INK, 3.6).line("M32 32l8.500 5", INK, 3.6).circle(32, 32, 2.8, "#e5484d")
+    a = Art().ground(w=22)
+    a.circle(32, 33.5, 27, "#2b4058").circle(32, 31.5, 27, a.tone(*SLATE)).circle(32, 31.8, 21, a.tone(*MILK))
+    for x1, y1, x2, y2 in ((32, 14.5, 32, 17.5), (32, 46, 32, 49), (14.5, 31.8, 17.5, 31.8), (46.5, 31.8, 49.5, 31.8)):
+        a.line(f"M{x1} {y1}L{x2} {y2}", "#9db0c3", 2.8)
+    return a.line("M32 31.800V20.500", INK, 4).line("M32 31.800l8.500 5.200", "#7a68bd", 4).circle(32, 31.8, 3.2, INK)
 
 
 def reader():
-    a = Art()
-    a.path("M32 14C26 9 16 7.500 5 8.500V53c11-1 21 .5 27 5.500 6-5 16-6.500 27-5.500V8.500C48 7.500 38 9 32 14z", "#a8323a")
-    a.path("M32 13C26.500 8.500 17.500 7 8 7.500V49c9.500-.5 18.500 1 24 5.500z", a.tone("#ffffff", "#e8ecf3"))
-    a.path("M32 13c5.500-4.500 14.500-6 24-5.500V49c-9.500-.5-18.500 1-24 5.500z", a.tone("#f3f5f9", "#dce2eb"))
-    for y in (19, 26, 33, 40):
-        a.line(f"M13.500 {y - 2.5}c5 0 9.500.7 13.500 2.600", "#a9b4c5", 2.3).line(f"M50.500 {y - 2.5}c-5 0-9.500.7-13.500 2.600", "#a9b4c5", 2.3)
-    return a.path("M43 7.900h7V25l-3.500-3.200L43 25z", "#e5484d")
+    a = Art().ground()
+    a.path("M32 15C26 10 16 8.500 8 9.200a3.500 3.500 0 0 0-3.200 3.500V51a3 3 0 0 0 3.300 3C17 53.200 26 54.700 32 59c6-4.300 15-5.800 23.900-5a3 3 0 0 0 3.300-3V12.700A3.500 3.500 0 0 0 56 9.200C48 8.500 38 10 32 15z", a.tone(*DEEP))
+    a.path("M32 13.500C27 9 18 7 9.500 7.500V48.500c8.500-.5 17 1 22.500 5.300z", a.tone("#ffffff", "#dbe6ef"))
+    a.path("M32 13.500C37 9 46 7 54.500 7.500V48.500c-8.500-.5-17 1-22.500 5.300z", a.tone("#eef4f9", "#c6d4e1"))
+    for y in (19.5, 27, 34.5, 42):
+        a.line(f"M14.500 {y - 2.5}c4.500 0 8.500.8 12.500 2.600", "#9db0c3", 2.6).line(f"M49.500 {y - 2.5}c-4.500 0-8.500.8-12.500 2.600", "#9db0c3", 2.6)
+    return a.path("M42.500 7.700h7V26L46 22.500 42.500 26z", a.tone(*LILAC))
 
 
 def security():
-    a = Art()
-    d = "M32 {t}c7 5 15 7.500 23.500 8v17.500c0 14-9.500 23-23.500 28.500C18 {b} 8.500 {c} 8.500 29.500V12C17 11.500 25 9 32 {t}z"
-    a.path("M32 5.500c7 5 15 7.500 23.500 8V31c0 14-9.500 23-23.500 28.500C18 54 8.500 45 8.500 31V13.500C17 13 25 10.500 32 5.500z", "#17693f")
-    a.path("M32 4c7 5 15 7.500 23.500 8v17.500c0 14-9.500 23-23.500 28.500C18 52.500 8.500 43.500 8.500 29.500V12C17 11.500 25 9 32 4z", a.tone("#4ccf86", "#259a5b"))
-    a.path("M32 4c7 5 15 7.500 23.500 8v17.500c0 14-9.500 23-23.500 28.500z", "#000000", 'fill-opacity="0.09"')
-    return a.line("M21.500 31l7.500 7.500 14-15", "#ffffff", 5.5)
+    a = Art().ground(w=18)
+    d = "M32 4.500c6.500 4.700 14 7 21 7.400a3 3 0 0 1 2.800 3v14c0 14-9.300 23.300-23.800 28.600C17.500 52.200 8.200 42.900 8.200 28.900v-14a3 3 0 0 1 2.800-3c7-.4 14.500-2.700 21-7.400z"
+    a.path(d, "#24565d", 'transform="translate(0 2)"').path(d, a.tone(*TEAL))
+    a.path("M32 7.500c6 4 13 6.200 20.500 6.700v15c0 12.500-8 20.500-20.500 25.300z", "#0b1b2c", 'fill-opacity="0.10"')
+    return a.line("M21.500 30.500l7.500 7.500 14-15", "#ffffff", 5.6)
 
 
 def installer():
-    a = Art()
-    a.block(5, 32, 54, 27, 5, "#8794a9", "#5d6a80")
-    a.line("M12 51h20", "#d9e0ea", 3).circle(50, 51, 2.6, "#4ade80")
-    return a.line("M32 6v25M21.500 21L32 31.500 42.500 21", "#1c4fa0", 9).line("M32 6v25M21.500 21L32 31.500 42.500 21", "#4b9bff", 6)
+    a = tray(Art().ground())
+    a.line("M32 8v22M21.500 20.500L32 31l10.500-10.500", "#2f4f78", 9.5)
+    return a.line("M32 6.500v22M21.500 19L32 29.500 42.500 19", SKY[0], 7)
 
 
 def launcher():
     a = Art()
     for j in range(3):
         for i in range(3):
-            c = (("#4b9bff", "#2d78e0"), ("#4ccf86", "#259a5b"), ("#ffb03a", "#f28518"), ("#e5575f", "#c4353d"), ("#9b7bff", "#7247e6"))[(i + 2 * j) % 5]
-            a.block(6 + i * 18.500, 6 + j * 18.500, 15, 15, 4, *c)
+            a.block(6 + i * 18.500, 6 + j * 18.500, 15.5, 15.5, 5, *(SKY, TEAL, LILAC, SLATE, STEEL)[(i + 2 * j) % 5])
     return a
 
 
 def welcome():
-    a = Art()
-    a.block(4, 7, 56, 50, 8, "#8b5cf6", "#6430d8")
-    a.path("M32 16l4.900 9.900 10.900 1.600-7.900 7.700 1.900 10.900L32 41l-9.800 5.100 1.900-10.900-7.900-7.700 10.900-1.600z", "#ffffff")
-    return a
+    a = Art().ground()
+    a.block(5, 6, 54, 53, 14, *LILAC)
+    return a.path("M32 16.500l4.700 9.500 10.500 1.500-7.600 7.400 1.800 10.500L32 40.400l-9.400 5 1.800-10.500-7.600-7.400L27.300 26z", "#ffffff", 'stroke="#ffffff" stroke-width="2.500" stroke-linejoin="round"')
+
+
+def hub():
+    """The dashboard: a panel with columns and a ring."""
+    a = Art().ground()
+    a.block(5, 6, 54, 53, 13, *DEEP)
+    for x, h, c in ((12, 11, SKY), (20, 19, TEAL), (28, 15, LILAC)):
+        a.rect(x, 47 - h, 6, h, 2, a.tone(*c))
+    a.path("M12 50.500h22", "none", 'stroke="#dfe9f2" stroke-opacity="0.45" stroke-width="1.600" stroke-linecap="round"')
+    a.rect(12, 13.500, 40, 8, 4, "#dfe9f2", 'fill-opacity="0.22"').circle(16, 17.5, 2.4, "#8fd6cf")
+    a.circle(45, 37, 7.5, "none", 'stroke="#dfe9f2" stroke-opacity="0.25" stroke-width="5"')
+    return a.path("M45 29.500a7.500 7.500 0 1 1-6.500 11.200", "none", f'stroke="{SKY[0]}" stroke-width="5" stroke-linecap="round"')
+
+
+def tile():
+    """The mark of Ashref OS on a slate tile: the button that opens the applications."""
+    import re
+    mark = re.search(r' d="([^"]+)"', (DATA / "hicolor/symbolic/apps/nexus-mark-symbolic.svg").read_text()).group(1)
+    a = Art().ground()
+    a.block(5, 5, 54, 54, 14, "#6a88a8", "#2d4763")
+    a.add('<g transform="translate(11.200 11) scale(2.600)">').path(mark, "#0b1b2c", 'fill-rule="evenodd" fill-opacity="0.35" transform="translate(0 0.450)"')
+    a.n += 1
+    a.defs.append(f'<linearGradient id="g{a.n}" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#b9cbdc"/></linearGradient>')
+    return a.path(mark, f"url(#g{a.n})", 'fill-rule="evenodd"').add("</g>")
 
 
 # -- places
 def s_doc(a): a.path("M-7-9h9l5 5V9h-14z", SIGN)                                                               # noqa: E704
 def s_down(a): a.line("M0-8V6M-6 0.500L0 6.500 6 0.500M-7 10H7", SIGN, 3)                                       # noqa: E704
 def s_music(a): a.line("M-3.500 6V-7.500L7-9.500V4", SIGN, 2.8).circle(-6, 6.500, 3.200, SIGN).circle(4.5, 4.5, 3.2, SIGN)     # noqa: E704
-def s_pic(a): a.path("M-10-8h20V9h-20zM-7.500 6.500h15l-5-6.500-3.500 4-2.200-2.300z", SIGN, 'fill-rule="evenodd"').circle(-4.5, -3.5, 1.8, "#8fcaff")   # noqa: E704
+def s_pic(a): a.path("M-10-8h20V9h-20zM-7.500 6.500h15l-5-6.500-3.500 4-2.200-2.300z", SIGN, 'fill-rule="evenodd"').circle(-4.5, -3.5, 1.8, SIGN)   # noqa: E704
 def s_video(a): a.rect(-10, -7, 13.5, 14, 2, SIGN).path("M5-2l6-4V6L5 2z", SIGN)                                # noqa: E704
 def s_share(a): a.circle(0, -5, 4, SIGN).path("M-8 9c0-6 3.500-8.500 8-8.500S8 3 8 9z", SIGN)                       # noqa: E704
 def s_template(a): a.path("M-9 9V-9L9 9zM-5 5h4.500L-5 .5z", SIGN, 'fill-rule="evenodd"')                         # noqa: E704
@@ -331,64 +383,63 @@ def s_desk(a): a.path("M-10-8h20V5H2v2.500h3V10H-5V7.500h3V5h-8zM-7.500-5.500v8h
 
 def trash(full):
     def icon():
-        a = Art()
+        a = Art().ground(w=20)
         if full:
-            a.path("M17 18l4-11 9 3 4-6 9 5 5 9z", "#ffffff").path("M17 18l4-11 9 3-4 8z", "#dde3ec").path("M34 4l9 5-2 9h-9z", "#eef1f6")
-        a.path("M13 20h38l-3.500 36a5 5 0 0 1-5 4.500h-21a5 5 0 0 1-5-4.500z", "#4d596c")
-        a.path("M13 20h38l-3.400 34.500a5 5 0 0 1-5 4.500H21.400a5 5 0 0 1-5-4.500z", a.tone("#a9b5c7", "#77859b"))
+            a.path("M17 18l4-11 9 3 4-6 9 5 5 9z", "#ffffff").path("M17 18l4-11 9 3-4 8z", "#cddae6").path("M34 4l9 5-2 9h-9z", "#e3ebf3")
+        a.path("M12.500 20h39l-3.300 34.500a6 6 0 0 1-6 5.500H21.800a6 6 0 0 1-6-5.500z", "#566d86")
+        a.path("M12.500 20h39l-3.200 32.500a6 6 0 0 1-6 5.500H21.700a6 6 0 0 1-6-5.500z", a.tone(*STEEL))
         for x1, x2 in ((23.5, 24.8), (32, 32), (40.5, 39.2)):
-            a.line(f"M{x1} 28L{x2} 51", "#55627a", 3)
-        a.rect(9, 15, 46, 7, 3, a.tone("#c9d2df", "#98a5b8"))
-        a.line("M12.500 15.750h39", "#ffffff", 1.5, 'stroke-opacity="0.6"')
-        return a if full else a.line("M25 14.500v-2a3.500 3.500 0 0 1 3.500-3.500h7a3.500 3.500 0 0 1 3.500 3.500v2", "#77859b", 3.4)
+            a.line(f"M{x1} 29L{x2} 50.500", "#4f667f", 3.4)
+        a.block(8.500, 14, 47, 9.500, 4.500, "#cbd8e4", "#90a6bb")
+        return a if full else a.line("M25 13.500v-1.500a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1.500", "#7189a1", 3.8)
     return icon
 
 
 def computer():
-    a = Art()
-    a.rect(25, 46, 14, 8, 0, "#6b7689").rect(17, 53, 30, 5, 2.5, "#8a95a8")
-    a.block(4, 7, 56, 40, 5, "#5d6980", "#39424f")
-    return a.rect(8.500, 11.500, 47, 29, 2, a.tone("#6cbcff", "#2f7fdc")).path("M8.500 36.500L33 11.500h13L17 40.500H10.500a2 2 0 0 1-2-2z", "#ffffff", 'fill-opacity="0.14"')
+    a = Art().ground()
+    a.rect(26, 45, 12, 9, 2, "#4a6079").rect(17, 53, 30, 5.500, 2.700, a.tone(*STEEL))
+    a.block(4, 6, 56, 42, 9, *SLATE)
+    return a.rect(9.500, 11.500, 45, 28.500, 5, a.tone(*SKY)).path("M9.500 35L33 11.500h12L16.500 40h-2a5 5 0 0 1-5-5z", "#ffffff", 'fill-opacity="0.18"')
 
 
-def drive(light="#4ade80", usb=False):
+def drive(light="#8fd6cf", usb=False):
     def icon():
-        a = Art()
+        a = Art().ground(y=60.5 if usb else 52, w=18 if usb else 25)
         if usb:
-            a.rect(21, 4, 22, 16, 2, "#c3ccd9").rect(26, 9, 4, 5, 0.8, "#5b6472").rect(34, 9, 4, 5, 0.8, "#5b6472")
-            a.block(14, 18, 36, 42, 6, "#4b9bff", "#2566c4")
-            return a.circle(32, 48, 3, "#ffffff", 'fill-opacity="0.8"')
-        a.block(5, 16, 54, 33, 5, "#a9b5c7", "#76849a")
-        return a.rect(5, 35, 54, 1.2, 0, "#5d6a80").line("M12 42h22", "#e6ebf2", 3).circle(50, 42, 2.6, light)
+            a.rect(21, 4, 22, 17, 3, a.tone(*MILK)).rect(26, 9, 4, 5, 1, "#4a6079").rect(34, 9, 4, 5, 1, "#4a6079")
+            a.block(14, 18, 36, 42, 10, *LILAC)
+            return a.circle(32, 47, 3.2, "#ffffff", 'fill-opacity="0.85"')
+        a.block(5, 14, 54, 37, 10, *STEEL)
+        return a.rect(5, 33, 54, 1.4, 0, "#4a6079", 'fill-opacity="0.6"').line("M14 41h20", "#eef4fa", 3.4).circle(48.5, 41, 3, light)
     return icon
 
 
 # -- files
-def note_sign(a): a.line("M27 31V15l12-2.500V28", "#8a5cf0", 3).circle(23.5, 31, 3.6, "#8a5cf0").circle(35.5, 28.2, 3.6, "#8a5cf0")                       # noqa: E704
-def film_sign(a): a.path("M25 15.500v17l14-8.500z", "#e5484d")                                                                                     # noqa: E704
+def note_sign(a): a.line("M27 31V15l12-2.500V28", "#7a68bd", 3).circle(23.5, 31, 3.6, "#7a68bd").circle(35.5, 28.2, 3.6, "#7a68bd")                       # noqa: E704
+def film_sign(a): a.path("M25 15.500v17l14-8.500z", "#cf6a68")                                                                                     # noqa: E704
 def grid_sign(a):
     for y in (15, 21.5, 28):
         a.rect(18, y, 8, 5, 0.8, "#b7dec5").rect(27.500, y, 9, 5, 0.8, "#d6ecdd").rect(38, y + (3 if y == 15 else 0), 8, 5 - (3 if y == 15 else 0), 0.8, "#d6ecdd")
-def slide_sign(a): a.path("M31 14a9.500 9.500 0 1 0 9.500 9.500H31z", "#ff9d62").path("M33.500 11.500V21H43a9.500 9.500 0 0 0-9.500-9.500z", "#e4572e")        # noqa: E704
-def code_sign(a): a.line("M26 18l-6.500 6.500L26 31M37 18l6.500 6.500L37 31", "#5b6b84", 3.2)                                                         # noqa: E704
+def slide_sign(a): a.path("M31 14a9.500 9.500 0 1 0 9.500 9.500H31z", "#eab98d").path("M33.500 11.500V21H43a9.500 9.500 0 0 0-9.500-9.500z", "#cf8347")        # noqa: E704
+def code_sign(a): a.line("M26 18l-6.500 6.500L26 31M37 18l6.500 6.500L37 31", "#4f667f", 3.2)                                                         # noqa: E704
 def zip_sign(a):
     for i in range(7):
         a.rect(28 if i % 2 else 32, 6 + i * 4, 4, 4, 0, "#8a6a3a")
-def text_sign(a): rows(a, "#a9b4c5", (21, 26.500, 32))                                                                                              # noqa: E704
-def web_sign(a): a.circle(31, 23.5, 9.5, "none", 'stroke="#2d78e0" stroke-width="2.4"').path("M21.500 23.500h19M31 14c-5 5.500-5 13.500 0 19 5-5.500 5-13.500 0-19z", "none", 'stroke="#2d78e0" stroke-width="2.2"')   # noqa: E704
-def lock_sign(a): a.line("M26.500 21v-3a4.500 4.500 0 0 1 9 0v3", "#5b6b84", 2.8).rect(23, 21, 16, 12, 2, "#5b6b84")                          # noqa: E704
+def text_sign(a): rows(a, "#a5b7c8", (21, 26.500, 32))                                                                                              # noqa: E704
+def web_sign(a): a.circle(31, 23.5, 9.5, "none", 'stroke="#3f6ea6" stroke-width="2.4"').path("M21.500 23.500h19M31 14c-5 5.500-5 13.500 0 19 5-5.500 5-13.500 0-19z", "none", 'stroke="#3f6ea6" stroke-width="2.2"')   # noqa: E704
+def lock_sign(a): a.line("M26.500 21v-3a4.500 4.500 0 0 1 9 0v3", "#4f667f", 2.8).rect(23, 21, 16, 12, 2, "#4f667f")                          # noqa: E704
 
 
 def picture():
     a = sheet(Art())
-    a.add('<clipPath id="c"><rect x="17" y="24" width="30" height="26" rx="2"/></clipPath><g clip-path="url(#c)">')
-    a.rect(17, 24, 30, 26, 0, a.tone("#8fd3ff", "#dff3ff")).circle(40, 30.5, 3, "#ffc93c").path("M13 51l11-13a1.500 1.500 0 0 1 2.300 0L37 51z", "#2f9e63").path("M28 51l8-9a1.500 1.500 0 0 1 2.300 0L47 51z", "#4fc07f")
+    a.add('<clipPath id="c"><rect x="17" y="24" width="30" height="26" rx="4"/></clipPath><g clip-path="url(#c)">')
+    a.rect(17, 24, 30, 26, 0, a.tone("#a9cdf0", "#e4eff9")).circle(40, 30.5, 3, "#f0d49a").path("M13 51l11-13a1.500 1.500 0 0 1 2.300 0L37 51z", TEAL[1]).path("M28 51l8-9a1.500 1.500 0 0 1 2.300 0L47 51z", TEAL[0])
     return a.add("</g>")
 
 
 def plain():
     a = sheet(Art())
-    rows(a, "#a9b4c5", (24, 31, 38, 45), 19, 26)
+    rows(a, "#a5b7c8", (24, 31, 38, 45), 19, 26)
     return a
 
 
@@ -397,18 +448,16 @@ def blank():
 
 
 def program():
-    a = Art()
-    a.block(6, 8, 52, 48, 6, "#e8edf4", "#c3ccd9")
-    a.path("M6 14a6 6 0 0 1 6-6h40a6 6 0 0 1 6 6v4H6z", "#4b9bff")
-    import math
-    pts = [(32 + r * math.sin((i + o) * math.pi / 4), 37 - r * math.cos((i + o) * math.pi / 4)) for i in range(8) for o, r in ((-.28, 9), (-.18, 12.5), (.18, 12.5), (.28, 9))]
-    return a.path("M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + "z", "#5d6a80").circle(32, 37, 4.2, "#e0e6ee")
+    a = Art().ground()
+    a.block(5, 7, 54, 51, 11, *MILK)
+    a.path("M5 18a11 11 0 0 1 11-11h32a11 11 0 0 1 11 11v2H5z", a.tone(*SLATE))
+    return cog(a, 32, 38, 12.5, 8, *STEEL, 0.36).circle(32, 38, 4.4, "#e3ebf3")
 
 
 def disc():
-    a = Art()
-    a.circle(32, 33.5, 27, "#76849a").circle(32, 32, 27, a.tone("#eef2f8", "#c3cddb")).circle(32, 32, 10, "#a3b0c3").circle(32, 32, 5, "#5d6a80")
-    return a.path("M32 5a27 27 0 0 1 19 8L39 25a10 10 0 0 0-7-3z", "#ffffff", 'fill-opacity="0.7"')
+    a = Art().ground(w=20)
+    a.circle(32, 33.5, 27, "#7189a1").circle(32, 31.5, 27, a.tone(*MILK)).circle(32, 31.5, 10, "#a9bccd").circle(32, 31.5, 5, "#4a6079")
+    return a.path("M32 4.500a27 27 0 0 1 19 8L39 24.500a10 10 0 0 0-7-3z", "#ffffff", 'fill-opacity="0.75"')
 
 
 def package():
@@ -417,23 +466,23 @@ def package():
 
 APPS = {"Files": files, "Settings": settings, "Terminal": terminal, "Browser": browser, "Store": store, "Editor": editor, "Media": media, "Notes": notes,
         "Calendar": calendar, "Calculator": calculator, "Images": images, "Monitor": monitor, "Archive": archive, "Backup": backup, "Screenshot": screenshot,
-        "Clock": clock, "Reader": reader, "Security": security, "Installer": installer, "Launcher": launcher, "Welcome": welcome}
+        "Clock": clock, "Reader": reader, "Security": security, "Installer": installer, "Launcher": launcher, "Welcome": welcome, "Hub": hub}
 PLACES = {"folder": files, "folder-documents": sign(s_doc), "folder-download": sign(s_down), "folder-music": sign(s_music), "folder-pictures": sign(s_pic),
           "folder-videos": sign(s_video), "folder-publicshare": sign(s_share), "folder-templates": sign(s_template), "user-home": sign(s_home),
           "user-desktop": sign(s_desk), "user-trash": trash(False), "user-trash-full": trash(True)}
 DEVICES = {"computer": computer, "drive-harddisk": drive(), "drive-removable-media": drive(usb=True), "media-optical": disc}
-DOC, SHEET, SLIDE, ZIP, CODE = ("#4b8df5", "#2a62c9"), ("#35b36e", "#1d8148"), ("#f28a3c", "#cf5b1c"), ("#c99a52", "#94682a"), ("#6b7b95", "#46536a")
+DOC, SHEET, SLIDE, ZIP, CODE = ("#6fa0d6", "#3f6ea6"), ("#5fb09a", "#2f7f6e"), ("#e3a06a", "#bf7238"), ("#d8b06b", "#a97c3c"), ("#6d849c", "#3e5470")
 MIMES = {
     "text-x-generic": plain, "text-plain": plain, "application-octet-stream": blank, "unknown": blank, "empty": blank, "application-x-zerosize": blank,
-    "application-pdf": labelled("PDF", "#f0565b", "#c22d35", text_sign), "x-office-document": labelled("DOC", *DOC, text_sign),
+    "application-pdf": labelled("PDF", "#e5827c", "#bf5553", text_sign), "x-office-document": labelled("DOC", *DOC, text_sign),
     "x-office-spreadsheet": labelled("XLS", *SHEET, grid_sign), "x-office-presentation": labelled("PPT", *SLIDE, slide_sign),
-    "application-epub+zip": labelled("EPUB", "#7b61f0", "#5434c4", text_sign), "application-rtf": labelled("RTF", *DOC, text_sign), "text-csv": labelled("CSV", *SHEET, grid_sign),
-    "text-markdown": labelled("MD", *CODE, text_sign), "text-html": labelled("HTML", "#f28a3c", "#cf5b1c", web_sign), "text-css": labelled("CSS", *DOC, code_sign),
-    "text-x-script": labelled("SH", *CODE, code_sign), "text-x-python": labelled("PY", "#3d7fc4", "#2a5b93", code_sign), "application-javascript": labelled("JS", "#e0b41f", "#a67f08", code_sign),
+    "application-epub+zip": labelled("EPUB", "#9d8cdb", "#6a58ab", text_sign), "application-rtf": labelled("RTF", *DOC, text_sign), "text-csv": labelled("CSV", *SHEET, grid_sign),
+    "text-markdown": labelled("MD", *CODE, text_sign), "text-html": labelled("HTML", "#e3a06a", "#bf7238", web_sign), "text-css": labelled("CSS", *DOC, code_sign),
+    "text-x-script": labelled("SH", *CODE, code_sign), "text-x-python": labelled("PY", "#5b8fc4", "#386695", code_sign), "application-javascript": labelled("JS", "#d8b95a", "#a3842b", code_sign),
     "application-json": labelled("JSON", *CODE, code_sign), "application-xml": labelled("XML", *CODE, code_sign), "text-x-csrc": labelled("C", *DOC, code_sign),
-    "text-x-c++src": labelled("C++", *DOC, code_sign), "text-x-java": labelled("JAVA", "#e5575f", "#b3323a", code_sign), "application-x-php": labelled("PHP", "#7b61f0", "#5434c4", code_sign),
-    "image-x-generic": picture, "audio-x-generic": labelled("AUDIO", "#9b7bff", "#6a3fdc", note_sign), "video-x-generic": labelled("VIDEO", "#f0565b", "#c22d35", film_sign),
-    "package-x-generic": labelled("ZIP", *ZIP, zip_sign), "application-vnd.debian.binary-package": package, "font-x-generic": lambda: word(sheet(Art()), "Aa", 32, 45, 24, "#46536a"),
+    "text-x-c++src": labelled("C++", *DOC, code_sign), "text-x-java": labelled("JAVA", "#e5827c", "#bf5553", code_sign), "application-x-php": labelled("PHP", "#9d8cdb", "#6a58ab", code_sign),
+    "image-x-generic": picture, "audio-x-generic": labelled("AUDIO", "#9d8cdb", "#6a58ab", note_sign), "video-x-generic": labelled("VIDEO", "#e5827c", "#bf5553", film_sign),
+    "package-x-generic": labelled("ZIP", *ZIP, zip_sign), "application-vnd.debian.binary-package": package, "font-x-generic": lambda: word(sheet(Art()), "Aa", 32, 45, 24, "#3e5470"),
     "application-x-executable": program, "application-certificate": labelled("KEY", *CODE, lock_sign), "application-x-cd-image": disc,
     "text-calendar": calendar, "text-vcard": labelled("VCF", *DOC, text_sign), "application-x-subrip": labelled("SRT", *CODE, text_sign),
 }
@@ -450,7 +499,7 @@ ALIASES = {        # the same picture under the other names that file types go b
 
 def main():
     import shutil
-    for folder_, icons in ((DATA / "hicolor/scalable/apps", {f"org.nexusos.{k}": v for k, v in APPS.items()}), (DATA / "Ashref/scalable/places", PLACES),
+    for folder_, icons in ((DATA / "hicolor/scalable/apps", {f"org.nexusos.{k}": v for k, v in APPS.items()} | {"nexus-logo": tile}), (DATA / "Ashref/scalable/places", PLACES),
                            (DATA / "Ashref/scalable/devices", DEVICES), (DATA / "Ashref/scalable/mimetypes", MIMES)):
         shutil.rmtree(folder_, ignore_errors=True)
         folder_.mkdir(parents=True)

@@ -5,6 +5,9 @@ import os
 import pwd
 from pathlib import Path
 
+from . import paths
+
+FIGURE = paths.SHARE / "pictures/avatar.png"      # drawn by tools/clay.py
 FACE = Path.home() / ".face"            # where Linux desktops and login screens look for it
 
 
@@ -37,13 +40,29 @@ def set_picture(source: Path | None) -> None:
     part.replace(FACE)
 
 
+def _texture(path: Path, size: int = 0):
+    """`size`: scale it down for a place this large, with twice the pixels for sharp displays."""
+    from .ui import Gdk, GLib
+    try:
+        if size:
+            from gi.repository import GdkPixbuf
+            return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), size * 2, size * 2, True))
+        return Gdk.Texture.new_from_filename(str(path))
+    except GLib.Error:
+        return None
+
+
 def avatar(size: int):
-    """The account's picture or initials, as a widget."""
-    from .ui import Adw, Gdk, GLib
-    a = Adw.Avatar(size=size, text=name(), show_initials=True)
-    if picture():
-        try:
-            a.set_custom_image(Gdk.Texture.new_from_filename(str(FACE)))
-        except GLib.Error:
-            pass
+    """The account's picture, or the figure that stands in for it, as a round widget."""
+    from .ui import Adw
+    a = Adw.Avatar(size=size, text=name(), show_initials=True, css_classes=["nx-face"])
+    a.set_custom_image(_texture(FACE if picture() else FIGURE, size))
     return a
+
+
+def figure(size: int):
+    """The same for a place with room to spare: the figure stands free, a picture of one's own is round."""
+    from .ui import Gtk
+    if picture() or not (t := _texture(FIGURE, size)):
+        return avatar(round(size * 0.84))
+    return Gtk.Image(paintable=t, pixel_size=size, halign=Gtk.Align.CENTER)

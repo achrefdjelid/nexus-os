@@ -1,31 +1,17 @@
-# Status of Ashref OS 2.1.0
+# Status of Ashref OS 3.0.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
-**The full test run on the 2.1.0 image is not finished.** The numbers in the table below are those of 1.2.0, unless they say
-otherwise. Done with 2.1.0: the unit tests (184), the whole desktop suite (173 of 173 checks), and the update of an installed
-2.0.0 with Secure Boot, from a copy of the signed channel (14 of 14 checks).
+**The full test run on the 3.0.0 image is not finished.** The numbers in the table below are those of 1.2.0, unless they say
+otherwise. Done with 3.0.0: the unit tests (192; those that need the running system were run inside it), the full desktop suite (194 of 194 checks), and the update of an installed
+2.1.0 with Secure Boot, from a copy of the signed channel (14 of 14 checks).
 
-## What is new since 2.0.0
+## What is new since 2.1.0
 
-- **Animations**, each with its own switch, on a page of their own in Settings; they no longer need a 3D driver.
-- **Inter Display** as the interface's typeface, with a choice of others; **new icons** for applications, folders and files; **new wallpapers**.
-- **Desktop**: a selection frame, several files at once, previews of pictures.
-- **Store** in even rows of four with 179 descriptions of its own; **Settings** in a new window with tabs.
-
-## What is new since 1.2.0
-
-- **Name and look**: NEXUS OS is now Ashref OS, with its own logo, colours, icons, wallpapers and shape. Package names, the
-  repository's address and the update channel are unchanged, so 1.x computers follow by a normal update.
-- **Desktop**: a taskbar on any edge, a new applications menu, the control center with sound and brightness, the Trash on
-  the desktop. **Settings** rewritten in sections, with an arrangement for several displays and own pages for keyboard,
-  mouse, taskbar, desktop and account.
-- **Store** rewritten around a catalogue of 1,842 applications; pictures for 758 of them.
-- **Brave**, **Screenshot**, **Clock** and **Reader** are new.
-- **Assistant**: an optional language model that runs on the computer (llama.cpp with Qwen3.5 2B or 4B) and, if allowed,
-  looks facts up on Wikipedia.
-- **Fixed**: games installed from the Store appeared in no menu, because the folder Debian puts them in was missing from
-  the desktop's search path. This affected every earlier version.
+- **A new design** of everything, by day and by night: wallpapers, icons, windows, login, lock screen, boot menu, start-up picture and installer.
+- **Studio layout**: a bar at the top, a side panel and a dock. The single taskbar of version 2 is still there as a setting.
+- **System Hub**: storage, memory, uptime, network rate, recent files, updates, and the time at the computer, counted locally.
+- **Animations**, **Inter Display**, the selection frame and the Store in even rows came with 2.1.0.
 
 ## Where the tests ran
 
@@ -121,7 +107,7 @@ Not measured again for this version.
 ## Exercised by hand in a virtual machine
 
 Operated in the interface or with a one-off script, each result read back from the system or from a screenshot. These are not
-part of the automated suites; most were done on development builds of 2.1.0.
+part of the automated suites; most were done on development builds of 2.1.0 and 3.0.0.
 
 - **The update from 1.1.0 and from 1.2.0** to 2.0.0 on an installed system with Secure Boot, from a copy of the signed channel.
 - **The taskbar** on all four edges, in its three styles; **Settings > Displays** with two virtual displays, dragged to

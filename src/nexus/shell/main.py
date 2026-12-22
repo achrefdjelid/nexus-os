@@ -8,9 +8,11 @@ import sys
 import time
 from pathlib import Path
 
+import psutil
+
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, fonts, glprobe, localai, motion, paths, plugins, system, ui, wfconfig
+from ..core import account, brightness, fonts, glprobe, localai, motion, paths, plugins, system, ui, usage, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -25,7 +27,9 @@ from .panels import Clipboard, Osd, PowerMenu, Shortcuts
 from .polkit import Agent
 from .quick import Quick
 from .status import Status
-from .taskbar import GAP, Taskbar
+from .side import SidePanel
+from .layer import Strut
+from .taskbar import GAP, TOP, Taskbar, dock_edge
 from .tray import Tray
 from .updates import Updates
 from .windows import Windows
@@ -55,6 +59,8 @@ class Shell(Adw.Application):
         self.app_monitor = ui.Gio.AppInfoMonitor.get()
         self.app_monitor.connect("changed", self.apps_changed)
         self.desktops: dict = {}
+        self.sides: dict = {}
+        self.struts: dict = {}
         self.dimmers: dict = {}
         self.dimmed: dict[str, int] = {}
         self.dim_timer = self.bar_timer = 0
@@ -89,8 +95,19 @@ class Shell(Adw.Application):
         if self.settings.recovered:
             self.notifications.post("Settings restored", "The settings file was damaged, so the last good copy is in use.", "dialog-warning-symbolic")
         GLib.timeout_add(1200, self.first_steps)
+        GLib.timeout_add_seconds(60, self.count_minute)
         self.reminders, self.reminder_timer = Reminders(), 0
         self.arm_reminders()
+
+    def count_minute(self) -> bool:
+        """Another minute of use, unless the screen is locked (see core/usage.py)."""
+        if self.settings.get("usage.count"):
+            try:
+                if not any(p.info["name"] == "gtklock" for p in psutil.process_iter(["name"])):
+                    usage.add()
+            except (OSError, psutil.Error) as e:
+                self.log.info("usage: %s", e)
+        return True
 
     # -- reminders: kept in a file, so one that came due while signed out is shown at the next sign-in
     def remind(self, seconds: int, text: str) -> dict:
@@ -125,13 +142,21 @@ class Shell(Adw.Application):
         return next((m for m in every if m.get_connector() == chosen), every[0] if every else None)
 
     def insets(self, monitor) -> dict[str, int]:
-        """The room the taskbar takes on each side of a display."""
+        """The room the bars and the side panel take on each side of a display."""
         room = {"top": 0, "bottom": 0, "start": 0, "end": 0}
         s = self.settings
-        if s.get("bar.autohide") or monitor is not None and s.get("bar.displays") == "main" and monitor is not self.main_monitor():
+        if monitor is not None and s.get("bar.displays") == "main" and monitor is not self.main_monitor():
             return room
-        side = {"left": "start", "right": "end"}.get(s.get("bar.position"), s.get("bar.position"))
-        room[side] = round(s.get("bar.size")) + (GAP if s.get("bar.style") != "full" else 0)
+        studio = s.get("bar.layout") == "studio"
+        if studio:
+            room["top"] = TOP + GAP
+            if monitor is None or monitor is self.main_monitor():
+                if wide := SidePanel.room(s, monitor or self.main_monitor()):
+                    room["start" if s.get("side.side") == "left" else "end"] = wide + GAP
+        if not s.get("bar.autohide"):
+            edge = dock_edge(s, "dock" if studio else "bar")
+            side = {"left": "start", "right": "end"}.get(edge, edge)
+            room[side] += round(s.get("bar.size")) + (8 + GAP + (GAP if room[side] else 0) if studio else GAP if s.get("bar.style") != "full" else 0)
         return room
 
     def sync_monitors(self, bars_anew: bool = False):
@@ -139,8 +164,14 @@ class Shell(Adw.Application):
         for m in [m for m in self.desktops if m not in current or self.desktops[m].primary != (m is main)]:
             self.desktops.pop(m).dispose_desktop()
         wanted = current if self.settings.get("bar.displays") == "all" else [main]
+        for m in [m for m in self.sides if bars_anew or m is not main]:
+            self.sides.pop(m).dispose()
         for m in [m for m in self.bars if bars_anew or m not in wanted]:
-            self.bars.pop(m).dispose_bar()
+            for bar in self.bars.pop(m):
+                bar.dispose_bar()
+            for strut in self.struts.pop(m, ()):
+                strut.destroy()
+        studio = self.settings.get("bar.layout") == "studio"
         for m in [m for m in self.dimmers if m not in current]:
             self.dimmers.pop(m).destroy()
         for m in current:
@@ -150,8 +181,19 @@ class Shell(Adw.Application):
             else:
                 self.desktops[m].inset()
             if m in wanted and m not in self.bars:
-                self.bars[m] = Taskbar(self, m)
-                self.bars[m].present()
+                # The order matters: each of these takes its room out of what the ones before it left.
+                self.bars[m] = [Taskbar(self, m, "top")] if studio else [Taskbar(self, m)]
+                self.bars[m][0].present()
+            if studio and m is main and m not in self.sides and SidePanel.room(self.settings, m):
+                self.sides[m] = SidePanel(self, m)
+                self.sides[m].present()
+            if studio and m in wanted and len(self.bars[m]) == 1:
+                self.bars[m].append(Taskbar(self, m, "dock"))
+                self.bars[m][1].present()
+                room = self.insets(m)
+                self.struts[m] = [Strut(self, m, edge, GAP) for edge, side in (("left", "start"), ("right", "end"), ("bottom", "bottom")) if not room[side]]
+                for strut in self.struts[m]:
+                    strut.present()
         self.apply_dimming()
         ui.run_async(brightness.find_monitors)              # which displays take brightness commands
         GLib.timeout_add(1500, self.faster_displays)
@@ -255,7 +297,7 @@ class Shell(Adw.Application):
             self.unit("restart", "nexus-indexer.service")
         if key.startswith("clipboard."):
             self.unit("restart" if self.settings.get("clipboard.enabled") else "stop", "nexus-clipboard.service")
-        if key.startswith("bar.") and key not in BAR_IN_PLACE or key == "display.primary":
+        if key.startswith(("bar.", "side.")) and key not in BAR_IN_PLACE or key == "display.primary":
             self.bar_timer = self.bar_timer or GLib.timeout_add(60, self.bars_changed)
         if key == "display.dim":
             self.dimmed = self.settings.get(key)
@@ -314,8 +356,10 @@ class Shell(Adw.Application):
         return {"open": [k for k, p in self.panels.items() if p.is_open()], "monitors": [m.get_connector() for m in self.desktops],
                 "windows": [{"app": v["app-id"], "title": v["title"], "active": v["activated"], "minimized": v["minimized"]} for v in self.windows.views.values()],
                 "notifications": [n.title for n in self.notifications.history], "software": self.software, "material": glass.state.material,
-                "depth": glass.state.depth, "backdrops": sorted(glass.backdrops), "bars": {m.get_connector(): [b.position, b.style, b.thick, list(b.order)] for m, b in self.bars.items()},
-                "slides": {m.get_connector(): round(b.slide.at) for m, b in self.bars.items()},
+                "depth": glass.state.depth, "backdrops": sorted(glass.backdrops), "bars": {m.get_connector(): [b[-1].position, b[-1].style, b[-1].thick, list(b[-1].order)] for m, b in self.bars.items()},
+                "slides": {m.get_connector(): round(b[-1].slide.at) for m, b in self.bars.items()},
+                "layout": self.settings.get("bar.layout"), "side": {m.get_connector(): p.kind for m, p in self.sides.items()},
+                "places": {m.get_connector(): p.spots() for m, p in self.sides.items()}, "lit": next((p.lit for p in self.sides.values()), ""),
                 "selected": sorted(p.name for d in self.desktops.values() for p in d.selected()),
                 "main": (m.get_connector() if (m := self.main_monitor()) else None), "lights": self.lights(), "account": account.name(), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
@@ -344,8 +388,8 @@ class Shell(Adw.Application):
         def settled():
             self.apps_timer = 0
             ui.refresh_apps()
-            for bar in self.bars.values():
-                bar.load_tasks()
+            for bars in self.bars.values():
+                bars[-1].load_tasks()
             if "launcher" in self.panels:
                 self.panels["launcher"].fill()
             return False
@@ -485,8 +529,8 @@ class Shell(Adw.Application):
         if hasattr(info, "get_boolean") and info.get_boolean("Terminal"):
             argv = ["nexus-app", "terminal", "--", *argv]
         if argv:
-            for bar in self.bars.values():
-                bar.launching(info)
+            for bars in self.bars.values():
+                bars[-1].launching(info)
             self.spawn(argv)
 
     def open_uri(self, uri: str):

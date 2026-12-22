@@ -199,7 +199,7 @@ class Screenshot(NexusApp):
                         wf.close()
                     if not spots:
                         raise RuntimeError("There is no window to photograph.")
-                p = subprocess.run(["slurp", *(["-r"] if mode == "window" else []), "-b", "0b071366", "-c", "a06bffff", "-w", "2"], input=spots, capture_output=True, text=True)
+                p = subprocess.run(["slurp", *(["-r"] if mode == "window" else []), "-b", "0c182766", "-c", "6db5bbff", "-w", "2"], input=spots, capture_output=True, text=True)
                 if p.returncode:
                     return None               # Escape: nothing was chosen
                 where = ["-g", p.stdout.strip()]

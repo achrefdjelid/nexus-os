@@ -41,15 +41,15 @@ class Opt:
 
 
 ACCENTS = {  # every accent is a pair: surfaces that glow blend from the first colour into the second
-    "violet": "#7c3aed", "cobalt": "#3b82f6", "orchid": "#a855f7", "rose": "#f0447a", "copper": "#f0762f",
+    "lagoon": "#3b858c", "violet": "#7c3aed", "cobalt": "#3b82f6", "orchid": "#a855f7", "rose": "#f0447a", "copper": "#f0762f",
     "verdigris": "#12b5a2", "moss": "#5fae3a", "slate": "#64748b",
 }
-ACCENT_PAIRS = {"violet": "#9d5cf8", "cobalt": "#8b5cf6", "orchid": "#ec4899", "rose": "#fb923c", "copper": "#f0447a",
+ACCENT_PAIRS = {"lagoon": "#4a7fb0", "violet": "#9d5cf8", "cobalt": "#8b5cf6", "orchid": "#ec4899", "rose": "#fb923c", "copper": "#f0447a",
                 "verdigris": "#3b82f6", "moss": "#12b5a2", "slate": "#94a3b8"}
 
 SCHEMA: dict[str, Opt] = {
-    "appearance.scheme": Opt("dark", ("dark", "light")),
-    "appearance.accent": Opt("violet", tuple(ACCENTS)),
+    "appearance.scheme": Opt("light", ("dark", "light")),
+    "appearance.accent": Opt("lagoon", tuple(ACCENTS)),
     "appearance.wallpaper": Opt(""),
     "appearance.effects": Opt("auto", ("auto", "full", "reduced", "off")),
     "appearance.text_scale": Opt(1.0, lo=0.75, hi=2.0),
@@ -78,9 +78,13 @@ SCHEMA: dict[str, Opt] = {
     "motion.wallpaper": Opt(True),
     "motion.hover": Opt(True),
     "motion.pages": Opt(True),
-    "panel.pinned": Opt(["org.nexusos.Files.desktop", "brave-browser.desktop", "org.nexusos.Store.desktop",
+    "panel.pinned": Opt(["org.nexusos.Hub.desktop", "org.nexusos.Files.desktop", "brave-browser.desktop", "org.nexusos.Store.desktop",
                          "org.nexusos.Terminal.desktop", "org.nexusos.Media.desktop", "org.nexusos.Settings.desktop"]),
-    # the taskbar
+    # the arrangement of the desktop: "studio" is a bar along the top, a dock and the side panel; "taskbar" is one bar with everything
+    "bar.layout": Opt("studio", ("studio", "taskbar")),
+    "side.show": Opt("auto", ("auto", "wide", "rail", "never")),     # auto: wide where the display has the room, else a rail of icons
+    "side.side": Opt("left", ("left", "right")),
+    # the taskbar, and in the studio arrangement the dock
     "bar.position": Opt("bottom", ("bottom", "top", "left", "right")),
     "bar.style": Opt("full", ("full", "floating", "islands")),
     "bar.size": Opt(52, lo=38, hi=80),
@@ -142,6 +146,7 @@ SCHEMA: dict[str, Opt] = {
     "plugins.enabled": Opt([]),
     "backup.target": Opt(""),
     "backup.keep": Opt(10, lo=1, hi=365),
+    "usage.count": Opt(True),                # hours of use per day, for the System Hub (core/usage.py)
     "session.welcomed": Opt(False),
     "updates.announced": Opt(""),            # the version of Ashref OS this user has been told about
 }

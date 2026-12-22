@@ -6,7 +6,7 @@ import os
 import pwd
 from pathlib import Path
 
-from ..core import account, fileops, system, validate
+from ..core import account, fileops, system, usage, validate
 from ..core.search import PAGES as ALL
 from ..core.ui import Adw, Gio, GLib, Gtk, Pango, box, button, find_app, icon_for, label, run_async
 from .widgets import Page, Rows, action, info, note
@@ -19,7 +19,7 @@ class Home(Page):
     def build(self):
         s = system.summary()
         g = self.group()
-        logo = Gtk.Image(icon_name="nexus-logo", pixel_size=72)
+        logo = Gtk.Image(icon_name="nexus-logo", pixel_size=84)
         self.version = label("", "title-1")
         text = box(self.version, label(s["host"], "heading"), label(f"{s['cpu']}\n{fileops.human_size(s['memory'])} memory · {fileops.human_size(s['disk_free'])} free", ("dim", "small"), wrap=True),
                    vertical=True, spacing=3, valign=Gtk.Align.CENTER, hexpand=True)
@@ -70,7 +70,7 @@ class Home(Page):
             self.state.set_css_classes(["pill", "suggested-action"] if new else ["pill"])
             line("updates", f"Version {new} is available" if new else f"Version {up['installed']}")
         run_async(read, show, lambda e: self.app.log.warning("overview: %s", e))
-        self.lines["taskbar"].set_label(f"At the {s.get('bar.position')}")
+        self.lines["taskbar"].set_label("Dock and side panel" if s.get("bar.layout") == "studio" else f"At the {s.get('bar.position')}")
         self.lines["appearance"].set_label(("Dark" if s.get("appearance.scheme") == "dark" else "Light") + f", {s.get('appearance.accent')}")
         self.lines["keyboard"].set_label("Layout " + s.get("input.kb_layout").replace(",", " and ").upper())
         self.lines["mouse"].set_label("Pointer and scrolling")
@@ -146,10 +146,16 @@ class Taskbar(Page):
 
     def build(self):
         s = self.settings
+        g = self.group("Layout")
+        self.choice(g, "bar.layout", "Desktop", [("studio", "Studio"), ("taskbar", "Taskbar")], "Studio has a bar at the top, a side panel and a dock; Taskbar has everything in one bar")
+        self.side = [self.choice(g, "side.show", "Side panel", [("auto", "Automatic"), ("wide", "Wide"), ("rail", "Icons only"), ("never", "Hidden")], "Automatic is wide where the display has the room"),
+                     self.choice(g, "side.side", "Side panel at the", [("left", "Left"), ("right", "Right")])]
         g = self.group("Place and shape")
-        self.choice(g, "bar.position", "Position", self.EDGES, "The edge of the screen the taskbar lies along")
-        self.choice(g, "bar.style", "Shape", [("full", "Full width"), ("floating", "Floating"), ("islands", "Islands")])
-        self.choice(g, "bar.align", "Applications", [("center", "In the middle"), ("start", "At the start")])
+        self.choice(g, "bar.position", "Position", self.EDGES, "The edge of the screen the dock or the taskbar lies along. The dock leaves the top to the bar there.")
+        self.single = [self.choice(g, "bar.style", "Shape", [("full", "Full width"), ("floating", "Floating"), ("islands", "Islands")]),
+                       self.choice(g, "bar.align", "Applications", [("center", "In the middle"), ("start", "At the start")])]
+        s.on_change(lambda key, _v: key == "bar.layout" and self.follow())
+        self.follow()
         self.slider(g, "Size", 38, 80, 1, s.get("bar.size"), self.resize, marks={38: "Small", 52: "Normal", 80: "Large"})
         self.size_timer = 0
         self.switch(g, "bar.autohide", "Hide automatically", "Slides away while you work and returns when the pointer touches the edge")
@@ -162,7 +168,14 @@ class Taskbar(Page):
         self.switch(g, "bar.assistant", "Assistant")
         self.switch(g, "bar.date", "Date under the clock")
         self.switch(g, "panel.clock_24h", "24-hour clock")
-        self.pins = Rows(self.group("Kept in the taskbar", "Drag the icons on the taskbar to change their order. To add one, right-click it in the applications menu."))
+        self.pins = Rows(self.group("Kept in the dock", "Drag the icons there to change their order. To add one, right-click it in the applications menu."))
+
+    def follow(self):
+        """Offer what the chosen layout has."""
+        studio = self.settings.get("bar.layout") == "studio"
+        for rows, on in ((self.side, studio), (self.single, not studio)):
+            for row in rows:
+                row.set_visible(on)
 
     def resize(self, value: float):
         """The taskbar is built anew for its size, so wait until the slider rests."""
@@ -197,11 +210,11 @@ class Taskbar(Page):
             self_move = lambda n, move=move: move(n, 1)  # noqa: E731
             up.set_sensitive(n > 0)
             down.set_sensitive(n < len(pinned) - 1)
-            for b in (up, down, button("list-remove-symbolic", tip="Remove from the taskbar", css=("flat",), click=remove)):
+            for b in (up, down, button("list-remove-symbolic", tip="Remove from the dock", css=("flat",), click=remove)):
                 b.set_valign(Gtk.Align.CENTER)
                 row.add_suffix(b)
             rows.append(row)
-        self.pins.set(rows or [Adw.ActionRow(title="Nothing is kept in the taskbar")])
+        self.pins.set(rows or [Adw.ActionRow(title="Nothing is kept in the dock")])
 
 
 class Desktop(Page):
@@ -220,8 +233,14 @@ class Desktop(Page):
             row = Adw.SwitchRow(title=title, subtitle=sub, active=key in s.get("desktop.widgets"))
             row.connect("notify::active", lambda r, _p, key=key: self.toggle(key, r.get_active()))
             g.add(row)
+        g = self.group("Time at the computer", "System Hub draws it as a chart. The minutes are counted on this computer only.")
+        self.switch(g, "usage.count", "Count the time")
+        action(g, "What was counted so far", "One number for each day", "Delete…", self.forget)
         g = self.group("Background")
         action(g, "Wallpaper, colours and effects", "", "Appearance", lambda: self.app.open_page("appearance"))
+
+    def forget(self):
+        self.app.confirm("Delete the counted time?", "The chart in System Hub starts again from nothing.", "Delete", lambda: (usage.clear(), self.app.toast("The counted time was deleted")))
 
     def toggle(self, key: str, on: bool):
         have = [w for w in self.settings.get("desktop.widgets") if w != key]

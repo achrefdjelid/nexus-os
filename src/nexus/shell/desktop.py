@@ -4,17 +4,13 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ..core import fileops, motion, paths, ui
+from ..core import fileops, motion, theme, ui
 from ..core.ui import Gdk, Gio, GLib, Gtk, Pango, box, button, label
 from . import glass, widgets
 from .layer import attach
 from .taskbar import popup_menu
 
 TRASH = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "Trash" / "files"
-
-
-def default_wallpaper(scheme: str) -> Path:
-    return paths.SHARE / "wallpapers" / ("ridge-night.jpg" if scheme == "dark" else "ridge-dawn.jpg")
 
 
 class Desktop(Gtk.Window):
@@ -108,7 +104,7 @@ class Desktop(Gtk.Window):
     def load_wallpaper(self):
         s = self.shell.settings
         chosen = Path(s.get("appearance.wallpaper")) if s.get("appearance.wallpaper") else None
-        fallback = default_wallpaper(s.get("appearance.scheme"))
+        fallback = theme.wallpaper(s.get("appearance.scheme"))
         geo, scale = self.monitor.get_geometry(), max(1, self.monitor.get_scale_factor())
         want = (max(640, geo.width * scale), max(480, geo.height * scale))
 

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <style-scheme id="ashref-light" name="Ashref light" parent-scheme="Adwaita" version="1.0">
-  <style name="text" foreground="#1a1426" background="#fdfcff"/>
-  <style name="selection" foreground="#1a1426" background="#d9c8ff"/>
-  <style name="cursor" foreground="#7c3aed"/>
-  <style name="current-line" background="#f3eefd"/>
-  <style name="current-line-number" foreground="#5b34b0" background="#f3eefd" bold="true"/>
-  <style name="line-numbers" foreground="#8b82a3" background="#fdfcff"/>
+  <style name="text" foreground="#182a3d" background="#fbfdff"/>
+  <style name="selection" foreground="#182a3d" background="#bfdfe1"/>
+  <style name="cursor" foreground="#2f747b"/>
+  <style name="current-line" background="#eaf2f7"/>
+  <style name="current-line-number" foreground="#2f747b" background="#eaf2f7" bold="true"/>
+  <style name="line-numbers" foreground="#7f93a6" background="#fbfdff"/>
 </style-scheme>

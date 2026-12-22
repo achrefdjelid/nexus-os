@@ -228,10 +228,7 @@ def logo():
     out.mkdir(exist_ok=True)
     cv = Canvas(1600)
     draw_logo(cv, 1.0, 0, 0, glow=0.0)
-    cv.picture(800).save(out / "logo.png", optimize=True)
-    cv = Canvas(1600)
-    draw_logo(cv, 0.86, 0, 0, glow=0.75)
-    cv.picture(800).save(out / "logo-glow.png", optimize=True)
+    cv.picture(800).save(out / "logo-prism.png", optimize=True)          # the mark of version 2; since 3.0 the logo is a slate tile (icons.py)
 
 
 # ------------------------------------------------------------------------------------------------------ wallpapers

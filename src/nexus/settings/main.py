@@ -69,7 +69,7 @@ class SettingsApp(NexusApp):
         self.who = Gtk.Button(css_classes=["who", "flat"], margin_start=12, margin_end=12, margin_bottom=12, tooltip_text="Your account")
         self.who.connect("clicked", lambda *_: self.open_page("account"))
         self.load_account()
-        side = Adw.ToolbarView(content=box(self.search, Gtk.ScrolledWindow(child=self.rail, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), self.who, vertical=True))
+        side = Adw.ToolbarView(content=box(self.search, Gtk.ScrolledWindow(child=self.rail, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), self.who, vertical=True), css_classes=["rail-pane"])
         side.add_top_bar(Adw.HeaderBar(title_widget=label("Settings", "heading", xalign=0.5)))
 
         self.heading = label("", "set-title")

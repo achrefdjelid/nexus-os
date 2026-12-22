@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 
+from ..core import account
 from ..core.config import ACCENT_PAIRS, ACCENTS
 from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, box, button, label
 
@@ -16,8 +17,10 @@ class Welcome(NexusApp):
     name = "Welcome"
     size = (760, 600)
 
-    def page(self, title: str, text: str, *children, icon: str | None = None) -> Gtk.Widget:
+    def page(self, title: str, text: str, *children, icon: str | None = None, art: Gtk.Widget | None = None) -> Gtk.Widget:
         col = box(vertical=True, spacing=14, valign=Gtk.Align.CENTER, hexpand=True, margin_start=48, margin_end=48, margin_top=12, margin_bottom=12)
+        if art:
+            col.append(art)
         if icon:
             col.append(Gtk.Image(icon_name=icon, pixel_size=96))
         col.append(label(title, "title-1", xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER))
@@ -33,7 +36,7 @@ class Welcome(NexusApp):
         first = [button(label="Install Ashref OS…", css=("pill",), click=lambda: Gio.DesktopAppInfo.new("org.nexusos.Installer.desktop").launch([], None))] if live else []
         intro = ("You are running the live system: nothing is written to this computer until you install. " if live else "") + \
                 "This short tour sets up the look and shows where things are."
-        self.carousel.append(self.page("Welcome to Ashref OS", intro, *[box(*first, halign=Gtk.Align.CENTER)] if first else [], icon="org.nexusos.Welcome"))
+        self.carousel.append(self.page("Welcome to Ashref OS", intro, *[box(*first, halign=Gtk.Align.CENTER)] if first else [], art=account.figure(190)))
 
         modes = box(spacing=10, halign=Gtk.Align.CENTER, css=("linked",))
         group = None
@@ -60,7 +63,7 @@ class Welcome(NexusApp):
         for n, (combo, what) in enumerate(SHORTCUTS):
             keys.attach(label(combo, ("mono", "heading"), xalign=1), 0, n, 1, 1)
             keys.attach(label(what), 1, n, 1, 1)
-        self.carousel.append(self.page("Find your way around", "The taskbar holds the applications menu, search, your workspaces and apps, the assistant and the system status. Right-click it to move it, resize it or hide it.", keys))
+        self.carousel.append(self.page("Find your way around", "The bar at the top has search, notifications and the system status. The panel at the side takes you to the places you need most, and the dock holds the applications menu and your apps. Right-click the dock to move, resize or hide it; Settings can turn all of it into one taskbar.", keys))
 
         links = box(spacing=10, halign=Gtk.Align.CENTER)
         for text, app in (("Open Settings", "settings"), ("Browse the Store", "store"), ("Set up backups", "backup")):

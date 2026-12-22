@@ -82,7 +82,7 @@ def performance(desk) -> Gtk.Widget:
             cr.move_to(0, round(h * k) + 0.5)
             cr.line_to(w, round(h * k) + 0.5)
             cr.stroke()
-        for values, color, fill in ((mem, (0.0, 0.80, 0.92), 0.0), (cpu, accent, 0.26)):
+        for values, color, fill in ((mem, other, 0.0), (cpu, accent, 0.26)):
             pts = [(i * w / 59, h - 2 - (h - 4) * min(v, 100) / 100) for i, v in enumerate(values)]
             cr.move_to(*pts[0])
             for (x0, y0), (x1, y1) in zip(pts, pts[1:]):

@@ -37,7 +37,7 @@ class Notes(NexusApp):
         side_head.pack_start(button("list-add-symbolic", tip="New note (Ctrl+N)", click=self.new))
         side_head.pack_end(self.trash_toggle)
         side = Adw.ToolbarView(content=box(box(self.search, margin_start=10, margin_end=10, margin_bottom=6),
-                                           Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), vertical=True))
+                                           Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), vertical=True), css_classes=["rail-pane"])
         side.add_top_bar(side_head)
 
         self.text = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=18, bottom_margin=40, left_margin=26, right_margin=26, css_classes=["note-body"])

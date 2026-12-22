@@ -35,6 +35,17 @@ def attach(window: Gtk.Window, layer: str, edges: str, name: str, monitor=None, 
                                      "demand": Layer.KeyboardMode.ON_DEMAND}[keyboard])
 
 
+class Strut(Gtk.Window):
+    """Nothing to see: it keeps windows a little away from an edge where no panel lies, so that a maximised one has the same margin all round."""
+
+    def __init__(self, shell, monitor, edge: str, width: int):
+        super().__init__(application=shell, css_classes=["nx-strut"])
+        attach(self, "bottom", f"{edge} top bottom" if edge in ("left", "right") else f"{edge} left right", "strut", monitor, exclusive=width)
+        self.set_size_request(1, 1)
+        self.set_child(Gtk.Box())
+        self.connect("realize", lambda *_: self.get_surface().set_input_region(cairo.Region()))
+
+
 class Overlay(Gtk.Window):
     """A full-screen transparent surface holding one card. Clicking outside the card or pressing Escape closes it."""
     kind = "overlay"
@@ -61,10 +72,14 @@ class Overlay(Gtk.Window):
 
     def place(self, where: str, margin: int = 10) -> None:
         """Put the card where it belongs: at the 'start', 'center' or 'end' of the taskbar, in the 'middle' of the screen,
-        or as a 'side' panel as high as the screen. It arrives from the edge it sits at."""
+        as a 'side' panel as high as the screen, or beside the 'dock'. It arrives from the edge it sits at."""
         a = {"start": Gtk.Align.START, "end": Gtk.Align.END, "center": Gtk.Align.CENTER}
-        edge, room = self.shell.settings.get("bar.position"), self.shell.insets(self.monitor)
-        if where == "middle":
+        studio = self.shell.settings.get("bar.layout") == "studio"
+        edge, room = "top" if studio else self.shell.settings.get("bar.position"), self.shell.insets(self.monitor)
+        if where == "dock":                     # beside the dock of the studio arrangement
+            from .taskbar import dock_edge
+            h, v, way = {"bottom": ("center", "end", "from-bottom"), "left": ("start", "center", "from-left"), "right": ("end", "center", "from-right")}[dock_edge(self.shell.settings)]
+        elif where == "middle":
             h, v, way = "center", "center", "from-bottom"
         elif where == "side":
             h, v, way = "end", None, "from-right"

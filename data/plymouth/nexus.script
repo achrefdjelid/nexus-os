@@ -1,6 +1,6 @@
 # Ashref OS boot splash: the mark, five dots that fill with boot progress, and a disk password prompt.
-Window.SetBackgroundTopColor(0.075, 0.043, 0.130);
-Window.SetBackgroundBottomColor(0.030, 0.018, 0.055);
+Window.SetBackgroundTopColor(0.137, 0.216, 0.306);
+Window.SetBackgroundBottomColor(0.059, 0.098, 0.149);
 sw = Window.GetWidth(); sh = Window.GetHeight();
 logo.image = Image("logo.png");
 logo.sprite = Sprite(logo.image);

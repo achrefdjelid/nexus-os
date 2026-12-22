@@ -76,7 +76,7 @@ class Monitor(NexusApp):
         self.last_net, self.last_disk, self.last_time = psutil.net_io_counters(), psutil.disk_io_counters(), time.monotonic()
         psutil.cpu_percent()
         stack = Adw.ViewStack()
-        stack.add_titled_with_icon(self.overview(), "overview", "Overview", "utilities-system-monitor-symbolic")
+        stack.add_titled_with_icon(self.overview(), "overview", "Overview", "nexus-pulse-symbolic")
         stack.add_titled_with_icon(self.processes(), "processes", "Processes", "view-list-symbolic")
         stack.add_titled_with_icon(self.storage(), "storage", "File systems", "drive-harddisk-symbolic")
         self.stack = stack

@@ -183,6 +183,27 @@ class Theme(unittest.TestCase):
                     for ground in ("window", "header", "raised", "popover"):
                         self.assertGreaterEqual(theme.contrast(t["accent-text"], t[ground]), 4.5, f"accent text on {ground}, {where}")
 
+    def test_the_panel_and_the_pills_are_readable(self):
+        for ground in ("rail", "rail-low"):
+            self.assertGreaterEqual(theme.contrast(theme.PANEL["rail-fg"], theme.PANEL[ground]), 7)
+            self.assertGreaterEqual(theme.contrast(theme.PANEL["rail-dim"], theme.PANEL[ground]), 4.5)
+        for name, table in (("dark", theme.DARK), ("light", theme.LIGHT)):
+            for ground in ("pill", "pill-low"):
+                self.assertGreaterEqual(theme.contrast(table["pill-ink"], table[ground]), 7, f"{ground}, {name}")
+        css = theme.css_variables("light")
+        for name in ("--nx-rail-fill:", "--nx-pill-fill:", "--nx-raise:"):
+            self.assertEqual(css.count(name), 1, name)
+
+    def test_every_variable_the_styles_use_exists(self):
+        import re
+        root = Path(__file__).resolve().parents[2]
+        have = set(re.findall(r"(--[a-z0-9-]+):", theme.css_variables("dark") + theme.css_variables("light")))
+        for f in sorted((root / "data/css").glob("*.css")):
+            text = f.read_text()
+            own = set(re.findall(r"(--[a-z0-9-]+)\s*:", text))
+            missing = {v for v in re.findall(r"var\((--nx-[a-z0-9-]+)\)", text)} - have - own
+            self.assertFalse(missing, f.name)
+
     def test_contrast_reference_values(self):
         self.assertAlmostEqual(theme.contrast("#000000", "#ffffff"), 21, places=3)
         self.assertAlmostEqual(theme.contrast("#777777", "#ffffff"), 4.48, places=2)
@@ -192,7 +213,7 @@ class Theme(unittest.TestCase):
         css = theme.css_variables("light", "cobalt", material="solid")
         self.assertTrue(css.startswith(":root {") and css.rstrip().endswith("}"))
         self.assertIn(f"--window-bg-color: {theme.LIGHT['window']};", css)
-        self.assertIn("--nx-glass: rgba(248,245,255,1.0);", css)
+        self.assertIn(f"--nx-glass: rgba({theme.LIGHT['glass']},1.0);", css)
         self.assertIn("--nx-accent-fill: ", css)
 
     def test_materials(self):

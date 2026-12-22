@@ -9,7 +9,7 @@ recovery tools written for it. This document describes how the parts fit togethe
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Ashref OS applications      Files  Terminal  Browser  Editor  Store  Settings … │  Python, GTK 4, libadwaita
 ├──────────────────────────────────────────────────────────────────────────────┤
-│ Ashref OS shell             taskbar · menu/search · desktop · quick settings · │  one process, layer-shell
+│ Ashref OS shell             bars · side panel · menu/search · desktop · quick  │  one process, layer-shell
 │                         notifications · clipboard · widgets · assistant ·   │
 │                         administrator prompts          lock + login screens │
 ├───────────────────────────────┬──────────────────────────────────────────────┤
@@ -75,7 +75,11 @@ automatic updates, checking for and installing a new Ashref OS version, package 
 
 ## The look
 
-Every surface of the shell (taskbar, applications menu, control center, notifications, assistant, widgets) and every card
+The desktop has two arrangements (`bar.layout`): *studio*, with a bar at the top, a side panel and a dock, and *taskbar*, with one bar.
+`shell/taskbar.py` builds the bars of both, `shell/side.py` the panel. The minutes that System Hub draws as a chart are counted by
+`core/usage.py` in `~/.local/share/nexus/usage.json` and never leave the computer.
+
+Every surface of the shell (bars, side panel, applications menu, control center, notifications, assistant, widgets) and every card
 and button of the applications has the same outline: one plain rounded corner and a light edge. How the surfaces are filled depends on what the computer can do, decided
 once per session by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`:
 
@@ -89,7 +93,7 @@ Movement does not depend on the material. Every kind of it is a setting (`motion
 applications and by `nexus.core.wfconfig` for the compositor; lengths are times, never numbers of frames. `nexus.shell.hints` tells the
 compositor where the taskbar icons are, so a minimised window can fly into its own. `nexus.core.fonts` holds the typefaces.
 
-`tools/brand3d.py` renders the logo, `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the
+`tools/brand3d.py` renders the logo, `tools/clay.py` and `tools/terrace.py` the figure, the plants and the wallpapers (a small ray marcher in numpy), `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the
 wallpapers and `tools/make_art.py` makes the rest. The style sheets are in `data/css/`;
 `nexus.core.theme` turns the user's settings into the variables they use.
 
@@ -235,7 +239,7 @@ src/nexus/
   core/       logic without windows: settings, search, index, file operations, archives, calculator,
               calendar, notes, backup, plugins, assistant back ends, reminders, security readings, update
               channel, compositor client, validation, theme
-  shell/      the desktop shell (taskbar, applications menu, control center, notifications, tray,
+  shell/      the desktop shell (top bar, side panel, dock or taskbar, applications menu, control center, notifications, tray,
               assistant, polkit agent, …)
   apps/       one module per application
   settings/   the Settings application and its pages

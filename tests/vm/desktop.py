@@ -39,7 +39,7 @@ from vm import VM, VMError, WORK  # noqa: E402
 SHOTS = WORK / "test-shots"
 USER = "nexus"
 APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "notes", "images", "media", "monitor", "store", "archive", "backup",
-        "clock", "reader", "screenshot", "welcome", "settings"]
+        "clock", "reader", "screenshot", "welcome", "hub", "settings"]
 
 
 def settings_pages() -> list[str]:
@@ -172,7 +172,7 @@ class Desktop:
         self.check("Super+Left snaps to the left half", g[0] == area["x"] and abs(g[2] - area["width"] // 2) <= 2 and g[3] == area["height"], (g, area))
         self.vm.key("super+right")
         g = self.settle("editor")
-        self.check("Super+Right snaps to the right half", abs(g[0] - area["width"] // 2) <= 2 and abs(g[2] - area["width"] // 2) <= 2, (g, area))
+        self.check("Super+Right snaps to the right half", abs(g[0] - area["x"] - area["width"] // 2) <= 2 and abs(g[2] - area["width"] // 2) <= 2, (g, area))
         self.vm.key("super+down")
         self.check("Super+Down restores the size", self.settle("editor")[2:] == normal[2:], (self.geo("editor"), normal))
         # Full screen.
@@ -329,6 +329,65 @@ class Desktop:
         time.sleep(1.5)
         self.shot("after-shell-crash")
         self.close_all()
+
+    def studio(self) -> None:
+        """The two arrangements of the desktop, the side panel, and System Hub."""
+        self.close_all()
+        put = "from nexus.core.config import Settings; s = Settings(); "
+        out, s = self.output()["geometry"], self.state()
+        head = s["main"]
+        self.check("the desktop starts in the studio layout", s["layout"] == "studio" and s["side"].get(head) in ("rail", "wide") and s["bars"][head][1] == "dock", s)
+        # A maximised window has the same margin on every side of it.
+        self.launch("editor")
+        time.sleep(0.8)
+        self.vm.key("super+m")
+        x, y, w, h = self.settle("editor")
+        self.check("a maximised window keeps clear of the bar, the panel, the dock and the screen's edge",
+                   x > 60 and y > 50 and out["width"] - x - w == 8 and out["height"] - y - h > 60, (x, y, w, h, out))
+        self.shot("studio-maximised")
+        self.close_all()
+        # The side panel: its first entry opens System Hub, and is lit while that is in front.
+        places = self.state()["places"][head]
+        self.vm.click(*places["System Hub"])
+        self.step("the side panel opens System Hub", self.wait_view, "hub")
+        self.step("and lights its entry", self.vm.until, lambda: self.state()["lit"] == "System Hub", 6, 0.3, "the lit entry")
+        time.sleep(2)
+        self.shot("studio-hub")
+        self.vm.click(*places["Files"])
+        self.step("another entry opens its application", self.wait_view, "files")
+        self.step("and takes the light over", self.vm.until, lambda: self.state()["lit"] == "Files", 6, 0.3, "the lit entry")
+        self.vm.click(*places["System Hub"])
+        self.step("a click on an open application brings it to the front", self.vm.until, lambda: self.view("hub")["activated"], 6, 0.3, "System Hub in front")
+        self.check("and does not start it twice", len([v for v in self.views() if "hub" in v["app-id"].lower()]) == 1)
+        self.close_all()
+        # Time at the computer: one minute more for every minute.
+        read = lambda: int(self.py("from nexus.core import usage\nprint(sum(usage.read().values()))").splitlines()[-1])  # noqa: E731
+        had = read()
+        self.step("the time at the computer is counted", self.vm.until, lambda: read() > had, 75, 3, "one minute more")
+        # Every arrangement of the panels.
+        area = lambda: self.output()["workarea"]  # noqa: E731
+        for kind in ("never", "wide", "rail"):
+            self.py(put + f"s.set('side.show', '{kind}')")
+            self.step(f"side panel '{kind}'", self.vm.until, lambda kind=kind: self.state()["side"].get(head, "never") == kind and area()["x"] == {"never": 8, "rail": 82, "wide": 212}[kind], 8, 0.5, "the panel")
+        self.py(put + "s.set('side.side', 'right')")
+        self.step("the side panel can be at the right", self.vm.until, lambda: area()["x"] == 8 and out["width"] - area()["x"] - area()["width"] == 82, 8, 0.5, "the panel at the right")
+        time.sleep(1)
+        self.shot("studio-right")
+        self.py(put + "s.set('side.side', 'left'); s.set('side.show', 'auto')")
+        for edge in ("left", "right", "bottom"):
+            self.py(put + f"s.set('bar.position', '{edge}')")
+            self.step(f"the dock can be at the {edge}", self.vm.until, lambda edge=edge: self.state()["bars"][head][0] == edge, 8, 0.5, "the dock")
+        self.py(put + "s.set('bar.layout', 'taskbar')")
+        self.step("the taskbar layout has one bar and no side panel", self.vm.until,
+                  lambda: self.state()["layout"] == "taskbar" and not self.state()["side"] and self.state()["bars"][head][1] != "dock" and area()["x"] == 0, 8, 0.5, "the taskbar")
+        time.sleep(1)
+        self.shot("taskbar-layout")
+        self.vm.key("super")
+        self.step("the menu opens there too", self.vm.until, lambda: "launcher" in self.state()["open"], 6, 0.3, "the menu")
+        self.vm.key("escape")
+        self.py(put + "s.set('bar.layout', 'studio')")
+        self.step("and the studio layout comes back", self.vm.until, lambda: self.state()["side"].get(head) and self.state()["bars"][head][1] == "dock", 8, 0.5, "the studio layout")
+        time.sleep(1)
 
     def slides(self, x: int, y: int, seconds: float = 2.2) -> list[int]:
         """Where the taskbar is, over and over, while the pointer goes to (x, y)."""
@@ -557,7 +616,7 @@ class Desktop:
         self.launch("files", f"{home}/qa-files")
         time.sleep(1.5)
         x, y, _w, _h = self.settle("files")
-        first, second, trash_row = (x + 296, y + 96), (x + 450, y + 96), (x + 58, y + 336)   # the first two items of the grid; "Trash" in the sidebar
+        first, second, trash_row = (x + 296, y + 96), (x + 450, y + 96), (x + 58, y + 355)   # the first two items of the grid; "Trash" in the sidebar
         exists = lambda rel: self.ush(f"test -e ~/qa-files/{rel} && echo yes") == "yes"  # noqa: E731
         trashed = lambda: "summary.txt" in self.ush("gio trash --list")  # noqa: E731
         action = lambda name: self.ush(f"gdbus call --session --dest org.nexusos.Files --object-path /org/nexusos/Files/window/1 --method org.gtk.Actions.Activate {name} '[]' '{{}}'")  # noqa: E731
@@ -732,7 +791,7 @@ class Desktop:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "motion", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "motion", "apps", "files", "software", "displays", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -755,7 +814,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "motion", "apps", "files", "software", "displays", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "motion", "apps", "files", "software", "displays", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

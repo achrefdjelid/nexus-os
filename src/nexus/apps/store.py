@@ -119,7 +119,7 @@ class Store(NexusApp):
         content = Adw.ToolbarView(content=box(self.pages, self.banner, vertical=True))
         content.add_top_bar(head)
         self.search.set_margin_top(6)
-        side = Adw.ToolbarView(content=box(self.search, Gtk.ScrolledWindow(child=self.side, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), vertical=True))
+        side = Adw.ToolbarView(content=box(self.search, Gtk.ScrolledWindow(child=self.side, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), vertical=True), css_classes=["rail-pane"])
         side.add_top_bar(Adw.HeaderBar(show_end_title_buttons=False))
         self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=side, title="Store"), content=Adw.NavigationPage(child=content, title="Store", tag="page"),
                                              min_sidebar_width=200, max_sidebar_width=216, sidebar_width_fraction=0.18)

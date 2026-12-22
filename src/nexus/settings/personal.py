@@ -9,7 +9,7 @@ import gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf  # noqa: E402
 
-from ..core import ai, fonts, localai, paths, plugins  # noqa: E402
+from ..core import ai, fonts, localai, paths, plugins, theme  # noqa: E402
 from ..core.config import ACCENT_PAIRS, ACCENTS  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, button, find_app, label, software_rendering  # noqa: E402
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry  # noqa: E402
@@ -117,7 +117,7 @@ class Appearance(Page):
         while c := self.walls.get_first_child():
             self.walls.remove(c)
         chosen = self.settings.get("appearance.wallpaper")
-        files = sorted((paths.SHARE / "wallpapers").glob("*.jpg"), key=lambda p: (not p.stem.startswith("ridge"), not p.stem.startswith("plain"), p.stem))
+        files = sorted((paths.SHARE / "wallpapers").glob("*.jpg"), key=lambda p: (not p.stem.startswith("terrace"), not p.stem.startswith("ridge"), not p.stem.startswith("plain"), p.stem))
         if chosen and Path(chosen) not in files and Path(chosen).is_file():
             files.append(Path(chosen))
         first = None
@@ -129,7 +129,7 @@ class Appearance(Page):
             b = Gtk.ToggleButton(css_classes=["wall"], group=first, tooltip_text=f.stem.replace("-", " ").capitalize(),
                                  child=Gtk.Picture(paintable=Gdk.Texture.new_for_pixbuf(pix), content_fit=Gtk.ContentFit.COVER, height_request=104, can_shrink=True))
             first = first or b
-            b.set_active(str(f) == chosen or (not chosen and f.name == ("ridge-night.jpg" if self.settings.get("appearance.scheme") == "dark" else "ridge-dawn.jpg")))
+            b.set_active(str(f) == chosen or (not chosen and f == theme.wallpaper(self.settings.get("appearance.scheme"))))
             b.connect("toggled", lambda b, f=f: b.get_active() and self.settings.set("appearance.wallpaper", str(f)))
             self.walls.append(b)
 

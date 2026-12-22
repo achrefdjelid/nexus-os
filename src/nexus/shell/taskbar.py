@@ -1,6 +1,9 @@
-"""The taskbar: one bar with the A button, search and workspaces at one end, applications in the middle, and tray, status
+"""The bars. In the "taskbar" arrangement there is one: a bar with the A button, search and workspaces at one end, applications in the middle, and tray, status
 and clock at the other end. It lies along any edge of the screen, as one strip, one floating strip or three islands,
-and everything about it is a setting (bar.* in core/config.py)."""
+and everything about it is a setting (bar.* in core/config.py).
+
+In the "studio" arrangement the same parts are shared out between two: a bar along the top (system menu, workspaces, search,
+tray, status, clock) and a dock with the applications. The side panel is in side.py."""
 from __future__ import annotations
 
 import math
@@ -15,10 +18,17 @@ from .glass import Graphene, Gsk
 from .layer import EDGES, Layer, attach
 from .tray import Menu
 
+TOP = 46                     # height of the studio arrangement's upper bar
 GAP = 8                      # distance of a floating bar from the edges of the screen
 SYSTEM_MENU = [[("about", "About this computer"), ("settings", "Settings"), ("store", "Store"), ("monitor", "System monitor"), ("terminal", "Terminal")],
-               [("bar", "Taskbar settings"), ("shortcuts", "Keyboard shortcuts"), ("theme", "Switch between light and dark")],
+               [("bar", "Taskbar and dock"), ("shortcuts", "Keyboard shortcuts"), ("theme", "Switch between light and dark")],
                [("lock", "Lock"), ("power-menu", "Log out or shut down…")]]
+
+
+def dock_edge(settings, role: str = "dock") -> str:
+    """The edge the dock lies at. The upper one belongs to the bar of the studio arrangement."""
+    p = settings.get("bar.position")
+    return "bottom" if role != "bar" and p == "top" else p
 
 
 def popup_menu(owner: Gtk.Widget, sections: list[list[tuple[str, object]]], position=None) -> Gtk.PopoverMenu:
@@ -235,38 +245,46 @@ class Task(Gtk.Button):
 
 
 class Taskbar(Gtk.Window):
-    def __init__(self, shell, monitor):
+    def __init__(self, shell, monitor, role: str = "bar"):
+        """`role` is "bar" for the one taskbar, "top" or "dock" for the two of the studio arrangement."""
         s = shell.settings
-        super().__init__(application=shell, css_classes=["nx-panel", "nx-bar", s.get("bar.style"), s.get("bar.position")])
+        self.role = role
+        self.position, self.style = ("top", "floating") if role == "top" else (dock_edge(s), "dock") if role == "dock" else (s.get("bar.position"), s.get("bar.style"))
+        super().__init__(application=shell, css_classes=["nx-panel", "nx-bar", f"role-{role}", self.style, self.position])
         self.shell, self.monitor = shell, monitor
-        self.position, self.style = s.get("bar.position"), s.get("bar.style")
         self.upright = self.position in ("left", "right")
-        self.thick = round(s.get("bar.size"))
-        self.icon_size = max(20, round(self.thick * 0.66))
-        self.auto = s.get("bar.autohide")
+        self.thick = TOP if role == "top" else round(s.get("bar.size")) + (8 if role == "dock" else 0)
+        self.icon_size = max(20, round(self.thick * (0.70 if role == "dock" else 0.66)))
+        self.auto = s.get("bar.autohide") and role != "top"
         S, E, C = Gtk.Align.START, Gtk.Align.END, Gtk.Align.CENTER
         P = Gtk.PositionType
         self.at = {"bottom": {"mark": (C, E), "tip": P.TOP}, "top": {"mark": (C, S), "tip": P.BOTTOM},
                    "left": {"mark": (S, C), "tip": P.RIGHT}, "right": {"mark": (E, C), "tip": P.LEFT}}[self.position]
         gap = GAP if self.style != "full" else 0
         self.room = self.thick + gap                      # what windows keep clear of
-        along = "top bottom" if self.upright else "left right"
-        attach(self, "top", f"{self.position} {along}", "panel", monitor, exclusive=0 if self.auto else self.room, keyboard="demand")
+        along = "" if role == "dock" else "top bottom" if self.upright else "left right"        # a dock is as long as what it holds
+        # A dock that hides lies at the very edge of the display, where the pointer calls it, not in front of the spacer there (see Strut).
+        self.edgeways = role == "dock" and self.auto and not shell.insets(monitor)[{"left": "start", "right": "end"}.get(self.position, self.position)]
+        attach(self, "top", f"{self.position} {along}", "panel", monitor, exclusive=-1 if self.edgeways else 0 if self.auto else self.room + (GAP if role != "bar" else 0), keyboard="demand")
         self.set_size_request(self.room if self.upright else -1, -1 if self.upright else self.room)
         self.tasks: dict[str, Task] = {}
         self.order: list[str] = []
         self.region, self.held, self.timers, self.hide_timer, self.hint_timer = None, set(), [], 0, 0
         self.build(gap)
-        self.hooks = [(o, o.connect(sig, lambda *_, fn=fn: fn())) for o, sig, fn in (
-            (shell.windows, "changed", self.load_tasks), (shell.windows, "workspace", self.load_spaces), (shell.status, "changed", self.load_status),
-            (shell.tray, "changed", self.load_tray), (shell.notifications, "changed", self.load_badge), (shell.updates, "changed", self.load_update))]
+        tasks = [(shell.windows, "changed", self.load_tasks)]
+        rest = [(shell.windows, "workspace", self.load_spaces), (shell.status, "changed", self.load_status), (shell.tray, "changed", self.load_tray),
+                (shell.notifications, "changed", self.load_badge), (shell.updates, "changed", self.load_update)]
+        wanted = tasks if role == "dock" else rest if role == "top" else tasks + rest
+        self.hooks = [(o, o.connect(sig, lambda *_, fn=fn: fn())) for o, sig, fn in wanted]
         self.off = s.on_change(self.on_setting)
         self.clock_timer = 0
-        for f in (self.load_tasks, self.load_spaces, self.load_status, self.load_tray, self.load_badge, self.load_update, self.tick):
+        for _o, _sig, f in wanted:
             f()
+        if role != "dock":
+            self.tick()
         self.connect("realize", lambda *_: GLib.idle_add(self.shape))
         self.connect("notify::default-width", lambda *_: GLib.idle_add(self.shape))
-        if self.style == "islands":
+        if self.style in ("islands", "dock"):
             self.timers.append(GLib.timeout_add(500, lambda: self.shape() or True))    # islands change their length
         self.slide = motion.Glide(self, lambda at: Layer.set_margin(self, EDGES[self.position], -round(at)))
         if self.auto:
@@ -279,27 +297,30 @@ class Taskbar(Gtk.Window):
         way = {"vertical": upright}
         # The A button: the applications menu; its right-click menu holds what belongs to the system.
         self.start = Gtk.Button(css_classes=["task", "nx-start"], has_frame=False, focus_on_click=False)
-        self.start.icon = AppIcon(None, round(self.icon_size * 1.12), self.monitor, s, "nexus-logo")
+        self.start.icon = AppIcon(None, 28 if self.role == "top" else round(self.icon_size * (1 if self.role == "dock" else 1.12)), self.monitor, s, "nexus-logo")
         face = box(self.start.icon, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, spacing=8, css=("task-face",))
-        if not upright and self.monitor.get_geometry().width >= 1500:
+        if self.role == "top" or self.role == "bar" and not upright and self.monitor.get_geometry().width >= 1500:
             face.append(label("Ashref OS", "brand"))
         self.start.set_child(face)
-        self.start.update_property([Gtk.AccessibleProperty.LABEL], ["Applications"])
-        self.start.connect("clicked", lambda *_: shell.toggle("launcher", self.monitor))
+        name = "System menu" if self.role == "top" else "Applications"
+        self.start.update_property([Gtk.AccessibleProperty.LABEL], [name])
+        self.start.connect("clicked", lambda *_: self.system_menu(self.start) if self.role == "top" else shell.toggle("launcher", self.monitor))
         lively(self.start, self.start.icon)
-        hint(self.start, "Applications", self.at["tip"])
+        hint(self.start, name, self.at["tip"])
         g = Gtk.GestureClick(button=3)
         g.connect("released", lambda *_: self.system_menu(self.start))
         self.start.add_controller(g)
         head = box(self.start, spacing=4, css=("bar-part",), **way)
+        find = None
         if s.get("bar.search"):
             find = Gtk.Button(css_classes=["bar-search"], has_frame=False, focus_on_click=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, tooltip_text="Search (Super)")
-            wide = not upright and self.monitor.get_geometry().width >= 1200
-            find.set_child(box(Gtk.Image(icon_name="system-search-symbolic"), *([label("Search", "dim")] if wide else []), spacing=9))
+            wide = not upright and self.monitor.get_geometry().width >= (1000 if self.role == "top" else 1200)
+            find.set_child(box(Gtk.Image(icon_name="system-search-symbolic"), *([label("Search apps, files, settings…" if self.role == "top" else "Search", "dim")] if wide else []), spacing=9))
             if wide:
                 find.add_css_class("wide")
             find.connect("clicked", lambda *_: shell.toggle("launcher", self.monitor))
-            head.append(find)
+            if self.role != "top":
+                head.append(find)
         self.spaces = box(spacing=0, css=("spaces",), halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, **way)
         self.spaces.set_visible(False)
         head.append(self.spaces)
@@ -336,14 +357,21 @@ class Taskbar(Gtk.Window):
         tail.append(quick)
         self.clock, self.date = label(css="clock", xalign=0.5 if upright else 1), label(css="date", xalign=0.5 if upright else 1)
         self.badge = label(css="badge", valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, visible=False)
-        stacked = upright or self.thick >= 46
+        stacked = self.role != "top" and (upright or self.thick >= 46)
         when = box(self.clock, self.date, vertical=stacked, spacing=0 if stacked else 8, valign=Gtk.Align.CENTER) if stacked else box(self.date, self.clock, spacing=8, valign=Gtk.Align.CENTER)
-        clock = Gtk.Button(child=box(when, self.badge, spacing=8, vertical=upright, valign=Gtk.Align.CENTER), css_classes=["bar-button", "nx-clock"], has_frame=False, focus_on_click=False,
+        if self.role == "top":                            # the bell has a button of its own there
+            bell = Gtk.Button(child=box(Gtk.Image(icon_name="nexus-bell-symbolic"), self.badge, spacing=6, valign=Gtk.Align.CENTER), css_classes=["bar-button", "nx-bell"], has_frame=False,
+                              focus_on_click=False, tooltip_text="Notifications (Super + N)")
+            bell.connect("clicked", lambda *_: shell.toggle("center", self.monitor))
+            tail.insert_child_after(bell, self.tray)
+        clock = Gtk.Button(child=box(when, *([] if self.role == "top" else [self.badge]), spacing=8, vertical=upright, valign=Gtk.Align.CENTER), css_classes=["bar-button", "nx-clock"], has_frame=False, focus_on_click=False,
                            tooltip_text="Notifications and calendar (Super + N)")
         clock.connect("clicked", lambda *_: shell.toggle("center", self.monitor))
         tail.append(clock)
 
-        parts = (head, middle, tail)
+        if self.role == "dock":
+            return self.build_dock(middle, gap)
+        parts = (head, box(*([find] if find else []), css=("bar-part",)) if self.role == "top" else middle, tail)
         if self.style == "islands":
             self.panes = []
             for i, part in enumerate(parts):
@@ -354,7 +382,7 @@ class Taskbar(Gtk.Window):
                 self.panes.append(pane)
             parts = self.panes
         bar = Gtk.CenterBox(orientation=Gtk.Orientation.VERTICAL if upright else Gtk.Orientation.HORIZONTAL, css_classes=["bar"], shrink_center_last=False)
-        if s.get("bar.align") == "start":
+        if s.get("bar.align") == "start" and self.role == "bar":
             bar.set_start_widget(box(parts[0], parts[1], spacing=4 if self.style != "islands" else GAP, **way))
         else:
             bar.set_start_widget(parts[0])
@@ -377,9 +405,34 @@ class Taskbar(Gtk.Window):
         g.connect("released", self.bar_menu)
         bar.add_controller(g)
 
+    def build_dock(self, apps: Gtk.Widget, gap: int):
+        """The A button, a thin line and the applications, on a pane as long as they are."""
+        way = {"vertical": self.upright}
+        self.start.unparent()
+        line = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL if self.upright else Gtk.Orientation.VERTICAL, css_classes=["dock-line"])
+        pane = glass.Pane("bar-pane", monitor=self.monitor, origin=self.origin, vertical=self.upright)
+        inner = box(self.start, line, apps, spacing=4, css=("bar",), hexpand=True, vexpand=True, **way)
+        pane.append(inner)
+        pane.set_size_request(self.thick if self.upright else -1, -1 if self.upright else self.thick)
+        getattr(pane, {"bottom": "set_margin_bottom", "left": "set_margin_start", "right": "set_margin_end"}[self.position])(gap)
+        geo = self.monitor.get_geometry()
+        apps.get_first_child().set_property("max-content-height" if self.upright else "max-content-width", round((geo.height if self.upright else geo.width) * 0.62))
+        self.panes = [pane]
+        self.set_child(pane)
+        g = Gtk.GestureClick(button=3)
+        g.connect("released", self.bar_menu)
+        inner.add_controller(g)
+
     def origin(self) -> tuple[float, float]:
         """Where this surface's corner is on the screen."""
         geo = self.monitor.get_geometry()
+        if self.role == "dock":                           # in the middle of what the other bars leave free
+            room, w, h = self.shell.insets(self.monitor), self.get_width(), self.get_height()
+            if self.edgeways:
+                room = dict.fromkeys(room, 0)
+            if self.upright:
+                return (geo.width - w if self.position == "right" else 0 if self.edgeways else room["start"] - w - (GAP if not self.auto else 0)), room["top"] + (geo.height - room["top"] - room["bottom"] - h) / 2
+            return room["start"] + (geo.width - room["start"] - room["end"] - w) / 2, geo.height - h
         return (geo.width - self.get_width() if self.position == "right" else 0), (geo.height - self.get_height() if self.position == "bottom" else 0)
 
     def dispose_bar(self):
@@ -393,12 +446,13 @@ class Taskbar(Gtk.Window):
 
     def on_setting(self, key, _value):
         if key in ("panel.pinned", "bar.labels"):
-            self.load_tasks()
-        elif key == "workspaces.count":
+            if self.role != "top":
+                self.load_tasks()
+        elif key == "workspaces.count" and self.role != "dock":
             GLib.timeout_add(400, lambda: self.shell.windows.reload() or self.load_spaces() or False)
-        elif key == "panel.clock_24h":
+        elif key == "panel.clock_24h" and self.role != "dock":
             self.tick()
-        elif key.startswith(("notifications.", "display.night_light")):
+        elif key.startswith(("notifications.", "display.night_light")) and self.role != "dock":
             self.load_status()
 
     # -- the surface spans the edge, but only the glass takes clicks
@@ -468,9 +522,11 @@ class Taskbar(Gtk.Window):
                 return                                    # that button has a menu of its own
             w = w.get_parent()
         s = self.shell.settings
-        moves = [(f"Move to the {p}", lambda p=p: s.set("bar.position", p)) for p in ("bottom", "top", "left", "right") if p != self.position]
-        pop = popup_menu(owner, [moves, [("Always show the taskbar" if self.auto else "Hide the taskbar automatically", lambda: s.set("bar.autohide", not self.auto))],
-                                 [("System monitor", lambda: self.shell.spawn(["nexus-app", "monitor"])), ("Taskbar settings", lambda: self.shell.settings_page("taskbar"))]], self.at["tip"])
+        what = "taskbar" if self.role == "bar" else "dock"
+        moves = [(f"Move the {what} to the {p}", lambda p=p: s.set("bar.position", p)) for p in ("bottom", *(("top",) if self.role == "bar" else ()), "left", "right") if p != dock_edge(s, self.role)]
+        auto = s.get("bar.autohide")
+        pop = popup_menu(owner, [moves, [(f"Always show the {what}" if auto else f"Hide the {what} automatically", lambda: s.set("bar.autohide", not auto))],
+                                 [("System monitor", lambda: self.shell.spawn(["nexus-app", "monitor"])), ("Taskbar and dock settings", lambda: self.shell.settings_page("taskbar"))]], self.at["tip"])
         r = Gdk.Rectangle()
         r.x, r.y, r.width, r.height = int(x), int(y), 1, 1
         pop.set_pointing_to(r)
@@ -576,7 +632,7 @@ class Taskbar(Gtk.Window):
             self.date.set_justify(Gtk.Justification.CENTER)
         else:
             self.clock.set_label(time.strftime("%H:%M" if day else "%-I:%M %p", now))
-            self.date.set_label(time.strftime("%a %-d %b", now))
+            self.date.set_label(time.strftime("%A, %-d %b" if self.role == "top" and self.monitor.get_geometry().width >= 1500 else "%a %-d %b", now))
         self.date.set_visible(self.shell.settings.get("bar.date"))
         if self.clock_timer:
             GLib.source_remove(self.clock_timer)

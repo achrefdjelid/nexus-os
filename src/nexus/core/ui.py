@@ -223,6 +223,13 @@ class NexusApp(Adw.Application):
         else:
             w.toasts.set_child(content)
         w.set_content(w.toasts)
+
+        def margins(key="bar.layout", _v=None):
+            """In the studio layout a maximised window has a margin all round, so it keeps its round corners."""
+            if key == "bar.layout":
+                (w.add_css_class if self.settings.get("bar.layout") == "studio" else w.remove_css_class)("studio")
+        margins()
+        self.settings.on_change(margins)
         return w
 
     def action(self, name: str, run: Callable, *accels: str, param: str | None = None) -> Gio.SimpleAction:
