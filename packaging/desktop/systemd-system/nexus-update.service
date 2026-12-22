@@ -1,0 +1,11 @@
+[Unit]
+Description=Install the new version of NEXUS OS
+Documentation=file:/usr/share/doc/nexus-desktop/ARCHITECTURE.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=nexus
+StateDirectoryMode=0755
+ExecStart=/usr/bin/systemd-inhibit --what=shutdown:sleep:idle --mode=block --who="NEXUS OS" --why="A new version is being installed" /usr/lib/nexus/nexus-update
+TimeoutStartSec=infinity

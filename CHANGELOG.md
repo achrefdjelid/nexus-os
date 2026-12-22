@@ -2,6 +2,25 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 1.2.0 (22 December 2026)
+
+The desktop now tells you when a new version of NEXUS OS is out, shows what it brings, and installs it when you say so.
+
+### Updates
+- A new version is announced with a notification, a button in the top bar and an entry in the system menu.
+- Settings > Updates and recovery shows the new version and what it brings, with Install, the progress, and a reminder to
+  sign out or restart afterwards. "Check now" asks the update channel at once.
+- The desktop asks the channel every hour, and a few seconds after the computer comes online. Until now this happened once
+  a day.
+- New versions wait for you. 1.1.0 installed them in the background without asking; the switch "Install new versions
+  automatically" brings that back. Debian's security updates are still installed daily.
+- Started from a USB stick or disc, NEXUS OS also says when a newer version exists. It cannot install it there, because
+  the live system forgets everything when it is switched off.
+- If an installation fails, the reason is shown and you can try again.
+
+### Fixed
+- "Repair packages" ran with overly strict file permissions, which could have left repaired files unreadable to programs.
+
 ## 1.1.0 (22 December 2026)
 
 A new look, updates that reach installed computers by themselves, a more capable assistant and stronger security.

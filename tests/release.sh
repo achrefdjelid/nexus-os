@@ -17,6 +17,7 @@ suites=(
   "install-bios|tests/vm/install.py all --firmware bios --from-icon"
   "install-secureboot|tests/vm/install.py all --firmware secureboot"
   "verify-fallback-boot|tests/vm/install.py verify --firmware secureboot --fresh-nvram"
+  "second-disk|tests/vm/second_disk.py"
   "install-secureboot-encrypted|tests/vm/install.py all --firmware secureboot --encrypt"
 )
 failed=0

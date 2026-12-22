@@ -6,11 +6,18 @@ its NEXUS packages change only when someone installs newer ones by hand."""
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import subprocess
 from pathlib import Path
 
 SOURCE = "etc/apt/sources.list.d/nexus.sources"
 VERSION = "usr/share/nexus/VERSION"
+PACKAGE = "nexus-desktop"
+STATE = "var/lib/nexus"                                  # written by nexusd and nexus-update, readable by everyone:
+CHECKED, CHECK_ERROR, INSTALL_ERROR = "update-checked", "update-check-error", "update-install-error"
+AUTOMATIC = "etc/apt/apt.conf.d/53nexus-automatic"       # exists when new versions install without asking
+UNIT = "nexus-update.service"
 
 
 def fingerprint(key: bytes) -> str:
@@ -68,6 +75,54 @@ def installed_version(root: Path = Path("/")) -> str:
         return (root / VERSION).read_text().strip()
     except OSError:
         return ""
+
+
+def live(root: Path = Path("/")) -> bool:
+    return (root / "run/live/medium").exists()
+
+
+def _output(*argv: str) -> str:
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=60, env=os.environ | {"LC_ALL": "C.UTF-8"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def candidate(policy: str) -> str:
+    """The version that `apt-cache policy` would install over the present one, or "" if there is none."""
+    found = dict(re.findall(r"^\s+(Installed|Candidate): (\S+)$", policy, re.M))
+    new = found.get("Candidate", "(none)")
+    return "" if new in ("(none)", found.get("Installed")) or found.get("Installed", "(none)") == "(none)" else new
+
+
+def news(record: str) -> str:
+    """What a version brings, from the Nexus-News field its publisher put into the (signed) package list."""
+    m = re.search(r"^Nexus-News: *(.*(?:\n[ \t].*)*)", record, re.M)
+    return " ".join(m[1].split())[:600] if m else ""
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text("utf-8", "replace").strip()
+    except OSError:
+        return ""
+
+
+def _time(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def status(root: Path = Path("/")) -> dict:
+    """Everything the desktop shows about new versions of NEXUS. Reads only what is on this computer: no network."""
+    new = candidate(_output("apt-cache", "policy", PACKAGE))
+    state = root / STATE
+    return {"installed": installed_version(root), "available": new, "news": news(_output("apt-cache", "show", f"{PACKAGE}={new}")) if new else "",
+            "installing": _output("systemctl", "is-active", UNIT).strip() in ("activating", "active"), "live": live(root),
+            "checked": _time(state / CHECKED), "failed_at": _time(state / INSTALL_ERROR), "check_error": _text(state / CHECK_ERROR), "install_error": _text(state / INSTALL_ERROR),
+            "automatic": (root / AUTOMATIC).exists(), "channel": channel(root) is not None}
 
 
 def grouped(fpr: str) -> str:

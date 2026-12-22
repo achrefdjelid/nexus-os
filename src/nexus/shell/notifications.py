@@ -54,6 +54,7 @@ class Note:
     image: tuple | None = None
     created: float = field(default_factory=time.time)
     desktop: str = ""
+    run: dict = field(default_factory=dict)      # what the buttons of the shell's own notifications do
 
 
 class Notifications(GObject.Object):
@@ -97,11 +98,12 @@ class Notifications(GObject.Object):
             self.popups.add(note)
         self.emit("changed")
 
-    def post(self, title: str, body: str = "", icon: str = "nexus-mark-symbolic", urgency: int = 1):
-        """Notification from the shell itself."""
-        note = Note(self.next, "NEXUS", icon, title, body, [], urgency, False, -1)
+    def post(self, title: str, body: str = "", icon: str = "nexus-mark-symbolic", urgency: int = 1, timeout: int = -1, actions: tuple = ()) -> int:
+        """Notification from the shell itself. `actions` are (text, function) pairs; a click on the notification runs the first."""
+        note = Note(self.next, "NEXUS", icon, title, body, [(text, text) for text, _f in actions], urgency, False, timeout, run=dict(actions))
         self.next += 1
         self.show(note)
+        return note.id
 
     def close(self, ident: int, reason: int):
         if not any(n.id == ident for n in self.history):
@@ -118,11 +120,17 @@ class Notifications(GObject.Object):
             self.close(note.id, EXPIRED)
 
     def invoke(self, note: Note, action: str):
+        if action in note.run:
+            self.close(note.id, DISMISSED)
+            note.run[action]()
+            return
         self._signal("ActionInvoked", "(us)", note.id, action)
         self.close(note.id, DISMISSED)
 
     def activate(self, note: Note):
-        if any(a == "default" for a, _ in note.actions):
+        if note.run:
+            self.invoke(note, next(iter(note.run)))
+        elif any(a == "default" for a, _ in note.actions):
             self.invoke(note, "default")
         else:
             app = note.desktop or note.app

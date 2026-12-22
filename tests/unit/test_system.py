@@ -432,7 +432,7 @@ class SystemService(Temp):
     def test_every_change_needs_authorisation(self):
         me = __import__("pwd").getpwuid(os.getuid()).pw_name
         for method in ("SetFirewallEnabled", "AddFirewallRule", "DeleteFirewallRule", "CreateUser", "DeleteUser", "SetAdministrator",
-                       "SetAutomaticUpdates", "RepairPackages", "GetAuditLog"):
+                       "SetAutomaticUpdates", "SetAutomaticVersions", "CheckForUpdates", "InstallUpdate", "RepairPackages", "GetAuditLog"):
             self.assertTrue(nexusd.action_for(method, os.getuid(), (me, "x")), method)
         self.assertIsNone(nexusd.action_for("GetFirewall", os.getuid(), ()))
         own = nexusd.action_for("SetPassword", os.getuid(), (me, "x"))
@@ -441,6 +441,40 @@ class SystemService(Temp):
         self.assertNotEqual(own, other)
         self.assertEqual(other, missing)
         self.assertEqual(other, nexusd.ACTIONS["users"])
+
+    def test_new_versions(self):
+        self.assertNotEqual(nexusd.action_for("CheckForUpdates", 1000, ()), nexusd.action_for("InstallUpdate", 1000, ()))
+        service, calls = nexusd.Service(), []
+        state, auto = self.dir / "state", self.dir / "53nexus-automatic"
+
+        def fake(argv, stdin=None, timeout=60):
+            calls.append(argv)
+            if answers and isinstance(answer := answers.pop(0), Exception):
+                raise answer
+            return ""
+        with unittest.mock.patch.multiple(nexusd, UPDATE_STATE=state, AUTO_VERSIONS=auto, run=fake), unittest.mock.patch.object(nexusd.time, "sleep"), \
+                unittest.mock.patch.object(nexusd.updates, "channel", return_value={"url": "x"}), unittest.mock.patch.object(nexusd.updates, "live", return_value=False):
+            answers = [nexusd.Failure("Could not get lock /var/lib/apt/lists/lock"), ""]
+            service.CheckForUpdates(1000)                                       # waits while another program holds the lists
+            self.assertEqual(len(calls), 2)
+            self.assertIn("Dir::Etc::sourceparts=-", calls[0])                  # asks the NEXUS channel and nothing else
+            self.assertEqual((state / "update-checked").stat().st_mode & 0o777, 0o644)
+            answers = [nexusd.Failure("no signature")]
+            with self.assertRaises(nexusd.Failure):
+                service.CheckForUpdates(1000)
+            self.assertEqual((state / "update-check-error").read_text(), "no signature")
+            answers = []
+            service.CheckForUpdates(1000)
+            self.assertFalse((state / "update-check-error").exists())
+            service.InstallUpdate(1000)
+            self.assertEqual(calls[-1], ["systemctl", "start", "--no-block", "nexus-update.service"])
+            service.SetAutomaticVersions(1000, True)
+            self.assertIn('"origin=NEXUS OS,label=NEXUS OS"', auto.read_text())
+            service.SetAutomaticVersions(1000, False)
+            service.SetAutomaticVersions(1000, False)
+            self.assertFalse(auto.exists())
+        with unittest.mock.patch.object(nexusd.updates, "live", return_value=True), self.assertRaises(nexusd.Failure):
+            service.InstallUpdate(1000)
 
     def test_commands_report_failures(self):
         self.assertEqual(nexusd.run(["printf", "ok"]), "ok")
@@ -586,7 +620,7 @@ class Scripts(unittest.TestCase):
     """Shell scripts that run as root: they must at least parse, and refuse to act without their inputs."""
     FILES = ["packaging/desktop/misc/refresh-bootloader", "packaging/installer/root/usr/lib/nexus/installer-target",
              "packaging/installer/root/usr/lib/nexus/live-setup", "packaging/installer/root/usr/lib/nexus/start-installer",
-             "packaging/desktop/misc/greeter-session", "packaging/desktop/misc/no-display", "packaging/desktop.postinst", "packaging/desktop.prerm", "packaging/installer/postinst",
+             "packaging/desktop/misc/greeter-session", "packaging/desktop/misc/nexus-update", "packaging/desktop/misc/no-display", "packaging/desktop.postinst", "packaging/desktop.prerm", "packaging/installer/postinst",
              "packaging/installer/postrm", "packaging/branding/postinst", "packaging/branding/postrm", "packaging/branding/25_nexus_recovery",
              "packaging/branding/install-boot-theme"]
 

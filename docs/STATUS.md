@@ -1,13 +1,21 @@
-# Status of NEXUS OS 1.1.0
+# Status of NEXUS OS 1.2.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The results below are for one image, built on 22 December 2026:
 
-    nexus-os-1.1.0-amd64.iso    1 141 944 320 bytes
-    SHA-256  69e12048b2c207860b42e21dc31cd78f9045f379a9c664da9a975125347df7cc
+    nexus-os-1.2.0-amd64.iso    1 141 960 704 bytes
+    SHA-256  b3ecbd45fb82e7f85aabef4434be1e1e97d29b2d0a5bf5e4c8d71ffade526c3c
 
-## What is new since 1.0.0
+## What is new since 1.1.0
+
+- **Updates**: the desktop asks the update channel every hour and announces a new version (notification, button in the top
+  bar, entry in the system menu); Settings > Updates and recovery installs it after asking for the password. Until now
+  the daily job installed new versions without asking; a switch brings that back.
+- "Repair packages" no longer runs with overly strict file permissions.
+- Nothing else in the desktop, the applications or the installer changed.
+
+## What came with 1.1.0
 
 - **Look**: the desktop was redrawn as translucent glass: a top bar and a floating dock that magnifies under the
   pointer, new launcher, quick settings, notifications, widgets, login and lock screens, boot menu and wallpapers.
@@ -37,22 +45,25 @@ Run with `make test-release`, which keeps a log per suite. The suites operate th
 
 | Suite | What it does | Result |
 |---|---|---|
-| Unit tests (`tests/unit`) | Logic of search, index, file operations, archives, calculator, calendar, notes, backup, plugins, settings, theme, the assistant (commands in three languages, tools, consent, reminders, the Claude back end against a stand-in server), the update channel and the publisher's repository tool, the security readings and sign-in rules, the installer's layout check, login protocol, the system service's validation and refusals, packaging consistency | 150 tests. On the build computer 137 run and pass and 13 are skipped because they need libraries only the image has. Inside the running image, against the code installed there, 141 run and pass, none skipped; the 9 left out there test the publisher's tool, which needs GnuPG and is not part of the image. Every test passes in at least one of the two places |
+| Unit tests (`tests/unit`) | Logic of search, index, file operations, archives, calculator, calendar, notes, backup, plugins, settings, theme, the assistant (commands in three languages, tools, consent, reminders, the Claude back end against a stand-in server), the update channel and the publisher's repository tool, the security readings and sign-in rules, the installer's layout check, login protocol, the system service's validation and refusals, packaging consistency | 153 tests. On the build computer 140 run and pass and 13 are skipped because they need libraries only the image has. Inside the running image, against the code installed there, 144 run and pass, none skipped; the 9 left out there test the publisher's tool, which needs GnuPG and is not part of the image. Every test passes in at least one of the two places |
 | Desktop (`tests/vm/desktop.py`) | Live session: window management, shell, every application, downloads, file chooser, Files, software installation, a second display, sign-out and sign-in | 140 of 140 checks |
 | Security (`tests/vm/security.py`) | Kernel protections, what a program without privilege is refused, memory dumps, password guessing at a test account, at the lock screen and at the login screen, the Settings page | 58 of 58 |
-| Updates (`tests/vm/updates.py`) | The image reads its published channel; then a running system joins a test channel, updates itself from it, and refuses every tampered or wrongly signed copy | 27 of 27 |
+| Updates (`tests/vm/updates.py`) | The image reads its published channel; then a running system joins a test channel, announces a new version, installs it from Settings with a password and later through its daily job, and refuses every tampered or wrongly signed copy | 48 of 48 |
 | Medium (`tests/vm/medium.py`) | The image's other boot entries and the fallbacks: safe graphics, no display driver, failing compositor, load into memory, medium check, damaged medium | 35 of 35 with BIOS; safe graphics again with UEFI, 11 of 11 |
-| Installation, BIOS (`tests/vm/install.py all --firmware bios --from-icon`) | Installer from the desktop icon, first start, login, system service, recovery mode, safe graphics | 75 of 75 on the repeat; the first run failed one check (see the note below) |
+| Installation, BIOS (`tests/vm/install.py all --firmware bios --from-icon`) | Installer from the desktop icon, first start, login, system service, recovery mode, safe graphics | 75 of 75 |
 | Installation, UEFI with Secure Boot | The same with Secure Boot enforced by the firmware | 81 of 81; first start repeated with emptied firmware settings (fallback boot path), 63 of 63 |
+| Installation on a USB drive (`tests/vm/second_disk.py`) | A computer whose internal drive holds a system gets NEXUS OS on an external USB drive; Secure Boot on | 17 of 17 |
 | Installation, Secure Boot and encryption | The same with the system partition encrypted (LUKS2) | 86 of 86 |
 
-Together: 576 checks in virtual machines and 150 unit tests. One of them failed once and passed when repeated:
+Together: 614 checks in virtual machines and 153 unit tests, none failed on this image in the end. The
+USB-drive suite needed a second full run: its last step had failed because the test itself had erased the virtual
+computer's firmware settings, and the firmware then tried the network before the drive. The test now keeps them.
 
-**A slow power-off, seen once and not explained.** In the first run of the BIOS installation suite the installed system
+**A slow power-off, seen once with 1.1.0 and not explained.** In one run of the BIOS installation suite the installed system
 had not switched off 30 seconds after the power button, right after signing out. The test then cut the power, and the
-last messages were lost with it, so the cause is not known. The same steps were repeated on the same image 28 times
+last messages were lost with it, so the cause is not known. The same steps were repeated on that image 28 times
 with the shut-down messages recorded (two of those rounds from a fresh installation) and it switched off within 1.7
-seconds each time; the unchanged suite then passed. If a computer hangs while switching off, please report it.
+seconds each time; the unchanged suite then passed, as it did for 1.2.0. If a computer hangs while switching off, please report it.
 
 What the suites cover, in the words of their checks:
 
@@ -73,9 +84,15 @@ What the suites cover, in the words of their checks:
   it started; loading a kernel program, reading the kernel log and seeing kernel addresses are refused without
   privilege; a crashing program that asks for a dump leaves none.
 - **Updates** (`updates.py`): the image reads its published channel on GitHub Pages and accepts its
-  signature; then a running system joins a channel signed with a test key, its own daily job installs
-  a newer version and the desktop announces it; a changed package, a changed index, a repository signed with
+  signature; then a running system joins a channel signed with a test key. The desktop's own check finds a newer version and
+  announces it; a click on the button in the bar opens Settings; Install asks for the password, refuses a wrong one,
+  installs with the right one, and the desktop asks for a restart. The daily job leaves new versions alone until the
+  switch allows it, then installs them. A live system refuses to install and says why. A changed package, a changed index, a repository signed with
   another key and one without signature are all refused; the channel cannot replace a Debian package.
+- **Installation on a USB drive** (`second_disk.py`): the internal drive is bit for bit the same after installing and after
+  using the new system; the computer starts NEXUS OS from the USB drive, another computer starts from it too, and
+  without it the first computer starts its old system. The installer **proposes the internal drive first**; the
+  external one has to be picked from the list.
 - **Windows**: move, resize, maximise, snap to halves, full screen, minimise and restore, switch, workspaces, close,
   move between two displays by shortcut and by dragging, windows return when a display is unplugged.
 - **Shell**: launcher search and start, quick settings, notifications, clipboard history, light and dark theme,
@@ -101,7 +118,7 @@ What the suites cover, in the words of their checks:
 
 ## Measured
 
-On the test machine described above (no 3D acceleration), with the host's NVMe storage behind the virtual disk.
+Measured on the 1.1.0 image and not repeated for 1.2.0. On the test machine described above (no 3D acceleration), with the host's NVMe storage behind the virtual disk.
 Times "after the kernel starts" are the system's own clock, so they leave out the firmware and the boot menu.
 
 | | |
@@ -116,6 +133,12 @@ Times "after the kernel starts" are the system's own clock, so they leave out th
 How long each application takes to open was measured for 1.0.0 (about a second) and not again for 1.1.
 
 ## Exercised by hand in a virtual machine
+
+- **Update from 1.1.0 through the published channel** (for 1.2.0): an installed 1.1.0 found 1.2.0 on GitHub Pages and installed
+  it the way the Store does; no question asked, no failed service, the new desktop in use after signing in again, and
+  its own check reached the channel (9 of 9 checks of a one-off script).
+
+The rest of this section was done for 1.1.0 and not repeated.
 
 Operated in the interface or with a one-off script, each result read back from the system or from a screenshot.
 These are not part of the automated suites. They were done on development builds of 1.1 (the same code, before the
@@ -154,7 +177,7 @@ old design were still referenced by the lock screen.
 
 ## Not tested
 
-- **Any physical computer.** Graphics drivers, firmware quirks, suspend and resume, laptop keys.
+- **Any physical computer.** None of these checks ran on one. Graphics drivers, firmware quirks, suspend and resume, laptop keys.
 - **Any hypervisor other than QEMU/KVM.** VirtualBox, VMware, Hyper-V and GNOME Boxes were not tried; the kernel
   carries their display and disk drivers.
 - **Wi-Fi and Bluetooth.** The Settings pages drive NetworkManager and BlueZ. In a VM they report "No Wi-Fi adapter
@@ -170,12 +193,12 @@ old design were still referenced by the lock screen.
   run either.
 - **Arabic and French commands typed into the panel.** The command parser is unit-tested with about seventy
   sentences in the three languages; how right-to-left text looks in the panel was not checked.
-- **An update that arrives through the published channel.** The image reads the real channel on GitHub Pages and accepts
-  its signature, but that channel holds only 1.1.0, so there was nothing newer to install from it yet. Installing a newer
-  version, and refusing forged ones, was tested against a repository served by the test computer. A channel followed over
-  weeks and the `--valid-days` expiry were not tested.
+- **A new version announced from the published channel.** 1.1.0 installed 1.2.0 from it, but the announcement and the Install
+  button first exist in 1.2.0, and nothing newer is published yet. Both were tested with a repository served by the test
+  computer. A channel followed over weeks and the `--valid-days` expiry were not tested.
 - **The 3D look on a physical graphics card.** Only QEMU's virgl was used.
-- **Installing next to another operating system, and manual partitioning.** Only "Erase disk" was tested. The
+- **Installing next to another operating system on the same drive, and manual partitioning.** Only "Erase disk" was tested; the
+  installer's "Install alongside" and "Replace a partition" were not. The
   installer's refusal of a manual layout with an encrypted system and no separate `/boot` is unit-tested as a
   decision (which layouts it stops), and its accepting path ran in every test installation, but the refusal was
   never driven through the installer's manual partitioning page.
@@ -185,7 +208,7 @@ old design were still referenced by the lock screen.
 
 ## Known issues
 
-- Switching off took more than 30 seconds once, for a reason that was not found (see the note above).
+- Switching off took more than 30 seconds once with 1.1.0, for a reason that was not found (see the note above).
 - Windows of programs that do not draw their own title bar (the installer, programs written for GTK 3 or Qt) get a
   plain one from the compositor that does not follow the NEXUS theme.
 - A disk passphrase typed in the very instant its prompt appears can be lost, leaving the prompt empty; typing it

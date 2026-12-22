@@ -150,6 +150,9 @@ class Run:
     def start(self, iso: Path | None) -> None:
         self.vm.start(iso, self.disk, uefi=self.uefi, secure_boot=self.a.firmware == "secureboot", boot_disk=iso is None)
 
+    def choose_drive(self) -> None:
+        """Pick the drive on the installer's Partitions page. With a single drive there is nothing to pick."""
+
     # -- stage 1
     def install(self) -> None:
         iso = sorted((ROOT / "out").glob("nexus-os-*.iso"))[-1]
@@ -182,6 +185,7 @@ class Run:
         for page in ("location", "keyboard", "partitions"):
             self.goto(page)
         time.sleep(1.5)
+        self.choose_drive()
         self.vm.click(*ERASE)
         time.sleep(1.5)
         if self.a.encrypt:
@@ -238,7 +242,7 @@ class Run:
             self.check("it is LUKS2 with an Argon2id passphrase", "Version:" in dump and dump.split("Version:")[1].split()[0] == "2" and "PBKDF:      argon2id" in dump,
                        "\n".join(l for l in dump.splitlines() if "Version" in l or "PBKDF" in l or "Memory" in l or "cipher" in l.lower()))
         self.check("nothing is left mounted from the new system", self.sh("findmnt -rn | grep -c calamares-root") == "0")
-        self.vm.sh("systemd-run --on-active=1 systemctl poweroff")   # delayed, so the agent can still answer this call
+        self.vm.sh("systemd-run --on-active=1 --timer-property=AccuracySec=100ms systemctl poweroff")   # delayed, so the agent can still answer this call
         self.vm.until(lambda: not self.vm.running(), 60, 1, "the live system to power off")
         print(f"install stage took {time.time() - t:.0f} s", flush=True)
 

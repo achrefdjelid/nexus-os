@@ -1,3 +1,3 @@
-// The daily update job also installs new versions of NEXUS OS's own packages. They come from the NEXUS update
-// channel (/etc/apt/sources.list.d/nexus.sources), and APT accepts them only with that channel's signature.
-Unattended-Upgrade::Origins-Pattern { "origin=NEXUS OS,label=NEXUS OS"; };
+// The daily update job installs Debian's security updates. New versions of NEXUS OS itself, from the NEXUS update channel
+// (/etc/apt/sources.list.d/nexus.sources), are announced on the desktop and installed when the user says so. Settings >
+// Updates can hand them to the daily job as well: it then writes the channel's origin into 53nexus-automatic.

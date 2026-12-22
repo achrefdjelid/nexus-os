@@ -55,7 +55,7 @@ class VM:
             return False
 
     def start(self, iso: Path | None, disk: Path | None = None, uefi: bool = False, secure_boot: bool = False, dev: bool = False, gl: bool = False,
-              outputs: int = 1, memory: int = 2200, cpus: int = 4, append: str = "", boot_disk: bool = False) -> None:
+              outputs: int = 1, memory: int = 2200, cpus: int = 4, append: str = "", boot_disk: bool = False, extra: tuple = ()) -> None:
         if self.running():
             raise VMError(f"VM '{self.name}' is already running")
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -91,6 +91,7 @@ class VM:
             cmd += ["-kernel", str(kernel / "vmlinuz"), "-initrd", str(kernel / "initrd.img"),
                     "-append", f"boot=live noeject nexus.test console=ttyS0 {append}".strip(),
                     "-virtfs", f"local,path={ROOT},mount_tag=nexus-src,security_model=none,readonly=on"]
+        cmd += extra                                       # further QEMU options, for instance more drives
         (d / "cmdline").write_text(" ".join(cmd))
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
@@ -99,11 +100,11 @@ class VM:
     def stop(self, force: bool = False) -> None:
         if not self.running():
             return
+        pid = int((self.run / "pid").read_text())          # read first: QEMU removes the file when it ends
         try:
             self.qmp("quit" if force else "system_powerdown")
         except (OSError, VMError):
             force = True
-        pid = int((self.run / "pid").read_text())
         for _ in range(300 if not force else 30):
             if not Path(f"/proc/{pid}").exists():
                 return
@@ -299,7 +300,7 @@ class VM:
         self.sh("cd /mnt/src/packaging/desktop && for f in bin/*; do [ \"${f##*/}\" = nexus-recovery ] && install -m755 $f /usr/sbin/ || install -m755 $f /usr/bin/; done; "
                 "install -m644 systemd-user/* /usr/lib/systemd/user/; install -m644 systemd-system/* /usr/lib/systemd/system/ 2>/dev/null; "
                 "install -m644 polkit/*.policy /usr/share/polkit-1/actions/; install -m644 /mnt/src/data/applications/*.desktop /usr/share/applications/ 2>/dev/null; "
-                "install -m755 misc/greeter-session misc/recovery-gate misc/refresh-bootloader /usr/lib/nexus/; "
+                "install -m755 misc/greeter-session misc/recovery-gate misc/refresh-bootloader misc/nexus-update /usr/lib/nexus/; "
                 "I=/mnt/src/packaging/installer/root; if [ -d /etc/calamares ]; then rm -rf /etc/calamares /usr/lib/nexus/calamares-modules; cp -r $I/etc/calamares /etc/; "
                 "cp -r $I/usr/lib/nexus/calamares-modules /usr/lib/nexus/; install -m755 $I/usr/lib/nexus/installer-target $I/usr/lib/nexus/start-installer $I/usr/lib/nexus/live-setup /usr/lib/nexus/; "
                 "install -D -m755 -t /usr/lib/nexus/installer-bin $I/usr/lib/nexus/installer-bin/*; "

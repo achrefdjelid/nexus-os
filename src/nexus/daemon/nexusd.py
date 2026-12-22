@@ -21,16 +21,22 @@ import gi
 gi.require_version("Polkit", "1.0")
 from gi.repository import Gio, GLib, Polkit  # noqa: E402
 
-from ..core import autologin, security, validate  # noqa: E402
+from ..core import autologin, security, updates, validate  # noqa: E402
 from ..core.log import setup  # noqa: E402
 
 NAME, PATH, IFACE = "org.nexusos.System1", "/org/nexusos/System1", "org.nexusos.System1"
 AUDIT = Path(os.environ.get("NEXUS_AUDIT_LOG", "/var/log/nexus/audit.log"))
 AUTO_UPGRADES = Path("/etc/apt/apt.conf.d/20auto-upgrades")
+UPDATE_STATE = Path("/") / updates.STATE
+AUTO_VERSIONS = Path("/") / updates.AUTOMATIC
+CHANNEL_ONLY = ["-o", f"Dir::Etc::sourcelist=/{updates.SOURCE}", "-o", "Dir::Etc::sourceparts=-", "-o", "APT::Get::List-Cleanup=0",
+                "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "-o", "APT::Update::Error-Mode=any",
+                "-o", "Acquire::http::Timeout=20", "-o", "Acquire::https::Timeout=20"]
 IDLE_EXIT = 180
 ACTIONS = {
     "firewall": "org.nexusos.system.firewall", "users": "org.nexusos.system.users",
     "own-password": "org.nexusos.system.own-password", "updates": "org.nexusos.system.updates",
+    "check-updates": "org.nexusos.system.check-updates", "install-update": "org.nexusos.system.install-update",
     "repair": "org.nexusos.system.repair", "audit": "org.nexusos.system.audit",
 }
 XML = f"""<node><interface name="{IFACE}">
@@ -45,6 +51,9 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="SetAutomaticLogin"><arg type="s" direction="in"/></method>
   <method name="GetAutomaticUpdates"><arg type="b" direction="out"/></method>
   <method name="SetAutomaticUpdates"><arg type="b" direction="in"/></method>
+  <method name="CheckForUpdates"/>
+  <method name="InstallUpdate"/>
+  <method name="SetAutomaticVersions"><arg type="b" direction="in"/></method>
   <method name="RepairPackages"><arg type="s" direction="out"/></method>
   <method name="GetAuditLog"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>"""
@@ -56,12 +65,20 @@ class Failure(Exception):
 
 
 def run(argv: list[str], stdin: str | None = None, timeout: int = 60) -> str:
-    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout,
+    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout, umask=0o022,
                        env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "DEBIAN_FRONTEND": "noninteractive"})
     if p.returncode:
         text = (p.stderr or p.stdout).strip()
         raise Failure(text.splitlines()[-1] if text else f"{argv[0]} failed ({p.returncode})")
     return p.stdout
+
+
+def note(path: Path, text: str) -> None:
+    """Write a small file that every user may read, in one step."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text)
+    tmp.chmod(0o644)
+    tmp.rename(path)
 
 
 def audit(uid: int, action: str, detail: dict, result: str) -> None:
@@ -187,6 +204,40 @@ class Service:
         tmp.chmod(0o644)
         tmp.rename(AUTO_UPGRADES)
 
+    def CheckForUpdates(self, uid):
+        """Ask the NEXUS update channel, and only that, what it offers. APT keeps nothing whose signature is wrong."""
+        if not updates.channel():
+            raise Failure("This copy of NEXUS OS was built without an update channel.")
+        UPDATE_STATE.mkdir(parents=True, exist_ok=True)
+        for wait in (3, 6, 12, 0):
+            try:
+                run(["apt-get", *CHANNEL_ONLY, "update"], timeout=120)
+                break
+            except (Failure, subprocess.TimeoutExpired) as e:
+                if wait and "lock" in str(e).lower():       # another program is refreshing the package lists
+                    time.sleep(wait)
+                    continue
+                note(UPDATE_STATE / updates.CHECK_ERROR, str(e))
+                raise Failure(f"The update channel couldn't be checked: {e}") from None
+        (UPDATE_STATE / updates.CHECK_ERROR).unlink(missing_ok=True)
+        note(UPDATE_STATE / updates.CHECKED, "")
+
+    def InstallUpdate(self, uid):
+        """Start installing the newest NEXUS packages. The work is done by a unit of its own, because the new packages
+        restart this service halfway through."""
+        if updates.live():
+            raise Failure("The live system can't be updated. Install NEXUS OS on a drive first.")
+        (UPDATE_STATE / updates.INSTALL_ERROR).unlink(missing_ok=True)
+        run(["systemctl", "start", "--no-block", updates.UNIT])
+
+    def SetAutomaticVersions(self, uid, on):
+        """Whether the daily job installs new versions of NEXUS OS by itself, or leaves them for the user to start."""
+        if on:
+            note(AUTO_VERSIONS, '// Written by Settings > Updates: install new versions of NEXUS OS without asking.\n'
+                                'Unattended-Upgrade::Origins-Pattern { "origin=NEXUS OS,label=NEXUS OS"; };\n')
+        else:
+            AUTO_VERSIONS.unlink(missing_ok=True)
+
     def RepairPackages(self, uid):
         out = run(["dpkg", "--configure", "-a"], timeout=1800)
         out += run(["apt-get", "--yes", "--fix-broken", "install"], timeout=1800)
@@ -200,6 +251,8 @@ class Service:
 
 
 OPEN = {"GetFirewall", "GetAutomaticUpdates"}  # read-only and free of personal data
+ALONGSIDE = {"CheckForUpdates"}                # waits for the network, so other calls do not wait for it
+ROUTINE = {"GetAuditLog", "CheckForUpdates"}   # changes nothing worth a line in the audit log
 
 
 def action_for(method: str, uid: int, args: tuple) -> str | None:
@@ -215,7 +268,8 @@ def action_for(method: str, uid: int, args: tuple) -> str | None:
         return ACTIONS["firewall"]
     if method == "GetAuditLog":
         return ACTIONS["audit"]
-    return ACTIONS[{"SetAutomaticUpdates": "updates", "RepairPackages": "repair"}.get(method, "users")]
+    return ACTIONS[{"SetAutomaticUpdates": "updates", "SetAutomaticVersions": "updates", "CheckForUpdates": "check-updates",
+                    "InstallUpdate": "install-update", "RepairPackages": "repair"}.get(method, "users")]
 
 
 def redact(method: str, args: tuple) -> dict:
@@ -230,7 +284,7 @@ def redact(method: str, args: tuple) -> dict:
 class Daemon:
     def __init__(self, bus_type=Gio.BusType.SYSTEM):
         self.service, self.loop, self.last, self.busy = Service(), GLib.MainLoop(), time.monotonic(), 0
-        self.lock = threading.Lock()
+        self.lock, self.checking = threading.Lock(), threading.Lock()
         self.owner = Gio.bus_own_name(bus_type, NAME, Gio.BusNameOwnerFlags.NONE, self.acquired, None,
                                       lambda *_: self.loop.quit())
         GLib.timeout_add_seconds(30, self.idle)
@@ -256,7 +310,7 @@ class Daemon:
                                    GLib.Variant("(s)", (sender,)), None, 0, 5000, None).unpack()[0]
 
     def handle(self, sender, method, args, invocation):
-        uid, changed = -1, method not in OPEN and method != "GetAuditLog"
+        uid, changed = -1, method not in OPEN | ROUTINE
         try:
             uid = self.caller_uid(sender)
             if action := action_for(method, uid, args):
@@ -265,7 +319,7 @@ class Daemon:
                 if not result.get_is_authorized():
                     audit(uid, method, redact(method, args), "denied")
                     return self.fail(invocation, "NotAuthorized", "This action wasn't authorized.")
-            with self.lock:
+            with self.checking if method in ALONGSIDE else self.lock:
                 value = getattr(self.service, method)(uid, *args)
             if changed:
                 audit(uid, method, redact(method, args), "ok")

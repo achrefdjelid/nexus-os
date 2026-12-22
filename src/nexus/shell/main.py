@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import glprobe, paths, plugins, system, ui, updates, wfconfig
+from ..core import glprobe, paths, plugins, system, ui, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -26,6 +26,7 @@ from .polkit import Agent
 from .quick import Quick
 from .status import Status
 from .tray import Tray
+from .updates import Updates
 from .windows import Windows
 
 BUS = "org.nexusos.Shell"
@@ -65,6 +66,7 @@ class Shell(Adw.Application):
         self.plugins = plugins.Host()
         self.plugins.sync(self.settings.get("plugins.enabled"), plugins.discover())
         self.notifications = Notifications(self)
+        self.updates = Updates(self)
         self.osd = Osd(self)
         self.agent = Agent(self)
         self.agent.start()
@@ -80,11 +82,6 @@ class Shell(Adw.Application):
         if self.settings.recovered:
             self.notifications.post("Settings restored", "The settings file was damaged, so the last good copy is in use.", "dialog-warning-symbolic")
         GLib.timeout_add(1200, self.first_steps)
-        # An update of NEXUS itself replaces the files this desktop is running from. Say so once it has happened:
-        # the new version is in use after the next sign-in.
-        self.version = updates.installed_version()
-        self.version_watch = Gio.File.new_for_path("/" + updates.VERSION).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
-        self.version_watch.connect("changed", lambda *_: GLib.timeout_add_seconds(3, self.updated))
         self.reminders, self.reminder_timer = Reminders(), 0
         self.arm_reminders()
 
@@ -106,13 +103,6 @@ class Shell(Adw.Application):
     def reminders_due(self):
         self.reminder_timer = 0
         self.arm_reminders()
-        return False
-
-    def updated(self):
-        new = updates.installed_version()
-        if new and new != self.version:
-            self.version = new
-            self.notifications.post(f"NEXUS OS {new} is installed", "Sign out and in again, or restart, to start using it.", "software-update-available-symbolic")
         return False
 
     def do_activate(self):
@@ -223,7 +213,8 @@ class Shell(Adw.Application):
                 "depth": glass.state.depth, "backdrops": sorted(glass.backdrops), "docks": len(self.docks), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
-                "workspace": self.windows.workspace()}
+                "workspace": self.windows.workspace(), "version": self.updates.running,
+                "update": {"offer": self.updates.offer, "waiting": self.updates.waiting, "installing": self.updates.now["installing"]}}
 
     # -- actions
     def panel(self, name: str) -> layer.Overlay:
@@ -259,6 +250,10 @@ class Shell(Adw.Application):
                 self.osd.flash("display-brightness-symbolic", new)
         elif action == "lock":
             subprocess.Popen(["loginctl", "lock-session"])
+        elif action == "update":
+            self.updates.open()
+        elif action == "check-updates":
+            self.updates.check()
         elif action == "logout":
             self.logout()
         elif action == "theme":

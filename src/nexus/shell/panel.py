@@ -24,6 +24,10 @@ class Panel(Gtk.Window):
         self.start = Gtk.MenuButton(icon_name="nexus-mark-symbolic", tooltip_text="System", css_classes=["flat", "nx-start"], menu_model=self.system_menu())
         self.app = label(css="app-name", xalign=0)
         self.tray = box(spacing=0)
+        self.update_text = label()
+        self.update = Gtk.Button(child=box(Gtk.Image(icon_name="software-update-available-symbolic"), self.update_text, spacing=6),
+                                 css_classes=["flat", "nx-update"], visible=False, valign=Gtk.Align.CENTER)
+        self.update.connect("clicked", lambda *_: shell.do("update"))
         self.status = box(spacing=9)
         self.clock, self.date = label(css="clock"), label(css="date")
         self.badge = label(css="badge", valign=Gtk.Align.CENTER, visible=False)
@@ -39,24 +43,26 @@ class Panel(Gtk.Window):
         bar = Gtk.CenterBox(css_classes=["bar"])
         bar.set_start_widget(box(self.start, self.app, spacing=6))
         bar.set_center_widget(clock)
-        bar.set_end_widget(box(self.tray, search, helper, quick, spacing=2))
+        bar.set_end_widget(box(self.update, self.tray, search, helper, quick, spacing=2))
         pane = glass.Pane("strip", monitor=monitor, vexpand=True)
         pane.append(bar)
         self.set_child(pane)
         self.hooks = [(shell.windows, shell.windows.connect("changed", lambda *_: self.load_app())),
                       (shell.status, shell.status.connect("changed", lambda *_: self.load_status())),
                       (shell.tray, shell.tray.connect("changed", lambda *_: self.load_tray())),
-                      (shell.notifications, shell.notifications.connect("changed", lambda *_: self.load_badge()))]
+                      (shell.notifications, shell.notifications.connect("changed", lambda *_: self.load_badge())),
+                      (shell.updates, shell.updates.connect("changed", lambda *_: self.load_update()))]
         self.off = shell.settings.on_change(self.on_setting)
         self.timer = 0
-        for f in (self.load_app, self.load_status, self.load_tray, self.load_badge, self.tick):
+        for f in (self.load_app, self.load_status, self.load_tray, self.load_badge, self.load_update, self.tick):
             f()
 
     def system_menu(self) -> Gio.Menu:
         menu, group, shell = Gio.Menu(), Gio.SimpleActionGroup(), self.shell
         run = {"about": lambda: shell.settings_page("about"), "settings": lambda: shell.settings_page(""),
                "store": lambda: shell.spawn(["nexus-app", "store"]), "monitor": lambda: shell.spawn(["nexus-app", "monitor"])}
-        for part in SYSTEM_MENU:
+        news = self.update_label()
+        for part in ([[("update", news + "…")]] if news else []) + SYSTEM_MENU:
             section = Gio.Menu()
             for name, text in part:
                 a = Gio.SimpleAction.new(name, None)
@@ -66,6 +72,22 @@ class Panel(Gtk.Window):
             menu.append_section(None, section)
         self.insert_action_group("system", group)
         return menu
+
+    def update_label(self) -> str:
+        """What the bar and the system menu say about a new version of NEXUS OS; "" when there is nothing to say."""
+        u = self.shell.updates
+        if u.now["installing"]:
+            return "Installing the update"
+        return "Finish the update" if u.waiting else f"Update to NEXUS OS {u.offer}" if u.offer else ""
+
+    def load_update(self):
+        text, u = self.update_label(), self.shell.updates
+        if text != getattr(self, "update_shown", ""):
+            self.update_shown = text
+            self.start.set_menu_model(self.system_menu())
+        self.update.set_visible(bool(text))
+        self.update_text.set_label("Installing…" if u.now["installing"] else "Restart to finish" if u.waiting else f"Update {u.offer}")
+        self.update.set_tooltip_text(text)
 
     def dispose_panel(self):
         for obj, h in self.hooks:

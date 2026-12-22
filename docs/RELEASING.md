@@ -21,11 +21,18 @@ If you build your own edition, use your own address and key: updates signed with
 1. You build new packages with a higher version number and run `tools/release.py repo`. That writes a small APT
    repository and signs its index with your key.
 2. You upload that folder to the web address the image was built with.
-3. Every installed NEXUS OS asks that address once a day (the system's own update job, with a random delay), and also
-   when someone opens the Store's Updates page. It downloads the signed index, checks the signature against the
-   public key that is part of the system, and only then downloads packages whose checksums the index lists.
-4. The packages are installed in the background. The desktop then shows a notification, "NEXUS OS was updated to
-   version …"; the new desktop code is used from the next sign-in.
+3. While someone is signed in, the desktop asks that address every hour, a few seconds after the computer comes online,
+   and when "Check now" is pressed in Settings > Updates and recovery. It downloads the signed index and checks the
+   signature against the public key that is part of the system.
+4. A newer version is announced: a notification, a button in the top bar, an entry in the system menu, and in Settings
+   the version with what it brings. That text is the first paragraph under the newest heading of `CHANGELOG.md`; the
+   build puts it into the package (`Nexus-News`), so the index that you sign carries it.
+5. **Install** in Settings asks for the password, downloads the packages, checks them against the index and installs
+   them (`nexus-update.service`). The desktop then asks for a sign-out or restart; until then the old version keeps
+   running. With "Install new versions automatically" on, the daily update job does this step by itself.
+
+Computers with 1.1.0 still work the old way until they have this version: they look once a day, install in the background
+and show a notification afterwards.
 
 A file that was changed on the way, an index signed with another key, and an index without a signature are all
 refused; `tests/vm/updates.py` tries each of these against a running system. The repository can only deliver the
@@ -75,7 +82,8 @@ build that has the channel (`sudo apt install ./nexus-*.deb`). That is also how 
 ## Each release
 
 1. Raise the number in `VERSION` (and `__version__` in `src/nexus/__init__.py`). Versions must only go up: computers
-   ignore a version that is not newer than what they have.
+   ignore a version that is not newer than what they have. Add the version to `CHANGELOG.md`, starting with a short
+   paragraph that says what it brings: that is what people read before they install it.
 2. Build and test:
 
    ```bash
@@ -143,12 +151,11 @@ tells the recipient how to check the download, write it to a USB stick and insta
 ## What was tested, and what was not
 
 `tests/vm/updates.py` runs the whole path on one computer: it creates a throw-away key, serves a repository from a
-local web server, joins a running NEXUS OS to it, publishes a newer version, lets the system's own daily job install
-it, and then offers a changed package, a changed index, a repository signed with another key and one with no
+local web server, joins a running NEXUS OS to it, publishes a newer version, sees the desktop announce it, installs it
+from Settings with a password, lets the daily job install a later one, and then offers a changed package, a changed index, a repository signed with another key and one with no
 signature. Results are in `docs/STATUS.md`.
 
-The 1.1.0 image was also started against the published channel on GitHub Pages: it fetched the package list and accepted
-the signature.
+[STATUS.md](STATUS.md) also says what was tried against the published channel on GitHub Pages.
 
-Not tested: a newer version arriving through the published channel; a channel followed for weeks; the `--valid-days` expiry on a
-running system (the unit tests check that the date is written).
+Not tested: a channel followed for weeks; the `--valid-days` expiry on a running system (the unit tests check that the
+date is written).

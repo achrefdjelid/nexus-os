@@ -70,7 +70,7 @@ Settings never runs as root. When a change needs administrator rights it calls `
 5. appends who, what and the result to `/var/log/nexus/audit.log`. Passwords are never written.
 
 Methods: firewall on/off and rules, create/delete users, administrator rights, passwords, automatic login,
-automatic updates, package repair, reading the audit log. Polkit actions are in
+automatic updates, checking for and installing a new NEXUS version, package repair, reading the audit log. Polkit actions are in
 `packaging/desktop/polkit/org.nexusos.system.policy`.
 
 ## The look: glass, depth and motion
@@ -119,7 +119,9 @@ What protects the system, and what does not:
   install automatically by default.
 - **NEXUS updates**: an image built with an update channel carries the publisher's public key. apt accepts NEXUS
   packages only when the channel's index is signed with that key, and a pin keeps the channel from replacing
-  anything but `nexus-*` packages. See [RELEASING.md](RELEASING.md).
+  anything but `nexus-*` packages. The shell (`shell/updates.py`) asks `nexusd` to check the channel, which any person
+  at the computer may do; installing needs an administrator's password and runs in a unit of its own
+  (`nexus-update.service`), because the new packages restart `nexusd` halfway. See [RELEASING.md](RELEASING.md).
 - **Web content** runs in WebKit's sandbox (bubblewrap), apart from the browser's own process.
 - **AppArmor** is enabled with Debian's profiles.
 - **Untrusted programs** can be started with `nexus-sandbox PROGRAM`: read-only system, a private home, no D-Bus,
@@ -224,7 +226,7 @@ tools/        vm.py (drive a QEMU virtual machine: keys, pointer, screenshots, c
               (wallpapers and artwork), release.py (sign and check the update repository)
 tests/unit/   logic and packaging tests, no VM needed
 tests/vm/     desktop.py (the running desktop), medium.py (the image's boot menu), install.py (installation,
-              first start, recovery), security.py (the protections, tried out) and updates.py (the update
+              first start, recovery), second_disk.py (installation on a USB drive), security.py (the protections, tried out) and updates.py (the update
               channel, including forged updates)
 ```
 
@@ -252,12 +254,13 @@ Everything runs as an ordinary user inside user namespaces.
   in at the login screen, exercise the system service (firewall, accounts, updates, audit log, refusals), use
   recovery mode and start the safe-graphics entry. BIOS, UEFI with Secure Boot, encrypted and automatic-login
   variants.
-
+- **Second drive** (`tests/vm/second_disk.py`): install on a USB drive in a computer whose internal drive holds a
+  system, compare the internal drive bit for bit, and start the computer with either and both.
 - **Security tests** (`tests/vm/security.py`): read back what is in force, then try what it should stop: reading
   another program's memory, loading a kernel program without privilege, leaving a memory dump, and guessing a
   password at a test account, at the lock screen and at the login screen, including the pause ending by itself.
 - **Update tests** (`tests/vm/updates.py`): a throw-away key and a local web server stand in for the publisher; a
-  running system joins the channel, receives a new version through its own daily job, and refuses changed files,
-  a foreign signature and a missing signature.
+  running system joins the channel, announces a new version, installs it from Settings and later through its daily
+  job, and refuses changed files, a foreign signature and a missing signature.
 
 What these cover and what they do not is listed in [STATUS.md](STATUS.md).

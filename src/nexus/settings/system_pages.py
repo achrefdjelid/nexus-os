@@ -375,13 +375,25 @@ class Services(Page):
 # ----------------------------------------------------------------------------------------------------------- updates
 class Updates(Page):
     def build(self):
+        self.timer, self.running, self.problem = 0, "", ""
+        g = self.group("New versions of NEXUS OS")
+        self.offer = Adw.ActionRow(title="Looking…", title_lines=0, subtitle_lines=0)
+        self.offer.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic", pixel_size=32, margin_top=8, margin_bottom=8))
+        self.spinner = Adw.Spinner(visible=False)
+        self.act = Gtk.Button(valign=Gtk.Align.CENTER, visible=False)
+        self.act.connect("clicked", lambda *_: self.step())
+        self.offer.add_suffix(self.spinner); self.offer.add_suffix(self.act)
+        g.add(self.offer)
+        self.versions = Adw.SwitchRow(title="Install new versions automatically", subtitle="When off, you are told about them and choose when to install")
+        self.versions.connect("notify::active", self.toggle_versions)
+        g.add(self.versions)
         g = self.group("Updates", "Debian's packages come from the signed Debian archive, NEXUS's own from the NEXUS update channel.")
-        self.auto = Adw.SwitchRow(title="Install security updates automatically", subtitle="Once a day, in the background")
+        self.auto = Adw.SwitchRow(title="Check for updates and install security updates automatically", subtitle="Security updates once a day, new versions of NEXUS OS every hour", title_lines=0)
         self.auto.connect("notify::active", self.toggle)
         g.add(self.auto)
         self.last = info(g, "Last checked", "…", False)
-        action(g, "Check for updates now", "Opens the Store on its Updates page", "Open Store", lambda: subprocess.Popen(["nexus-app", "store"]))
-        g = self.group("NEXUS OS")
+        action(g, "Updates for other software", "The Store lists and installs them", "Open Store", lambda: subprocess.Popen(["nexus-app", "store"]))
+        g = self.group("Where NEXUS OS comes from")
         self.version = info(g, "Installed version", "…", False)
         self.channel = info(g, "Update channel", "…")
         self.key = info(g, "Signed by", "…")
@@ -392,13 +404,88 @@ class Updates(Page):
              "It can repair packages, reset settings, set a new password and rebuild the boot files.", "dialog-information-symbolic")
         self.loading = False
 
+    # -- the row about the newest version: what it says, and what its button does next
+    def look(self):
+        def work():
+            try:        # the version the desktop was started from: an update is in use only after signing in again
+                running = json.loads(system.call("org.nexusos.Shell", "/org/nexusos/Shell", "org.nexusos.Shell", "State", session=True, timeout=5000)).get("version", "")
+            except (system.SystemProblem, ValueError):
+                running = ""
+            return updates.status(), running
+        run_async(work, lambda r: self.show(*r), lambda e: self.offer.set_title(str(e)))
+
+    def show(self, now: dict, running: str):
+        new, have, busy = now["available"], now["installed"] or "Unknown", now["installing"]
+        waiting = bool(running and running != have)
+        when = dt.datetime.fromtimestamp(now["checked"]).strftime("%-d %B, %H:%M") if now["checked"] else ""
+        failed = now["install_error"] if new and not busy else ""
+        self.want, button = "", ""
+        if busy:
+            title, text = f"Installing NEXUS OS {new or ''}…".replace(" …", "…"), "You can keep working. Please don't switch the computer off."
+        elif waiting:
+            title, text = f"NEXUS OS {have} is installed", f"This desktop still runs {running}. Sign out and in again, or restart, to start using the new version."
+            self.want, button = "finish", "Sign out or restart…"
+        elif new and now["live"]:
+            title = f"NEXUS OS {new} is available"
+            text = f"You are using NEXUS OS {have} from a USB stick or disc, which can't be updated. Write the new image to it, or install NEXUS OS on a drive: an installed system updates itself."
+        elif new:
+            title, text = f"NEXUS OS {new} is available", (f"The installation didn't finish: {failed}" if failed else now["news"] or f"You have {have}.")
+            self.want, button = "install", "Try again" if failed else "Install"
+        elif not now["channel"]:
+            title, text = f"NEXUS OS {have}", "This copy was built without an update channel. New versions are installed by hand."
+        else:
+            title = "NEXUS OS is up to date" if when else f"NEXUS OS {have}"
+            text = f"Version {have}. " + (f"Last checked {when}." if when else "Not checked for a new version yet.")
+            self.want, button = "check", "Check now"
+        if self.problem and self.want == "check":
+            text = self.problem
+        self.offer.set_title(GLib.markup_escape_text(title)); self.offer.set_subtitle(GLib.markup_escape_text(text))
+        self.spinner.set_visible(busy)
+        self.act.set_visible(bool(button)); self.act.set_label(button); self.act.set_sensitive(True)
+        self.act.set_css_classes(["suggested-action"] if self.want in ("install", "finish") else [])
+        self.loading = True; self.versions.set_active(now["automatic"]); self.loading = False
+        self.versions.set_visible(now["channel"] and not now["live"])
+        self.version.set_subtitle(have)
+        if busy and not self.timer:
+            self.timer = GLib.timeout_add(1500, self.again)
+
+    def again(self):
+        self.timer = 0
+        self.look()
+        return False
+
+    def step(self):
+        """The button of the row: check, then install, then sign out."""
+        self.act.set_sensitive(False); self.spinner.set_visible(True)
+        self.problem = ""
+        if self.want == "check":
+            def bad(e):
+                self.problem = str(e)
+                self.look()
+            run_async(lambda: system.nexusd("CheckForUpdates"), lambda _r: self.look(), bad)
+        elif self.want == "install":
+            self.run(lambda: system.nexusd("InstallUpdate"), what="The update didn't start", after=self.look)
+        else:
+            self.run(lambda: system.call("org.nexusos.Shell", "/org/nexusos/Shell", "org.nexusos.Shell", "Do", "s", "power-menu", session=True), after=self.look)
+
+    def toggle_versions(self, row, _p):
+        if not self.loading:
+            on = row.get_active()
+            self.run(lambda: system.nexusd("SetAutomaticVersions", "b", on), what="The setting wasn't changed", after=self.look)
+
+    def hidden(self):
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+
     def shown(self):
+        self.look()
         def got(on):
             self.loading = True; self.auto.set_active(bool(on)); self.loading = False
+            self.versions.set_sensitive(bool(on))      # the daily job does both
         run_async(lambda: system.nexusd("GetAutomaticUpdates"), got, lambda e: self.auto.set_subtitle(str(e)))
         stamps = [Path(p) for p in ("/var/lib/apt/periodic/update-success-stamp", "/var/lib/apt/lists/partial", "/var/cache/apt/pkgcache.bin")]
         ch = updates.channel()
-        self.version.set_subtitle(updates.installed_version() or "Unknown")
         self.channel.set_subtitle(ch["url"] if ch else "None: this image was built without one. NEXUS's own packages change only when a newer image or package is installed by hand.")
         self.key.set_visible(bool(ch))
         if ch:

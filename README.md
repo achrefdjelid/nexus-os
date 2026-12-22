@@ -21,12 +21,13 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 | Applications | NEXUS: Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Notes, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome |
 | System service | NEXUS `nexusd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
 | Installer, boot, recovery | Calamares with NEXUS configuration and steps; themed boot menu and splash; a recovery mode |
-| Updates | Debian's signed security updates daily; NEXUS's own packages through a signed channel ([docs/RELEASING.md](docs/RELEASING.md)) |
+| Updates | Debian's signed security updates daily; new NEXUS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
 
 Version 1.1 redrew the desktop as translucent glass with depth and motion, extended the assistant (commands in
 English, French and Arabic, reminders, file and calendar tools, optional web search and screen reading with
 Claude), added the signed update channel, and tightened security (a pause after wrong passwords, LUKS2 with
-Argon2id, stricter kernel settings, no memory dumps, a live security check in Settings).
+Argon2id, stricter kernel settings, no memory dumps, a live security check in Settings). Version 1.2 tells you when a
+new version is out and installs it from Settings.
 
 ![The desktop, launcher, assistant, quick settings, security check and lock screen with 3D acceleration](docs/screenshots/overview-3d.jpg)
 
@@ -35,12 +36,12 @@ material instead of blur ([more pictures](docs/screenshots/overview-more.jpg)).
 
 ## Try it
 
-Download `nexus-os-1.1.0-amd64.iso` (1.14 GB) and `nexus-os-1.1.0-amd64.iso.sha256` from the
-[1.1.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v1.1.0), or [build the image yourself](#build-it-yourself). Check the download
+Download `nexus-os-1.2.0-amd64.iso` (1.14 GB) and `nexus-os-1.2.0-amd64.iso.sha256` from the
+[1.2.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v1.2.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c nexus-os-1.1.0-amd64.iso.sha256
+sha256sum -c nexus-os-1.2.0-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -53,7 +54,7 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.2.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, which shows the glass look without live blur. For the blurred
@@ -61,7 +62,7 @@ glass, the depth effects and the 3D workspace cube, give the machine 3D accelera
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.2.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `nexus` and its password is `live` (asked for by

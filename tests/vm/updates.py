@@ -5,7 +5,8 @@
 
 A throw-away signing key and a small web server on this computer stand in for the publisher. The test builds
 NEXUS's packages tied to that server, installs them in the running system (which is how a computer joins a channel),
-then publishes newer versions and lets the system's own daily update job fetch and install them. After that it plays
+then publishes newer versions. The desktop must announce the first one and install it from Settings when asked, with a
+password; after that the daily update job is allowed to install the next ones by itself. Then the test plays
 the attacker: a changed package file, a changed package list, a complete repository signed with someone else's key,
 and a repository with the signature removed. None of those may be installed. Nothing outside this computer is
 contacted, and the key used here is made for the test and signs nothing else.
@@ -13,6 +14,7 @@ contacted, and the key used here is made for the test and signs nothing else.
 from __future__ import annotations
 
 import http.server
+import json
 import os
 import re
 import shutil
@@ -28,10 +30,16 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import release  # noqa: E402
 from vm import VM, VMError, WORK  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from desktop import demo_password  # noqa: E402
 
 T = WORK / "update-test"
 NAMES = ("nexus-desktop", "nexus-branding", "nexus-installer")
 ONLY = ("-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/nexus.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0")
+
+
+OFFER = (162, 138)       # the button in Settings > Updates, from the window's right and top edge
+OFFER_IN_BAR = (1045, 16)
 
 
 class Updates:
@@ -156,8 +164,39 @@ class Updates:
             shown = subprocess.run(["gpg", "--show-keys", "--with-colons", str(keyring)], capture_output=True, text=True, check=True).stdout
             return url, re.search(r"^fpr:+([0-9A-F]{40}):", shown, re.M)[1]
 
-    def notified(self, version: str) -> bool:
-        return any(version in t for t in self.vm.shell()["notifications"])
+    def notified(self, version: str, what: str) -> bool:
+        return any(version in t and what in t for t in self.vm.shell()["notifications"])
+
+    def wait_for(self, what: str, test, timeout: float = 30, detail=lambda: "") -> bool:
+        try:
+            self.vm.until(test, timeout, 1, what)
+            return self.check(what, True)
+        except VMError:
+            return self.check(what, False, detail())
+
+    def update(self) -> dict:
+        return self.vm.shell()["update"]
+
+    def daemon(self, call: str) -> tuple[int, str]:
+        return self.sh(f"busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 {call}")
+
+    def settings(self) -> tuple[int, int, int, int] | None:
+        """Where the Settings window is."""
+        out = self.vm.ush("python3 -c 'from nexus.core.wayfire import Wayfire; import json; print(json.dumps(Wayfire().views()))'")[1]
+        for v in json.loads(out.strip().splitlines()[-1]):
+            if v.get("mapped") and v.get("role") == "toplevel" and "settings" in v["app-id"].lower():
+                g = v["geometry"]
+                return g["x"], g["y"], g["width"], g["height"]
+        return None
+
+    def press_offer(self) -> None:
+        """Click the button of the row about the new version, at the right end of the first row of the page."""
+        x, y, w, _h = self.settings()
+        self.vm.click(x + w - OFFER[0], y + OFFER[1])
+
+    def shot(self, name: str) -> None:
+        (WORK / "shots").mkdir(exist_ok=True)
+        self.vm.screenshot(WORK / "shots" / f"update-{name}.png")
 
     def run(self) -> int:
         print(f"image: {self.iso.name}; packages under test: {self.base}", flush=True)
@@ -205,8 +244,8 @@ class Updates:
         self.check("the system now names the channel's address", f"'url': '{self.url}'" in seen, seen)
         self.check("the system names the channel's signing key and no problem", f"'fingerprint': '{fpr}'" in seen and "'problem': ''" in seen, seen)
         conf = self.sh("apt-config dump | grep -i 'Origins-Pattern'")[1]
-        self.check("the daily job may install NEXUS's packages, and Debian's security updates as before",
-                   "origin=NEXUS OS,label=NEXUS OS" in conf and "label=Debian-Security" in conf, conf)
+        self.check("the daily job installs Debian's security updates, and new NEXUS versions only when it is told to",
+                   "origin=NEXUS OS" not in conf and "label=Debian-Security" in conf, conf)
         self.sh("runuser -u nexus -- env XDG_RUNTIME_DIR=/run/user/$(id -u nexus) systemctl --user restart nexus-shell; sleep 6")   # as after signing in again
         self.check("the desktop runs from the new packages", "docks" in self.vm.shell(), "")
         # 2. A release is published. The computer finds and installs it by itself.
@@ -220,18 +259,57 @@ class Updates:
         self.check("a package that is not part of NEXUS is never taken from the channel",
                    "Candidate: (none)" in other and rc != 0 and self.sh("dpkg -s zz-other")[0] != 0, other + out)
         rc, out = self.daily_job()
-        self.check("the daily update job installs the new version of all three packages", rc == 0 and self.versions() == [self.v(2)] * 3, out)
+        self.check("the daily update job leaves the new version for the user to install", rc == 0 and self.versions() == [self.v(1)] * 3, out)
+        # The desktop asks the channel itself, from the user's session and without a password.
+        self.sh("rm -f /var/lib/nexus/update-checked")
+        self.requests.clear()
+        self.vm.shell("check-updates")
+        self.wait_for("the desktop's own check reaches the channel", lambda: self.sh("test -f /var/lib/nexus/update-checked")[0] == 0, 40)
+        self.check("it asked the channel and nothing else", any("/repo/dists/stable/InRelease" in r for r in self.requests), self.requests)
+        self.wait_for("the desktop announces the new version with a notification", lambda: self.notified(self.v(2), "available"), 20, lambda: self.vm.shell()["notifications"])
+        self.check("the top bar offers it", self.update()["offer"] == self.v(2) and not self.update()["waiting"], self.update())
+        self.shot("announced")
+        rc, out = self.daemon("InstallUpdate")
+        self.check("a live system refuses to install it and says why", rc != 0 and "live system" in out, out)
+        # From here on the system takes itself for an installed one, and asks for passwords as an installed one does.
+        self.sh("mount -t tmpfs none /run/live; rm -f /etc/polkit-1/rules.d/10-nexus-live.rules /etc/sudoers.d/nexus-live; sleep 2")
+        self.vm.click(*OFFER_IN_BAR)
+        self.wait_for("a click on the button in the bar opens Settings", self.settings, 30)
+        self.check("and takes the notification away", not self.notified(self.v(2), "available"), self.vm.shell()["notifications"])
+        time.sleep(5)
+        self.shot("settings")
+        self.press_offer()
+        time.sleep(4)
+        self.shot("password")
+        self.check("installing waits for the password", self.versions() == [self.v(1)] * 3)
+        self.vm.type("not-the-password\n")
+        time.sleep(5)
+        self.check("a wrong password installs nothing", self.versions() == [self.v(1)] * 3 and not self.update()["installing"])
+        self.vm.type(demo_password() + "\n")
+        self.wait_for("the right password starts the installation", lambda: self.update()["installing"] or self.versions()[0] == self.v(2), 20)
+        self.shot("installing")
+        self.wait_for("the top bar says that it is being installed", lambda: self.update()["installing"], 10)
+        self.wait_for("all three packages are updated", lambda: self.versions() == [self.v(2)] * 3 and not self.update()["installing"], 180,
+                      lambda: self.sh("journalctl -u nexus-update --no-pager | tail -n 20")[1])
+        self.check("the update finished without an error", self.sh("systemctl show -p Result --value nexus-update")[1].strip() == "success"
+                   and self.sh("test -e /var/lib/nexus/update-install-error")[0] != 0)
         self.check("the version on record is the new one", self.sh("cat /usr/share/nexus/VERSION")[1].strip() == self.v(2))
-        try:
-            self.vm.until(lambda: self.notified(self.v(2)), 15, 1, "the notification")
-            said = True
-        except VMError:
-            said = False
-        self.check("the desktop says that a new version was installed", said, self.vm.shell()["notifications"])
+        self.wait_for("the desktop says that a new version was installed", lambda: self.notified(self.v(2), "installed"), 20, lambda: self.vm.shell()["notifications"])
+        self.check("the top bar asks for a restart", self.update() == {"offer": "", "waiting": True, "installing": False}, self.update())
+        time.sleep(2)
+        self.shot("installed")
+        self.press_offer()
+        self.wait_for("the button now opens the menu for signing out or restarting", lambda: "power-menu" in self.vm.shell()["open"], 10, lambda: self.vm.shell()["open"])
+        self.vm.key("esc")
+        self.vm.quit_apps()
         self.sh("runuser -u nexus -- env XDG_RUNTIME_DIR=/run/user/$(id -u nexus) systemctl --user restart nexus-shell; sleep 6")
         self.check("the desktop starts again on the updated system", self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active" and "docks" in self.vm.shell())
+        self.check("nothing is offered any more", self.update() == {"offer": "", "waiting": False, "installing": False}, self.update())
         failed = self.sh("systemctl --failed --no-legend")[1].strip()
         self.check("no service failed during the update", failed == "", failed)
+        rc, out = self.daemon("SetAutomaticVersions b true")
+        conf = self.sh("apt-config dump | grep -i 'Origins-Pattern'")[1]
+        self.check("the switch in Settings hands new versions to the daily job", rc == 0 and "origin=NEXUS OS,label=NEXUS OS" in conf, out + conf)
         # 3. A package file is changed on the server after it was signed.
         self.publish(3)
         deb = next((self.site / "repo/pool").rglob("nexus-desktop_*.deb"))
@@ -243,6 +321,11 @@ class Updates:
         self.check("a package changed after signing is refused when asked for by hand", rc != 0 and "Hash Sum mismatch" in out and self.versions()[0] == self.v(2), out)
         rc, out = self.daily_job()
         self.check("and the daily job does not install it either", self.versions()[0] == self.v(2), out)
+        self.daemon("InstallUpdate")
+        self.wait_for("the update started from Settings refuses it and keeps the reason", lambda: self.sh("grep . /var/lib/nexus/update-install-error")[0] == 0, 90)
+        self.wait_for("the desktop reports it", lambda: any("wasn't installed" in t for t in self.vm.shell()["notifications"]), 15, lambda: self.vm.shell()["notifications"])
+        self.check("the old version is still in place", self.versions() == [self.v(2)] * 3)
+        self.sh("systemctl reset-failed nexus-update")
         # 4. The package list is changed without a new signature.
         self.publish(4)
         for f in (self.site / "repo/dists/stable/main/binary-amd64").iterdir():
@@ -254,6 +337,8 @@ class Updates:
         # 5. A complete, consistent repository signed by somebody else.
         self.publish(5, key=self.other)
         rc, out = self.refresh()
+        rc, said = self.daemon("CheckForUpdates")
+        self.check("the desktop's check fails on it too and says so", rc != 0 and self.sh("grep . /var/lib/nexus/update-check-error")[0] == 0, said)
         self.check("a repository signed with another key is refused", re.search(r"^[WE]:.*(NO_PUBKEY|not signed|Missing key|signature)", out, re.M | re.I)
                    and self.candidate() != self.v(5), out)
         rc, job = self.daily_job()
@@ -271,7 +356,7 @@ class Updates:
         rc, out = self.refresh()
         self.check("a properly signed release is accepted again afterwards", rc == 0 and not re.search(r"^[WE]:", out, re.M) and self.candidate() == self.v(7), out)
         rc, out = self.daily_job()
-        self.check("and installed by the daily job", rc == 0 and self.versions() == [self.v(7)] * 3, out)
+        self.check("and installed by the daily job, now that it may", rc == 0 and self.versions() == [self.v(7)] * 3, out)
 
 
 if __name__ == "__main__":

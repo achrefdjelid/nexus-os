@@ -97,6 +97,7 @@ SCHEMA: dict[str, Opt] = {
     "backup.target": Opt(""),
     "backup.keep": Opt(10, lo=1, hi=365),
     "session.welcomed": Opt(False),
+    "updates.announced": Opt(""),            # the version of NEXUS OS this user has been told about
 }
 
 

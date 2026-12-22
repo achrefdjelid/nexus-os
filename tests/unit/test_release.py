@@ -158,6 +158,18 @@ class Channel(unittest.TestCase):
             with self.assertRaises(ValueError):
                 updates.fingerprint(junk)
 
+    def test_what_apt_offers(self):
+        policy = "nexus-desktop:\n  Installed: {}\n  Candidate: {}\n  Version table:\n *** 1.2.0 500\n"
+        self.assertEqual(updates.candidate(policy.format("1.2.0", "1.3.0")), "1.3.0")
+        self.assertEqual(updates.candidate(policy.format("1.2.0", "1.2.0")), "")
+        self.assertEqual(updates.candidate(policy.format("(none)", "1.3.0")), "")
+        self.assertEqual(updates.candidate(policy.format("1.2.0", "(none)")), "")
+        self.assertEqual(updates.candidate(""), "")
+
+    def test_news(self):
+        self.assertEqual(updates.news("Package: nexus-desktop\nNexus-News: Faster,\n  and quieter.\nVersion: 2\n"), "Faster, and quieter.")
+        self.assertEqual(updates.news("Package: nexus-desktop\nVersion: 2\n"), "")
+
     def test_version_file(self):
         (self.root / "usr/share/nexus").mkdir(parents=True)
         (self.root / updates.VERSION).write_text("1.1.0\n")

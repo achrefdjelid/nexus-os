@@ -34,6 +34,9 @@ button.small { padding: 3px 11px; min-height: 26px; }
 .bar button:focus-visible, .bar menubutton > button:focus-visible { outline: 2px solid var(--nx-accent-text); outline-offset: -2px; }
 .nx-start image { color: var(--nx-fg); -gtk-icon-size: 17px; }
 .nx-spark image { color: var(--nx-accent-text); }
+.nx-bar button.nx-update { background-image: var(--nx-accent-blend); color: var(--nx-accent-ink); border-radius: 99px; padding: 1px 11px; min-height: 22px; font-size: 0.88em; font-weight: 700; }
+.nx-bar button.nx-update:hover { filter: brightness(1.12); }
+.nx-bar button.nx-update image { color: inherit; -gtk-icon-size: 14px; }
 .app-name { font-weight: 700; font-size: 0.96em; padding: 0 4px; }
 .clock { font-weight: 650; font-size: 0.96em; font-feature-settings: "tnum"; }
 .date { font-size: 0.94em; }

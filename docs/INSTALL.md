@@ -18,8 +18,10 @@ included.
 
 ## 1. Try it without installing
 
-Booting the image starts a live system that runs from memory and logs in as **Live user** (account `nexus`,
-password `live`). Everything in the menu works. Changes are lost at shutdown, and no disk is touched.
+Booting the image starts a live system that keeps its changes in memory and logs in as **Live user** (account `nexus`,
+password `live`). Changes are lost at shutdown, and no disk is
+touched. For the same reason a live system cannot be updated: it tells you when a newer version exists, but that
+needs a newly written stick or an installed system.
 
 The boot menu has three more entries:
 
@@ -46,7 +48,7 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.2.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 Run both in the folder that holds the image. `-machine q35 -cpu host` is what the tests used; on a host with less
@@ -71,10 +73,10 @@ After installing, remove the ISO from the virtual drive (or start with `-boot c`
 
 **Back up first.** The installer's automatic mode erases the whole disk you pick.
 
-1. Check the download: `sha256sum -c nexus-os-1.1.0-amd64.iso.sha256`
+1. Check the download: `sha256sum -c nexus-os-1.2.0-amd64.iso.sha256`
 2. Write it to a USB stick of 2 GB or more. Everything on the stick is replaced.
    - Linux or macOS: find the stick's device name (`lsblk` on Linux, `diskutil list` on macOS), then
-     `sudo dd if=nexus-os-1.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
+     `sudo dd if=nexus-os-1.2.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
      place of `sdX`. A wrong name destroys that disk instead, so read it twice.
    - Windows: Rufus (choose *DD image* mode when asked) or balenaEtcher.
 3. Start the computer from the stick. The key for the boot menu is usually F12, F9, Esc or F2, shown briefly at
@@ -107,9 +109,26 @@ Start **Install NEXUS OS** from the desktop. It needs no internet connection.
 The installed system has no live account and no installer. The installer's log is kept in
 `/var/log/nexus/install.log` (readable by root).
 
+### On an external drive, leaving the computer's own system alone
+
+An external USB drive (an SSD is much faster than a stick) lets you use NEXUS OS as an installed system, with
+updates, on a computer you need for something else.
+
+1. Use two devices: the stick with the image, and the external drive, 32 GB or more. Everything on both is erased.
+2. On the **Partitions** page the installer proposes the computer's **internal** drive. Open the list next to *Select
+   storage device* and choose the external one. Check its name and size, then choose *Erase disk*.
+3. Read the **Summary** page before *Install*: every line must name the external drive (usually `/dev/sda` or
+   `/dev/sdb`), and none the internal one (usually `/dev/nvme0n1`).
+
+The start-up files go to the external drive as well. The installer adds a "debian" entry to the firmware's boot list; with
+the drive unplugged, the computer starts its old system. This was tested in a virtual machine only, see
+[STATUS.md](STATUS.md). If you can, unplug or switch off the internal drive in the firmware while installing: then no
+mistake can reach it.
+
 ### Next to another operating system
 
-The installer does not shrink or move existing partitions. To keep another system, make free space with that
+The installer offers *Install alongside* and *Replace a partition* when it finds another system. **Neither was tested.** Do not use
+them on a drive that holds anything you have no copy of. The more careful way is to make free space with the other
 system's own tools first, then use *Manual partitioning* to create the NEXUS partitions in that space and leave the
 others alone. The boot menu is built with `os-prober` switched on, which normally adds other systems it finds; if
 yours is missing, pick it from the firmware's boot menu or run `sudo update-grub` once it is mounted. Installing
@@ -117,8 +136,9 @@ next to another system was not tested; see [STATUS.md](STATUS.md).
 
 ## 5. After installing
 
-- **Updates**: Settings > Updates, or the Store's Updates page. Security updates install by themselves unless you
-  switch that off.
+- **Updates**: when a new version of NEXUS OS is out, the desktop says so: a notification, a button in the top bar and an
+  entry in the system menu. Settings > Updates and recovery shows what it brings and installs it. Debian's security
+  updates install by themselves unless you switch that off; other software is updated in the Store.
 - **Software**: the Store installs from Debian's signed archive.
 - **Drivers**: the image carries the open drivers and the firmware Debian may distribute (Intel, AMD, Realtek,
   Atheros, Broadcom and MediaTek network and Bluetooth chips, sound firmware, processor microcode). Hardware that needs something else shows up as
