@@ -97,7 +97,13 @@ other targets.
 
 ## Licence and credits
 
-NEXUS OS's own code and artwork are in this repository. The system it is built on is Debian, and the image contains
+Copyright (C) 2026 achrefdjelid.
+
+NEXUS OS's own code and artwork, which are in this repository, are free software under the
+[GNU General Public License, version 3](LICENSE). You may use, study, change and share them; if you distribute a
+changed version, you must provide its source code under the same licence. There is no warranty.
+
+The system it is built on is Debian, and the image contains
 Debian's packages under their respective licences, among them the Linux kernel, systemd, Wayfire, GTK and libadwaita,
 WebKitGTK, GStreamer, PackageKit, Calamares and the Inter and JetBrains Mono typefaces. Those packages are Debian's own
 builds, unmodified; their source code is available from Debian (<https://deb.debian.org/debian>, and every past version
