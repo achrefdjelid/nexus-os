@@ -17,16 +17,15 @@ class Home(Page):
     SHOW = ["display", "sound", "network", "bluetooth", "taskbar", "appearance", "keyboard", "mouse", "power", "storage", "security", "updates"]
 
     def build(self):
-        from .main import chip
         s = system.summary()
         g = self.group()
-        logo = Gtk.Image(icon_name="nexus-logo", pixel_size=88)
+        logo = Gtk.Image(icon_name="nexus-logo", pixel_size=72)
         self.version = label("", "title-1")
         text = box(self.version, label(s["host"], "heading"), label(f"{s['cpu']}\n{fileops.human_size(s['memory'])} memory · {fileops.human_size(s['disk_free'])} free", ("dim", "small"), wrap=True),
                    vertical=True, spacing=3, valign=Gtk.Align.CENTER, hexpand=True)
         self.state = button(label="Updates", click=lambda: self.app.open_page("updates"), css=("pill",))
         self.state.set_valign(Gtk.Align.CENTER)
-        hero = box(logo, text, self.state, spacing=20, css=("card", "hero"))
+        hero = box(logo, text, self.state, spacing=20, css=("hero",))
         g.add(hero)
         self.version.set_label(s["os"])
         info_of = {i: (t, ic) for i, t, _w, ic in ALL}
@@ -35,10 +34,10 @@ class Home(Page):
         for ident in self.SHOW:
             title, icon = info_of[ident]
             line = self.lines[ident] = label("", ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=20)
-            b = Gtk.Button(css_classes=["card", "section-card"], child=box(chip(ident, icon, 22), box(label(title, "heading", ellipsize=Pango.EllipsizeMode.END), line, vertical=True, valign=Gtk.Align.CENTER), spacing=12))
+            b = Gtk.Button(css_classes=["section-card"], child=box(Gtk.Image(icon_name=icon, pixel_size=22, css_classes=["accent-ink"]), box(label(title, "heading", ellipsize=Pango.EllipsizeMode.END), line, vertical=True, valign=Gtk.Align.CENTER), spacing=14))
             b.connect("clicked", lambda _b, ident=ident: self.app.open_page(ident))
             flow.append(b)
-        g = self.group("Sections")
+        g = self.group("Go to")
         g.add(flow)
 
     def shown(self):
@@ -148,15 +147,9 @@ class Taskbar(Page):
     def build(self):
         s = self.settings
         g = self.group("Place and shape")
-        row = Adw.ActionRow(title="Position", subtitle="The edge of the screen the taskbar lies along")
-        row.add_suffix(self.choices("bar.position", self.EDGES))
-        g.add(row)
-        row = Adw.ActionRow(title="Shape")
-        row.add_suffix(self.choices("bar.style", [("full", "Full width"), ("floating", "Floating"), ("islands", "Islands")]))
-        g.add(row)
-        row = Adw.ActionRow(title="Applications")
-        row.add_suffix(self.choices("bar.align", [("center", "In the middle"), ("start", "At the start")]))
-        g.add(row)
+        self.choice(g, "bar.position", "Position", self.EDGES, "The edge of the screen the taskbar lies along")
+        self.choice(g, "bar.style", "Shape", [("full", "Full width"), ("floating", "Floating"), ("islands", "Islands")])
+        self.choice(g, "bar.align", "Applications", [("center", "In the middle"), ("start", "At the start")])
         self.slider(g, "Size", 38, 80, 1, s.get("bar.size"), self.resize, marks={38: "Small", 52: "Normal", 80: "Large"})
         self.size_timer = 0
         self.switch(g, "bar.autohide", "Hide automatically", "Slides away while you work and returns when the pointer touches the edge")
@@ -170,16 +163,6 @@ class Taskbar(Page):
         self.switch(g, "bar.date", "Date under the clock")
         self.switch(g, "panel.clock_24h", "24-hour clock")
         self.pins = Rows(self.group("Kept in the taskbar", "Drag the icons on the taskbar to change their order. To add one, right-click it in the applications menu."))
-
-    def choices(self, key: str, options: list[tuple[str, str]]) -> Gtk.Widget:
-        row = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
-        first = None
-        for value, text in options:
-            b = Gtk.ToggleButton(label=text, active=self.settings.get(key) == value, group=first)
-            first = first or b
-            b.connect("toggled", lambda b, value=value: b.get_active() and self.settings.set(key, value))
-            row.append(b)
-        return row
 
     def resize(self, value: float):
         """The taskbar is built anew for its size, so wait until the slider rests."""

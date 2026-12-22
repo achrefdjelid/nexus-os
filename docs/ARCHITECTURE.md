@@ -76,8 +76,7 @@ automatic updates, checking for and installing a new Ashref OS version, package 
 ## The look
 
 Every surface of the shell (taskbar, applications menu, control center, notifications, assistant, widgets) and every card
-and button of the applications has the same outline: two round and two sharp corners, a light violet edge, and a thin
-violet-cyan-pink line where something is active. How the surfaces are filled depends on what the computer can do, decided
+and button of the applications has the same outline: one plain rounded corner and a light edge. How the surfaces are filled depends on what the computer can do, decided
 once per session by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`:
 
 | Material | When | What is drawn |
@@ -86,15 +85,19 @@ once per session by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`
 | **mica** | drawn by the processor (most virtual machines) | No live blur: surfaces are tinted with a softened copy of the wallpaper |
 | **solid** | high contrast is switched on | Opaque surfaces with strong borders |
 
-Text is never tilted or scaled, because both blur it. Full motion needs a 3D driver; without one there are fades of about a tenth of a
-second, and none at all when "Reduce motion" is on (`still.css`). `tools/brand3d.py` renders the logo and the
-application icons from three-dimensional shapes, `tools/make_art.py` the wallpapers and the rest. The style sheets are in `data/css/`;
+Movement does not depend on the material. Every kind of it is a setting (`motion.*`), read by `nexus.core.motion` for the shell and the
+applications and by `nexus.core.wfconfig` for the compositor; lengths are times, never numbers of frames. `nexus.shell.hints` tells the
+compositor where the taskbar icons are, so a minimised window can fly into its own. `nexus.core.fonts` holds the typefaces.
+
+`tools/brand3d.py` renders the logo, `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the
+wallpapers and `tools/make_art.py` makes the rest. The style sheets are in `data/css/`;
 `nexus.core.theme` turns the user's settings into the variables they use.
 
 ## The Store's catalogue
 
 `tools/make_store.py` reads Debian's signed AppStream data during the build and writes the names, descriptions, icons and
-some pictures of about 1,800 applications to `data/store/`, which is part of `nexus-desktop`. The Store therefore opens at
+some pictures of about 1,800 applications to `data/store/`, which is part of `nexus-desktop`. `words.tsv` beside them is written by hand: names
+and descriptions of the most wanted applications, in the order the Store shows them. The Store therefore opens at
 once and without a network; more pictures are fetched from Debian's server when an application's page is opened.
 Installing and removing goes through PackageKit, which asks for a password and verifies Debian's signatures.
 

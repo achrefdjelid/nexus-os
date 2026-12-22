@@ -11,7 +11,8 @@ from . import calc
 PAGES = [  # id, title, keywords, icon
     ("home", "Overview", "settings home start summary", "user-home-symbolic"),
     ("account", "Account", "my name picture photo avatar password profile sign in online", "avatar-default-symbolic"),
-    ("appearance", "Appearance", "theme dark light accent colour color wallpaper background effects blur animation font text", "applications-graphics-symbolic"),
+    ("appearance", "Appearance", "theme dark light accent colour color wallpaper background effects blur font text typeface letters bold", "applications-graphics-symbolic"),
+    ("animations", "Animations", "motion movement effects minimise minimize slide zoom fire speed transition elastic wobbly cube taskbar hide", "media-playlist-shuffle-symbolic"),
     ("taskbar", "Taskbar", "panel dock bar position left right top bottom hide size pinned clock workspaces", "view-dual-symbolic"),
     ("desktop", "Desktop and widgets", "icons trash clock calendar performance widgets", "user-desktop-symbolic"),
     ("display", "Displays", "monitor screen resolution scaling scale refresh rate hz arrange arrangement second main night light brightness rotate", "video-display-symbolic"),

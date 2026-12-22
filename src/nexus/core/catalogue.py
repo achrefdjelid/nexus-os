@@ -33,8 +33,28 @@ class Catalogue:
         except (OSError, ValueError, KeyError):
             self.apps = []
         self.by_pkg = {a["pkg"]: a for a in self.apps}
+        self._own_words()
         self.icons, self.shots = self._zip("icons.zip"), self._zip("shots.zip")
         self._words = {a["pkg"]: fold(" ".join((a["name"], a["pkg"], a["summary"], a["words"]))) for a in self.apps}
+
+    def _own_words(self):
+        """Names and descriptions written for this Store, for the applications people look for most; they also come first.
+        The others keep what their makers say, tidied up."""
+        try:
+            rows = [line.split("\t") for line in (self.folder / "words.tsv").read_text().splitlines() if line and not line.startswith("#")]
+        except OSError:
+            rows = []
+        place = {}
+        for n, (pkg, name, about) in enumerate(rows):
+            if a := self.by_pkg.get(pkg):
+                a["words"] = f"{a['words']} {a['name']} {a['summary']}"        # still found by its old name
+                a["name"], a["summary"] = name, about
+                place[pkg] = n
+        for a in self.apps:
+            if a["pkg"] not in place:
+                a["name"] = re.sub(r"\s*\((?:installer|as root|GTK UI|Qt UI|Terminal)\)$", "", a["name"])
+                a["summary"] = tidy(a["summary"])
+        self.apps.sort(key=lambda a: place.get(a["pkg"], len(place)))
 
     def _zip(self, name: str) -> zipfile.ZipFile | None:
         try:
@@ -69,6 +89,12 @@ class Catalogue:
                 name = fold(a["name"])
                 found.append(((name != q and a["pkg"] != q, not name.startswith(q), q not in name, n), a))
         return [a for _k, a in sorted(found, key=lambda f: f[0])][:limit]
+
+
+def tidy(text: str) -> str:
+    text = " ".join(text.split()).rstrip(".")
+    text = re.sub(r"^(?:an?|the) (?=\w)", "", text, flags=re.I)
+    return text[:1].upper() + text[1:]
 
 
 def fold(text: str) -> str:

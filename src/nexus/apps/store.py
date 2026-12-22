@@ -22,11 +22,11 @@ from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, NexusApp, Pango, box, button, cl
 HERO = [  # package, headline
     ("brave-browser", "Browse without the ads"), ("libreoffice-writer", "Write, calculate, present"), ("blender", "Make worlds in 3D"), ("supertuxkart", "On your marks"),
     ("kdenlive", "Cut your own film"), ("codeblocks", "Your first line of C"), ("stellarium", "The whole sky, tonight"), ("krita", "Paint without limits")]
-SHELVES = [  # title, subtitle, packages
-    ("Good to have", "What most people install first", ["brave-browser", "vlc", "libreoffice-writer", "gimp", "obs-studio", "thunderbird", "qbittorrent", "keepassxc", "flameshot", "libreoffice-calc", "calibre", "audacity"]),
-    ("For students", "Courses, notes and practice", ["codeblocks", "thonny", "libreoffice-impress", "xournalpp", "geogebra", "arduino", "sqlitebrowser", "octave", "geany", "texstudio", "kalzium", "ktouch"]),
-    ("Time to play", "Free games, no surprises", ["supertuxkart", "0ad", "luanti", "supertux", "warzone2100", "wesnoth", "gnome-chess", "extremetuxracer", "openttd", "hedgewars", "aisleriot", "frozen-bubble"]),
-    ("Make something", "Pictures, film, sound, 3D", ["krita", "inkscape", "blender", "kdenlive", "darktable", "shotcut", "freecad", "lmms", "ardour", "scribus", "digikam", "handbrake"])]
+SHELVES = [  # title, subtitle, packages, the category behind it
+    ("Good to have", "What most people install first", ["brave-browser", "vlc", "libreoffice-writer", "gimp", "obs-studio", "thunderbird", "qbittorrent", "keepassxc", "flameshot", "libreoffice-calc", "calibre", "audacity"], ""),
+    ("For students", "Courses, notes and practice", ["codeblocks", "thonny", "libreoffice-impress", "xournalpp", "geogebra", "arduino", "sqlitebrowser", "octave", "geany", "texstudio", "kalzium", "ktouch"], "learn"),
+    ("Time to play", "Free games, no surprises", ["supertuxkart", "0ad", "luanti", "supertux", "warzone2100", "wesnoth", "gnome-chess", "extremetuxracer", "openttd", "hedgewars", "aisleriot", "frozen-bubble"], "games"),
+    ("Make something", "Pictures, film, sound, 3D", ["krita", "inkscape", "blender", "kdenlive", "darktable", "shotcut", "freecad", "lmms", "ardour", "scribus", "digikam", "handbrake"], "create")]
 PROTECTED = ("nexus-", "linux-image", "systemd", "wayfire", "greetd", "libc6", "apt", "dpkg", "grub", "network-manager", "python3")
 
 
@@ -60,7 +60,7 @@ def tint(data: bytes | None) -> tuple[int, int, int]:
 
 class Store(NexusApp):
     name = "Store"
-    size = (1120, 740)
+    size = (1240, 780)
 
     def __init__(self):
         super().__init__(flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
@@ -118,11 +118,11 @@ class Store(NexusApp):
         self.banner = Gtk.Revealer(child=box(self.progress_text, self.progress, spacing=12, css=("statusbar",)))
         content = Adw.ToolbarView(content=box(self.pages, self.banner, vertical=True))
         content.add_top_bar(head)
-        side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.side, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True))
+        self.search.set_margin_top(6)
+        side = Adw.ToolbarView(content=box(self.search, Gtk.ScrolledWindow(child=self.side, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), vertical=True))
         side.add_top_bar(Adw.HeaderBar(show_end_title_buttons=False))
-        side.add_top_bar(self.search)
         self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=side, title="Store"), content=Adw.NavigationPage(child=content, title="Store", tag="page"),
-                                             min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.22)
+                                             min_sidebar_width=200, max_sidebar_width=216, sidebar_width_fraction=0.18)
         w = self.window(self.split)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
         narrow.add_setter(self.split, "collapsed", True)
@@ -142,7 +142,7 @@ class Store(NexusApp):
         else:
             row.set_header(None)
 
-    def page(self, name: str, *children, width: int = 980, spacing: int = 22) -> Gtk.Widget:
+    def page(self, name: str, *children, width: int = 1180, spacing: int = 22) -> Gtk.Widget:
         """Put a scrolling page into the stack under a name, replacing what was there."""
         body = box(*children, vertical=True, spacing=spacing, margin_top=16, margin_bottom=28, margin_start=22, margin_end=22)
         view = Gtk.ScrolledWindow(child=Adw.Clamp(child=body, maximum_size=width, tightening_threshold=width - 100), hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -234,34 +234,22 @@ class Store(NexusApp):
                 return subprocess.Popen(["gio", "launch", info.get_filename()], start_new_session=True)
         self.toast("Open it from the applications menu")
 
-    def shot(self, app: dict, height: int, css: str = "shot") -> Gtk.Widget:
-        """The picture that came with the system, or the icon large on its own colour."""
-        t = texture(self.catalogue.shot(app))
-        if t:
-            return Gtk.Picture(paintable=t, content_fit=Gtk.ContentFit.COVER, height_request=height, can_shrink=True, css_classes=[css], overflow=Gtk.Overflow.HIDDEN)
-        area = box(self.icon(app, int(height * 0.56)), halign=Gtk.Align.FILL, height_request=height, css=(css,))
-        area.get_first_child().set_hexpand(True)
-        self.paint(area, app)
-        return area
-
     def paint(self, widget: Gtk.Widget, app: dict):
         r, g, b = tint(self.catalogue.icon(app))
         css = Gtk.CssProvider()
         css.load_from_string(f"* {{ background-image: linear-gradient(135deg, rgba({r},{g},{b},0.55), rgba({r // 3},{g // 3},{b // 3},0.55)); }}")
         widget.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 5)
 
-    def card(self, app: dict) -> Gtk.Widget:
-        """A tile with a picture: used on the front page."""
-        words = box(label(app["name"], "heading", ellipsize=Pango.EllipsizeMode.END), label(app["summary"], ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=16),
-                    vertical=True, valign=Gtk.Align.CENTER, hexpand=True)
-        line = box(self.icon(app, 40), words, self.install_button(app["pkg"]), spacing=10, margin_top=10, margin_bottom=10, margin_start=10, margin_end=10)
-        return self.pressable(box(self.shot(app, 120), line, vertical=True), app, 236)
-
     def tile(self, app: dict) -> Gtk.Widget:
-        """A tile without a picture: used in categories and results."""
-        words = box(label(app["name"], "heading", ellipsize=Pango.EllipsizeMode.END), label(app["summary"], ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, lines=2, wrap=True, max_width_chars=22),
-                    vertical=True, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
-        return self.pressable(box(self.icon(app, 52), words, self.install_button(app["pkg"]), spacing=12, margin_top=12, margin_bottom=12, margin_start=12, margin_end=12), app, 270)
+        """One application: icon, name, what it is good for, and one wide button. All of them have the same size."""
+        about = label(app["summary"], ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, lines=2, wrap=True, max_width_chars=20, yalign=0, valign=Gtk.Align.START)
+        words = box(label(app["name"], "heading", ellipsize=Pango.EllipsizeMode.END, max_width_chars=16), about, vertical=True, spacing=3, hexpand=True)
+        words.set_size_request(-1, 58)
+        icon = self.icon(app, 48)
+        icon.set_valign(Gtk.Align.START)
+        b = self.install_button(app["pkg"])
+        b.set_hexpand(True)
+        return self.pressable(box(box(icon, words, spacing=12), b, vertical=True, spacing=10, margin_top=14, margin_bottom=12, margin_start=14, margin_end=14), app, 212)
 
     def pressable(self, child: Gtk.Widget, app: dict, width: int) -> Gtk.Widget:
         w = box(child, css=("card", "store-card"), width_request=width, focusable=True, overflow=Gtk.Overflow.HIDDEN)
@@ -275,8 +263,8 @@ class Store(NexusApp):
         w.add_controller(keys)
         return w
 
-    def flow(self, tiles: list[Gtk.Widget], most: int = 3) -> Gtk.FlowBox:
-        f = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=1, max_children_per_line=most, homogeneous=True, column_spacing=12, row_spacing=12, valign=Gtk.Align.START)
+    def flow(self, tiles: list[Gtk.Widget], most: int = 4) -> Gtk.FlowBox:
+        f = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=2, max_children_per_line=most, homogeneous=True, column_spacing=12, row_spacing=12, valign=Gtk.Align.START)
         for t in tiles:
             f.append(t)
             t.get_parent().set_focusable(False)
@@ -294,30 +282,15 @@ class Store(NexusApp):
                 self.carousel.append(self.hero(by[pkg], line))
         dots = Adw.CarouselIndicatorDots(carousel=self.carousel)
         self.turn_timer = GLib.timeout_add_seconds(8, self.turn)
-        chips = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=2, column_spacing=8, row_spacing=8, homogeneous=True)
-        for ident, title, icon in GROUPS:
-            b = Gtk.Button(child=box(Gtk.Image(icon_name=icon), label(title), spacing=8, halign=Gtk.Align.CENTER), css_classes=["group-chip", ident])
-            b.connect("clicked", lambda _b, ident=ident: self.go(ident))
-            chips.append(b)
-        parts = [box(self.carousel, dots, vertical=True, spacing=6), chips]
-        for title, sub, pkgs in SHELVES:
-            strip = box(spacing=12, margin_bottom=10, margin_top=4, margin_start=2, margin_end=2)
-            for p in pkgs:
-                if p in by:
-                    strip.append(self.card(by[p]))
-            scroller = Gtk.ScrolledWindow(child=strip, vscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True)
-            left, right = (button(f"go-{d}-symbolic", tip=t, css=("circular",), click=lambda k=k, s=scroller: self.slide(s, k)) for d, t, k in (("previous", "Back", -1), ("next", "More", 1)))
-            for b in (left, right):
-                b.set_valign(Gtk.Align.CENTER)
+        parts = [box(self.carousel, dots, vertical=True, spacing=6)]
+        for title, sub, pkgs, ident in SHELVES:
             words = box(label(title, "title-3"), label(sub, "dim"), vertical=True, hexpand=True)
-            parts.append(box(box(words, left, right, spacing=6), scroller, vertical=True, spacing=8))
-        self.page("home", *parts, width=1000)
-
-    def slide(self, scroller: Gtk.ScrolledWindow, way: int):
-        adj = scroller.get_hadjustment()
-        goal = max(0, min(adj.get_upper() - adj.get_page_size(), adj.get_value() + way * adj.get_page_size() * 0.8))
-        move = Adw.TimedAnimation.new(scroller, adj.get_value(), goal, 320, Adw.PropertyAnimationTarget.new(adj, "value"))
-        move.play()
+            head = box(words, spacing=6)
+            if ident:
+                head.append(button(label="See all", css=("flat",), click=lambda ident=ident: self.go(ident)))
+                head.get_last_child().set_valign(Gtk.Align.CENTER)
+            parts.append(box(head, self.flow([self.tile(by[p]) for p in pkgs if p in by][:8]), vertical=True, spacing=10))
+        self.page("home", *parts)
 
     def turn(self) -> bool:
         """Move on to the next banner, unless somebody is looking at it closely."""
@@ -337,7 +310,7 @@ class Store(NexusApp):
         side = Gtk.Picture(paintable=t, content_fit=Gtk.ContentFit.COVER, width_request=380, can_shrink=True, css_classes=["shot"], overflow=Gtk.Overflow.HIDDEN) if t else box(self.icon(app, 128), halign=Gtk.Align.CENTER, width_request=380)
         if not t:
             side.get_first_child().set_hexpand(True)
-        w = box(words, side, spacing=20, css=("card", "store-hero"), height_request=236, hexpand=True)
+        w = box(words, side, spacing=20, css=("card", "store-hero"), height_request=200, hexpand=True)
         self.paint(w, app)
         click = Gtk.GestureClick()
         click.connect("released", lambda *_: self.open_app(app))
@@ -350,12 +323,10 @@ class Store(NexusApp):
             return
         apps = self.catalogue.group(ident)
         title = next(t for g, t, _i in GROUPS if g == ident)
-        first = [a for a in apps if self.catalogue.shot(a)][:3]
-        rest = [a for a in apps if a not in first]
-        self.page(ident, box(label(title, "title-1"), label(f"{len(apps)} applications, the most used first", "dim"), vertical=True, spacing=2), self.flow([self.card(a) for a in first]), self.more(rest), width=1000)
+        self.page(ident, box(label(title, "title-1"), label(f"{len(apps)} applications", "dim"), vertical=True, spacing=2), self.more(apps))
 
-    def more(self, apps: list[dict], step: int = 30) -> Gtk.Widget:
-        """Tiles, thirty at a time: hundreds at once would make the page slow to open."""
+    def more(self, apps: list[dict], step: int = 40) -> Gtk.Widget:
+        """Tiles, forty at a time: hundreds at once would make the page slow to open."""
         flow = self.flow([])
         b = button(label="Show more", css=("pill",))
         b.set_halign(Gtk.Align.CENTER)
@@ -381,11 +352,11 @@ class Store(NexusApp):
         found = self.catalogue.search(text)
         children = [box(label(f"“{text}”", "title-1", ellipsize=Pango.EllipsizeMode.END), label(f"{len(found)} application{'' if len(found) == 1 else 's'}" if found else "No application matches these words", "dim"), vertical=True, spacing=2)]
         if found:
-            children.append(self.more(found, 24))
+            children.append(self.more(found, 32))
         self.extra = Adw.PreferencesGroup(title="Other packages", description="Command-line tools, languages and libraries")
         ask = button(label="Search all packages", css=("pill",), click=lambda: self.find_packages(text))
         ask.set_halign(Gtk.Align.CENTER)
-        self.page("results", *children, self.extra, ask, width=1000)
+        self.page("results", *children, self.extra, ask)
         if self.pages.get_visible_child_name() != "results":
             self.go("results")
         self.title_label.set_title("Search")
@@ -449,8 +420,8 @@ class Store(NexusApp):
             if value:
                 facts.add(Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value), css_classes=["property"], subtitle_selectable=True))
         text = label(app["text"] or app["summary"], wrap=True, selectable=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
-        like = [a for a in self.catalogue.group(app["group"]) if a is not app and self.catalogue.shot(a)][:3]
-        self.page(name, head, strip, box(label("About", "title-3"), text, vertical=True, spacing=8), facts, *([box(label("More like this", "title-3"), self.flow([self.card(a) for a in like]), vertical=True, spacing=10)] if like else []), width=900)
+        like = [a for a in self.catalogue.group(app["group"]) if a is not app][:4]
+        self.page(name, head, strip, box(label("About", "title-3"), text, vertical=True, spacing=8), facts, *([box(label("More like this", "title-3"), self.flow([self.tile(a) for a in like]), vertical=True, spacing=10)] if like else []), width=900)
         for old in [c for c in self.trail if c.startswith("app:") and c == name]:
             self.trail.remove(old)
         self.go(name)

@@ -1,9 +1,17 @@
-# Status of Ashref OS 2.0.0
+# Status of Ashref OS 2.1.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
-**The full test run on the 2.0.0 image is still going on.** Until it has finished, the numbers in the table below are those of
-1.2.0. Already done with 2.0.0: the unit tests, and the update of an installed 1.1.0 and 1.2.0.
+**The full test run on the 2.1.0 image is not finished.** The numbers in the table below are those of 1.2.0, unless they say
+otherwise. Done with 2.1.0: the unit tests (184), the whole desktop suite (173 of 173 checks), and the update of an installed
+2.0.0 with Secure Boot, from a copy of the signed channel (14 of 14 checks).
+
+## What is new since 2.0.0
+
+- **Animations**, each with its own switch, on a page of their own in Settings; they no longer need a 3D driver.
+- **Inter Display** as the interface's typeface, with a choice of others; **new icons** for applications, folders and files; **new wallpapers**.
+- **Desktop**: a selection frame, several files at once, previews of pictures.
+- **Store** in even rows of four with 179 descriptions of its own; **Settings** in a new window with tabs.
 
 ## What is new since 1.2.0
 
@@ -108,16 +116,14 @@ What the suites cover, in the words of their checks:
 
 ## Measured
 
-On the test machine described above (no 3D acceleration), with the host's NVMe storage behind the virtual disk.
-
-To be measured on the final image.
+Not measured again for this version.
 
 ## Exercised by hand in a virtual machine
 
 Operated in the interface or with a one-off script, each result read back from the system or from a screenshot. These are not
-part of the automated suites; most were done on development builds of 2.0.0.
+part of the automated suites; most were done on development builds of 2.1.0.
 
-- **The update from 1.1.0 and from 1.2.0** on an installed system with Secure Boot, from a copy of the signed channel: the new version is announced, installs, keeps files and settings, renames the boot menu and the firmware's entry, brings Brave, and restarts into Ashref OS.
+- **The update from 1.1.0 and from 1.2.0** to 2.0.0 on an installed system with Secure Boot, from a copy of the signed channel.
 - **The taskbar** on all four edges, in its three styles; **Settings > Displays** with two virtual displays, dragged to
   the left, right and above, and the automatic return after 15 seconds.
 - **The Store**: Discover, an application's page with pictures fetched live, search, and installing a game with the mouse and a

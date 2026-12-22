@@ -193,7 +193,7 @@ class Theme(unittest.TestCase):
         self.assertTrue(css.startswith(":root {") and css.rstrip().endswith("}"))
         self.assertIn(f"--window-bg-color: {theme.LIGHT['window']};", css)
         self.assertIn("--nx-glass: rgba(248,245,255,1.0);", css)
-        self.assertIn("--nx-accent-blend: linear-gradient(135deg, #", css)
+        self.assertIn("--nx-accent-fill: ", css)
 
     def test_materials(self):
         self.assertEqual(theme.material("full"), "blur")

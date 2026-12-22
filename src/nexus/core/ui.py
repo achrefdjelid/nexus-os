@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402,F401
 
-from . import paths, theme, wfconfig  # noqa: E402
+from . import fonts, motion, paths, theme, wfconfig  # noqa: E402
 from .config import Settings  # noqa: E402
 from .log import setup  # noqa: E402
 
@@ -45,7 +45,7 @@ class Styler:
         self.vars, self.extra = Gtk.CssProvider(), Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(display, self.vars, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         Gtk.StyleContext.add_provider_for_display(display, self.extra, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
-        self.extras = {name: (paths.SHARE / "css" / f"{name}.css").read_text() for name in ("depth", "still")
+        self.extras = {name: (paths.SHARE / "css" / f"{name}.css").read_text() for name in ("depth",)
                        if (paths.SHARE / "css" / f"{name}.css").is_file()}
         for name in sheets:
             p = Gtk.CssProvider()
@@ -53,7 +53,7 @@ class Styler:
             p.load_from_path(str(paths.SHARE / "css" / name))
             Gtk.StyleContext.add_provider_for_display(display, p, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.apply()
-        settings.on_change(lambda key, _v: key.startswith("appearance.") and self.apply())
+        settings.on_change(lambda key, _v: key.startswith(("appearance.", "motion.")) and self.apply())
 
     def apply(self):
         s = self.settings
@@ -65,8 +65,23 @@ class Styler:
         self.depth = not self.software and self.effects != "off"   # GTK draws perspective only with a GPU renderer
         self.vars.load_from_string(theme.css_variables(scheme, s.get("appearance.accent"), s.get("appearance.high_contrast"),
                                                        self.material, self.app))
-        # depth.css holds the rules that need a GPU renderer, still.css the ones that take motion away.
-        self.extra.load_from_string(self.extras.get("depth", "") if self.depth else "" if self.effects != "off" else self.extras.get("still", ""))
+        # depth.css holds the rules that need a GPU renderer; motion.css() the ones that say what moves, and how fast.
+        self.extra.load_from_string((self.extras.get("depth", "") if self.depth else "") + fonts.css(s) + motion.css(s))
+        self.set_type()
+        if self.app:
+            Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-enable-animations", motion.on(s, "pages"))
+
+
+    def set_type(self):
+        """The same as what the shell publishes for other programs, set directly so that it takes effect at once."""
+        display = Gdk.Display.get_default()
+        monitors, g = display.get_monitors(), Gtk.Settings.get_for_display(display)
+        crisp = fonts.crisp(self.settings, [monitors.get_item(i).get_scale() for i in range(monitors.get_n_items())])
+        g.set_property("gtk-font-name", fonts.name(self.settings))
+        g.set_property("gtk-font-rendering", Gtk.FontRendering.MANUAL if crisp else Gtk.FontRendering.AUTOMATIC)
+        g.set_property("gtk-hint-font-metrics", crisp)
+        g.set_property("gtk-xft-hinting", 1)
+        g.set_property("gtk-xft-hintstyle", "hintslight")
 
 
 def run_async(work: Callable, done: Callable | None = None, failed: Callable[[Exception], None] | None = None) -> threading.Thread:

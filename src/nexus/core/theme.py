@@ -96,6 +96,7 @@ def css_variables(scheme="dark", accent="violet", high_contrast=False, material=
             "--nx-well": "rgba(0,0,0,0.26)" if scheme == "dark" else "rgba(60,30,110,0.07)",      # a sunken part of a surface
             "--nx-thread": f"linear-gradient(to right, rgba(139,82,246,0), {THREAD}, rgba(255,106,213,0))",
             "--nx-thread-down": f"linear-gradient(to bottom, rgba(139,82,246,0), {THREAD}, rgba(255,106,213,0))",
+            "--nx-accent-fill": f"linear-gradient(to bottom, color-mix(in srgb, {t['accent']} 90%, white), {t['accent']})",
             "--nx-accent-blend": f"linear-gradient(135deg, {t['accent']}, {t['accent2']})"}
     see = app and material == "blur"
     win = rgba(t["window"], WINDOW_ALPHA) if see else t["window"]
@@ -109,6 +110,6 @@ def css_variables(scheme="dark", accent="violet", high_contrast=False, material=
            "card-bg-color": card, "card-fg-color": t["fg"], "dialog-bg-color": t["popover"], "dialog-fg-color": t["fg"],
            "popover-bg-color": t["popover"], "popover-fg-color": t["fg"], "sidebar-bg-color": side,
            "sidebar-fg-color": t["fg"], "sidebar-backdrop-color": side, "secondary-sidebar-bg-color": side,
-           "secondary-sidebar-backdrop-color": side, "window-radius": "16px"}
+           "secondary-sidebar-backdrop-color": side, "window-radius": "12px"}
     lines = [f"  {k}: {v};" for k, v in own.items()] + [f"  --{k}: {v};" for k, v in adw.items()]
     return ":root {\n" + "\n".join(lines) + "\n}\n"

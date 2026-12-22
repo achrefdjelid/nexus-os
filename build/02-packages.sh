@@ -2,7 +2,7 @@
 # Stage 2: turn the source tree into Debian packages in out/packages.
 source "$(dirname "$0")/lib.sh"
 S="$WORK/staging"; rm -rf "$S"; mkdir -p "$S" "$OUT/packages"; rm -f "$OUT"/packages/*.deb
-[ -f "$ROOT/data/wallpapers/ashref-dark.jpg" ] || { python3 "$ROOT/tools/brand3d.py"; python3 "$ROOT/tools/make_art.py"; }
+[ -f "$ROOT/data/wallpapers/ashref-dark.jpg" ] || { python3 "$ROOT/tools/brand3d.py"; python3 "$ROOT/tools/icons.py"; python3 "$ROOT/tools/wallpapers.py"; python3 "$ROOT/tools/make_art.py"; }
 [ -f "$ROOT/data/store/shots.zip" ] || python3 "$ROOT/tools/make_store.py"
 [ -f "$ROOT/packaging/installer/root/etc/calamares/branding/nexus/slide1.png" ] || python3 "$ROOT/tools/make_art.py" installer
 D="$S/nexus-desktop"; P="$ROOT/packaging/desktop"
@@ -67,7 +67,7 @@ if [ -n "${NEXUS_UPDATE_URL:-}" ]; then
 else
   log "no update channel in this build (NEXUS_UPDATE_URL is not set)"
 fi
-deps="python3, python3-gi, python3-gi-cairo, python3-psutil, python3-icalendar, python3-dateutil, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-gtk4layershell-1.0, gir1.2-webkit-6.0, gir1.2-gtksource-5, gir1.2-vte-3.91, gir1.2-nm-1.0, gir1.2-packagekitglib-1.0, gir1.2-poppler-0.18, gir1.2-secret-1, gir1.2-polkit-1.0, wayfire, cage, greetd, gtklock, swayidle, wlr-randr, wl-clipboard, grim, slurp, brightnessctl, ddcutil, wlsunset, pipewire-pulse, pulseaudio-utils, network-manager, bluez, upower, udisks2, packagekit, ufw, polkitd, bubblewrap, libarchive-tools, 7zip, rsync, plymouth, fonts-inter, fonts-jetbrains-mono, adwaita-icon-theme, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, systemd"
+deps="python3, python3-gi, python3-gi-cairo, python3-psutil, python3-icalendar, python3-dateutil, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-gtk4layershell-1.0, gir1.2-webkit-6.0, gir1.2-gtksource-5, gir1.2-vte-3.91, gir1.2-nm-1.0, gir1.2-packagekitglib-1.0, gir1.2-poppler-0.18, gir1.2-secret-1, gir1.2-polkit-1.0, wayfire, cage, greetd, gtklock, swayidle, wlr-randr, wl-clipboard, grim, slurp, brightnessctl, ddcutil, wlsunset, pipewire-pulse, pulseaudio-utils, network-manager, bluez, upower, udisks2, packagekit, ufw, polkitd, bubblewrap, libarchive-tools, 7zip, rsync, plymouth, fonts-inter, fonts-roboto-unhinted, fonts-manrope, fonts-open-sans, fonts-jetbrains-mono, librsvg2-common, adwaita-icon-theme, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, systemd"
 control() { printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: Ashref OS <packages@nexus-os.invalid>\nSection: misc\nPriority: optional\n%sDescription: %s\n' "$1" "$VERSION" "$2" "$3" "$4"; }
 # What this version brings, in a sentence or two: the first paragraph under the newest heading of CHANGELOG.md. It travels
 # in the signed package list, so that a computer can show it before anything is installed.

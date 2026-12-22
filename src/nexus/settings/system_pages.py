@@ -542,7 +542,7 @@ class About(Page):
     def build(self):
         s = system.summary()
         self.summary = s
-        head = box(Gtk.Image(icon_name="org.nexusos.Welcome", pixel_size=72), label(s["os"], "title-1", xalign=0.5), vertical=True, spacing=10, halign=Gtk.Align.CENTER, margin_bottom=6)
+        head = box(Gtk.Image(icon_name="nexus-logo", pixel_size=84), label(s["os"], "title-1", xalign=0.5), vertical=True, spacing=10, halign=Gtk.Align.CENTER, margin_bottom=6)
         g = self.group()
         g.add(head)
         g = self.group("This computer")

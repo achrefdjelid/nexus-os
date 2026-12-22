@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import paths, theme
+from . import fonts, motion, paths, theme
 
 DO = "busctl --user call org.nexusos.Shell /org/nexusos/Shell org.nexusos.Shell Do s "
 KEYS = [  # name, binding, shell action or command
@@ -33,7 +33,8 @@ def _safe(value: str) -> str:
 
 
 def effects(setting: str, software: bool) -> str:
-    """'auto' means full effects with a real GPU, and short, light ones without: blur would make the desktop slow there."""
+    """Blur, bending windows and the cube: 'auto' has them with a real GPU, and leaves them out without one, where they would
+    make the desktop slow. Movement is a matter of its own: see nexus.core.motion."""
     return ("reduced" if software else "full") if setting == "auto" else setting
 
 
@@ -48,12 +49,14 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         return str(g(key)).lower()
     fx = effects(g("appearance.effects"), software)
     t = theme.tokens(g("appearance.scheme"), g("appearance.accent"), g("appearance.high_contrast"))
-    ms = {"full": 240, "reduced": 110, "off": 0}[fx]
-    elastic = fx == "full" and g("appearance.elastic")
-    cube = fx == "full" and g("appearance.cube") and g("workspaces.count") >= 3  # a cube needs at least three faces
+
+    def span(kind: str, base: int, still: int = 1) -> str:
+        return f"{motion.ms(settings, base) if motion.on(settings, kind) else still}ms circle"
+    elastic = fx == "full" and g("motion.on") and g("appearance.elastic")
+    cube = fx == "full" and motion.on(settings, "workspaces") and g("appearance.cube") and g("workspaces.count") >= 3  # a cube needs at least three faces
     plugins = ("autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
                "oswitch session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
-    plugins += (["animate"] if fx != "off" else []) + (["blur"] if fx == "full" else []) + (["wobbly"] if elastic else [])
+    plugins += (["animate"] if g("motion.on") else []) + (["blur"] if fx == "full" else []) + (["wobbly"] if elastic else [])
     plugins += (["cube"] if cube else []) + (["stipc"] if testing else [])
     bg = _color(t["view"])
     # Ashref OS apps draw their own title bars and say so. Programs that leave the choice open (Qt, some X11 ones) get
@@ -70,21 +73,21 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
                   "cursor_theme": "Adwaita", "cursor_size": g("appearance.cursor_size"), "modifier_binding_timeout": 300},
         "autostart": {"autostart_wf_shell": "false", "session": "nexus-session-start"},
         "idle": {"screensaver_timeout": -1, "dpms_timeout": g("power.screen_off_after") or -1},
-        "decoration": {"active_color": _color(t["header"]), "inactive_color": _color(t["window"]), "font": "Inter", "title_height": 26, "border_size": 1,
+        "decoration": {"active_color": _color(t["header"]), "inactive_color": _color(t["window"]), "font": fonts.family(settings), "title_height": 26, "border_size": 1,
                        "button_order": "minimize maximize close"},
-        "grid": {"duration": f"{ms}ms circle", "type": "crossfade" if ms else "none", "slot_l": "<super> KEY_LEFT", "slot_r": "<super> KEY_RIGHT", "slot_c": "<super> KEY_UP",
+        "grid": {"duration": span("snap", 280, 0), "type": "crossfade" if motion.on(settings, "snap") else "none", "slot_l": "<super> KEY_LEFT", "slot_r": "<super> KEY_RIGHT", "slot_c": "<super> KEY_UP",
                  "restore": "<super> KEY_DOWN"},
         "move": {"activate": "<super> BTN_LEFT", "enable_snap": "true", "preview_base_color": _color(t["accent"], 0.25), "preview_base_border": _color(t["accent"], 0.9)},
         "resize": {"activate": "<super> BTN_RIGHT"},
         "place": {"mode": "center"},
         "wm-actions": {"minimize": "<super> KEY_H", "toggle_showdesktop": "<super> KEY_D", "toggle_fullscreen": "<super> KEY_F11", "toggle_maximize": "<super> KEY_M"},
-        "scale": {"toggle": "<super> KEY_TAB", "duration": f"{ms * 2 or 1}ms circle", "spacing": 40, "outer_margin": 30, "title_overlay": "all", "include_minimized": "true",
+        "scale": {"toggle": "<super> KEY_TAB", "duration": span("overview", 420), "spacing": 40, "outer_margin": 30, "title_overlay": "all", "include_minimized": "true",
                   "bg_color": _color(t["header"], 0.95), "text_color": _color(t["fg"]), "title_font_size": 12},
-        "expo": {"toggle": "<super> KEY_W", "duration": f"{ms * 2 or 1}ms circle", "background": bg, "offset": 14},
-        "vswitch": {"duration": f"{ms or 1}ms circle", "background": bg, "with_win_left": "<ctrl> <super> <shift> KEY_LEFT",
+        "expo": {"toggle": "<super> KEY_W", "duration": span("overview", 420), "background": bg, "offset": 14},
+        "vswitch": {"duration": span("workspaces", 340), "background": bg, "with_win_left": "<ctrl> <super> <shift> KEY_LEFT",
                     "with_win_right": "<ctrl> <super> <shift> KEY_RIGHT"},
         "oswitch": {"next_output": "<super> KEY_O", "next_output_with_win": "<super> <shift> KEY_O"},
-        "switcher": {"next_view": "<alt> KEY_TAB", "prev_view": "<alt> <shift> KEY_TAB", "speed": f"{ms * 2 or 1}ms circle",
+        "switcher": {"next_view": "<alt> KEY_TAB", "prev_view": "<alt> <shift> KEY_TAB", "speed": span("switcher", 400),
                      "view_thumbnail_rotation": 34 if fx == "full" else 0},
         "zoom": {"modifier": "<super>", "speed": "0.01"},
         "command": {},
@@ -99,15 +102,16 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
     turn = {"rotate_left": "<ctrl> <super> KEY_LEFT", "rotate_right": "<ctrl> <super> KEY_RIGHT"}
     if cube:  # workspaces are the faces of a cube: the same keys turn it, and Ctrl+Alt with a drag spins it freely
         s["cube"] = turn | {"activate": "<ctrl> <alt> BTN_LEFT", "background_mode": "simple", "background": _color(theme._mix(t["view"], "#000000", 0.55)),
-                            "light": "true", "zoom": 0.22, "deform": 0, "initial_animation": f"{ms + 110}ms", "speed_zoom": 0.07,
+                            "light": "true", "zoom": 0.22, "deform": 0, "initial_animation": f"{motion.ms(settings, 350)}ms", "speed_zoom": 0.07,
                             "speed_spin_horiz": 0.02, "speed_spin_vert": 0.02}
     else:
         s["vswitch"] |= {"binding_left": turn["rotate_left"], "binding_right": turn["rotate_right"]}
-    if fx != "off":
-        kind = "zoom" if fx == "full" else "fade"
-        s["animate"] = {"open_animation": kind, "close_animation": kind, "duration": f"{ms}ms circle",
-                        "enabled_for": '(type equals "toplevel" | (type equals "x-or" & focusable equals true))', "fade_enabled_for": "none", "fade_duration": f"{ms}ms",
-                        "zoom_duration": f"{ms}ms circle", "startup_duration": "450ms"}
+    if g("motion.on"):
+        # "duration" is what minimising takes. Opening and closing go through the option of their own kind, which has its own length.
+        kind, windows = g("motion.windows"), '(type equals "toplevel" | (type equals "x-or" & focusable equals true))'
+        s["animate"] = {"open_animation": "none", "close_animation": "none", "enabled_for": "none", "duration": span("minimize", 360, 0), "startup_duration": "450ms"}
+        for name, base, curve in (("fade", 240, "circle"), ("zoom", 300, "circle"), ("fire", 650, "linear")):
+            s["animate"] |= {f"{name}_enabled_for": windows if name == kind else "none", f"{name}_duration": f"{motion.ms(settings, base)}ms {curve}"}
     if fx == "full":  # the glass material: everything translucent shows a blurred, slightly more vivid copy of what is behind it
         s["blur"] = {"blur_by_default": 'type is "toplevel" | type is "panel" | type is "overlay"', "method": "kawase", "kawase_offset": 3.2,
                      "kawase_degrade": 3, "kawase_iterations": 3, "saturation": 1.35}

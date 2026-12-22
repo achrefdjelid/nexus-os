@@ -1,4 +1,4 @@
-"""Settings: one window, the account and a searchable list of pages on the left, the chosen page on the right.
+"""Settings: six areas on the left; the pages of the chosen area are tabs above the page.
 
 Pages are built the first time they are opened, so the window appears quickly and a page that needs
 hardware this computer doesn't have costs nothing unless it is looked at.
@@ -7,26 +7,25 @@ from __future__ import annotations
 
 import sys
 
-from ..core import account
+from ..core import account, motion
 from ..core.search import PAGES
 from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, Pango, box, label
 
-GROUPS = [("", ["home"]),
-          ("Yours", ["account", "appearance", "taskbar", "desktop"]),
-          ("Devices", ["display", "sound", "keyboard", "mouse", "power", "storage"]),
-          ("Connections", ["network", "bluetooth"]),
-          ("Apps", ["apps", "assistant", "search", "plugins", "accessibility"]),
-          ("System", ["security", "users", "updates", "backup", "services", "about"])]
-ALIASES = {"input": "keyboard", "bar": "taskbar", "notifications": "home"}      # names that older shortcuts may still use
-COLORS = {  # each section has its own colour; the pages of a section share it
-    "home": "violet", "account": "violet", "appearance": "pink", "taskbar": "pink", "desktop": "pink", "display": "cyan", "sound": "cyan", "keyboard": "cyan", "mouse": "cyan",
-    "power": "cyan", "storage": "cyan", "network": "blue", "bluetooth": "blue", "apps": "amber", "assistant": "amber", "search": "amber", "plugins": "amber", "accessibility": "amber",
-    "security": "green", "users": "green", "updates": "green", "backup": "green", "services": "green", "about": "green"}
+GROUPS = [("Overview", "This computer at a glance", "go-home-symbolic", ["home"]),
+          ("Personal", "Look, animations, taskbar", "preferences-desktop-appearance-symbolic", ["appearance", "animations", "taskbar", "desktop", "account"]),
+          ("Devices", "Displays, sound, keyboard", "preferences-system-devices-symbolic", ["display", "sound", "keyboard", "mouse", "power", "storage"]),
+          ("Connections", "Network and Bluetooth", "network-wireless-symbolic", ["network", "bluetooth"]),
+          ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "assistant", "search", "plugins", "accessibility"]),
+          ("System", "Updates, security, backup", "preferences-system-symbolic", ["updates", "security", "users", "backup", "services", "about"])]
+ALIASES = {"input": "keyboard", "bar": "taskbar", "notifications": "home", "motion": "animations"}      # names that older shortcuts may still use
+TABS = {"desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "updates": "Updates", "services": "Services", "about": "About"}   # short names
 
 
-def chip(ident: str, icon: str, size: int = 16) -> Gtk.Widget:
-    """A page's symbol on its section's colour."""
-    return Gtk.Image(icon_name=icon, pixel_size=size, css_classes=["chip-icon", COLORS[ident], *(["large"] if size > 20 else [])], valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+WIDTH = 860          # how wide a page grows
+
+
+def area_of(ident: str) -> int:
+    return next(n for n, g in enumerate(GROUPS) if ident in g[3])
 
 
 def page_class(ident: str):
@@ -39,7 +38,7 @@ def page_class(ident: str):
 
 class SettingsApp(NexusApp):
     name = "Settings"
-    size = (1080, 720)
+    size = (1100, 740)
 
     def __init__(self):
         super().__init__(flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
@@ -57,46 +56,65 @@ class SettingsApp(NexusApp):
 
     def build(self):
         self.info = {ident: (title, words, icon) for ident, title, words, icon in PAGES}
-        self.list = Gtk.ListBox(css_classes=["navigation-sidebar"])
-        self.list.set_header_func(self.header)
-        self.list.connect("row-selected", lambda _l, row: row and self.open_page(row.ident, from_list=True))
-        self.rows = {}
-        for group, idents in GROUPS:
-            for ident in idents:
-                title, _words, icon = self.info[ident]
-                row = Gtk.ListBoxRow(child=box(chip(ident, icon), label(title), spacing=12, margin_top=4, margin_bottom=4, margin_start=2))
-                row.ident, row.group = ident, group
-                self.rows[ident] = row
-                self.list.append(row)
-        self.query = ""
-        self.list.set_filter_func(lambda row: not self.query or self.query in self.info[row.ident][0].casefold() or self.query in self.info[row.ident][1])
-        search = Gtk.SearchEntry(placeholder_text="Search settings", margin_start=10, margin_end=10, margin_bottom=6)
-        search.connect("search-changed", self.on_search)
-        search.connect("activate", lambda *_: self.first_match())
-        self.search = search
-        side_view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        side_view.add_top_bar(Adw.HeaderBar(title_widget=label("Settings", "heading", xalign=0.5)))
-        self.who = Gtk.Button(css_classes=["who"], margin_start=10, margin_end=10, margin_bottom=8, tooltip_text="Your account")
+        self.last = [g[3][0] for g in GROUPS]            # the page each area was left on
+        self.rail = Gtk.ListBox(css_classes=["set-rail"], vexpand=True)
+        for name, about, icon, _idents in GROUPS:
+            words = box(label(name, "set-area"), label(about, ("dim", "small"), ellipsize=Pango.EllipsizeMode.END), vertical=True, valign=Gtk.Align.CENTER)
+            self.rail.append(Gtk.ListBoxRow(child=box(Gtk.Image(icon_name=icon, pixel_size=20), words, spacing=14)))
+        self.rail.connect("row-activated", lambda _l, row: (self.clear_search(), self.open_page(self.last[row.get_index()])))
+        self.search = Gtk.SearchEntry(placeholder_text="Find a setting", margin_start=12, margin_end=12, margin_top=4, margin_bottom=8)
+        self.search.connect("search-changed", self.on_search)
+        self.search.connect("activate", lambda *_: self.first_match())
+        self.search.connect("stop-search", lambda *_: self.clear_search())
+        self.who = Gtk.Button(css_classes=["who", "flat"], margin_start=12, margin_end=12, margin_bottom=12, tooltip_text="Your account")
         self.who.connect("clicked", lambda *_: self.open_page("account"))
         self.load_account()
-        side_view.add_top_bar(self.who)
-        side_view.add_top_bar(search)
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
-        self.heading = Adw.WindowTitle(title="Settings")
-        content_view = Adw.ToolbarView(content=self.stack)
-        content_view.add_top_bar(Adw.HeaderBar(title_widget=self.heading))
-        self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=side_view, title="Settings"), content=Adw.NavigationPage(child=content_view, title="Page"),
-                                             min_sidebar_width=250, max_sidebar_width=290)
+        side = Adw.ToolbarView(content=box(self.search, Gtk.ScrolledWindow(child=self.rail, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), self.who, vertical=True))
+        side.add_top_bar(Adw.HeaderBar(title_widget=label("Settings", "heading", xalign=0.5)))
+
+        self.heading = label("", "set-title")
+        self.tabs = Gtk.Box(css_classes=["set-tabs"], spacing=4)
+        self.tab_buttons: dict[str, Gtk.ToggleButton] = {}
+        self.tab_scroll = Gtk.ScrolledWindow(child=self.tabs, vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.EXTERNAL, propagate_natural_height=True)
+        self.stack = Gtk.Stack(vexpand=True)
+        self.results = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
+        self.results.connect("row-activated", lambda _l, row: (self.clear_search(), self.open_page(row.ident)))
+        self.stack.add_named(Gtk.ScrolledWindow(child=Adw.Clamp(child=box(self.results, margin_top=18, margin_bottom=24, margin_start=12, margin_end=12, vertical=True), maximum_size=WIDTH, tightening_threshold=WIDTH - 100)), "search")
+        top = Adw.Clamp(child=box(self.heading, self.tab_scroll, vertical=True, spacing=8, margin_start=12, margin_end=12), maximum_size=WIDTH, tightening_threshold=WIDTH - 100)
+        view = Adw.ToolbarView(content=box(top, Gtk.Separator(), self.stack, vertical=True))
+        view.add_top_bar(Adw.HeaderBar(show_title=False))
+        self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=side, title="Settings"), content=Adw.NavigationPage(child=view, title="Page"),
+                                             min_sidebar_width=250, max_sidebar_width=270)
         w = self.window(self.split, None)
         w.add_breakpoint(self.narrow())
         self.action("search", self.search.grab_focus, "<Control>f", "<Control>k")
         self.action("page", self.open_page, param="s")
         w.connect("close-request", lambda *_: (self.current and self.pages[self.current].hidden()) and False)
+        self.area = None
         self.open_page(self.want or "home")
         return w
 
+    def show_tabs(self, ident: str):
+        """The pages of the area that `ident` belongs to, with this one marked."""
+        area = area_of(ident)
+        self.last[area] = ident
+        if area != self.area:
+            self.area = area
+            while c := self.tabs.get_first_child():
+                self.tabs.remove(c)
+            self.tab_buttons, first = {}, None
+            for other in GROUPS[area][3]:
+                b = Gtk.ToggleButton(label=TABS.get(other, self.info[other][0]), css_classes=["flat", "set-tab"], group=first, active=other == ident)
+                first = first or b
+                b.connect("toggled", lambda b, other=other: b.get_active() and other != self.current and self.open_page(other))
+                self.tabs.append(b)
+                self.tab_buttons[other] = b
+        self.tab_buttons[ident].set_active(True)
+        self.tab_scroll.set_visible(len(self.tab_buttons) > 1)
+        self.rail.select_row(self.rail.get_row_at_index(area))
+
     def load_account(self):
-        self.who.set_child(box(account.avatar(40), box(label(account.name(), "heading", ellipsize=Pango.EllipsizeMode.END, max_width_chars=18),
+        self.who.set_child(box(account.avatar(36), box(label(account.name(), "set-area", ellipsize=Pango.EllipsizeMode.END, max_width_chars=18),
                                                        label("Local account", ("dim", "small")), vertical=True, valign=Gtk.Align.CENTER), spacing=12))
 
     def narrow(self):
@@ -104,28 +122,51 @@ class SettingsApp(NexusApp):
         bp.add_setter(self.split, "collapsed", True)
         return bp
 
-    def header(self, row, before):
-        if row.group and (before is None or before.group != row.group):
-            row.set_header(label(row.group, ("section", "dim", "small"), margin_start=16, margin_top=10, margin_bottom=2))
-        else:
-            row.set_header(None)
+    def matches(self, text: str) -> list[str]:
+        """Pages whose name or keywords have every word, those that match by name first."""
+        words = text.split()
+        found = [i for _n, _a, _i, idents in GROUPS for i in idents if all(w in f"{self.info[i][0]} {self.info[i][1]}".casefold() for w in words)]
+        return sorted(found, key=lambda i: not self.info[i][0].casefold().startswith(words[0]))
 
     def on_search(self, entry):
-        self.query = entry.get_text().strip().casefold()
-        self.list.invalidate_filter()
-        self.list.invalidate_headers()
+        text = entry.get_text().strip().casefold()
+        if not text:
+            if self.current:
+                self.stack.set_visible_child_name(self.current)
+                self.head_of(self.current)
+            return
+        self.results.remove_all()
+        for ident in self.matches(text):
+            row = Adw.ActionRow(title=self.info[ident][0], subtitle=GROUPS[area_of(ident)][0], activatable=True)
+            row.add_prefix(Gtk.Image(icon_name=self.info[ident][2], pixel_size=20))
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            row.ident = ident
+            self.results.append(row)
+        if not self.results.get_first_child():
+            self.results.append(Adw.ActionRow(title="Nothing matches these words", activatable=False))
+        self.heading.set_label("Results")
+        self.tab_scroll.set_visible(False)
+        self.stack.set_visible_child_name("search")
+
+    def clear_search(self):
+        self.search.set_text("")
 
     def first_match(self):
-        for ident, row in self.rows.items():
-            if row.get_child_visible() and (not self.query or self.query in self.info[ident][0].casefold() or self.query in self.info[ident][1]):
-                return self.open_page(ident)
+        if found := self.matches(self.search.get_text().strip().casefold() or "overview"):
+            self.clear_search()
+            self.open_page(found[0])
 
-    def open_page(self, ident: str, from_list: bool = False):
+    def head_of(self, ident: str):
+        self.heading.set_label(self.info[ident][0])
+        self.show_tabs(ident)
+
+    def open_page(self, ident: str):
         ident = ALIASES.get(ident, ident)
         if ident not in self.info or not self.get_active_window():
             return
-        if self.current and self.current != ident:
-            self.pages[self.current].hidden()
+        before = self.current
+        if before and before != ident:
+            self.pages[before].hidden()
         if ident not in self.pages:
             try:
                 page = page_class(ident)(self)
@@ -136,10 +177,13 @@ class SettingsApp(NexusApp):
             self.pages[ident] = page
             self.stack.add_named(page, ident)
         self.current = ident
-        self.stack.set_visible_child_name(ident)
-        self.heading.set_title(self.info[ident][0])
-        if not from_list:
-            self.list.select_row(self.rows[ident])
+        order = [i for g in GROUPS for i in g[3]]
+        if before and before != ident and motion.on(self.settings, "pages"):
+            self.stack.set_transition_duration(motion.ms(self.settings, 280))
+            self.stack.set_visible_child_full(ident, Gtk.StackTransitionType.SLIDE_LEFT if order.index(ident) > order.index(before) else Gtk.StackTransitionType.SLIDE_RIGHT)
+        else:
+            self.stack.set_visible_child_full(ident, Gtk.StackTransitionType.NONE)
+        self.head_of(ident)
         self.split.set_show_content(True)
         try:
             self.pages[ident].shown()

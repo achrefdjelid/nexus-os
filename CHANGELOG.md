@@ -2,6 +2,39 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 2.1.0 (22 December 2026)
+
+Everything moves now, and every movement has its own switch in Settings. New typeface, new icons, new wallpapers, a Store in even rows, a new Settings window, and a selection frame on the desktop.
+
+### Animations
+- Windows grow and shrink when they open and close, fly into their taskbar icon when minimised and come back out of it, and
+  glide when they are maximised or put to a side. Menus, the Control Center and notifications slide in and out.
+- A taskbar that hides itself slides away and back instead of disappearing. Its icons arrive and leave with a movement.
+- New page: Settings, Personal, Animations. One switch for everything, one speed for everything, and a switch for each kind of
+  movement: opening and closing (zoom, fade, fire or none), minimising, maximising, elastic windows, workspaces, the overview, the
+  window switcher, the taskbar, menus, notifications, the desktop, the wallpaper, buttons and pages.
+- Movements take the same time on every display and no longer need a 3D driver. Only blur, elastic windows and the cube do.
+
+### Look
+- The interface is set in Inter Display, the letters of the Ashref OS identity, a little heavier than before. Typeface, size, weight and
+  sharpness can be chosen in Settings, Personal, Appearance.
+- All icons are drawn anew: plain, flat and recognisable, sharp at every size. Folders look like folders, and files show their kind
+  (PDF, DOC, XLS, ZIP, C, PY and so on).
+- Six new wallpapers of mountains and plain colours. The earlier ones are still there.
+- One simple rounded corner everywhere, and no more glow around things.
+
+### Desktop
+- Dragging over an empty place draws a frame that selects files, as in Files. Selected files can be opened, moved, dragged or
+  thrown away together; Ctrl+A, Delete and Escape work.
+- Pictures on the desktop show themselves instead of a general icon.
+
+### Store
+- Every application has the same card with a wide Install button, four in a row, in every category and on the first page.
+- New short descriptions, written for this Store, for the 179 most wanted applications, which also come first.
+
+### Settings
+- A new window: six areas at the side, their pages as tabs above the content, and a search that lists what it finds.
+
 ## 2.0.0 (22 December 2026)
 
 NEXUS OS is now Ashref OS: a new name, logo and look of its own, a new Store full of pictures, the Brave browser, an AI that answers questions on your own computer, and Settings with an arrangement for two displays.

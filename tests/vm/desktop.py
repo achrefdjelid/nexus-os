@@ -12,6 +12,7 @@ Sections
     windows   move, resize, maximise, snap, full screen, minimise, switch, workspaces, close
     shell     launcher, quick settings, notifications, clipboard, theme, volume, screenshot, lock screen (also killed),
               text console, shell crash
+    motion    the selection frame on the desktop, the taskbar gliding in and out, and every kind of movement on and off
     apps      every application starts, shows a window, does one real thing where that can be read back, and closes
     files     the unit tests inside the guest, then create / rename / trash / restore / delete in Files
     software  refresh the package lists, find, install, run and remove a package (skipped without internet)
@@ -27,6 +28,7 @@ import json
 import re
 import sys
 import tarfile
+import threading
 import time
 from pathlib import Path
 
@@ -326,6 +328,86 @@ class Desktop:
         self.check("apps survive a shell crash", self.view("calculator") is not None)
         time.sleep(1.5)
         self.shot("after-shell-crash")
+        self.close_all()
+
+    def slides(self, x: int, y: int, seconds: float = 2.2) -> list[int]:
+        """Where the taskbar is, over and over, while the pointer goes to (x, y)."""
+        code = ("import subprocess, json, time\nend = time.time() + %s\nout = []\nwhile time.time() < end:\n"
+                "    r = subprocess.run('busctl --user --json=short call org.nexusos.Shell /org/nexusos/Shell org.nexusos.Shell State', shell=True, capture_output=True, text=True).stdout\n"
+                "    out.append(list(json.loads(json.loads(r)['data'][0])['slides'].values())[0])\nprint(json.dumps(out))" % seconds)
+        got: list[str] = []
+        t = threading.Thread(target=lambda: got.append(self.py(code)))
+        t.start()
+        time.sleep(0.7)
+        self.vm.move(x, y)
+        t.join()
+        return json.loads(got[0].splitlines()[-1])
+
+    def motion(self) -> None:
+        self.close_all()
+        put = "from nexus.core.config import Settings; s = Settings(); "
+        self.py(put + "s.set('bar.autohide', False)")
+        # The selection frame.
+        self.ush("mkdir -p ~/Desktop/qa-folder; for n in one two three; do echo $n > ~/Desktop/qa-$n.txt; done")
+        time.sleep(2.5)
+        out = self.output()["geometry"]
+        self.vm.move(out["width"] // 2, out["height"] - 90)
+        self.vm.button(True)
+        for i in range(1, 21):
+            self.vm.move(round(out["width"] / 2 * (1 - i / 20)) + 4, round((out["height"] - 90) * (1 - i / 20)) + 4)
+            time.sleep(0.02)
+        time.sleep(0.4)
+        self.shot("selection")
+        self.vm.button(False)
+        time.sleep(0.4)
+        chosen = self.state()["selected"]
+        self.check("dragging over the desktop selects the files inside the frame", {"qa-folder", "qa-one.txt", "qa-two.txt", "qa-three.txt"} <= set(chosen), chosen)
+        self.vm.click(out["width"] // 2, out["height"] - 90)
+        time.sleep(0.4)
+        self.check("a click on an empty place lets go of them", self.state()["selected"] == [], self.state()["selected"])
+        self.ush("rm -r ~/Desktop/qa-folder ~/Desktop/qa-*.txt")
+        # The taskbar glides.
+        middle = (out["width"] // 2, out["height"] // 2)
+        self.vm.move(*middle)
+        self.py(put + "s.set('motion.speed', 2.0); s.set('bar.autohide', True)")
+        thick = None
+        try:
+            thick = self.vm.until(lambda: list(self.state()["slides"].values())[0] or None, 8, 0.4, "the taskbar to hide")
+            time.sleep(1.8)                                    # it may still be on its way
+            thick = list(self.state()["slides"].values())[0]
+        except VMError as e:
+            self.check("the taskbar hides by itself", False, e)
+        if thick:
+            between = lambda seen: sorted({v for v in seen if 0 < v < thick})  # noqa: E731
+            come, go = self.slides(out["width"] // 2, out["height"] - 1), self.slides(*middle, 4)
+            self.check("the taskbar glides in, step by step", len(between(come)) >= 3 and come[-1] == 0, come)
+            self.check("the taskbar glides out, step by step", len(between(go)) >= 3 and go[-1] == thick, go)
+            self.py(put + "s.set('motion.bar_hide', False)")
+            time.sleep(2.5)
+            come = self.slides(out["width"] // 2, out["height"] - 1)
+            self.check("with that animation off it is simply there", not between(come) and come[-1] == 0, come)
+        self.vm.move(*middle)
+        self.py(put + "s.set('bar.autohide', False); s.set('motion.bar_hide', True); s.set('motion.speed', 1.0)")
+        # Every kind of movement, on and off, as the compositor sees it.
+        ini = lambda: self.ush("cat ~/.config/nexus/wayfire.ini")  # noqa: E731
+        for key, off, back in (("windows", "'none'", "'zoom'"), ("minimize", "False", "True"), ("snap", "False", "True"), ("workspaces", "False", "True"),
+                               ("overview", "False", "True"), ("switcher", "False", "True"), ("on", "False", "True")):
+            before = ini()
+            self.py(put + f"s.set('motion.{key}', {off})")
+            time.sleep(1.2)
+            during = ini()
+            self.py(put + f"s.set('motion.{key}', {back})")
+            time.sleep(1.2)
+            self.check(f"movement '{key}' can be switched off and on again", during != before and ini() == before)
+        # The switch in Settings itself.
+        self.launch("settings", "--page", "animations")
+        time.sleep(1.5)
+        x, y, w, _h = self.settle("settings")
+        self.shot("animations")
+        for want in (False, True):
+            self.vm.click(x + w - 61, y + 188)
+            time.sleep(0.8)
+            self.check(f"the switch in Settings turns all animations {'on' if want else 'off'}", self.setting("motion.on") is want)
         self.close_all()
 
     def apps(self) -> None:
@@ -650,7 +732,7 @@ class Desktop:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "motion", "apps", "files", "software", "displays", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -673,7 +755,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "apps", "files", "software", "displays", "session"]:
+        for name in a.sections or ["windows", "shell", "motion", "apps", "files", "software", "displays", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

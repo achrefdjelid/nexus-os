@@ -14,7 +14,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1] / "data"
 
 def icons():
-    """The flat symbols. The coloured, rendered icons come from brand3d.py."""
+    """The flat symbols. The coloured icons come from icons.py."""
     import contourpy
     import numpy as np
     from brand3d import flat_logo
@@ -180,7 +180,7 @@ def splash():
         c.set_source_rgb(*rgb("#f3f5f9"))
         c.fill()
     png(ply / "bullet.png", 12, 12, bullet)
-    img = Image.open(ROOT / "wallpapers/ashref-dark.jpg").resize((1920, 1080), Image.LANCZOS)
+    img = Image.open(ROOT / "wallpapers/ridge-night.jpg").resize((1920, 1080), Image.LANCZOS)
     Image.blend(img, Image.new("RGB", img.size, (7, 4, 14)), 0.45).save(ROOT / "grub/background.png", optimize=True)
     for n, color, alpha in (("select_c", "#8b52f6", 1.0),):
         def tile(c, color=color, alpha=alpha):
@@ -206,13 +206,13 @@ def installer():
         return Image.open(ROOT / "brand/logo.png").resize((size, size), Image.LANCZOS)
 
     mark_image(256).save(out / "logo.png", optimize=True)
-    wall = Image.open(ROOT / "wallpapers/ashref-dark.jpg").convert("RGB")
+    wall = Image.open(ROOT / "wallpapers/ridge-night.jpg").convert("RGB")
 
     def ground(w, h, dim):
         scale = max(w / wall.width, h / wall.height)
         img = wall.resize((round(wall.width * scale), round(wall.height * scale)), Image.LANCZOS)
         x, y = (img.width - w) // 2, (img.height - h) // 2
-        img = img.crop((x, y, x + w, y + h)).filter(ImageFilter.GaussianBlur(6))
+        img = img.crop((x, y, x + w, y + h)).filter(ImageFilter.GaussianBlur(2))
         return Image.blend(img, Image.new("RGB", (w, h), (12, 7, 22)), dim)
 
     def wrap(draw, text, face, width):
@@ -236,7 +236,7 @@ def installer():
     x = (w - total) / 2
     img.paste(m, (round(x), h // 2 - 100), m)
     d.text((x + 194, h / 2 - 100 + 12), "Ashref OS", font=name, fill="#f3f5f9")
-    d.text((x + 198, h / 2 + 12), "The liquid glass operating system", font=tag, fill="#c9cdc8")
+    d.text((x + 198, h / 2 + 12), "Made to be your own", font=tag, fill="#c9cdc8")
     img.save(out / "welcome.png", optimize=True)
 
     slides = [

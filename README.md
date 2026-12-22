@@ -23,7 +23,7 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 | Installer, boot, recovery | Calamares with Ashref OS configuration and steps; themed boot menu and splash; a recovery mode |
 | Updates | Debian's signed security updates daily; new Ashref OS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
 
-Until version 1.2 this system was called NEXUS OS. Version 2.0 gave it its own name, logo and look, a taskbar and
+Until version 1.2 this system was called NEXUS OS. Version 2 gave it its own name, logo and look, a taskbar and
 applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
 displays, and an AI that answers questions on the computer itself. It is the same project and the same update channel:
 a computer with NEXUS OS 1.x becomes Ashref OS through its normal update. The address of this repository, the package
@@ -31,19 +31,19 @@ names (`nexus-*`) and the file name of the image have stayed the same for that r
 
 ![The desktop, applications menu, Store and control center](docs/screenshots/overview.jpg)
 
-Taken from the 2.0.0 image in a virtual machine without 3D acceleration ([more pictures](docs/screenshots/overview-more.jpg)).
+Taken from 2.0.0; 2.1.0 has new icons, wallpapers, Settings and Store ([more pictures](docs/screenshots/overview-more.jpg)).
 
 ## Try it
 
-The update to 2.0.0 is published. **The image of 2.0.0 is going through its final tests and appears under Releases when they
+The update to 2.1.0 is published. **The image of 2.1.0 is going through its final tests and appears under Releases when they
 have passed**; until then the newest image there is 1.2.0, which updates itself.
 
-Download `nexus-os-2.0.0-amd64.iso` and `nexus-os-2.0.0-amd64.iso.sha256` from the
-[2.0.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v2.0.0), or [build the image yourself](#build-it-yourself). Check the download
+Download `nexus-os-2.1.0-amd64.iso` and `nexus-os-2.1.0-amd64.iso.sha256` from the
+[2.1.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v2.1.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c nexus-os-2.0.0-amd64.iso.sha256
+sha256sum -c nexus-os-2.1.0-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -56,7 +56,7 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -64,7 +64,7 @@ surfaces, elastic windows and the 3D workspace cube, give the machine 3D acceler
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `nexus` and its password is `live` (asked for by

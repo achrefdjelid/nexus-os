@@ -46,7 +46,8 @@ class Windows(GObject.Object):
 
     def reload(self):
         try:
-            views = {v["id"]: v for v in self.wf.views()}
+            # The compositor may call a window active that has just been minimised; for the person it is not.
+            views = {v["id"]: v | {"activated": v["activated"] and not v["minimized"]} for v in self.wf.views()}
             outputs = self.wf.outputs()
         except WayfireError as e:
             log.warning("%s", e)

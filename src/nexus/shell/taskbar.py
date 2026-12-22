@@ -8,7 +8,7 @@ import time
 
 import cairo
 
-from ..core import ui
+from ..core import motion, ui
 from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, Pango, box, label
 from . import glass
 from .glass import Graphene, Gsk
@@ -51,9 +51,9 @@ class AppIcon(Gtk.Widget):
     __gtype_name__ = "AshrefAppIcon"
     GROW = 1.2
 
-    def __init__(self, icon, size: int, monitor, name: str | None = None):
+    def __init__(self, icon, size: int, monitor, settings, name: str | None = None):
         super().__init__(can_target=False, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-        self.size = size
+        self.size, self.settings = size, settings
         theme, k = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()), max(1, monitor.get_scale_factor())
 
         def picture(px):
@@ -82,7 +82,7 @@ class AppIcon(Gtk.Widget):
         self.until = 0.0
 
     def wake(self):
-        if glass.state.motion and not self.tick:
+        if motion.on(self.settings, "bar_icons") and not self.tick:
             self.last = 0.0
             self.tick = self.add_tick_callback(self.step)
 
@@ -170,9 +170,9 @@ class Task(Gtk.Button):
     def __init__(self, bar, app_id: str, info, views: list[dict]):
         super().__init__(css_classes=["task"], has_frame=False, focus_on_click=False)
         self.bar, self.app_id, self.info, self.views = bar, app_id, info, []
-        self.icon = AppIcon(ui.icon_for(app_id if info is None else info.get_id()), bar.icon_size, bar.monitor)
+        self.icon = AppIcon(ui.icon_for(app_id if info is None else info.get_id()), bar.icon_size, bar.monitor, bar.shell.settings)
         self.title = label("", "task-title", ellipsize=Pango.EllipsizeMode.END, max_width_chars=18)
-        self.reveal = Gtk.Revealer(child=self.title, transition_type=Gtk.RevealerTransitionType.SLIDE_RIGHT, transition_duration=220, visible=not bar.upright)
+        self.reveal = Gtk.Revealer(child=self.title, transition_type=Gtk.RevealerTransitionType.SLIDE_RIGHT, transition_duration=motion.ms(bar.shell.settings, 260) if motion.on(bar.shell.settings, "bar_icons") else 0, visible=not bar.upright)
         self.mark = Gtk.Box(css_classes=["mark"], can_target=False, halign=bar.at["mark"][0], valign=bar.at["mark"][1])
         face = Gtk.Overlay(child=box(self.icon, self.reveal, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, css=("task-face",)))
         face.add_overlay(self.mark)
@@ -255,7 +255,7 @@ class Taskbar(Gtk.Window):
         self.set_size_request(self.room if self.upright else -1, -1 if self.upright else self.room)
         self.tasks: dict[str, Task] = {}
         self.order: list[str] = []
-        self.region, self.held, self.timers, self.hide_timer = None, set(), [], 0
+        self.region, self.held, self.timers, self.hide_timer, self.hint_timer = None, set(), [], 0, 0
         self.build(gap)
         self.hooks = [(o, o.connect(sig, lambda *_, fn=fn: fn())) for o, sig, fn in (
             (shell.windows, "changed", self.load_tasks), (shell.windows, "workspace", self.load_spaces), (shell.status, "changed", self.load_status),
@@ -268,7 +268,7 @@ class Taskbar(Gtk.Window):
         self.connect("notify::default-width", lambda *_: GLib.idle_add(self.shape))
         if self.style == "islands":
             self.timers.append(GLib.timeout_add(500, lambda: self.shape() or True))    # islands change their length
-        self.shift, self.target, self.slide = 0.0, 0.0, 0
+        self.slide = motion.Glide(self, lambda at: Layer.set_margin(self, EDGES[self.position], -round(at)))
         if self.auto:
             self.watch_pointer()
             GLib.timeout_add(1500, lambda: self.conceal() or False)
@@ -279,7 +279,7 @@ class Taskbar(Gtk.Window):
         way = {"vertical": upright}
         # The A button: the applications menu; its right-click menu holds what belongs to the system.
         self.start = Gtk.Button(css_classes=["task", "nx-start"], has_frame=False, focus_on_click=False)
-        self.start.icon = AppIcon(None, round(self.icon_size * 1.12), self.monitor, "nexus-logo")
+        self.start.icon = AppIcon(None, round(self.icon_size * 1.12), self.monitor, s, "nexus-logo")
         face = box(self.start.icon, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, spacing=8, css=("task-face",))
         if not upright and self.monitor.get_geometry().width >= 1500:
             face.append(label("Ashref OS", "brand"))
@@ -386,7 +386,7 @@ class Taskbar(Gtk.Window):
         for obj, h in self.hooks:
             obj.disconnect(h)
         self.off()
-        for t in [*self.timers, self.clock_timer, self.hide_timer]:
+        for t in [*self.timers, self.clock_timer, self.hide_timer, self.hint_timer]:
             if t:
                 GLib.source_remove(t)
         self.destroy()
@@ -441,24 +441,14 @@ class Taskbar(Gtk.Window):
 
     def conceal(self) -> bool:
         self.hide_timer = 0
-        if self.auto and not self.held and not self.pointer.contains_pointer() and not any(p.get_visible() for p in self.shell.panels.values()):
+        if self.auto and not self.held and not self.pointer.contains_pointer() and not any(p.is_open() for p in self.shell.panels.values()):
             self.glide(self.room - 2)
         return False
 
     def glide(self, target: float):
-        self.target = target
-        if not glass.state.motion:
-            self.shift = target
-            Layer.set_margin(self, EDGES[self.position], -round(target))
-        elif not self.slide:
-            self.slide = self.add_tick_callback(self.sliding)
-
-    def sliding(self, *_):
-        self.shift += (self.target - self.shift) * 0.28
-        if abs(self.target - self.shift) < 0.6:
-            self.shift, self.slide = self.target, 0
-        Layer.set_margin(self, EDGES[self.position], -round(self.shift))
-        return self.slide != 0
+        s = self.shell.settings
+        length = motion.ms(s, 380 if target == 0 else 460) if motion.on(s, "bar_hide") else 0
+        self.slide.to(target, length, motion.ease_out if target == 0 else motion.ease_in_out)
 
     # -- menus
     def system_menu(self, owner):
@@ -499,17 +489,42 @@ class Taskbar(Gtk.Window):
             order.append((info.get_id() if info else g, info, v))
         wanted = [o[0] for o in order]
         for key in [k for k in self.tasks if k not in wanted]:
-            self.row.remove(self.tasks.pop(key))
+            self.let_go(self.tasks.pop(key))
         previous = None
         for key, info, views in order:
             if key in self.tasks:
                 self.tasks[key].update(views)
             else:
                 self.tasks[key] = Task(self, key, info, views)
+                if self.order:                            # not when the bar itself appears
+                    self.tasks[key].add_css_class("fresh")
                 self.row.append(self.tasks[key])
             self.row.reorder_child_after(self.tasks[key], previous)
             previous = self.tasks[key]
         self.order = wanted
+        if not self.hint_timer:
+            self.hint_timer = GLib.timeout_add(350, self.point_out)     # once the row has its new shape
+
+    def let_go(self, task):
+        """Take an application off the bar: it shrinks away first."""
+        s = self.shell.settings
+        if not motion.on(s, "bar_icons"):
+            self.row.remove(task)
+            return
+        task.set_sensitive(False)
+        task.add_css_class("leaving")
+        GLib.timeout_add(motion.ms(s, 180), lambda: task.get_parent() is self.row and self.row.remove(task) or False)
+
+    def point_out(self) -> bool:
+        """Tell the compositor where the icons are, for windows that shrink into them."""
+        self.hint_timer, spots, surface = 0, {}, self.get_surface()
+        output = next((o["id"] for o in self.shell.windows.outputs if o["name"] == self.monitor.get_connector()), None)
+        for task in self.tasks.values():
+            ok, b = task.icon.compute_bounds(self)
+            if ok and surface is not None:
+                spots |= {v["app-id"]: (surface, b.get_x(), b.get_y(), max(1, b.get_width()), max(1, b.get_height())) for v in task.views if v.get("output-id") == output}
+        self.shell.hints.place(spots)
+        return False
 
     def launching(self, info):
         """An application was started from somewhere else, such as the menu: its icon here shows that it is coming."""

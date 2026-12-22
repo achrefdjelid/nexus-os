@@ -10,13 +10,14 @@ from pathlib import Path
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, glprobe, localai, paths, plugins, system, ui, wfconfig
+from ..core import account, brightness, fonts, glprobe, localai, motion, paths, plugins, system, ui, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk
 from .assistant import Assistant
 from .desktop import Desktop
+from .hints import Hints
 from .launcher import Launcher
 from .notifications import Center, Notifications
 from .dimmer import Dimmer, Number
@@ -37,7 +38,7 @@ XML = f"""<node><interface name="{BUS}">
 </interface></node>"""
 PANELS = {"launcher": Launcher, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
           "power-menu": PowerMenu, "shortcuts": Shortcuts}
-WAYFIRE_KEYS = ("appearance.", "workspaces.", "input.", "display.outputs", "power.screen_off_after")
+WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "power.screen_off_after")
 BAR_IN_PLACE = ("bar.labels",)      # settings the taskbar takes up without being built again
 SIGNOUT = "nexus-session.target"
 
@@ -49,6 +50,7 @@ class Shell(Adw.Application):
         self.settings = Settings()
         self.panels: dict[str, layer.Overlay] = {}
         self.bars: dict = {}
+        self.hints = Hints()
         self.apps_timer = 0
         self.app_monitor = ui.Gio.AppInfoMonitor.get()
         self.app_monitor.connect("changed", self.apps_changed)
@@ -240,9 +242,9 @@ class Shell(Adw.Application):
     def on_setting(self, key, _value):
         if key.startswith(WAYFIRE_KEYS):
             wfconfig.write(self.settings, self.software, testing=paths.testing())
-        if key.startswith(("appearance.", "a11y.")):
+        if key.startswith(("appearance.", "motion.", "a11y.")):
             self.apply_desktop()
-        if key in ("appearance.effects", "appearance.high_contrast"):
+        if key in ("appearance.effects", "appearance.high_contrast") or key.startswith("motion."):
             self.styler.apply()
             self.apply_look()
         if key.startswith("display.night"):
@@ -263,7 +265,7 @@ class Shell(Adw.Application):
 
     def apply_look(self):
         """Tell the glass code which material is in use and whether it may move and lean."""
-        glass.state.material, glass.state.depth, glass.state.motion = self.styler.material, self.styler.depth, self.styler.effects != "off"
+        glass.state.material, glass.state.depth, glass.state.motion = self.styler.material, self.styler.depth, motion.on(self.settings, "hover")
         glass.redraw()
 
     def unit(self, verb, name):
@@ -276,12 +278,12 @@ class Shell(Adw.Application):
         g = Gio.Settings.new("org.gnome.desktop.interface")
         dark = s.get("appearance.scheme") == "dark"
         for key, value in (("color-scheme", "prefer-dark" if dark else "prefer-light"), ("accent-color", GNOME_ACCENT[s.get("appearance.accent")]),
-                           ("gtk-theme", "Nexus-dark" if dark else "Adwaita"), ("font-name", "Inter 11"), ("monospace-font-name", "JetBrains Mono 11"),
-                           ("cursor-theme", "Adwaita"), ("icon-theme", "Ashref"), ("font-hinting", "slight"), ("font-antialiasing", "grayscale")):
+                           ("gtk-theme", "Nexus-dark" if dark else "Adwaita"), ("font-name", fonts.name(s)), ("monospace-font-name", "JetBrains Mono 11"),
+                           ("cursor-theme", "Adwaita"), ("icon-theme", "Ashref"), ("font-rendering", "manual" if fonts.crisp(s, [m.get_scale() for m in Gdk.Display.get_default().get_monitors()]) else "automatic"), ("font-hinting", "slight"), ("font-antialiasing", "grayscale")):
             g.set_string(key, value)
         g.set_double("text-scaling-factor", s.get("appearance.text_scale"))
         g.set_int("cursor-size", s.get("appearance.cursor_size"))
-        g.set_boolean("enable-animations", wfconfig.effects(s.get("appearance.effects"), self.software) != "off")
+        g.set_boolean("enable-animations", motion.on(s, "pages"))
         a = Gio.Settings.new("org.gnome.desktop.a11y.interface")
         a.set_boolean("high-contrast", s.get("appearance.high_contrast"))
         Gio.Settings.new("org.gnome.desktop.wm.preferences").set_string("button-layout", ":minimize,maximize,close")
@@ -309,10 +311,12 @@ class Shell(Adw.Application):
 
     def state(self) -> dict:
         """Diagnostic snapshot, used by the automated tests and by `nexus-shell-state`."""
-        return {"open": [k for k, p in self.panels.items() if p.get_visible()], "monitors": [m.get_connector() for m in self.desktops],
+        return {"open": [k for k, p in self.panels.items() if p.is_open()], "monitors": [m.get_connector() for m in self.desktops],
                 "windows": [{"app": v["app-id"], "title": v["title"], "active": v["activated"], "minimized": v["minimized"]} for v in self.windows.views.values()],
                 "notifications": [n.title for n in self.notifications.history], "software": self.software, "material": glass.state.material,
                 "depth": glass.state.depth, "backdrops": sorted(glass.backdrops), "bars": {m.get_connector(): [b.position, b.style, b.thick, list(b.order)] for m, b in self.bars.items()},
+                "slides": {m.get_connector(): round(b.slide.at) for m, b in self.bars.items()},
+                "selected": sorted(p.name for d in self.desktops.values() for p in d.selected()),
                 "main": (m.get_connector() if (m := self.main_monitor()) else None), "lights": self.lights(), "account": account.name(), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
@@ -327,9 +331,9 @@ class Shell(Adw.Application):
 
     def toggle(self, name: str, monitor=None):
         p = self.panel(name)
-        showing = p.get_visible()
+        showing = p.is_open()
         for other in self.panels.values():
-            if other.get_visible():
+            if other.is_open():
                 other.close_panel()
         if not showing:
             p.open_panel(monitor or self.focused_monitor())
@@ -379,7 +383,7 @@ class Shell(Adw.Application):
             s.set("appearance.scheme", "light" if s.get("appearance.scheme") == "dark" else "dark")
         elif action in ("assistant-setup-small", "assistant-setup-large"):      # chosen in Settings: fetch it, and show how far it is
             self.panel("assistant").fetch.begin(localai.MODELS[action.rsplit("-", 1)[1]])
-            if not self.panel("assistant").get_visible():
+            if not self.panel("assistant").is_open():
                 self.toggle("assistant")
         elif action == "reminders":             # the Clock app changed the list
             self.arm_reminders()

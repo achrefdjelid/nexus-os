@@ -9,12 +9,60 @@ import gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf  # noqa: E402
 
-from ..core import ai, localai, paths, plugins  # noqa: E402
+from ..core import ai, fonts, localai, paths, plugins  # noqa: E402
 from ..core.config import ACCENT_PAIRS, ACCENTS  # noqa: E402
-from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, button, find_app, label  # noqa: E402
+from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, button, find_app, label, software_rendering  # noqa: E402
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry  # noqa: E402
 
 PICTURES = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def without_card() -> str:
+    """What to say when the desktop is drawn by the processor."""
+    return "This computer draws without its graphics card's 3D driver, so blur, bending windows and the cube are left out" if software_rendering() else ""
+
+
+class Animations(Page):
+    """Everything that moves, each with a switch of its own."""
+    PARTS = [
+        ("Windows", [("motion.minimize", "Minimise into the taskbar", "A window shrinks into its icon and grows out of it again"),
+                     ("motion.snap", "Maximise and snap", "Windows glide to their new size and place"),
+                     ("appearance.elastic", "Elastic windows", "Windows bend while you drag them")]),
+        ("Taskbar", [("motion.bar_hide", "Slide when hiding", "The taskbar glides out of sight and back. Needs “Hide automatically” on the Taskbar page"),
+                     ("motion.bar_icons", "Icons", "They grow under the pointer, hop when an application starts, and slide in and out")]),
+        ("Menus and messages", [("motion.panels", "Menus and Control Center", "They slide in from their edge and out again"),
+                                ("motion.notifications", "Notifications", "They slide in and out")]),
+        ("Workspaces", [("motion.workspaces", "Change of workspace", "The screen slides to the next workspace"),
+                        ("motion.overview", "Overview", "All windows glide into view with Super + Tab"),
+                        ("motion.switcher", "Window switcher", "Windows turn past with Alt + Tab"),
+                        ("appearance.cube", "Cube", "Ctrl + Super + arrow turns the workspaces like a cube")]),
+        ("Desktop and applications", [("motion.desktop", "Icons and widgets", "They settle in when they appear"),
+                                      ("motion.wallpaper", "Wallpaper", "A new wallpaper fades in over the old one"),
+                                      ("motion.hover", "Buttons and cards", "They answer to the pointer"),
+                                      ("motion.pages", "Pages", "Pages inside applications slide and fade")])]
+    CARD = ("appearance.elastic", "appearance.cube")        # only with a 3D driver
+
+    def build(self):
+        g = self.group()
+        self.switch(g, "motion.on", "Animations", "Turns all movement on or off at once")
+        self.speed = self.choice(g, "motion.speed", "Speed", [(1.7, "Slow"), (1.0, "Normal"), (0.6, "Fast")])
+        self.parts = []
+        for title, rows in self.PARTS:
+            g = self.group(title)
+            self.parts.append(g)
+            if title == "Windows":
+                self.choice(g, "motion.windows", "Open and close", [("zoom", "Zoom"), ("fade", "Fade"), ("fire", "Fire"), ("none", "Off")])
+            for key, name, about in rows:
+                row = self.switch(g, key, name, about)
+                if key in self.CARD and software_rendering():
+                    row.set_sensitive(False)
+                    row.set_subtitle("Needs the graphics card's 3D driver, which isn't in use on this computer")
+        self.settings.on_change(lambda key, _v: key == "motion.on" and self.follow())
+        self.follow()
+
+    def follow(self):
+        for w in (self.speed, *self.parts):
+            w.set_sensitive(self.settings.get("motion.on"))
 
 
 class Appearance(Page):
@@ -46,27 +94,30 @@ class Appearance(Page):
         row.add_suffix(swatches)
         g.add(row)
 
-        self.walls = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=2, column_spacing=10, row_spacing=10, homogeneous=True)
+        self.walls = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=3, column_spacing=10, row_spacing=10, homogeneous=True)
         g = self.group("Wallpaper", suffix=button(label="Choose a picture…", click=self.choose_wallpaper, css=("flat",)))
         g.add(self.walls)
         self.wall_group = None
         self.load_walls()
 
-        g = self.group("Effects")
-        self.combo(g, "appearance.effects", "Animations and blur",
-                   [("auto", "Automatic"), ("full", "Full"), ("reduced", "Reduced (no blur)"), ("off", "Off")],
-                   "Full needs a 3D graphics driver: glass blurs what is behind it, windows and menus move in depth. "
-                   "Automatic chooses Full with such a driver and Reduced without one: short movements, and glass shows a blurred wallpaper")
-        self.switch(g, "appearance.elastic", "Elastic windows", "Windows bend while you move them. Part of the Full effects")
-        self.switch(g, "appearance.cube", "Workspaces on a cube", "Ctrl + Super + arrow turns the cube; Ctrl + Alt and a drag spins it. Part of the Full effects, with three or more workspaces")
-        self.slider(g, "Text size", 0.75, 2.0, 0.05, s.get("appearance.text_scale"), lambda v: s.set("appearance.text_scale", round(v, 2)),
+        g = self.group("Text")
+        have = {f.get_name() for f in self.get_pango_context().get_font_map().list_families()}
+        self.combo(g, "appearance.font", "Typeface", [(k, t) for k, t, family in fonts.FACES if family in have])
+        self.choice(g, "appearance.font_weight", "Thickness", [(k, t) for k, t, _w in fonts.WEIGHTS])
+        self.spin(g, "appearance.font_size", "Letter size", 8, 18, 1, "In points; 11 is normal")
+        self.choice(g, "appearance.font_sharp", "Edges", [("auto", "Automatic"), ("sharp", "Sharp"), ("smooth", "Smooth")], "Sharp fits letters to the pixels, which suits ordinary displays")
+        self.slider(g, "Enlarge everything written", 0.75, 2.0, 0.05, s.get("appearance.text_scale"), lambda v: s.set("appearance.text_scale", round(v, 2)),
                     marks={1.0: "100 %", 1.5: "150 %", 2.0: "200 %"})
+        g = self.group("Glass")
+        self.combo(g, "appearance.effects", "Transparency and blur", [("auto", "Automatic"), ("full", "Full"), ("reduced", "No blur"), ("off", "Off")],
+                   without_card() or "Automatic blurs what is behind windows and menus where the graphics card can do it")
+        action(g, "Animations", "How windows, menus and the taskbar move", "Animations", lambda: self.app.open_page("animations"))
 
     def load_walls(self):
         while c := self.walls.get_first_child():
             self.walls.remove(c)
         chosen = self.settings.get("appearance.wallpaper")
-        files = sorted((paths.SHARE / "wallpapers").glob("*.jpg"))
+        files = sorted((paths.SHARE / "wallpapers").glob("*.jpg"), key=lambda p: (not p.stem.startswith("ridge"), not p.stem.startswith("plain"), p.stem))
         if chosen and Path(chosen) not in files and Path(chosen).is_file():
             files.append(Path(chosen))
         first = None
@@ -78,7 +129,7 @@ class Appearance(Page):
             b = Gtk.ToggleButton(css_classes=["wall"], group=first, tooltip_text=f.stem.replace("-", " ").capitalize(),
                                  child=Gtk.Picture(paintable=Gdk.Texture.new_for_pixbuf(pix), content_fit=Gtk.ContentFit.COVER, height_request=104, can_shrink=True))
             first = first or b
-            b.set_active(str(f) == chosen or (not chosen and f.name == ("ashref-dark.jpg" if self.settings.get("appearance.scheme") == "dark" else "ashref-light.jpg")))
+            b.set_active(str(f) == chosen or (not chosen and f.name == ("ridge-night.jpg" if self.settings.get("appearance.scheme") == "dark" else "ridge-dawn.jpg")))
             b.connect("toggled", lambda b, f=f: b.get_active() and self.settings.set("appearance.wallpaper", str(f)))
             self.walls.append(b)
 
@@ -97,8 +148,8 @@ class Accessibility(Page):
         self.slider(g, "Text size", 0.75, 2.0, 0.05, s.get("appearance.text_scale"), lambda v: s.set("appearance.text_scale", round(v, 2)),
                     marks={1.0: "100 %", 1.5: "150 %", 2.0: "200 %"})
         self.spin(g, "appearance.cursor_size", "Pointer size", 16, 96, 8)
-        row = Adw.SwitchRow(title="Reduce motion", subtitle="Turns off animations and blur", active=s.get("appearance.effects") == "off")
-        row.connect("notify::active", lambda r, _p: s.set("appearance.effects", "off" if r.get_active() else "auto"))
+        row = Adw.SwitchRow(title="Reduce motion", subtitle="Turns all animations off", active=not s.get("motion.on"))
+        row.connect("notify::active", lambda r, _p: s.set("motion.on", not r.get_active()))
         g.add(row)
         note(g, "Magnifier", "Hold Super and scroll to zoom the whole screen", "zoom-in-symbolic")
         g = self.group("Hearing and speaking")
@@ -276,5 +327,5 @@ class Plugins(Page):
         self.list.set(rows or [Adw.ActionRow(title="No plugins are installed")])
 
 
-PAGES = {"appearance": Appearance, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
+PAGES = {"appearance": Appearance, "animations": Animations, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
 __all__ = ["PAGES", "label", "info"]

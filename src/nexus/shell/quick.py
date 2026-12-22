@@ -97,8 +97,8 @@ class Quick(Overlay):
         self.head = box(spacing=10)
         self.card.append(box(self.head, self.grid, sound, light, vertical=True, spacing=10, css=("pad",)))
         self.card.set_size_request(392, -1)
-        shell.status.connect("changed", lambda *_: self.get_visible() and self.load())
-        s.on_change(lambda *_: self.get_visible() and self.load())
+        shell.status.connect("changed", lambda *_: self.is_open() and self.load())
+        s.on_change(lambda *_: self.is_open() and self.load())
 
     def section(self, title: str, page: str, *rows) -> Gtk.Widget:
         more = button("go-next-symbolic", tip=f"{title} settings", click=lambda: (self.close_panel(), self.shell.settings_page(page)), css=("flat", "circular", "nx-more"))

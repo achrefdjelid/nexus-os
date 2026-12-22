@@ -6,7 +6,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from ..core import calendar, ui
+from ..core import calendar, motion, ui
 from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, Pango, box, button, label
 from . import glass
 from .layer import EDGES, Layer, Overlay, attach
@@ -94,7 +94,7 @@ class Notifications(GObject.Object):
         if self.popups is None:
             self.popups = Popups(self)
         centre = self.shell.panels.get("center")
-        if (note.urgency == 2 or not self.shell.settings.get("notifications.dnd")) and not (centre and centre.get_visible()):
+        if (note.urgency == 2 or not self.shell.settings.get("notifications.dnd")) and not (centre and centre.is_open()):
             self.popups.add(note)
         self.emit("changed")
 
@@ -228,9 +228,20 @@ class Popups(Gtk.Window):
         if t := self.timers.pop(ident, None):
             GLib.source_remove(t)
         if card := self.cards.pop(ident, None):
+            s = self.owner.shell.settings
+            card.add_css_class("leaving")
+            card.remove_css_class("shown")
+            if motion.on(s, "notifications") and self.get_mapped():
+                GLib.timeout_add(motion.ms(s, 210), self.gone, card)
+            else:
+                self.gone(card)
+
+    def gone(self, card) -> bool:
+        if card.get_parent() is self.col:
             self.col.remove(card)
-        if not self.cards:
+        if not self.col.get_first_child():
             self.set_visible(False)
+        return False
 
 
 class Center(Overlay):
@@ -252,7 +263,7 @@ class Center(Overlay):
         self.card.prepend(box(head, css=("pad-top",), vertical=True))
         self.card.append(box(box(label("Do not disturb", hexpand=True), self.dnd), self.month, self.agenda, vertical=True, spacing=10, css=("pad", "topline")))
         self.card.set_size_request(400, -1)
-        shell.notifications.connect("changed", lambda *_: self.get_visible() and self.load())
+        shell.notifications.connect("changed", lambda *_: self.is_open() and self.load())
 
     def refresh(self):
         self.place("end")

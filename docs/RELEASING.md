@@ -132,7 +132,7 @@ minutes, and may serve the previous copy for ten minutes more. Download the publ
 `tools/release.py verify` on it. Then create the release, for example:
 
 ```bash
-gh release create v2.0.0 --title "Ashref OS 2.0.0" out/nexus-os-2.0.0-amd64.iso out/nexus-os-2.0.0-amd64.iso.sha256
+gh release create v2.1.0 --title "Ashref OS 2.1.0" out/nexus-os-2.1.0-amd64.iso out/nexus-os-2.1.0-amd64.iso.sha256
 ```
 
 ## Where to host

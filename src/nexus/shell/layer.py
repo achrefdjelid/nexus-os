@@ -1,14 +1,18 @@
 """Layer-shell helpers. Importing this module first makes sure libgtk4-layer-shell loads before libwayland-client."""
 import ctypes
 
+import cairo
+
 ctypes.CDLL("libgtk4-layer-shell.so.0")
 
 import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
-from gi.repository import Gdk, Gtk  # noqa: E402
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 from gi.repository import Gtk4LayerShell as Layer  # noqa: E402
+
+from ..core import motion  # noqa: E402
 
 EDGES = {"top": Layer.Edge.TOP, "bottom": Layer.Edge.BOTTOM, "left": Layer.Edge.LEFT, "right": Layer.Edge.RIGHT}
 LAYERS = {"background": Layer.Layer.BACKGROUND, "bottom": Layer.Layer.BOTTOM, "top": Layer.Layer.TOP, "overlay": Layer.Layer.OVERLAY}
@@ -39,6 +43,7 @@ class Overlay(Gtk.Window):
     def __init__(self, shell):
         super().__init__(application=shell, css_classes=["nx-overlay"] + (["nx-shaded"] if self.dim else []))
         self.shell, self.monitor = shell, None
+        self.leaving = 0                 # timer of a panel on its way out: still drawn, but closed for all other purposes
         attach(self, "overlay" if self.dim else "top", "top bottom left right", self.kind, exclusive=-1, keyboard="exclusive")
         self.root = Gtk.Overlay()
         backdrop = Gtk.Box(hexpand=True, vexpand=True)
@@ -86,10 +91,39 @@ class Overlay(Gtk.Window):
         if monitor is not None:
             Layer.set_monitor(self, monitor)
             self.card.monitor = self.monitor = monitor
+        if self.leaving:
+            GLib.source_remove(self.leaving)
+            self.gone()
         self.refresh()
-        self.card.remove_css_class("shown")
         self.present()
-        self.card.add_tick_callback(lambda w, _c: w.add_css_class("shown") or False)
+        self.card.add_tick_callback(lambda *_: self.lit(True) or False)
+
+    def lit(self, on: bool) -> None:
+        for w in (self.card, self):
+            (w.add_css_class if on else w.remove_css_class)("shown")
+
+    def is_open(self) -> bool:
+        return self.get_visible() and not self.leaving
 
     def close_panel(self) -> None:
+        if not self.is_open():
+            return
+        if not motion.on(self.shell.settings, "panels"):
+            self.gone()
+            return
+        self.leaving = GLib.timeout_add(motion.ms(self.shell.settings, 210), self.gone)
+        Layer.set_keyboard_mode(self, Layer.KeyboardMode.NONE)        # typing and clicks go to the windows again at once
+        if surface := self.get_surface():
+            surface.set_input_region(cairo.Region())
+        self.card.add_css_class("leaving")
+        self.lit(False)
+
+    def gone(self) -> bool:
+        self.leaving = 0
         self.set_visible(False)
+        self.lit(False)
+        self.card.remove_css_class("leaving")
+        Layer.set_keyboard_mode(self, Layer.KeyboardMode.EXCLUSIVE)
+        if surface := self.get_surface():
+            surface.set_input_region(cairo.Region(cairo.RectangleInt(0, 0, 32767, 32767)))
+        return False

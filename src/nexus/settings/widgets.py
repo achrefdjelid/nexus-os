@@ -14,6 +14,21 @@ class Page(Adw.PreferencesPage):
         super().__init__()
         self.app, self.settings = app, app.settings
         self.build()
+        self.widen()
+
+    def widen(self):
+        """libadwaita keeps its pages to 600 pixels and offers no property for more."""
+        queue = [self]
+        while queue:
+            w = queue.pop(0)
+            if isinstance(w, Adw.Clamp):
+                w.set_maximum_size(860)
+                w.set_tightening_threshold(760)
+                return
+            child = w.get_first_child()
+            while child:
+                queue.append(child)
+                child = child.get_next_sibling()
 
     def build(self):
         raise NotImplementedError
@@ -35,6 +50,20 @@ class Page(Adw.PreferencesPage):
     def switch(self, group, key: str, title: str, subtitle: str = "") -> Adw.SwitchRow:
         row = Adw.SwitchRow(title=title, subtitle=subtitle, active=bool(self.settings.get(key)))
         row.connect("notify::active", lambda r, _p: r.get_active() != self.settings.get(key) and self.settings.set(key, r.get_active()))
+        group.add(row)
+        return row
+
+    def choice(self, group, key: str, title: str, options: list[tuple[object, str]], subtitle: str = "") -> Adw.ActionRow:
+        """A few short choices, all visible side by side."""
+        bar = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
+        first = None
+        for value, text in options:
+            b = Gtk.ToggleButton(label=text, active=self.settings.get(key) == value, group=first)
+            first = first or b
+            b.connect("toggled", lambda b, value=value: b.get_active() and self.settings.set(key, value))
+            bar.append(b)
+        row = Adw.ActionRow(title=title, subtitle=subtitle)
+        row.add_suffix(bar)
         group.add(row)
         return row
 

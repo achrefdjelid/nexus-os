@@ -43,7 +43,7 @@ libarchive-tools 7zip zip unzip xz-utils zstd bzip2 rsync e2fsprogs dosfstools n
 parted fdisk gdisk
 
 # --- fonts
-fontconfig fonts-liberation fonts-inter fonts-jetbrains-mono fonts-noto-core fonts-noto-color-emoji
+fontconfig fonts-liberation fonts-inter fonts-roboto-unhinted fonts-manrope fonts-open-sans fonts-jetbrains-mono fonts-noto-core fonts-noto-color-emoji
 
 # --- accessibility
 orca speech-dispatcher speech-dispatcher-espeak-ng at-spi2-core wvkbd

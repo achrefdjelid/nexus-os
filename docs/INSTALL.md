@@ -48,7 +48,7 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 Run both in the folder that holds the image. `-machine q35 -cpu host` is what the tests used; on a host with less
@@ -73,10 +73,10 @@ After installing, remove the ISO from the virtual drive (or start with `-boot c`
 
 **Back up first.** The installer's automatic mode erases the whole disk you pick.
 
-1. Check the download: `sha256sum -c nexus-os-2.0.0-amd64.iso.sha256`
+1. Check the download: `sha256sum -c nexus-os-2.1.0-amd64.iso.sha256`
 2. Write it to a USB stick of 2 GB or more. Everything on the stick is replaced.
    - Linux or macOS: find the stick's device name (`lsblk` on Linux, `diskutil list` on macOS), then
-     `sudo dd if=nexus-os-2.0.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
+     `sudo dd if=nexus-os-2.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
      place of `sdX`. A wrong name destroys that disk instead, so read it twice.
    - Windows: Rufus (choose *DD image* mode when asked) or balenaEtcher.
 3. Start the computer from the stick. The key for the boot menu is usually F12, F9, Esc or F2, shown briefly at
