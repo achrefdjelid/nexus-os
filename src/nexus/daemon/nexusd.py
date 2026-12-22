@@ -1,4 +1,4 @@
-"""nexusd: the only NEXUS component that runs as root.
+"""nexusd: the only Ashref OS component that runs as root.
 
 A small D-Bus service (org.nexusos.System1) started on demand. Every method that changes something asks polkit first,
 validates its arguments, calls the standard Debian tool with an argument list (never a shell), and appends the outcome
@@ -205,9 +205,9 @@ class Service:
         tmp.rename(AUTO_UPGRADES)
 
     def CheckForUpdates(self, uid):
-        """Ask the NEXUS update channel, and only that, what it offers. APT keeps nothing whose signature is wrong."""
+        """Ask the Ashref OS update channel, and only that, what it offers. APT keeps nothing whose signature is wrong."""
         if not updates.channel():
-            raise Failure("This copy of NEXUS OS was built without an update channel.")
+            raise Failure("This copy of Ashref OS was built without an update channel.")
         UPDATE_STATE.mkdir(parents=True, exist_ok=True)
         for wait in (3, 6, 12, 0):
             try:
@@ -223,17 +223,17 @@ class Service:
         note(UPDATE_STATE / updates.CHECKED, "")
 
     def InstallUpdate(self, uid):
-        """Start installing the newest NEXUS packages. The work is done by a unit of its own, because the new packages
+        """Start installing the newest Ashref OS packages. The work is done by a unit of its own, because the new packages
         restart this service halfway through."""
         if updates.live():
-            raise Failure("The live system can't be updated. Install NEXUS OS on a drive first.")
+            raise Failure("The live system can't be updated. Install Ashref OS on a drive first.")
         (UPDATE_STATE / updates.INSTALL_ERROR).unlink(missing_ok=True)
         run(["systemctl", "start", "--no-block", updates.UNIT])
 
     def SetAutomaticVersions(self, uid, on):
-        """Whether the daily job installs new versions of NEXUS OS by itself, or leaves them for the user to start."""
+        """Whether the daily job installs new versions of Ashref OS by itself, or leaves them for the user to start."""
         if on:
-            note(AUTO_VERSIONS, '// Written by Settings > Updates: install new versions of NEXUS OS without asking.\n'
+            note(AUTO_VERSIONS, '// Written by Settings > Updates: install new versions of Ashref OS without asking.\n'
                                 'Unattended-Upgrade::Origins-Pattern { "origin=NEXUS OS,label=NEXUS OS"; };\n')
         else:
             AUTO_VERSIONS.unlink(missing_ok=True)

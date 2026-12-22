@@ -1,5 +1,5 @@
 [Unit]
-Description=NEXUS desktop shell
+Description=Ashref OS desktop shell
 PartOf=graphical-session.target
 After=graphical-session-pre.target
 StartLimitIntervalSec=30

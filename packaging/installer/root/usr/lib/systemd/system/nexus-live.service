@@ -1,5 +1,5 @@
 [Unit]
-Description=Prepare the NEXUS live session
+Description=Prepare the Ashref OS live session
 ConditionKernelCommandLine=boot=live
 Before=greetd.service systemd-user-sessions.service
 After=systemd-sysusers.service local-fs.target

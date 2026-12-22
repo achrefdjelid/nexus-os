@@ -1,4 +1,4 @@
-"""Settings: one window, a searchable list of pages on the left, the chosen page on the right.
+"""Settings: one window, the account and a searchable list of pages on the left, the chosen page on the right.
 
 Pages are built the first time they are opened, so the window appears quickly and a page that needs
 hardware this computer doesn't have costs nothing unless it is looked at.
@@ -7,17 +7,31 @@ from __future__ import annotations
 
 import sys
 
+from ..core import account
 from ..core.search import PAGES
-from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, box, label
+from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, Pango, box, label
 
-GROUPS = [("Personal", ["appearance", "desktop", "accessibility", "search", "assistant", "plugins"]),
-          ("Devices", ["display", "sound", "network", "bluetooth", "input", "power", "storage"]),
-          ("System", ["users", "security", "apps", "services", "updates", "backup", "about"])]
+GROUPS = [("", ["home"]),
+          ("Yours", ["account", "appearance", "taskbar", "desktop"]),
+          ("Devices", ["display", "sound", "keyboard", "mouse", "power", "storage"]),
+          ("Connections", ["network", "bluetooth"]),
+          ("Apps", ["apps", "assistant", "search", "plugins", "accessibility"]),
+          ("System", ["security", "users", "updates", "backup", "services", "about"])]
+ALIASES = {"input": "keyboard", "bar": "taskbar", "notifications": "home"}      # names that older shortcuts may still use
+COLORS = {  # each section has its own colour; the pages of a section share it
+    "home": "violet", "account": "violet", "appearance": "pink", "taskbar": "pink", "desktop": "pink", "display": "cyan", "sound": "cyan", "keyboard": "cyan", "mouse": "cyan",
+    "power": "cyan", "storage": "cyan", "network": "blue", "bluetooth": "blue", "apps": "amber", "assistant": "amber", "search": "amber", "plugins": "amber", "accessibility": "amber",
+    "security": "green", "users": "green", "updates": "green", "backup": "green", "services": "green", "about": "green"}
+
+
+def chip(ident: str, icon: str, size: int = 16) -> Gtk.Widget:
+    """A page's symbol on its section's colour."""
+    return Gtk.Image(icon_name=icon, pixel_size=size, css_classes=["chip-icon", COLORS[ident], *(["large"] if size > 20 else [])], valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
 
 
 def page_class(ident: str):
-    from . import devices, personal, system_pages
-    for module in (personal, devices, system_pages):
+    from . import desk, devices, displays, personal, system_pages
+    for module in (desk, displays, personal, devices, system_pages):
         if ident in module.PAGES:
             return module.PAGES[ident]
     raise KeyError(ident)
@@ -25,7 +39,7 @@ def page_class(ident: str):
 
 class SettingsApp(NexusApp):
     name = "Settings"
-    size = (1060, 720)
+    size = (1080, 720)
 
     def __init__(self):
         super().__init__(flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
@@ -50,7 +64,7 @@ class SettingsApp(NexusApp):
         for group, idents in GROUPS:
             for ident in idents:
                 title, _words, icon = self.info[ident]
-                row = Gtk.ListBoxRow(child=box(Gtk.Image(icon_name=icon), label(title), spacing=12, margin_top=7, margin_bottom=7, margin_start=4))
+                row = Gtk.ListBoxRow(child=box(chip(ident, icon), label(title), spacing=12, margin_top=4, margin_bottom=4, margin_start=2))
                 row.ident, row.group = ident, group
                 self.rows[ident] = row
                 self.list.append(row)
@@ -62,6 +76,10 @@ class SettingsApp(NexusApp):
         self.search = search
         side_view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER))
         side_view.add_top_bar(Adw.HeaderBar(title_widget=label("Settings", "heading", xalign=0.5)))
+        self.who = Gtk.Button(css_classes=["who"], margin_start=10, margin_end=10, margin_bottom=8, tooltip_text="Your account")
+        self.who.connect("clicked", lambda *_: self.open_page("account"))
+        self.load_account()
+        side_view.add_top_bar(self.who)
         side_view.add_top_bar(search)
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.heading = Adw.WindowTitle(title="Settings")
@@ -74,8 +92,12 @@ class SettingsApp(NexusApp):
         self.action("search", self.search.grab_focus, "<Control>f", "<Control>k")
         self.action("page", self.open_page, param="s")
         w.connect("close-request", lambda *_: (self.current and self.pages[self.current].hidden()) and False)
-        self.open_page(self.want or "appearance")
+        self.open_page(self.want or "home")
         return w
+
+    def load_account(self):
+        self.who.set_child(box(account.avatar(40), box(label(account.name(), "heading", ellipsize=Pango.EllipsizeMode.END, max_width_chars=18),
+                                                       label("Local account", ("dim", "small")), vertical=True, valign=Gtk.Align.CENTER), spacing=12))
 
     def narrow(self):
         bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
@@ -83,8 +105,8 @@ class SettingsApp(NexusApp):
         return bp
 
     def header(self, row, before):
-        if before is None or before.group != row.group:
-            row.set_header(label(row.group, ("section", "dim", "small"), margin_start=14, margin_top=12, margin_bottom=4))
+        if row.group and (before is None or before.group != row.group):
+            row.set_header(label(row.group, ("section", "dim", "small"), margin_start=16, margin_top=10, margin_bottom=2))
         else:
             row.set_header(None)
 
@@ -99,6 +121,7 @@ class SettingsApp(NexusApp):
                 return self.open_page(ident)
 
     def open_page(self, ident: str, from_list: bool = False):
+        ident = ALIASES.get(ident, ident)
         if ident not in self.info or not self.get_active_window():
             return
         if self.current and self.current != ident:

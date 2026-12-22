@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
 <policyconfig>
-  <vendor>NEXUS OS</vendor>
+  <vendor>Ashref OS</vendor>
   <action id="org.nexusos.system.firewall">
     <description>Change the firewall</description>
     <message>Authentication is required to change the firewall.</message>
@@ -27,14 +27,14 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>
   <action id="org.nexusos.system.check-updates">
-    <description>Check for a new version of NEXUS OS</description>
-    <message>Authentication is required to check for a new version of NEXUS OS.</message>
+    <description>Check for a new version of Ashref OS</description>
+    <message>Authentication is required to check for a new version of Ashref OS.</message>
     <icon_name>software-update-available-symbolic</icon_name>
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
   </action>
   <action id="org.nexusos.system.install-update">
-    <description>Install a new version of NEXUS OS</description>
-    <message>Authentication is required to install the new version of NEXUS OS.</message>
+    <description>Install a new version of Ashref OS</description>
+    <message>Authentication is required to install the new version of Ashref OS.</message>
     <icon_name>software-update-available-symbolic</icon_name>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>

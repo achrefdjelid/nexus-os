@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs inside the new root filesystem: installs the NEXUS packages and sets system defaults.
+# Runs inside the new root filesystem: installs the Ashref OS packages and sets system defaults.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 cat > /etc/apt/sources.list.d/debian.sources <<'S'
@@ -21,6 +21,10 @@ locale-gen >/dev/null; echo 'LANG=en_US.UTF-8' > /etc/default/locale
 echo nexus > /etc/hostname; printf '127.0.0.1\tlocalhost\n127.0.1.1\tnexus\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
 dpkg --unpack /packages/nexus-desktop_*.deb /packages/nexus-branding_*.deb /packages/nexus-installer_*.deb
 dpkg --configure -a
+# The Brave browser, fetched and checked by build/brave.sh. Its key has to be there before its keyring package is set up.
+dpkg --unpack /packages/brave-keyring.deb && dpkg --configure brave-keyring
+dpkg --unpack /packages/brave-browser.deb && dpkg --configure brave-browser
+mkdir -p /var/lib/nexus; touch /var/lib/nexus/extras-2.0
 dpkg --audit
 # Services
 systemctl enable greetd NetworkManager bluetooth nexus-live ufw apparmor systemd-timesyncd >/dev/null 2>&1

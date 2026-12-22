@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Install NEXUS OS on an external USB drive in a computer whose internal drive already holds a system.
+"""Install Ashref OS on an external USB drive in a computer whose internal drive already holds a system.
 
     tests/vm/second_disk.py [--internal DRIVE.qcow2]
 
-This is how somebody tries NEXUS OS on a computer they need: the internal drive must come out of it bit for bit as it
+This is how somebody tries Ashref OS on a computer they need: the internal drive must come out of it bit for bit as it
 was, the external drive must start in this computer and in another one, and without it the computer must start its old
 system. The internal drive is a copy of an installed system (by default the one that `install.py --firmware secureboot`
 left behind), attached as NVMe; the external one is an empty USB drive. Secure Boot is on.
@@ -68,7 +68,7 @@ class SecondDisk(Run):
         self.untouched("after the installation")
         self.start(None)
         self.vm.wait(180)
-        self.check("with both drives the computer starts NEXUS OS from the USB drive", self.root() == "sda", self.sh("lsblk"))
+        self.check("with both drives the computer starts Ashref OS from the USB drive", self.root() == "sda", self.sh("lsblk"))
         self.check("its start-up files are on the USB drive too", self.sh("lsblk -no PKNAME $(findmnt -no SOURCE /boot/efi) $(findmnt -no SOURCE /boot) | sort -u") == "sda",
                    self.sh("findmnt /boot; findmnt /boot/efi"))
         self.vm.until(self.greeter, 60, 1, "the login screen")

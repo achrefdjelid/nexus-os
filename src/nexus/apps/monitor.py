@@ -243,7 +243,7 @@ class Monitor(NexusApp):
                 cmd = " ".join(i["cmdline"] or []) or i["name"] or ""
                 name = i["name"] or "?"
                 if name.startswith("python") and len(i["cmdline"] or []) > 2 and i["cmdline"][1] == "-m":
-                    name = i["cmdline"][2]  # NEXUS apps: show the module instead of "python3"
+                    name = i["cmdline"][2]  # Ashref OS apps: show the module instead of "python3"
                 item = self.procs[i["pid"]] = Proc(i["pid"], name, i["username"] or "?", cmd)
                 self.store.append(item)
             cpu, mem = (i["cpu_percent"] or 0.0) / self.cores, i["memory_info"].rss

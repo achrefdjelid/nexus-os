@@ -1,74 +1,31 @@
 #!/usr/bin/env python3
-"""Draws all NEXUS artwork: icons (SVG), wallpapers, boot splash, boot menu and installer images. Needs pycairo and Pillow.
+"""Draws the flat Ashref OS artwork: symbols (SVG), the older wallpapers, boot splash, boot menu and installer images. Needs pycairo, numpy, contourpy and Pillow,
+and the logo that brand3d.py renders.
 
 make_art.py [icons] [wallpapers] [splash] [installer]   (the first three when nothing is named)"""
 import math
 import random
 import sys
 from pathlib import Path
-from xml.etree import ElementTree
 
 import cairo
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1] / "data"
 
-# ---- the mark: three strokes meeting in one node
-MARK = ('<g fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round"><path d="M{a} {d}V{b}"/><path d="M{e} {d}V{b}"/>'
-        '<path d="M{a} {d}L{e} {b}"/></g><circle cx="{m}" cy="{m}" r="{r}" fill="{c}"/>')
-
-
-def mark(size, color, inset, width, dot):
-    return MARK.format(c=color, w=width, a=inset, e=size - inset, d=inset, b=size - inset, m=size / 2, r=dot)
-
-
-# ---- app icons: a glass tile lit from above, with a glow in its own colour underneath and one white glyph
-TILE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>
-<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".55" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".45" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
-<radialGradient id="d" cx=".5" cy="1.08" r=".8"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-<filter id="b" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur stdDeviation="2.3"/></filter>
-<filter id="k" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="1.3" stdDeviation="1.1" flood-color="#000" flood-opacity=".26"/></filter>
-<clipPath id="c"><rect x="5" y="3" width="54" height="54" rx="15.500"/></clipPath></defs>
-<rect x="11" y="15" width="42" height="42" rx="13" fill="{b}" opacity=".6" filter="url(#b)"/>
-<rect x="5" y="3" width="54" height="54" rx="15.500" fill="url(#g)"/>
-<g clip-path="url(#c)"><rect x="5" y="3" width="54" height="54" fill="url(#d)"/><path d="M5 3h54v19c-16 9-38 9-54 0z" fill="url(#s)"/></g>
-<rect x="5.600" y="3.600" width="52.800" height="52.800" rx="14.900" fill="none" stroke="url(#e)" stroke-width="1.200"/>
-<g filter="url(#k)" transform="translate(0 -2)">{glyph}</g></svg>"""
-W = '#ffffff'
-S = f'fill="none" stroke="{W}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"'
-S3 = S.replace('3.4', '3')
-F = f'fill="{W}"'
-ICONS = {
-    "Files": ("#62b8ff", "#2b63ee", f'<path {F} d="M16 22a4 4 0 0 1 4-4h7.5l4 4.5H44a4 4 0 0 1 4 4V42a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4z"/><path d="M16 29h32" stroke="#2b63ee" stroke-width="2.4" stroke-opacity=".5"/>'),
-    "Terminal": ("#56617a", "#151924", f'<path {S} d="M20 24l8 8-8 8M33 41h11"/>'),
-    "Browser": ("#52e3d2", "#1a86e2", f'<g {S3}><circle cx="32" cy="32" r="14.5"/><path d="M17.5 32h29M32 17.5c-9 9-9 20 0 29M32 17.5c9 9 9 20 0 29"/></g>'),
-    "Editor": ("#96a2ff", "#5040e6", f'<path {S} d="M18 21h28M18 29h18M18 37h12"/><path {F} d="M45 31.5l4.5 4.5L38 47.5l-6 1.5 1.5-6z"/>'),
-    "Calculator": ("#ffb86e", "#f0553a", f'<rect {F} x="19" y="17" width="26" height="8" rx="2.5"/><g {F}>' + "".join(f'<circle cx="{x}" cy="{y}" r="2.9"/>' for x in (22, 32, 42) for y in (32, 40, 47)) + "</g>"),
-    "Calendar": ("#ffffff", "#d5dcea", '<path d="M16 24a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v3H16z" fill="#ff554a"/><g fill="#39404f">' + "".join(f'<rect x="{x}" y="{y}" width="5" height="5" rx="1.4"/>' for x in (19, 29.5, 40) for y in (32, 41)) + "</g>"),
-    "Notes": ("#ffe27d", "#f59f1f", '<path d="M19 18h26v20l-8 8H19z" fill="#fffdf6"/><path d="M45 38h-8v8z" fill="#f59f1f" fill-opacity=".8"/><path d="M24 26h16M24 32h16M24 38h8" stroke="#b07a1c" stroke-width="2.6" stroke-linecap="round"/>'),
-    "Images": ("#c98fff", "#7436ee", f'<circle {F} cx="25" cy="25" r="4.2"/><path {F} d="M16 45l10-13 7 8 5.500-6.500L48 45a3 3 0 0 1-2 1H18a3 3 0 0 1-2-1z"/>'),
-    "Media": ("#ff80ab", "#de1f5c", f'<path {F} d="M26 20.500a2 2 0 0 1 3-1.700l17 11.500a2 2 0 0 1 0 3.400L29 45.200a2 2 0 0 1-3-1.700z"/>'),
-    "Monitor": ("#66e8a3", "#13a06e", f'<path {S} d="M15 34h7l4.500-12 7.500 22 5-13 2.500 3H49"/>'),
-    "Settings": ("#b3bdcd", "#566176", f'<g {S}><path d="M17 23h13M41 23h6M17 32h3M31 32h16M17 41h15M43 41h4"/></g><g {F}><circle cx="35.500" cy="23" r="4.300"/><circle cx="25.500" cy="32" r="4.300"/><circle cx="37.500" cy="41" r="4.300"/></g>'),
-    "Store": ("#61e2c3", "#0d998b", f'<path {F} d="M18 25h28l-2 19a3 3 0 0 1-3 2.700H23a3 3 0 0 1-3-2.700z"/><path {S3} d="M25.500 29v-5.500a6.500 6.500 0 0 1 13 0V29"/>'),
-    "Archive": ("#dbb183", "#8f5e35", f'<rect {F} x="16" y="18" width="32" height="8" rx="2.500"/><path {F} d="M18.500 28.500h27V43a3 3 0 0 1-3 3h-21a3 3 0 0 1-3-3z"/><path d="M27.500 34h9" stroke="#8f5e35" stroke-width="3.200" stroke-linecap="round"/>'),
-    "Backup": ("#80c7ff", "#316cd4", f'<path {S} d="M20 26a14 14 0 1 1-2 9M18 19v8h8M32 24v9l6 4"/>'),
-    "Welcome": ("#3fd6c0", "#2b6ff0", mark(64, W, 21, 4, 3.6)),
-    "Installer": ("#6aa5ff", "#8452f2", f'<path {S} d="M32 17v18M24 28l8 8 8-8M18 45h28"/>'),
-    "Launcher": ("#4f93ff", "#9a52f5", mark(64, W, 21, 4.4, 3.8)),
-}
-
-
 def icons():
-    apps, sym = ROOT / "icons/hicolor/scalable/apps", ROOT / "icons/hicolor/symbolic/apps"
-    for name, (a, b, glyph) in ICONS.items():
-        svg = TILE.format(a=a, b=b, glyph=glyph)
-        ElementTree.fromstring(svg)  # refuse to write malformed XML
-        (apps / f"org.nexusos.{name}.svg").write_text(svg)
+    """The flat symbols. The coloured, rendered icons come from brand3d.py."""
+    import contourpy
+    import numpy as np
+    from brand3d import flat_logo
+    mask = flat_logo()
+    k = 16 / mask.shape[0]
+    lines = contourpy.contour_generator(z=np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS), float)).lines(127.5)
+    k = 16 / 256
+    d = "".join("M" + "L".join(f"{x * k:.2f} {y * k:.2f}" for x, y in line[::2]) + "z" for line in lines if len(line) > 8)
+    sym = ROOT / "icons/hicolor/symbolic/apps"
     (sym / "nexus-mark-symbolic.svg").write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">{mark(16, "#2e3436", 3, 2, 1.9)}</svg>')
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path fill="#2e3436" fill-rule="evenodd" d="{d}"/></svg>')
     (sym / "night-light-symbolic.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M8 1a5 5 0 0 0-3 9v2h6v-2a5 5 0 0 0-3-9zM5.500 13h5v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1z"/></svg>')
     (sym / "nexus-spark-symbolic.svg").write_text(  # the assistant: a large and a small four-pointed spark
@@ -178,8 +135,6 @@ def prism(path, seed, ground, lights, light=False, w=3840, h=2160):
 
 def wallpapers():
     out = ROOT / "wallpapers"
-    for old in out.glob("*.jpg"):
-        old.unlink()
     prism(out / "prism-dark.jpg", 4, ["#0a0f2c", "#1a1247", "#070a1c"], ["#2f6bff", "#8a3ffc", "#e0409a", "#12b5a2"])
     prism(out / "prism-light.jpg", 4, ["#dfe9ff", "#f2e8ff", "#e3f6f3"], ["#8fb6ff", "#c9a6ff", "#ffb3d2", "#9fe8d8"], light=True)
     prism(out / "tide.jpg", 11, ["#03141f", "#06303d", "#020d18"], ["#12b5a2", "#2f6bff", "#39d98a", "#0b6fa8"])
@@ -195,24 +150,19 @@ def splash():
         draw(cairo.Context(s))
         s.write_to_png(str(path))
 
-    def logo(c, size, alpha=1.0):
-        a, b, m = size * 0.2, size * 0.8, size / 2
-        c.set_line_width(size * 0.105)
-        c.set_line_cap(cairo.LINE_CAP_ROUND)
-        c.set_source_rgba(*rgb("#f3f5f9"), alpha)
-        for x1, y1, x2, y2 in ((a, a, a, b), (b, a, b, b), (a, a, b, b)):
-            c.move_to(x1, y1)
-            c.line_to(x2, y2)
-            c.stroke()
-        c.set_source_rgba(*rgb("#4f93ff"), alpha)
-        c.arc(m, m, size * 0.125, 0, math.tau)
-        c.fill()
     ply = ROOT / "plymouth"
-    png(ply / "logo.png", 160, 160, lambda c: logo(c, 160))
+    glow = Image.open(ROOT / "brand/logo-glow.png")
+    glow.resize((260, 260), Image.LANCZOS).save(ply / "logo.png", optimize=True)
+    Image.open(ROOT / "brand/logo.png").resize((120, 120), Image.LANCZOS).save(ROOT / "grub/logo.png", optimize=True)
+    # The name is a picture: with Secure Boot, GRUB refuses font files and would draw it in its small built-in lettering.
+    from PIL import ImageDraw, ImageFont
+    word = Image.new("RGBA", (300, 48), (245, 243, 255, 0))
+    ImageDraw.Draw(word).text((150, 24), "Ashref OS", (245, 243, 255, 255), ImageFont.truetype(str(ROOT.parent / ".work/fonts/Inter-SemiBold.otf"), 34), "mm")
+    word.save(ROOT / "grub/name.png", optimize=True)
 
     def dot(c):
         c.arc(8, 8, 6, 0, math.tau)
-        c.set_source_rgb(*rgb("#4f93ff"))
+        c.set_source_rgb(*rgb("#8b52f6"))
         c.fill()
     png(ply / "dot.png", 16, 16, dot)
 
@@ -230,9 +180,9 @@ def splash():
         c.set_source_rgb(*rgb("#f3f5f9"))
         c.fill()
     png(ply / "bullet.png", 12, 12, bullet)
-    img = Image.open(ROOT / "wallpapers/prism-dark.jpg").resize((1920, 1080), Image.LANCZOS)
-    Image.blend(img, Image.new("RGB", img.size, (8, 10, 20)), 0.5).save(ROOT / "grub/background.png", optimize=True)
-    for n, color, alpha in (("select_c", "#4f93ff", 1.0),):
+    img = Image.open(ROOT / "wallpapers/ashref-dark.jpg").resize((1920, 1080), Image.LANCZOS)
+    Image.blend(img, Image.new("RGB", img.size, (7, 4, 14)), 0.45).save(ROOT / "grub/background.png", optimize=True)
+    for n, color, alpha in (("select_c", "#8b52f6", 1.0),):
         def tile(c, color=color, alpha=alpha):
             c.set_source_rgba(*rgb(color), alpha)
             c.paint()
@@ -253,30 +203,17 @@ def installer():
         sys.exit("make_art: the Inter font is needed for the installer pictures (looked in " + ", ".join(map(str, fonts)) + ")")
 
     def mark_image(size):
-        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
-        c = cairo.Context(s)
-        a, b, m = size * 0.2, size * 0.8, size / 2
-        c.set_line_width(size * 0.105)
-        c.set_line_cap(cairo.LINE_CAP_ROUND)
-        c.set_source_rgb(*rgb("#f3f5f9"))
-        for x1, y1, x2, y2 in ((a, a, a, b), (b, a, b, b), (a, a, b, b)):
-            c.move_to(x1, y1)
-            c.line_to(x2, y2)
-            c.stroke()
-        c.set_source_rgb(*rgb("#4f93ff"))
-        c.arc(m, m, size * 0.125, 0, math.tau)
-        c.fill()
-        return Image.frombuffer("RGBA", (size, size), bytes(s.get_data()), "raw", "BGRa", s.get_stride(), 1)
+        return Image.open(ROOT / "brand/logo.png").resize((size, size), Image.LANCZOS)
 
     mark_image(256).save(out / "logo.png", optimize=True)
-    wall = Image.open(ROOT / "wallpapers/prism-dark.jpg").convert("RGB")
+    wall = Image.open(ROOT / "wallpapers/ashref-dark.jpg").convert("RGB")
 
     def ground(w, h, dim):
         scale = max(w / wall.width, h / wall.height)
         img = wall.resize((round(wall.width * scale), round(wall.height * scale)), Image.LANCZOS)
         x, y = (img.width - w) // 2, (img.height - h) // 2
         img = img.crop((x, y, x + w, y + h)).filter(ImageFilter.GaussianBlur(6))
-        return Image.blend(img, Image.new("RGB", (w, h), (14, 17, 28)), dim)
+        return Image.blend(img, Image.new("RGB", (w, h), (12, 7, 22)), dim)
 
     def wrap(draw, text, face, width):
         lines, line = [], ""
@@ -295,18 +232,18 @@ def installer():
     d = ImageDraw.Draw(img)
     m = mark_image(150)
     name, tag = font("SemiBold", 84), font("Regular", 34)
-    total = 150 + 44 + d.textlength("NEXUS OS", font=name)
+    total = 150 + 44 + d.textlength("Ashref OS", font=name)
     x = (w - total) / 2
     img.paste(m, (round(x), h // 2 - 100), m)
-    d.text((x + 194, h / 2 - 100 + 12), "NEXUS OS", font=name, fill="#f3f5f9")
-    d.text((x + 198, h / 2 + 12), "A calm, capable desktop", font=tag, fill="#c9cdc8")
+    d.text((x + 194, h / 2 - 100 + 12), "Ashref OS", font=name, fill="#f3f5f9")
+    d.text((x + 198, h / 2 + 12), "The liquid glass operating system", font=tag, fill="#c9cdc8")
     img.save(out / "welcome.png", optimize=True)
 
     slides = [
-        ("Welcome to NEXUS OS", "The system is being copied to your drive. This takes a few minutes; you can keep using the computer meanwhile."),
+        ("Welcome to Ashref OS", "The system is being copied to your drive. This takes a few minutes; you can keep using the computer meanwhile."),
         ("Protected from the first start", "The firewall refuses incoming connections, security updates install on their own, and changes to the system always ask for your password."),
-        ("Everything you need is already here", "Files, a web browser, a terminal, a text editor, notes, a calendar, a media player, and a software store with thousands of Debian packages."),
-        ("If something goes wrong", "Choose “NEXUS OS recovery” in the start-up menu to repair the system, and use Backup to keep copies of your files on another drive."),
+        ("Everything you need is already here", "Files, the Brave browser, a terminal, a text editor, notes, a calendar, a media player, and a software store with thousands of Debian packages."),
+        ("If something goes wrong", "Choose “Ashref OS recovery” in the start-up menu to repair the system, and use Backup to keep copies of your files on another drive."),
     ]
     w, h = 1600, 900
     head, body = font("SemiBold", 76), font("Regular", 38)
@@ -324,12 +261,12 @@ def installer():
             d.text((140, y), line, font=body, fill="#c2c7c3")
             y += 56
         for n in range(len(slides)):
-            d.ellipse((140 + n * 34, h - 130, 154 + n * 34, h - 116), fill="#4f93ff" if n == i - 1 else "#5a6260")
+            d.ellipse((140 + n * 34, h - 130, 154 + n * 34, h - 116), fill="#8b52f6" if n == i - 1 else "#5a6260")
         img.save(out / f"slide{i}.png", optimize=True)
 
 
 if __name__ == "__main__":
-    for d in ("wallpapers", "plymouth", "grub", "icons/hicolor/scalable/apps", "icons/hicolor/symbolic/apps"):
+    for d in ("wallpapers", "plymouth", "grub", "icons/hicolor/symbolic/apps"):
         (ROOT / d).mkdir(parents=True, exist_ok=True)
     which = sys.argv[1:] or ["icons", "wallpapers", "splash"]
     for w in which:

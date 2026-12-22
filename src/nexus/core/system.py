@@ -150,7 +150,7 @@ def summary() -> dict:
         except OSError:
             return ""
     disk = psutil.disk_usage("/")
-    return {"os": release.get("PRETTY_NAME", "NEXUS OS"), "kernel": platform.release(), "host": platform.node(),
+    return {"os": release.get("PRETTY_NAME", "Ashref OS"), "kernel": platform.release(), "host": platform.node(),
             "device": " ".join(x for x in (dmi("sys_vendor"), dmi("product_name")) if x) or "Unknown", "cpu": cpu,
             "threads": os.cpu_count(), "memory": psutil.virtual_memory().total, "disk_total": disk.total,
             "disk_free": disk.free, "firmware": "UEFI" if Path("/sys/firmware/efi").exists() else "BIOS",

@@ -4,46 +4,63 @@
 # The installer runs it once (--install). After that it runs whenever a software update changes GRUB or the
 # Secure Boot shim, so the copy on the drive never lags behind the packages. Where the boot loader belongs is
 # recorded in /etc/nexus/bootloader.conf; without that file (the live medium) there is nothing to do.
+# With --label only the name shown by the firmware is brought up to date; the boot loader itself is not touched.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 CONF=/etc/nexus/bootloader.conf
-LABEL="NEXUS OS"
+LABEL="Ashref OS"
+OLD="NEXUS OS"         # the name this system had before version 2.0.0
 say() { echo "refresh-bootloader: $*"; }
 die() { echo "refresh-bootloader: $*" >&2; exit 1; }
 
-install=no; [ "${1:-}" = --install ] && install=yes
+install=no; label=no
+case "${1:-}" in --install) install=yes;; --label) label=yes;; esac
 [ "$(id -u)" = 0 ] || die "this needs to run as root"
 if [ ! -r "$CONF" ]; then say "no $CONF, nothing to do"; exit 0; fi
 MODE=""; DEVICE=""; ESP=/boot/efi
 # shellcheck disable=SC1090
 . "$CONF"
 
+[ "$label" = no ] || [ "$MODE" = efi ] || exit 0
 case "$MODE" in
 efi)
   [ -d "$ESP" ] || die "the EFI system partition directory $ESP does not exist"
   mountpoint -q "$ESP" || mount "$ESP" || die "could not mount $ESP"
   # Debian's signed GRUB reads its settings from EFI/debian on the EFI partition; that path is part of the signed
-  # file, so the directory keeps that name. Only the label shown by the firmware says NEXUS OS.
+  # file, so the directory keeps that name. Only the label shown by the firmware says Ashref OS.
   # A second copy goes to EFI/BOOT, the path firmware falls back to when its own boot entries are lost.
-  grub-install --target=x86_64-efi --efi-directory="$ESP" --bootloader-id=debian --uefi-secure-boot \
+  [ "$label" = yes ] || grub-install --target=x86_64-efi --efi-directory="$ESP" --bootloader-id=debian --uefi-secure-boot \
     --force-extra-removable --no-nvram --recheck
   [ -f "$ESP/EFI/debian/shimx64.efi" ] || die "grub-install did not put the Secure Boot shim on $ESP"
   # The shim's fallback program recreates lost boot entries from this list (UTF-16 text without a byte-order mark, as Debian ships it).
   printf 'shimx64.efi,%s,,This is the boot entry for %s\n' "$LABEL" "$LABEL" | iconv -f UTF-8 -t UTF-16LE > "$ESP/EFI/debian/BOOTX64.CSV"
   if [ -d /sys/firmware/efi/efivars ] && command -v efibootmgr >/dev/null && efibootmgr >/dev/null 2>&1; then
-    have=$(efibootmgr | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)[* ] *$LABEL\([[:space:]].*\)\?$/\1/p")
+    entries() { efibootmgr | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)[* ] *$1\([[:space:]].*\)\?$/\1/p"; }
+    have=$(entries "$LABEL"); old=$(entries "$OLD")
     if [ "$install" = yes ]; then
-      for n in $have; do efibootmgr -q -b "$n" -B || true; done
-      have=""
+      for n in $have $old; do efibootmgr -q -b "$n" -B || true; done
+      have=""; old=""
     fi
+    if [ "$label" = yes ] && [ -z "$old" ]; then exit 0; fi      # nothing carries the old name
     if [ -z "$have" ]; then
       part=$(findmnt -n -o SOURCE "$ESP")
       name=${part##*/}
       number=$(cat "/sys/class/block/$name/partition" 2>/dev/null || true)
       parent=$(lsblk -n -d -o PKNAME "$part" 2>/dev/null | head -n1)
       if [ -n "$number" ] && [ -n "$parent" ]; then
-        efibootmgr -q -c -d "/dev/$parent" -p "$number" -L "$LABEL" -l '\EFI\debian\shimx64.efi' ||
+        # The entry under the old name goes only once the new one exists, and the new one takes its place in the order:
+        # a computer that starts another system first keeps doing so.
+        order=$(efibootmgr | sed -n 's/^BootOrder: *//p')
+        if efibootmgr -q -c -d "/dev/$parent" -p "$number" -L "$LABEL" -l '\EFI\debian\shimx64.efi'; then
+          new=$(entries "$LABEL" | head -n 1)
+          for n in $old; do
+            [ -z "$new" ] || order=$(echo "$order" | sed "s/$n/$new/")
+            efibootmgr -q -b "$n" -B || true
+          done
+          if [ -n "$old" ] && [ -n "$new" ]; then efibootmgr -q -o "$order" || true; fi
+        else
           say "the firmware refused a new boot entry; the fallback path EFI/BOOT still starts the system"
+        fi
       else
         say "could not work out which drive holds $ESP; relying on the fallback path EFI/BOOT"
       fi
@@ -59,6 +76,7 @@ bios)
   ;;
 *) die "$CONF has no usable MODE (expected efi or bios)";;
 esac
+[ "$label" = no ] || exit 0
 if [ -x /usr/lib/nexus-branding/install-boot-theme ]; then /usr/lib/nexus-branding/install-boot-theme || say "the boot menu theme was not copied"; fi
 grub-mkconfig -o /boot/grub/grub.cfg
 say "boot loader written ($MODE)"

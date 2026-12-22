@@ -19,110 +19,6 @@ from ..core import fileops, system
 from ..core.ui import Adw, Gio, GLib, Gtk, box, button, label, run_async
 from .widgets import Page, Rows, action, choice_row, duration_choices, info, note, secret_entry
 
-TRANSFORMS = [("normal", "Normal"), ("90", "Rotated 90°"), ("180", "Upside down"), ("270", "Rotated 270°")]
-SCALES = [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
-
-
-# ---------------------------------------------------------------------------------------------------------- displays
-class Display(Page):
-    def build(self):
-        self.outputs_group = self.group("Displays")
-        self.rows = Rows(self.outputs_group)
-        self.pending: dict[str, dict] = {}
-        self.apply_button = button(label="Apply", click=self.apply, css=("suggested-action",))
-        self.apply_button.set_sensitive(False)
-        self.outputs_group.set_header_suffix(self.apply_button)
-        g = self.group("Brightness and colour")
-        level = system.backlight()
-        if level is None:
-            note(g, "Brightness", "This display has no brightness control that the system can reach. Use the buttons on the monitor.", "display-brightness-symbolic")
-        else:
-            self.slider(g, "Brightness", 1, 100, 1, level, lambda v: system.set_backlight(int(v)))
-        self.switch(g, "display.night_light", "Night light", "Warmer colours between sunset and sunrise. Needs a graphics driver with colour (gamma) control; "
-                    "virtual machines usually don't have it.")
-        self.slider(g, "Colour temperature", 2500, 6000, 100, self.settings.get("display.night_temperature"),
-                    lambda v: self.settings.set("display.night_temperature", int(v)), marks={2500: "Warm", 6000: "Cool"})
-
-    def shown(self):
-        self.pending = {}
-        self.apply_button.set_sensitive(False)
-        try:
-            outs = system.outputs()
-        except (system.SystemProblem, OSError, ValueError, subprocess.SubprocessError) as e:
-            return self.rows.set([Adw.ActionRow(title="The display list isn't available", subtitle=str(e))])
-        rows = []
-        for o in outs:
-            name = o["name"]
-            exp = Adw.ExpanderRow(title=GLib.markup_escape_text(f"{o.get('make') or ''} {o.get('model') or ''}".strip() or name), subtitle=name, expanded=True)
-            exp.add_prefix(Gtk.Image(icon_name="video-display-symbolic"))
-            modes = sorted({(m["width"], m["height"], round(m["refresh"] * 1000)) for m in o.get("modes", [])}, key=lambda m: (-m[0] * m[1], -m[2]))
-            current = next(((m["width"], m["height"], round(m["refresh"] * 1000)) for m in o.get("modes", []) if m.get("current")), None)
-            if len(outs) > 1:
-                on = Adw.SwitchRow(title="Use this display", active=bool(o.get("enabled")))
-                on.connect("notify::active", lambda r, _p, name=name: self.change(name, enabled=r.get_active()))
-                exp.add_row(on)
-            if modes:
-                def hz(value: int) -> str:
-                    return f"{value / 1000:.2f}".rstrip("0").rstrip(".")
-                best = next(((m["width"], m["height"]) for m in o["modes"] if m.get("preferred")), None)
-                row = choice_row("Resolution", [f"{w} × {h}  ·  {hz(r)} Hz" for w, h, r in modes], f"Recommended: {best[0]} × {best[1]}" if best else "")
-                if current in modes:
-                    row.set_selected(modes.index(current))
-                row.connect("notify::selected", lambda r, _p, name=name, modes=modes: self.change(name, mode="{}x{}@{}".format(*modes[r.get_selected()])))
-                exp.add_row(row)
-            scale = float(o.get("scale") or 1.0)
-            scales = sorted(set(SCALES) | {scale})
-            row = choice_row("Scale", [f"{round(s * 100)} %" for s in scales], "Makes everything larger on dense screens")
-            row.set_selected(scales.index(scale))
-            row.connect("notify::selected", lambda r, _p, name=name, scales=scales: self.change(name, scale=scales[r.get_selected()]))
-            exp.add_row(row)
-            row = choice_row("Orientation", [t for _k, t in TRANSFORMS])
-            keys = [k for k, _t in TRANSFORMS]
-            row.set_selected(keys.index(o.get("transform")) if o.get("transform") in keys else 0)
-            row.connect("notify::selected", lambda r, _p, name=name, keys=keys: self.change(name, transform=keys[r.get_selected()]))
-            exp.add_row(row)
-            size = o.get("physical_size") or {}
-            if size.get("width"):
-                inches = math.hypot(size["width"], size["height"]) / 25.4
-                exp.add_row(Adw.ActionRow(title="Size", subtitle=f"{inches:.1f}″ ({size['width']} × {size['height']} mm)", css_classes=["property"]))
-            rows.append(exp)
-        self.rows.set(rows or [Adw.ActionRow(title="No displays were found")])
-
-    def change(self, name: str, **values):
-        self.pending.setdefault(name, {}).update(values)
-        self.apply_button.set_sensitive(True)
-
-    def apply(self):
-        before = dict(self.settings.get("display.outputs"))
-        after = {k: dict(v) for k, v in before.items()}
-        for name, values in self.pending.items():
-            after.setdefault(name, {}).update(values)
-        self.settings.set("display.outputs", after)
-        self.pending = {}
-        self.apply_button.set_sensitive(False)
-        left = [15]
-        d = Adw.AlertDialog(heading="Keep these display settings?", close_response="revert", default_response="keep")
-        d.add_response("revert", "Revert"); d.add_response("keep", "Keep")
-        d.set_response_appearance("keep", Adw.ResponseAppearance.SUGGESTED)
-        def tick():
-            left[0] -= 1
-            if left[0] <= 0:
-                d.close()
-                return False
-            d.set_body(f"Reverting to the previous settings in {left[0]} seconds.")
-            return True
-        d.set_body("Reverting to the previous settings in 15 seconds.")
-        timer = GLib.timeout_add_seconds(1, tick)
-        def answered(_d, response):
-            if left[0] > 0:
-                GLib.source_remove(timer)
-            left[0] = 0
-            if response != "keep":
-                self.settings.set("display.outputs", before)
-            GLib.timeout_add(900, lambda: self.shown() and False)
-        d.connect("response", answered)
-        d.present(self.app.get_active_window())
-
 
 # ------------------------------------------------------------------------------------------------------------- sound
 def test_tone(path: Path) -> Path:
@@ -562,19 +458,21 @@ def xkb_layouts() -> tuple[list[tuple[str, str]], dict[str, list[tuple[str, str]
     return sorted(layouts, key=lambda kv: kv[1]), variants
 
 
-class Input(Page):
+class Keyboard(Page):
+    CAPS = [("", "Caps Lock"), ("ctrl:nocaps", "Another Ctrl"), ("caps:escape", "Escape"), ("caps:backspace", "Backspace"), ("caps:none", "Nothing")]
+
     def build(self):
         s = self.settings
         self.layouts, self.variants = xkb_layouts()
         codes = [c for c, _t in self.layouts]
         current = (s.get("input.kb_layout").split(",") + [""])[:2]
-        g = self.group("Keyboard")
-        self.first = choice_row("Layout", [t for _c, t in self.layouts])
+        g = self.group("Layout", "Press Alt + Shift to change between the two layouts.")
+        self.first = choice_row("First layout", [t for _c, t in self.layouts])
         self.first.set_enable_search(True)
         self.first.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         self.first.set_selected(codes.index(current[0]) if current[0] in codes else codes.index("us") if "us" in codes else 0)
         self.variant = choice_row("Variant", ["Default"])
-        self.second = choice_row("Second layout", ["None"] + [t for _c, t in self.layouts], "Switch between the two with Alt + Shift")
+        self.second = choice_row("Second layout", ["None"] + [t for _c, t in self.layouts])
         self.second.set_enable_search(True)
         self.second.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         self.second.set_selected(codes.index(current[1]) + 1 if current[1] in codes else 0)
@@ -584,17 +482,22 @@ class Input(Page):
         self.first.connect("notify::selected", lambda *_: (self.fill_variants(), self.save_layout()))
         self.variant.connect("notify::selected", lambda *_: self.save_layout())
         self.second.connect("notify::selected", lambda *_: self.save_layout())
-        self.spin(g, "input.repeat_rate", "Repeat speed", 1, 100, 1, "Characters per second while a key is held")
-        self.spin(g, "input.repeat_delay", "Delay before repeating", 100, 2000, 50, "Milliseconds")
-        test = Adw.EntryRow(title="Type here to try the layout")
-        g.add(test)
-        action(g, "Keyboard shortcuts", "All desktop shortcuts on one sheet (Super + /)", "Show", lambda: subprocess.Popen(
-            ["busctl", "--user", "call", "org.nexusos.Shell", "/org/nexusos/Shell", "org.nexusos.Shell", "Do", "s", "shortcuts"]))
-        g = self.group("Mouse and touchpad")
-        self.slider(g, "Pointer speed", -1.0, 1.0, 0.05, s.get("input.pointer_speed"), lambda v: s.set("input.pointer_speed", round(v, 2)), marks={-1.0: "Slow", 0.0: "Default", 1.0: "Fast"})
-        self.switch(g, "input.natural_scroll", "Natural scrolling", "Content follows your fingers")
-        self.switch(g, "input.tap_to_click", "Tap to click", "Touchpads only")
-        self.switch(g, "input.left_handed", "Left-handed", "Swaps the primary and secondary buttons")
+        g.add(Adw.EntryRow(title="Type here to try it"))
+        g = self.group("Typing")
+        self.slider(g, "Repeat speed", 5, 80, 1, s.get("input.repeat_rate"), lambda v: s.set("input.repeat_rate", int(v)), "While a key is held", marks={5: "Slow", 30: "Default", 80: "Fast"})
+        self.slider(g, "Delay before repeating", 150, 1000, 10, s.get("input.repeat_delay"), lambda v: s.set("input.repeat_delay", int(v)), marks={150: "Short", 400: "Default", 1000: "Long"})
+        g = self.group("Special keys")
+        self.switch(g, "input.numlock", "Number pad on when the desktop starts", "Num Lock")
+        options = s.get("input.kb_options").split(",")
+        values = [v for v, _t in self.CAPS]
+        row = choice_row("The Caps Lock key works as", [t for _v, t in self.CAPS])
+        row.set_selected(next((values.index(o) for o in options if o in values and o), 0))
+        row.connect("notify::selected", lambda r, _p: s.set("input.kb_options", ",".join([o for o in s.get("input.kb_options").split(",") if o and o not in values] + [v for v in [values[r.get_selected()]] if v])))
+        g.add(row)
+        g = self.group("Shortcuts")
+        action(g, "Keyboard shortcuts", "All of them on one sheet (Super + /)", "Show", lambda: subprocess.Popen(
+            ["busctl", "--user", "call", "org.nexusos.Shell", "/org/nexusos/Shell", "org.nexusos.Shell", "Do", "s", "shortcuts"], stdout=subprocess.DEVNULL))
+        action(g, "On-screen keyboard, large pointer and more", "", "Accessibility", lambda: self.app.open_page("accessibility"))
 
     def fill_variants(self, initial=False):
         code = self.layouts[self.first.get_selected()][0] if self.layouts else "us"
@@ -613,7 +516,46 @@ class Input(Page):
                               "input.kb_variant": f"{variant}," if second and second != first else variant})
 
 
+def has_touchpad() -> bool:
+    try:
+        return "touchpad" in Path("/proc/bus/input/devices").read_text(errors="replace").lower()
+    except OSError:
+        return False
+
+
+class Mouse(Page):
+    def build(self):
+        s = self.settings
+        speed = {-1.0: "Slow", 0.0: "Default", 1.0: "Fast"}
+        g = self.group("Mouse")
+        self.slider(g, "Pointer speed", -1.0, 1.0, 0.05, s.get("input.pointer_speed"), lambda v: s.set("input.pointer_speed", round(v, 2)), marks=speed)
+        self.combo(g, "input.pointer_accel", "Acceleration", [("adaptive", "The faster you move, the further it goes"), ("flat", "None, best for games")])
+        self.slider(g, "Wheel speed", 0.2, 4.0, 0.1, s.get("input.scroll_speed"), lambda v: s.set("input.scroll_speed", round(v, 1)), marks={0.2: "Slow", 1.0: "Default", 4.0: "Fast"})
+        self.switch(g, "input.mouse_natural_scroll", "Reverse the wheel", "The page follows your finger, as on a phone")
+        self.switch(g, "input.left_handed", "Left-handed", "Swaps the two main buttons")
+        self.switch(g, "input.middle_emulation", "Middle click with both buttons", "For a mouse without a middle button")
+        self.spin(g, "appearance.cursor_size", "Pointer size", 16, 96, 8, "Applies to newly opened apps")
+        g = self.group("Touchpad", "" if has_touchpad() else "No touchpad was found on this computer. These take effect when one is connected.")
+        self.slider(g, "Pointer speed", -1.0, 1.0, 0.05, s.get("input.touchpad_speed"), lambda v: s.set("input.touchpad_speed", round(v, 2)), marks=speed)
+        self.slider(g, "Scrolling speed", 0.2, 4.0, 0.1, s.get("input.touchpad_scroll_speed"), lambda v: s.set("input.touchpad_scroll_speed", round(v, 1)), marks={0.2: "Slow", 1.0: "Default", 4.0: "Fast"})
+        self.switch(g, "input.tap_to_click", "Tap to click")
+        self.switch(g, "input.natural_scroll", "Reverse scrolling", "The page follows your fingers, as on a phone")
+        self.switch(g, "input.touchpad_while_typing", "Keep it on while typing", "Off avoids accidental touches")
+        g = self.group("Try it")
+        pad = Gtk.Label(label="Click, double-click or scroll here", css_classes=["card", "try-pad"], height_request=96)
+        click = Gtk.GestureClick(button=0)
+        click.connect("pressed", lambda c, n, _x, _y: pad.set_label({1: "Main button", 2: "Middle button", 3: "Second button"}.get(c.get_current_button(), f"Button {c.get_current_button()}") + (", double click" if n == 2 else "")))
+        wheel = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.BOTH_AXES)
+        wheel.connect("scroll", lambda _c, dx, dy: (pad.set_label("Scrolling " + ("down" if dy > 0 else "up" if dy < 0 else "right" if dx > 0 else "left")), True)[1])
+        pad.add_controller(click)
+        pad.add_controller(wheel)
+        g.add(pad)
+
+
 # ------------------------------------------------------------------------------------------------------------- power
+PROFILES = "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"
+
+
 class Power(Page):
     def build(self):
         self.battery_group = self.group("Battery")
@@ -661,7 +603,7 @@ class Power(Page):
                 self.profile.set_selected(names.index(active))
             self.loading = False
         def work():
-            n, p = "net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"
+            n, p = PROFILES
             found = system.prop(n, p, n, "Profiles")
             # The service lists its modes even where nothing carries them out: every driver is then "placeholder".
             real = any(x.get(k) not in (None, "", "placeholder") for x in found for k in ("CpuDriver", "PlatformDriver", "Driver"))
@@ -676,7 +618,7 @@ class Power(Page):
         if self.loading or not self.profiles:
             return
         name = self.profiles[row.get_selected()]
-        n, p = "net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"
+        n, p = PROFILES
         self.run(lambda: system.call(n, p, "org.freedesktop.DBus.Properties", "Set", "ssv", n, "ActiveProfile", GLib.Variant("s", name), timeout=8000), what="Couldn't change the power mode")
 
 
@@ -711,7 +653,7 @@ def tree_size(path: Path, deadline: float) -> int:
 class Storage(Page):
     def build(self):
         self.drives = self.group("Drives and partitions", "To create, resize or format partitions, install GParted from the Store. "
-                                 "NEXUS deliberately has no one-click format button here.")
+                                 "Ashref OS deliberately has no one-click format button here.")
         self.rows = Rows(self.drives)
         self.home = Rows(self.group("Your home folder", f"What uses space in {Path.home()}"))
 
@@ -798,5 +740,5 @@ class Storage(Page):
                  lambda r: self.app.toast(f"Mounted at {r}" if on else "Unmounted. It is safe to remove."), "Couldn't " + ("mount" if on else "unmount"), after=self.load)
 
 
-PAGES = {"display": Display, "sound": Sound, "network": Network, "bluetooth": Bluetooth, "input": Input, "power": Power, "storage": Storage}
+PAGES = {"sound": Sound, "network": Network, "bluetooth": Bluetooth, "keyboard": Keyboard, "mouse": Mouse, "power": Power, "storage": Storage}
 __all__ = ["PAGES", "box", "info"]

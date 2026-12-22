@@ -1,8 +1,8 @@
-"""Where this system gets new versions of NEXUS OS itself from, read out of APT's own configuration.
+"""Where this system gets new versions of Ashref OS itself from, read out of APT's own configuration.
 
-Debian's packages come from the Debian archive. The packages that make up NEXUS (the desktop, its apps, the boot
+Debian's packages come from the Debian archive. The packages that make up Ashref OS (the desktop, its apps, the boot
 theme) come from a separate, much smaller repository, the update channel. An image built without one has no channel:
-its NEXUS packages change only when someone installs newer ones by hand."""
+its Ashref OS packages change only when someone installs newer ones by hand."""
 from __future__ import annotations
 
 import hashlib
@@ -116,7 +116,7 @@ def _time(path: Path) -> float:
 
 
 def status(root: Path = Path("/")) -> dict:
-    """Everything the desktop shows about new versions of NEXUS. Reads only what is on this computer: no network."""
+    """Everything the desktop shows about new versions of Ashref OS. Reads only what is on this computer: no network."""
     new = candidate(_output("apt-cache", "policy", PACKAGE))
     state = root / STATE
     return {"installed": installed_version(root), "available": new, "news": news(_output("apt-cache", "show", f"{PACKAGE}={new}")) if new else "",

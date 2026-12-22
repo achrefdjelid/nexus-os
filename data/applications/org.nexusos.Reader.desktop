@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Reader
+Comment=Read PDF documents
+Exec=nexus-app reader %f
+Icon=org.nexusos.Reader
+Categories=Office;Viewer;
+Keywords=pdf;document;book;evince;
+MimeType=application/pdf;
+StartupWMClass=org.nexusos.Reader
+Terminal=false

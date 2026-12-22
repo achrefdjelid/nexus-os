@@ -41,15 +41,15 @@ class Opt:
 
 
 ACCENTS = {  # every accent is a pair: surfaces that glow blend from the first colour into the second
-    "cobalt": "#3b82f6", "orchid": "#a855f7", "rose": "#f0447a", "copper": "#f0762f",
+    "violet": "#7c3aed", "cobalt": "#3b82f6", "orchid": "#a855f7", "rose": "#f0447a", "copper": "#f0762f",
     "verdigris": "#12b5a2", "moss": "#5fae3a", "slate": "#64748b",
 }
-ACCENT_PAIRS = {"cobalt": "#8b5cf6", "orchid": "#ec4899", "rose": "#fb923c", "copper": "#f0447a",
+ACCENT_PAIRS = {"violet": "#9d5cf8", "cobalt": "#8b5cf6", "orchid": "#ec4899", "rose": "#fb923c", "copper": "#f0447a",
                 "verdigris": "#3b82f6", "moss": "#12b5a2", "slate": "#94a3b8"}
 
 SCHEMA: dict[str, Opt] = {
     "appearance.scheme": Opt("dark", ("dark", "light")),
-    "appearance.accent": Opt("cobalt", tuple(ACCENTS)),
+    "appearance.accent": Opt("violet", tuple(ACCENTS)),
     "appearance.wallpaper": Opt(""),
     "appearance.effects": Opt("auto", ("auto", "full", "reduced", "off")),
     "appearance.text_scale": Opt(1.0, lo=0.75, hi=2.0),
@@ -57,24 +57,47 @@ SCHEMA: dict[str, Opt] = {
     "appearance.cursor_size": Opt(24, lo=16, hi=96),
     "appearance.elastic": Opt(True),
     "appearance.cube": Opt(True),
-    "dock.magnify": Opt(True),
-    "panel.pinned": Opt(["org.nexusos.Files.desktop", "org.nexusos.Browser.desktop",
-                         "org.nexusos.Terminal.desktop", "org.nexusos.Store.desktop",
-                         "org.nexusos.Settings.desktop"]),
+    "panel.pinned": Opt(["org.nexusos.Files.desktop", "brave-browser.desktop", "org.nexusos.Store.desktop",
+                         "org.nexusos.Terminal.desktop", "org.nexusos.Media.desktop", "org.nexusos.Settings.desktop"]),
+    # the taskbar
+    "bar.position": Opt("bottom", ("bottom", "top", "left", "right")),
+    "bar.style": Opt("full", ("full", "floating", "islands")),
+    "bar.size": Opt(52, lo=38, hi=80),
+    "bar.align": Opt("center", ("center", "start")),
+    "bar.labels": Opt("active", ("active", "always", "never")),
+    "bar.autohide": Opt(False),
+    "bar.displays": Opt("all", ("all", "main")),
+    "bar.search": Opt(True),
+    "bar.spaces": Opt(True),
+    "bar.assistant": Opt(True),
+    "bar.date": Opt(True),
     "panel.clock_24h": Opt(True),
     "desktop.icons": Opt(True),
-    "desktop.widgets": Opt(["clock", "system"]),
+    "desktop.icon_size": Opt(52, lo=32, hi=96),
+    "desktop.trash": Opt(True),
+    "desktop.widgets": Opt(["clock", "performance", "storage", "calendar"]),
     "workspaces.count": Opt(4, lo=1, hi=9),
     "input.kb_layout": Opt("us"),
     "input.kb_variant": Opt(""),
     "input.kb_options": Opt("grp:alt_shift_toggle"),
     "input.repeat_rate": Opt(30, lo=1, hi=100),
     "input.repeat_delay": Opt(400, lo=100, hi=2000),
+    "input.numlock": Opt(True),
     "input.pointer_speed": Opt(0.0, lo=-1.0, hi=1.0),
+    "input.pointer_accel": Opt("adaptive", ("adaptive", "flat")),
+    "input.scroll_speed": Opt(1.0, lo=0.2, hi=4.0),
+    "input.mouse_natural_scroll": Opt(False),
+    "input.middle_emulation": Opt(False),
+    "input.touchpad_speed": Opt(0.0, lo=-1.0, hi=1.0),
+    "input.touchpad_scroll_speed": Opt(1.0, lo=0.2, hi=4.0),
     "input.natural_scroll": Opt(False),
+    "input.touchpad_while_typing": Opt(False),
     "input.tap_to_click": Opt(True),
     "input.left_handed": Opt(False),
     "display.outputs": Opt({}),
+    "display.primary": Opt(""),              # connector of the main display; "" is the first one
+    "display.dim": Opt({}),                  # software dimming per connector, for screens without a brightness control
+    "display.hinted": Opt([]),               # displays whose higher refresh rate has been pointed out
     "display.night_light": Opt(False),
     "display.night_temperature": Opt(4000, lo=2500, hi=6000),
     "power.lock_after": Opt(600, lo=0, hi=7200),
@@ -85,7 +108,9 @@ SCHEMA: dict[str, Opt] = {
     "clipboard.limit": Opt(50, lo=5, hi=500),
     "search.index": Opt(True),
     "search.index_content": Opt(True),
-    "ai.provider": Opt("local-commands", ("local-commands", "anthropic", "ollama")),
+    "ai.provider": Opt("builtin", ("builtin", "local-commands", "anthropic", "ollama")),
+    "ai.local_model": Opt("small", ("small", "large")),
+    "ai.lookup": Opt(False),               # asked for when the model is fetched
     "ai.model": Opt("claude-opus-5-6"),
     "ai.ollama_url": Opt("http://127.0.0.1:11434"),
     "ai.ollama_model": Opt(""),
@@ -97,7 +122,7 @@ SCHEMA: dict[str, Opt] = {
     "backup.target": Opt(""),
     "backup.keep": Opt(10, lo=1, hi=365),
     "session.welcomed": Opt(False),
-    "updates.announced": Opt(""),            # the version of NEXUS OS this user has been told about
+    "updates.announced": Opt(""),            # the version of Ashref OS this user has been told about
 }
 
 

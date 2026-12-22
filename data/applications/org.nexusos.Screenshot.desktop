@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+Comment=Photograph the screen and draw on it
+Exec=nexus-app screenshot %f
+Icon=org.nexusos.Screenshot
+Categories=Utility;Graphics;
+Keywords=capture;print screen;picture;annotate;
+StartupWMClass=org.nexusos.Screenshot
+Terminal=false

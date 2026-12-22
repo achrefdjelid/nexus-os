@@ -8,8 +8,8 @@
 unit=nexus-lock.service
 systemctl --user is-active --quiet "$unit" && exit 0
 wall=$(PYTHONPATH=/usr/lib/nexus python3 -c 'from nexus.core.config import Settings; from nexus.core.paths import SHARE
-s = Settings(); print(s.get("appearance.wallpaper") or SHARE/"wallpapers"/f"prism-{s.get(chr(97)+"ppearance.scheme")}.jpg")')
-[ -r "$wall" ] || wall=/usr/share/nexus/wallpapers/prism-dark.jpg
+s = Settings(); print(s.get("appearance.wallpaper") or SHARE/"wallpapers/ashref-dark.jpg")')
+[ -r "$wall" ] || wall=/usr/share/nexus/wallpapers/ashref-dark.jpg
 flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nexus-locked"; rm -f "$flag"
 systemctl --user reset-failed "$unit" 2>/dev/null
 systemd-run --user --quiet --collect --unit="$unit" --slice=session.slice --description="Lock screen" \

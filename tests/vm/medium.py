@@ -3,10 +3,10 @@
 
     tests/vm/medium.py [--firmware bios|uefi] [safe] [nodisplay] [broken] [toram] [check] [damaged]
 
-    safe     "NEXUS OS (safe graphics)": the desktop comes up without effects and apps draw with the processor
+    safe     "Ashref OS (safe graphics)": the desktop comes up without effects and apps draw with the processor
     nodisplay  started without any display driver ("nomodeset"): an explanation and a text console, not a black screen
     broken   the desktop's compositor, then the login screen's, fail at start: text fallbacks, no restart loop
-    toram    "Load NEXUS OS into memory": the system runs from memory and keeps working with the medium ejected
+    toram    "Load Ashref OS into memory": the system runs from memory and keeps working with the medium ejected
     check    "Check this medium for errors": an intact medium passes and the computer restarts
     damaged  the same entry on a copy of the image with one byte changed: the check stops the start
 
@@ -27,7 +27,7 @@ from vm import VM, VMError, WORK  # noqa: E402
 
 SHOTS = WORK / "test-shots"
 ACCENT = (79, 147, 255)
-ROWS = {"safe": 1, "toram": 2, "check": 3, "damaged": 3}       # rows below "Try or install NEXUS OS"
+ROWS = {"safe": 1, "toram": 2, "check": 3, "damaged": 3}       # rows below "Try or install Ashref OS"
 
 
 class Medium:

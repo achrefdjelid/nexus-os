@@ -1,4 +1,4 @@
-"""Example NEXUS plugin: a desktop widget.
+"""Example Ashref OS plugin: a desktop widget.
 
 `widget()` is called by the shell each time the desktop widgets are (re)built and must return a new Gtk.Widget.
 The plugin runs inside the shell process, so keep work in callbacks short and never block.

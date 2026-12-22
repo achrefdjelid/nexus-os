@@ -55,8 +55,8 @@ class Greeter(Adw.Application):
         foot = box(*[button(i, tip=t, click=lambda m=m: self.power(m), css=("g-power", "circular")) for i, t, m in (
             ("weather-clear-night-symbolic", "Suspend", "Suspend"), ("system-reboot-symbolic", "Restart", "Reboot"), ("system-shutdown-symbolic", "Shut down", "PowerOff")) if system.can(m)],
             spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END, margin_end=28, margin_bottom=28)
-        mark = box(Gtk.Image(icon_name="nexus-mark-symbolic", pixel_size=22), label("NEXUS OS", "g-mark"), spacing=10, halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=28, margin_bottom=34)
-        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(paths.SHARE / "wallpapers/prism-dark.jpg")), content_fit=Gtk.ContentFit.COVER))
+        mark = box(Gtk.Image(icon_name="nexus-mark-symbolic", pixel_size=22), label("Ashref OS", "g-mark"), spacing=10, halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=28, margin_bottom=34)
+        layers = Gtk.Overlay(child=Gtk.Picture(file=Gio.File.new_for_path(str(paths.SHARE / "wallpapers/ashref-dark.jpg")), content_fit=Gtk.ContentFit.COVER))
         for w in (box(hexpand=True, vexpand=True, css=("g-shade",)), top, form, foot, mark):
             layers.add_overlay(w)
         self.win = Gtk.ApplicationWindow(application=self, child=layers, decorated=False)
@@ -67,7 +67,7 @@ class Greeter(Adw.Application):
         if self.people:
             self.choose(0)
         else:
-            self.message.set_label("No user accounts exist. Start NEXUS OS recovery from the boot menu.")
+            self.message.set_label("No user accounts exist. Start Ashref OS recovery from the boot menu.")
             self.entry.set_sensitive(False)
             self.go.set_sensitive(False)
 

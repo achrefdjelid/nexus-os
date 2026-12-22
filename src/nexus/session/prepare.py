@@ -28,6 +28,24 @@ def safe_graphics() -> bool:
         return False
 
 
+def web_defaults() -> None:
+    """Version 2.0: web pages open in Brave. Accounts from before that have the system's earlier list copied into their home
+    folder; there the old entry becomes the new one, once. Somebody who has chosen another browser keeps it."""
+    mark, path = paths.STATE / "web-defaults-2.0", Path.home() / ".config/mimeapps.list"
+    if mark.exists() or not Path("/usr/share/applications/brave-browser.desktop").exists():
+        return
+    try:
+        text = path.read_text()
+        new = re.sub(r"(?m)^((?:text/html|application/xhtml\+xml|x-scheme-handler/https?)=)org\.nexusos\.Browser\.desktop;?$",
+                     r"\1brave-browser.desktop;org.nexusos.Browser.desktop", text)
+        if new != text:
+            paths.atomic_write(path, new, 0o644)
+    except OSError:
+        pass
+    paths.ensure(mark.parent)
+    mark.touch()
+
+
 def main() -> int:
     safe = safe_graphics()
     software = glprobe.is_software(glprobe.renderer())
@@ -50,6 +68,7 @@ def main() -> int:
         print("export NEXUS_SAFE_GRAPHICS=1")
     if "--env-only" in sys.argv:
         return 0
+    web_defaults()
     s = Settings()
     if not s.path.exists():
         layout, variant = system_keyboard()

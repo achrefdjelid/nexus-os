@@ -37,13 +37,13 @@ from vm import VM, VMError, WORK  # noqa: E402
 SHOTS = WORK / "test-shots"
 USER = "nexus"
 APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "notes", "images", "media", "monitor", "store", "archive", "backup",
-        "welcome", "settings"]
+        "clock", "reader", "screenshot", "welcome", "settings"]
 
 
 def settings_pages() -> list[str]:
     """Every page Settings lists in its sidebar, read from its own source."""
     text = (ROOT / "src/nexus/settings/main.py").read_text()
-    groups = text[text.index("GROUPS = "):text.index("def page_class")]
+    groups = text[text.index("GROUPS = "):text.index("ALIASES = ")]
     return re.findall(r'"([a-z]+)"', "".join(re.findall(r"\[([^\[\]]*)\]", groups)))
 
 
@@ -181,7 +181,7 @@ class Desktop:
         self.vm.key("super+F11")
         self.settle("editor")
         self.check("Super+F11 again leaves full screen", not self.view("editor")["fullscreen"])
-        # Minimise; the shell's window list follows; the dock brings it back.
+        # Minimise; the shell's window list follows; the taskbar brings it back.
         self.vm.key("super+h")
         self.step("Super+H minimises", self.vm.until, lambda: self.view("editor")["minimized"], 5, 0.3, "the window to be minimised")
         shell = [w_ for w_ in self.state()["windows"] if "Editor" in w_["app"]]
@@ -194,11 +194,12 @@ class Desktop:
         self.vm.until(lambda: self.view("calculator")["activated"], 5, 0.3, "the new window to be active")
         self.vm.key("alt+Tab")
         self.step("Alt+Tab switches to the other window", self.vm.until, lambda: self.view("editor")["activated"], 6, 0.3, "focus on the editor")
-        # Workspaces.
+        # Workspaces. The window switcher takes the keyboard until it has faded out, about a fifth of a second.
+        time.sleep(0.6)
         self.vm.key("ctrl+super+right")
         self.step("Ctrl+Super+Right goes to the next workspace", self.vm.until, lambda: self.output()["workspace"]["x"] == 1, 5, 0.3, "workspace 2")
         self.check("windows stay on their workspace", self.geo("editor")[0] < 0 or self.geo("editor")[0] + 5 < 0 or self.view("editor")["geometry"]["x"] < 0, self.geo("editor"))
-        self.check("the shell reports the workspace", self.state()["workspace"][0] == 1, self.state()["workspace"])
+        self.check("the shell reports the workspace", self.state()["workspace"][1] == 1, self.state()["workspace"])
         self.vm.key("super+1")
         self.step("Super+1 returns to the first workspace", self.vm.until, lambda: self.output()["workspace"]["x"] == 0, 5, 0.3, "workspace 1")
         self.vm.until(lambda: self.view("editor")["activated"] or self.view("calculator")["activated"], 5, 0.3, "a focused window")
@@ -340,9 +341,11 @@ class Desktop:
                 "    w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)\n"
                 "    w.writeframes(b''.join(struct.pack('<h', int(9000 * math.sin(i * 0.12))) for i in range(22050 * 8)))\n"
                 "import gi; gi.require_version('GdkPixbuf', '2.0')\nfrom gi.repository import GdkPixbuf\n"
-                "p = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 320, 200); p.fill(0xd9703aff); p.savev(str(d / 'swatch.png'), 'png', [], [])\n")
+                "p = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 320, 200); p.fill(0xd9703aff); p.savev(str(d / 'swatch.png'), 'png', [], [])\n"
+                "import cairo\nc = cairo.PDFSurface(str(d / 'paper.pdf'), 420, 595)\nx = cairo.Context(c)\n"
+                "for n in range(3): x.move_to(40, 80); x.set_font_size(24); x.show_text(f'Page {n + 1}'); x.show_page()\nc.finish()\n")
         arguments = {"browser": [f"file://{home}/qa/page.html"], "editor": [f"{home}/qa/notes.txt"], "images": [f"{home}/qa/swatch.png"],
-                     "archive": [f"{home}/qa/bundle.zip"], "media": [f"{home}/qa/tone.wav"], "files": [f"{home}/qa"]}
+                     "archive": [f"{home}/qa/bundle.zip"], "media": [f"{home}/qa/tone.wav"], "files": [f"{home}/qa"], "reader": [f"{home}/qa/paper.pdf"]}
         for app in APPS:
             started = time.time()
             self.ush(f"rm -f /tmp/app-{app}.log")
@@ -369,8 +372,8 @@ class Desktop:
             elif app == "media":
                 self.step("media player plays sound", self.vm.until, lambda: "tone.wav" in self.ush("pactl list sink-inputs 2>/dev/null") or
                           self.ush("pactl list short sink-inputs 2>/dev/null | wc -l") != "0", 10, 0.5, "an audio stream")
-            elif app in ("images", "archive"):
-                name = "swatch.png" if app == "images" else "bundle.zip"
+            elif app in ("images", "archive", "reader"):
+                name = {"images": "swatch", "archive": "bundle", "reader": "paper"}[app]
                 self.check(f"{app} opens the file it was given", name in self.view(app)["title"], self.view(app)["title"])
             log = self.ush(f"cat /tmp/app-{app}.log 2>/dev/null")
             if "Traceback" in log or "CRITICAL" in log:
@@ -400,7 +403,22 @@ class Desktop:
                 self.check(f"Settings > {page} opens", False, e)
             self.ush("pkill -f '[n]exus[.]settings[.]main'; true")
             self.vm.until(lambda: self.view("settings") is None, 8, 0.4, "Settings to close")
+        self.brave()
         self.downloads_and_dialogs(home)
+
+    def brave(self) -> None:
+        """Brave is part of the image: it opens web pages, in its own sandbox, and its updates have a source."""
+        self.check("Brave opens web pages by default", self.ush("xdg-mime query default x-scheme-handler/https") == "brave-browser.desktop", self.ush("xdg-mime query default x-scheme-handler/https"))
+        self.check("Ashref OS's Reader opens PDF documents", self.ush("xdg-mime query default application/pdf") == "org.nexusos.Reader.desktop")
+        self.ush("(setsid -f gio open http://127.0.0.1:9/) > /tmp/brave.log 2>&1 < /dev/null")
+        self.step("Brave opens a window", self.wait_view, "brave", 45)
+        time.sleep(4)
+        self.shot("brave")
+        self.check("it runs with its sandbox", self.ush("pgrep -af 'brave.*--no-sandbox' | grep -v pgrep") == "")
+        self.vm.quit_apps()
+        self.ush("pkill -x brave; true")
+        self.step("and closes", self.wait_gone, "brave", 12)
+        self.check("the installer for updated systems has nothing to do on this image", self.vm.sh("test -e /var/lib/nexus/extras-2.0 && echo done")[1].strip() == "done")
 
     def downloads_and_dialogs(self, home: str) -> None:
         # A link to something the browser cannot show is saved, under the name it has on the server.
@@ -418,7 +436,7 @@ class Desktop:
         self.ush("pkill -f '[h]ttp.server 8123'; true")
         self.vm.quit_apps()
         self.wait_gone("browser", 10)
-        # A file chooser is GTK's own, runs inside the application and shares the application's dock entry.
+        # A file chooser is GTK's own, runs inside the application and shares the application's taskbar entry.
         self.vm.app("editor", f"{home}/qa/notes.txt")
         self.wait_view("editor", 20)
         time.sleep(1.0)
@@ -428,7 +446,7 @@ class Desktop:
         try:
             self.vm.until(lambda: len([v for v in self.views() if "editor" in v["app-id"].lower()]) == 2, 10, 0.5, "the file chooser")
             entries = [w for w in self.state()["windows"] if "editor" in w["app"].lower()]
-            self.check("a file chooser shares its application's dock entry", len(entries) == 1, entries)
+            self.check("a file chooser shares its application's taskbar entry", len(entries) == 1, entries)
             self.shot("file-chooser")
         except VMError as e:
             self.check("Ctrl+O opens a file chooser", False, e)
@@ -554,6 +572,8 @@ class Desktop:
         self.check("the installed program runs", "runs: 0" in out, out[-300:])
         self.check("it is removed again", "removed: absent" in out or "removed: deinstall" in out or "removed: unknown" in out, out[-300:])
         self.check("available updates can be listed", "updates: " in out, out[-300:])
+        path = self.ush("tr '\\0' '\\n' < /proc/$(pgrep -f '[n]exus[.]shell[.]main' | head -1)/environ | grep ^PATH=")
+        self.check("the menus find games, which Debian installs in a folder of their own", "/usr/games" in path, path)
 
     def displays(self) -> None:
         """A second display is plugged in and out while the desktop runs (a virtual one the compositor provides)."""
@@ -568,7 +588,7 @@ class Desktop:
             return
         time.sleep(2)
         areas = json.loads(wf("print(json.dumps({o['name']: o['workarea'] for o in w.outputs()}))").splitlines()[-1])
-        self.check("the new display gets its own panel", areas[name]["height"] < 800, areas)
+        self.check("the new display gets its own taskbar", areas[name]["height"] < 800, areas)
         self.ush("grim /tmp/both-displays.png")
         (SHOTS / "desktop-displays.png").write_bytes(base64.b64decode(self.vm.sh("base64 -w0 /tmp/both-displays.png", timeout=30)[1]))
         # The pointer now spans both displays, so half the x coordinate reaches the first one.

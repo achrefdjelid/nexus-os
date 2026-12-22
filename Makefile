@@ -1,4 +1,4 @@
-# NEXUS OS: build and test entry points. `make help` lists them.
+# Ashref OS: build and test entry points. `make help` lists them.
 VERSION := $(shell cat VERSION)
 ISO     := out/nexus-os-$(VERSION)-amd64.iso
 WORK    := .work
@@ -8,7 +8,7 @@ WORK    := .work
 help:
 	@echo "make iso               build $(ISO) (first run downloads Debian, about 1 GB)"
 	@echo "make iso-fast          the same with light compression: bigger image, one minute"
-	@echo "make packages          only rebuild the NEXUS packages into out/packages"
+	@echo "make packages          only rebuild the Ashref OS packages into out/packages"
 	@echo "make run               start the image in a QEMU window (BIOS);  make run-uefi for UEFI"
 	@echo "make run-gl            the same with 3D acceleration: blurred glass, depth and the 3D effects"
 	@echo "make repo              write and sign the update repository in out/repo (see docs/RELEASING.md)"

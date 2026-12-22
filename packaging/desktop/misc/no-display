@@ -4,7 +4,7 @@
 # ("crashed" as the first argument). A black screen would say nothing, so explain and leave a working text console.
 [ -t 1 ] || exec >/dev/tty 2>&1 </dev/tty
 printf '\033[2J\033[H'
-echo; echo "  NEXUS OS could not start the desktop"; echo
+echo; echo "  Ashref OS could not start the desktop"; echo
 if [ "${1:-}" = crashed ]; then cat <<'TEXT'
   The program that draws the desktop stopped as soon as it started. That
   usually points at the driver of this computer's graphics card.

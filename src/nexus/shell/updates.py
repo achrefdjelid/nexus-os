@@ -1,4 +1,4 @@
-"""Watches for new versions of NEXUS OS and tells the user: a notification once per version, and a button in the top bar
+"""Watches for new versions of Ashref OS and tells the user: a notification once per version, and a button in the taskbar
 and an entry in the system menu for as long as the version waits. Installing is started in Settings > Updates."""
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ class Updates(GObject.Object):
             self.soon()
         elif self.waiting and self.told != now["installed"]:
             self.told = now["installed"]
-            note.post(f"NEXUS OS {now['installed']} is installed", "Sign out and in again, or restart, to start using it.", "software-update-available-symbolic",
+            note.post(f"Ashref OS {now['installed']} is installed", "Sign out and in again, or restart, to start using it.", "software-update-available-symbolic",
                       actions=(("Sign out or restart…", lambda: self.shell.do("power-menu")),))
         elif failed_before is not None and now["failed_at"] > failed_before:
             note.post("The update wasn't installed", now["install_error"], "dialog-warning-symbolic", 2,
@@ -69,7 +69,7 @@ class Updates(GObject.Object):
         if self.offer and s.get("updates.announced") != self.offer:
             s.set("updates.announced", self.offer)
             text = "This USB stick or disc keeps its version. Settings explains how to get the new one." if now["live"] else now["news"] or "It is ready to be installed."
-            self.note = note.post(f"NEXUS OS {self.offer} is available", text, "software-update-available-symbolic", timeout=20000,
+            self.note = note.post(f"Ashref OS {self.offer} is available", text, "software-update-available-symbolic", timeout=20000,
                       actions=(("Show the update", self.open),))
         self.emit("changed")
 

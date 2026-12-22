@@ -44,7 +44,7 @@ class Prompt(Overlay):
                              label(names[0] if len(users) == 1 else "", xalign=0.5, visible=len(users) == 1), self.who, self.entry, self.note,
                              box(button(label="Cancel", click=self.close_panel), self.ok, spacing=8, homogeneous=True), vertical=True, spacing=12, css=("pad", "roomy")))
         self.card.set_size_request(380, -1)
-        self.place("center", "center")
+        self.place("middle")
         self.open_panel()
         if users:
             self.begin()

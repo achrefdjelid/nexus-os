@@ -1,4 +1,4 @@
-# Shared helpers for the NEXUS OS build scripts. Source this file; do not execute it.
+# Shared helpers for the Ashref OS build scripts. Source this file; do not execute it.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$ROOT/.work"; OUT="${NEXUS_OUT:-$ROOT/out}"; TC="$WORK/toolchain"

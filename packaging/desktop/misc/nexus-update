@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the newest NEXUS packages from the signed update channel. Started by nexusd as nexus-update.service, after
+# Install the newest Ashref OS packages from the signed update channel. Started by nexusd as nexus-update.service, after
 # polkit has allowed it. Other packages are touched only when the new version needs them, and nothing is removed.
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 error=/var/lib/nexus/update-install-error

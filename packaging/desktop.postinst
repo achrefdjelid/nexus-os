@@ -13,11 +13,21 @@ if [ -n "$who" ] && id "$who" >/dev/null 2>&1; then
   PYTHONPATH=/usr/lib/nexus python3 -c 'import sys; from nexus.core import autologin; autologin.set_user(sys.argv[1])' "$who" \
     || echo "nexus-desktop: automatic login for $who was not kept" >&2
 fi
+# The Brave browser: its key, unless Brave's own package has brought it, and the job that installs the browser once.
+key=/usr/share/keyrings/brave-browser-archive-keyring.gpg
+[ -s "$key" ] || install -Dm644 /usr/share/nexus/brave-browser-archive-keyring.gpg "$key"
+systemctl enable nexus-extras.timer >/dev/null 2>&1 || true
 # Icons, file associations and boot splash
-gtk-update-icon-cache -qf /usr/share/icons/hicolor 2>/dev/null || true
+for theme in hicolor Ashref; do gtk-update-icon-cache -qf /usr/share/icons/$theme 2>/dev/null || true; done
 update-desktop-database -q 2>/dev/null || true
 if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme nexus || true; fi
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
+# Version 2.0.0 changed the system's name; the firmware's list of systems should show it too.
+if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 2.0.0; then
+  /usr/lib/nexus/refresh-bootloader --label || echo "nexus-desktop: the firmware's boot entry keeps its old name" >&2
+  # The start-up picture is read from the initramfs. Called from here, Debian does this once, at the end of the update.
+  if command -v update-initramfs >/dev/null; then update-initramfs -u || echo "nexus-desktop: the start-up picture was not renewed" >&2; fi
+fi
 # Sign-in rules: count wrong passwords and pause the account after too many (/etc/security/nexus-faillock.conf).
 chmod 755 /var/lib/faillock 2>/dev/null || true
 if command -v pam-auth-update >/dev/null; then pam-auth-update --package || echo "nexus-desktop: the sign-in rules were not updated" >&2; fi
@@ -31,4 +41,5 @@ if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
   systemctl reload dbus || true
   systemctl try-restart nexusd.service || true
+  systemctl start --no-block nexus-extras.timer || true
 fi

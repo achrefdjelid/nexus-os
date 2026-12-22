@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prepare the live session: a passwordless-login demo account. Runs only when booted from the NEXUS medium.
+# Prepare the live session: a passwordless-login demo account. Runs only when booted from the Ashref OS medium.
 set -e
 id nexus >/dev/null 2>&1 || {
   useradd --create-home --shell /bin/bash --comment "Live user" --groups sudo,audio,video,plugdev,netdev,bluetooth nexus

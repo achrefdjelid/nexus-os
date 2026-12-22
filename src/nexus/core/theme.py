@@ -11,20 +11,21 @@ from __future__ import annotations
 
 from .config import ACCENT_PAIRS, ACCENTS
 
-INK, PAPER = "#0d1017", "#ffffff"
-DARK = {"window": "#171a21", "view": "#11141a", "header": "#1c2029", "raised": "#262b37", "popover": "#1f232d",
-        "fg": "#f3f5f9", "dim": "#a9b1bf", "line": "rgba(255,255,255,0.10)", "glass": "24,27,36", "shade": "rgba(5,7,14,0.42)",
+INK, PAPER = "#0b0713", "#ffffff"
+DARK = {"window": "#161221", "view": "#0f0b19", "header": "#1b1629", "raised": "#262035", "popover": "#1e1930",
+        "fg": "#f5f3ff", "dim": "#b4acc9", "line": "rgba(196,181,253,0.13)", "glass": "20,14,34", "shade": "rgba(7,3,14,0.50)",
         "edge": "rgba(255,255,255,0.30)", "edge-soft": "rgba(255,255,255,0.13)", "edge-low": "rgba(0,0,0,0.32)",
         "sheen": "rgba(255,255,255,0.11)", "shadow": "rgba(0,0,0,0.46)", "fill": "rgba(255,255,255,0.08)",
         "fill-strong": "rgba(255,255,255,0.15)"}
-LIGHT = {"window": "#f2f4f8", "view": "#fbfcfe", "header": "#e8ecf2", "raised": "#ffffff", "popover": "#f7f9fc",
-         "fg": "#141820", "dim": "#535c6b", "line": "rgba(20,24,32,0.12)", "glass": "246,248,252", "shade": "rgba(40,50,70,0.18)",
+LIGHT = {"window": "#f5f3fb", "view": "#fdfcff", "header": "#ebe7f6", "raised": "#ffffff", "popover": "#faf8ff",
+         "fg": "#1a1426", "dim": "#5b5370", "line": "rgba(40,20,80,0.13)", "glass": "248,245,255", "shade": "rgba(50,35,85,0.20)",
          "edge": "rgba(255,255,255,0.90)", "edge-soft": "rgba(255,255,255,0.60)", "edge-low": "rgba(20,30,50,0.12)",
          "sheen": "rgba(255,255,255,0.50)", "shadow": "rgba(30,40,70,0.24)", "fill": "rgba(20,24,32,0.06)",
          "fill-strong": "rgba(20,24,32,0.12)"}
-GNOME_ACCENT = {"copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate", "rose": "pink"}
+GNOME_ACCENT = {"violet": "purple", "copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate", "rose": "pink"}
+THREAD = "rgba(139,82,246,0.95), rgba(0,240,255,0.85), rgba(255,106,213,0.9)"   # the logo's violet, cyan and pink
 MATERIALS = ("blur", "mica", "solid")
-# (thin surfaces such as the bar and the dock, surfaces that carry text) for each material
+# (thin surfaces such as the taskbar, surfaces that carry text) for each material
 ALPHA = {"blur": {"dark": (0.50, 0.66), "light": (0.54, 0.72)}, "mica": {"dark": (0.60, 0.76), "light": (0.62, 0.78)},
          "solid": {"dark": (1.0, 1.0), "light": (1.0, 1.0)}}
 WINDOW_ALPHA = 0.80   # application windows under the blur material
@@ -58,7 +59,7 @@ def material(effects: str, high_contrast: bool = False) -> str:
     return "solid" if high_contrast else "blur" if effects == "full" else "mica"
 
 
-def tokens(scheme: str = "dark", accent: str = "cobalt", high_contrast: bool = False) -> dict[str, str]:
+def tokens(scheme: str = "dark", accent: str = "violet", high_contrast: bool = False) -> dict[str, str]:
     t = dict(DARK if scheme == "dark" else LIGHT)
     if high_contrast:
         t |= {"window": "#000000", "view": "#000000", "header": "#0c0c0c", "raised": "#1c1c1c", "popover": "#0c0c0c",
@@ -84,7 +85,7 @@ def tokens(scheme: str = "dark", accent: str = "cobalt", high_contrast: bool = F
     return t | {"accent": fill, "accent2": partner, "accent-ink": ink, "accent-text": text, "glow": rgba(base, 0.45 if scheme == "dark" else 0.34)}
 
 
-def css_variables(scheme="dark", accent="cobalt", high_contrast=False, material="mica", app=False) -> str:
+def css_variables(scheme="dark", accent="violet", high_contrast=False, material="mica", app=False) -> str:
     """The colour variables. `app` selects the table for application windows, which are glass only under 'blur'."""
     t = tokens(scheme, accent, high_contrast)
     if high_contrast or material not in MATERIALS:
@@ -92,6 +93,9 @@ def css_variables(scheme="dark", accent="cobalt", high_contrast=False, material=
     thin, thick = ALPHA[material][scheme if scheme in ("dark", "light") else "dark"]
     own = {f"--nx-{k}": v for k, v in t.items() if k != "glass"}
     own |= {"--nx-glass": f"rgba({t['glass']},{thin})", "--nx-glass-strong": f"rgba({t['glass']},{thick})",
+            "--nx-well": "rgba(0,0,0,0.26)" if scheme == "dark" else "rgba(60,30,110,0.07)",      # a sunken part of a surface
+            "--nx-thread": f"linear-gradient(to right, rgba(139,82,246,0), {THREAD}, rgba(255,106,213,0))",
+            "--nx-thread-down": f"linear-gradient(to bottom, rgba(139,82,246,0), {THREAD}, rgba(255,106,213,0))",
             "--nx-accent-blend": f"linear-gradient(135deg, {t['accent']}, {t['accent2']})"}
     see = app and material == "blur"
     win = rgba(t["window"], WINDOW_ALPHA) if see else t["window"]

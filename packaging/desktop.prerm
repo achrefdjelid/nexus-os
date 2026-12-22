@@ -3,7 +3,8 @@ set -e
 [ "$1" = remove ] || [ "$1" = upgrade ] || exit 0
 find /usr/lib/nexus -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 [ "$1" != remove ] || rm -f /etc/apt/apt.conf.d/53nexus-automatic
-if [ "$1" = remove ] && [ -d /run/systemd/system ]; then systemctl stop nexusd.service || true; fi
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then systemctl stop nexus-extras.timer nexusd.service || true; fi
+[ "$1" != remove ] || systemctl disable nexus-extras.timer >/dev/null 2>&1 || true
 # pam-auth-update must be told before the profiles disappear, or the sign-in rules would name a profile that is gone.
 if [ "$1" = remove ] && command -v pam-auth-update >/dev/null; then
   pam-auth-update --package --remove nexus-faillock-preauth nexus-faillock nexus-faillock-reset nexus-faillock-tally || true

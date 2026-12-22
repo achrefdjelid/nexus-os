@@ -192,7 +192,7 @@ class Theme(unittest.TestCase):
         css = theme.css_variables("light", "cobalt", material="solid")
         self.assertTrue(css.startswith(":root {") and css.rstrip().endswith("}"))
         self.assertIn(f"--window-bg-color: {theme.LIGHT['window']};", css)
-        self.assertIn("--nx-glass: rgba(246,248,252,1.0);", css)
+        self.assertIn("--nx-glass: rgba(248,245,255,1.0);", css)
         self.assertIn("--nx-accent-blend: linear-gradient(135deg, #", css)
 
     def test_materials(self):
@@ -232,13 +232,13 @@ class Compositor(Temp):
         return sections
 
     def test_effects_follow_the_graphics_driver(self):
-        self.assertEqual(wfconfig.effects("auto", software=True), "off")
+        self.assertEqual(wfconfig.effects("auto", software=True), "reduced")
         self.assertEqual(wfconfig.effects("auto", software=False), "full")
         self.assertEqual(wfconfig.effects("reduced", software=True), "reduced")
         soft = self.parse(wfconfig.render(self.settings(), software=True))
         full = self.parse(wfconfig.render(self.settings(), software=False))
         self.assertNotIn("blur", soft["core"]["plugins"].split())
-        self.assertNotIn("animate", soft["core"]["plugins"].split())
+        self.assertIn("animate", soft["core"]["plugins"].split())      # short fades only; without them windows just jump
         self.assertIn("blur", full["core"]["plugins"].split())
         self.assertIn("blur", full)
         for name in ("wobbly", "cube"):
@@ -457,7 +457,7 @@ class SystemService(Temp):
             answers = [nexusd.Failure("Could not get lock /var/lib/apt/lists/lock"), ""]
             service.CheckForUpdates(1000)                                       # waits while another program holds the lists
             self.assertEqual(len(calls), 2)
-            self.assertIn("Dir::Etc::sourceparts=-", calls[0])                  # asks the NEXUS channel and nothing else
+            self.assertIn("Dir::Etc::sourceparts=-", calls[0])                  # asks the Ashref OS channel and nothing else
             self.assertEqual((state / "update-checked").stat().st_mode & 0o777, 0o644)
             answers = [nexusd.Failure("no signature")]
             with self.assertRaises(nexusd.Failure):

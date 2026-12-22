@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from ..core import calendar, ui
 from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, Pango, box, button, label
 from . import glass
-from .layer import Overlay, attach
+from .layer import EDGES, Layer, Overlay, attach
 
 XML = """<node><interface name="org.freedesktop.Notifications">
   <method name="Notify"><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/>
@@ -87,7 +87,7 @@ class Notifications(GObject.Object):
         elif method == "GetCapabilities":
             inv.return_value(GLib.Variant("(as)", (["actions", "body", "icon-static", "persistence"],)))
         else:
-            inv.return_value(GLib.Variant("(ssss)", ("nexus-shell", "NEXUS OS", "1.0", "1.2")))
+            inv.return_value(GLib.Variant("(ssss)", ("nexus-shell", "Ashref OS", "1.0", "1.2")))
 
     def show(self, note: Note):
         self.history = ([note] + [n for n in self.history if n.id != note.id])[:LIMIT]
@@ -100,7 +100,7 @@ class Notifications(GObject.Object):
 
     def post(self, title: str, body: str = "", icon: str = "nexus-mark-symbolic", urgency: int = 1, timeout: int = -1, actions: tuple = ()) -> int:
         """Notification from the shell itself. `actions` are (text, function) pairs; a click on the notification runs the first."""
-        note = Note(self.next, "NEXUS", icon, title, body, [(text, text) for text, _f in actions], urgency, False, timeout, run=dict(actions))
+        note = Note(self.next, "Ashref OS", icon, title, body, [(text, text) for text, _f in actions], urgency, False, timeout, run=dict(actions))
         self.next += 1
         self.show(note)
         return note.id
@@ -177,16 +177,29 @@ class Notifications(GObject.Object):
 class Popups(Gtk.Window):
     def __init__(self, owner: Notifications):
         super().__init__(application=owner.shell, css_classes=["nx-popups"], resizable=False)
-        self.owner, self.cards, self.timers = owner, {}, {}
-        self.top = owner.shell.bar_height + 2
-        attach(self, "overlay", "top right", "notifications", margins={"top": self.top, "right": 0})
+        self.owner, self.cards, self.timers, self.monitor, self.right = owner, {}, {}, None, 0
+        self.top = 2
+        attach(self, "overlay", "top right", "notifications")
         self.col = box(vertical=True, spacing=2, margin_start=18, margin_end=14, margin_top=6, margin_bottom=22)   # room for the cards' shadows
         self.col.set_size_request(380, -1)
         self.set_child(self.col)
 
+    def place(self):
+        """On the main display, in the top right corner, clear of the taskbar wherever that is."""
+        self.monitor = self.owner.shell.main_monitor()
+        room = self.owner.shell.insets(self.monitor)
+        self.top, self.right = room["top"] + 2, room["end"]
+        if self.monitor is not None:
+            Layer.set_monitor(self, self.monitor)
+        Layer.set_margin(self, EDGES["top"], self.top)
+        Layer.set_margin(self, EDGES["right"], self.right)
+
     def add(self, note: Note):
         self.drop(note.id)
-        card = glass.Pane("nx-card", "shown", "popup", origin=self.origin)
+        if not self.cards:
+            self.place()
+        card = glass.Pane("nx-card", "from-right", "popup", monitor=self.monitor, origin=self.origin)
+        card.add_tick_callback(lambda w, _c: w.add_css_class("shown") or False)
         card.append(self.owner.row(note, True))
         self.cards[note.id] = card
         self.col.prepend(card)
@@ -198,8 +211,8 @@ class Popups(Gtk.Window):
         self.set_visible(True)
 
     def origin(self) -> tuple[int, int]:
-        m = Gdk.Display.get_default().get_monitors().get_item(0)
-        return (m.get_geometry().width - self.get_width() if m else 0), self.top
+        m = self.monitor
+        return (m.get_geometry().width - self.get_width() - self.right if m else 0), self.top
 
     def clear(self):
         """Hide every popup; the notifications stay in the centre."""
@@ -235,14 +248,14 @@ class Center(Overlay):
                          and shell.settings.set("notifications.dnd", s.get_active()))
         self.wipe = button(label="Clear all", click=shell.notifications.clear, css=("flat", "small"))
         head = box(label("Notifications", "section", hexpand=True), self.wipe, spacing=8)
-        self.card.append(Gtk.ScrolledWindow(child=self.list, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER, css_classes=["pad"]))
+        self.card.append(Gtk.ScrolledWindow(child=self.list, propagate_natural_height=True, max_content_height=420, hscrollbar_policy=Gtk.PolicyType.NEVER, css_classes=["pad"]))
         self.card.prepend(box(head, css=("pad-top",), vertical=True))
         self.card.append(box(box(label("Do not disturb", hexpand=True), self.dnd), self.month, self.agenda, vertical=True, spacing=10, css=("pad", "topline")))
-        self.card.set_size_request(400, 660)
+        self.card.set_size_request(400, -1)
         shell.notifications.connect("changed", lambda *_: self.get_visible() and self.load())
 
     def refresh(self):
-        self.place("center", "start")
+        self.place("end")
         self.dnd.set_active(self.shell.settings.get("notifications.dnd"))
         if self.shell.notifications.popups:  # the same notifications are listed here
             self.shell.notifications.popups.clear()
@@ -257,7 +270,7 @@ class Center(Overlay):
         for note in n.history:
             self.list.append(n.row(note, False))
         if not n.history:
-            self.list.append(label("You're all caught up.", "dim", xalign=0.5, vexpand=True, margin_top=40, margin_bottom=40))
+            self.list.append(label("You're all caught up.", "dim", xalign=0.5, margin_top=18, margin_bottom=18))
 
     def load_events(self):
         import datetime as dt

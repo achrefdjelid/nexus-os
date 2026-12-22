@@ -69,7 +69,7 @@ class Calendar:
 
     def dump(self) -> bytes:
         cal = icalendar.Calendar()
-        cal.add("prodid", "-//NEXUS OS//Calendar//EN")
+        cal.add("prodid", "-//Ashref OS//Calendar//EN")
         cal.add("version", "2.0")
         for e in self.events.values():
             c = icalendar.Event()

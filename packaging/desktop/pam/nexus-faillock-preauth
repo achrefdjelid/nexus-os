@@ -1,4 +1,4 @@
-Name: NEXUS: refuse sign-in while an account is paused after wrong passwords
+Name: Ashref OS: refuse sign-in while an account is paused after wrong passwords
 Default: yes
 Priority: 1024
 Auth-Type: Primary

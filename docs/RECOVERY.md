@@ -1,6 +1,6 @@
 # Recovery
 
-What to do when NEXUS OS does not start or behave as it should, from the mildest problem to the worst.
+What to do when Ashref OS does not start or behave as it should, from the mildest problem to the worst.
 
 ## The desktop looks broken or will not appear after login
 
@@ -15,14 +15,14 @@ A text console is available with Ctrl+Alt+F2; Ctrl+Alt+F7 returns to the desktop
 
 ## A black, garbled or frozen screen instead of the desktop
 
-Restart and pick **NEXUS OS (safe graphics)** in the boot menu (the fourth row on an installed system, the second
+Restart and pick **Ashref OS (safe graphics)** in the boot menu (the fourth row on an installed system, the second
 on the USB stick). It starts the same system with three changes: desktop effects are off, applications draw with
 the processor instead of the graphics card's 3D driver, and acceleration of the open NVIDIA driver is switched off.
 Nothing is stored; the next normal start is a normal start again.
 
 What safe graphics cannot do is replace the display driver. The desktop draws through the kernel's driver for the
 graphics card, and this kernel has no generic stand-in for it. When no such driver is active (an unsupported card,
-or the kernel option `nomodeset`), NEXUS OS does not leave you with a black screen:
+or the kernel option `nomodeset`), Ashref OS does not leave you with a black screen:
 
 - at login it asks for your name and password in text mode;
 - after login it explains the situation on a text console and gives you a shell there. `nmtui` sets up the
@@ -40,7 +40,7 @@ unsaved work is lost.
 
 ## Recovery mode
 
-Pick **NEXUS OS recovery** in the boot menu (the third row). The menu is shown for three seconds at every start;
+Pick **Ashref OS recovery** in the boot menu (the third row). The menu is shown for three seconds at every start;
 pressing an arrow key stops the countdown.
 
 Recovery mode starts only the base system and a text tool. It first asks for the name and password of an
@@ -81,7 +81,7 @@ recovery mode asks. The login screen says how long is left; the count survives a
 
 - **Another administrator exists**: they change it in Settings > Users, or in recovery mode.
 - **You are the only administrator**: recovery mode cannot be entered without a password. Start the computer from
-  the NEXUS OS USB stick, open a terminal and run the following, with your system partition in place of `sdXN`
+  the Ashref OS USB stick, open a terminal and run the following, with your system partition in place of `sdXN`
   (`lsblk` lists them; on an encrypted drive first `sudo cryptsetup open /dev/sdXN nexus` and use
   `/dev/mapper/nexus`):
 
@@ -119,7 +119,7 @@ On a BIOS computer skip the EFI partition. The last command reinstalls GRUB the 
 
 The **Backup** app keeps dated snapshots of your home folder on another drive. Each snapshot is a complete,
 ordinary folder (unchanged files share their storage with the previous snapshot), so a single file can be copied
-back with any file manager on any Linux system, with or without NEXUS OS. In the app, *Restore* on a snapshot
+back with any file manager on any Linux system, with or without Ashref OS. In the app, *Restore* on a snapshot
 offers two ways: *To a new folder* copies the files next to your current ones and replaces nothing; *Over my home
 folder* puts every file back in its place and keeps files that differ under their name with `.before-restore`
 added.
@@ -139,5 +139,5 @@ previous snapshots intact and is not counted.
 ## Starting over
 
 Reinstalling from the USB stick with *Erase disk* gives a clean system. Copy your home folder to another drive
-first, or restore it from a Backup snapshot afterwards. Removing NEXUS OS altogether is described in
+first, or restore it from a Backup snapshot afterwards. Removing Ashref OS altogether is described in
 [INSTALL.md](INSTALL.md#6-removing-nexus-os).

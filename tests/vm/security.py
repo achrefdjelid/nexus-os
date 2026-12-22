@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The protections of NEXUS OS on the image in out/, started in a virtual machine.
+"""The protections of Ashref OS on the image in out/, started in a virtual machine.
 
     tests/vm/security.py [--keep]
 

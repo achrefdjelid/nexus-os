@@ -5,17 +5,17 @@ from ..core import system, ui
 from ..core.clipboard import History
 from ..core.ui import Gdk, GLib, Gtk, Pango, box, button, label
 from . import glass
-from .layer import Overlay, attach
+from .layer import EDGES, Layer, Overlay, attach
 
-SHORTCUTS = [("Super", "Open the launcher"), ("Super + A", "Quick settings"), ("Super + N", "Notifications and calendar"),
+SHORTCUTS = [("Super", "Applications menu"), ("Super + A", "Control Center"), ("Super + N", "Notifications and calendar"),
              ("Super + V", "Clipboard history"), ("Super + Space", "Assistant"), ("Super + Return", "Terminal"),
              ("Super + E", "Files"), ("Super + L", "Lock the screen"), ("Super + Tab", "Show all windows"),
              ("Super + W", "Show all workspaces"), ("Super + D", "Show the desktop"), ("Alt + Tab", "Switch windows"),
              ("Super + 1 … 9", "Go to a workspace"), ("Super + Shift + 1 … 9", "Move the window to a workspace"),
              ("Super + O", "Go to the next display"), ("Super + Shift + O", "Move the window to the next display"),
              ("Ctrl + Super + ← →", "Turn to the next workspace"), ("Ctrl + Alt + drag", "Spin the workspaces"), ("Super + Arrow keys", "Snap, maximise or restore the window"), ("Super + H", "Minimise the window"),
-             ("Super + Q", "Close the window"), ("Super + Scroll", "Magnify the screen"), ("Print", "Screenshot"),
-             ("Shift + Print", "Screenshot of an area"), ("Ctrl + Alt + Delete", "Power menu"), ("Super + /", "This list")]
+             ("Super + Q", "Close the window"), ("Super + Scroll", "Magnify the screen"), ("Print", "Screenshot of everything"),
+             ("Shift + Print", "Screenshot of an area"), ("Super + Shift + S", "Screenshot app"), ("Ctrl + Alt + Delete", "Power menu"), ("Super + /", "This list")]
 
 
 class PowerMenu(Overlay):
@@ -44,7 +44,7 @@ class PowerMenu(Overlay):
         ui.run_async(lambda: system.login1(method), failed=lambda e: self.shell.notifications.post("That didn't work", str(e), "dialog-error-symbolic", 2))
 
     def refresh(self):
-        self.place("center", "center")
+        self.place("middle")
         self.first.grab_focus()
 
 
@@ -67,7 +67,7 @@ class Clipboard(Overlay):
         self.card.set_size_request(460, 480)
 
     def refresh(self):
-        self.place("center", "center")
+        self.place("middle")
         self.entry.set_text("")
         self.load()
         self.entry.grab_focus()
@@ -112,29 +112,39 @@ class Shortcuts(Overlay):
         self.card.append(box(label("Keyboard shortcuts", "h1"), grid, vertical=True, spacing=18, css=("pad", "roomy")))
 
     def refresh(self):
-        self.place("center", "center")
+        self.place("middle")
 
 
 class Osd(Gtk.Window):
     """Brief volume and brightness indicator."""
     def __init__(self, shell):
         super().__init__(application=shell, css_classes=["nx-popups"], focusable=False)
-        attach(self, "overlay", "bottom", "osd", margins={"bottom": 110})
+        self.shell = shell
+        attach(self, "overlay", "bottom", "osd")
         self.icon, self.bar = Gtk.Image(pixel_size=20), Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)
         self.text = label(css="tnum", width_chars=5, xalign=1)
         self.bar.set_size_request(180, -1)
-        m = Gdk.Display.get_default().get_monitors().get_item(0)
-        card = glass.Pane("nx-card", "shown", "nx-osd", margin_start=30, margin_end=30, margin_top=20, margin_bottom=30, vertical=False,
-                          origin=lambda: ((m.get_geometry().width - self.get_width()) // 2, m.get_geometry().height - 110 - self.get_height()) if m else (0, 0))
+        card = self.card = glass.Pane("nx-card", "shown", "nx-osd", margin_start=30, margin_end=30, margin_top=20, margin_bottom=30, vertical=False, origin=self.origin)
         card.append(box(self.icon, self.bar, self.text, spacing=14, css=("osd-row",)))
         self.set_child(card)
-        self.timer = 0
+        self.timer = self.above = 0
+
+    def origin(self):
+        m = self.card.monitor
+        geo = m.get_geometry() if m else None
+        return ((geo.width - self.get_width()) // 2, geo.height - self.above - self.get_height()) if geo else (0, 0)
 
     def flash(self, icon: str, value: int | None, text: str | None = None):
         self.icon.set_from_icon_name(icon)
         self.bar.set_visible(value is not None)
         self.bar.set_fraction(min(1, (value or 0) / 100))
         self.text.set_label(text or f"{value}%")
+        if not self.get_visible():
+            self.card.monitor = self.shell.focused_monitor()
+            self.above = self.shell.insets(self.card.monitor)["bottom"] + 24
+            if self.card.monitor is not None:
+                Layer.set_monitor(self, self.card.monitor)
+            Layer.set_margin(self, EDGES["bottom"], self.above)
         self.set_visible(True)
         if self.timer:
             GLib.source_remove(self.timer)

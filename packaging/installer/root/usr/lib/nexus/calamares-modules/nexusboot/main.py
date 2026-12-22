@@ -33,7 +33,7 @@ def run():
     root = gs.value("rootMountPoint")
     if not root:
         return ("Configuration error", "No mount point for the new system was set.")
-    lines = ["# Where the NEXUS OS boot loader is installed. Written by the installer, read by /usr/lib/nexus/refresh-bootloader."]
+    lines = ["# Where the Ashref OS boot loader is installed. Written by the installer, read by /usr/lib/nexus/refresh-bootloader."]
     if gs.value("firmwareType") == "efi":
         lines += ["MODE=efi", "ESP='{}'".format(gs.value("efiSystemPartition") or "/boot/efi")]
     else:

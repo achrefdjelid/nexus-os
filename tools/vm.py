@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run and drive a NEXUS OS virtual machine with QEMU/KVM. No root privileges are needed.
+"""Run and drive an Ashref OS virtual machine with QEMU/KVM. No root privileges are needed.
 
 Used by the developer ("boot the image and look at it") and by the tests in tests/vm, which import the VM class.
 
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / ".work"
 OVMF = Path("/usr/share/OVMF")
-USER_ENV = "XDG_RUNTIME_DIR=/run/user/$(id -u {user}) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u {user})/bus WAYLAND_DISPLAY=wayland-1"
+USER_ENV = "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games XDG_RUNTIME_DIR=/run/user/$(id -u {user}) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u {user})/bus WAYLAND_DISPLAY=wayland-1"
 SHIFTED = {"!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0", "_": "minus", "+": "equal",
            "{": "bracket_left", "}": "bracket_right", ":": "semicolon", '"': "apostrophe", "<": "comma", ">": "dot", "?": "slash", "|": "backslash", "~": "grave_accent"}
 PLAIN = {" ": "spc", "-": "minus", "=": "equal", "[": "bracket_left", "]": "bracket_right", ";": "semicolon", "'": "apostrophe", ",": "comma",
@@ -273,7 +273,7 @@ class VM:
         return self.sh(f"runuser -u {user} -- bash -s", stdin=script, **kw)
 
     def app(self, name: str, *args: str) -> None:
-        """Start a NEXUS app the way the shell does: in its own scope inside the user's session."""
+        """Start an Ashref OS app the way the shell does: in its own scope inside the user's session."""
         import shlex
         argv = " ".join(shlex.quote(x) for x in ("nexus-app", name, *args))
         self.ush(f"setsid -f systemd-run --user --scope --quiet --collect --slice=app.slice -- {argv} > /tmp/app-{name}.log 2>&1 < /dev/null")
@@ -294,8 +294,8 @@ class VM:
     def sync(self) -> None:
         """Dev mode: put the host's source tree in place of the installed copy and restart the session."""
         self.sh("mkdir -p /mnt/src && (mountpoint -q /mnt/src || mount -t 9p -o trans=virtio,ro,msize=262144 nexus-src /mnt/src)", check=True)
-        self.sh("for p in /usr/lib/nexus/nexus:src/nexus /usr/share/nexus/css:data/css /usr/share/nexus/plugins:data/plugins /usr/share/nexus/icons:data/icons /usr/share/nexus/wallpapers:data/wallpapers; do "
-                "mountpoint -q ${p%%:*} || mount --bind /mnt/src/${p##*:} ${p%%:*}; done", check=True)
+        self.sh("for p in /usr/lib/nexus/nexus:src/nexus /usr/share/nexus/css:data/css /usr/share/nexus/plugins:data/plugins /usr/share/nexus/icons:data/icons /usr/share/nexus/wallpapers:data/wallpapers /usr/share/nexus/brand:data/brand /usr/share/nexus/store:data/store /usr/share/nexus/styles:data/styles /usr/lib/nexus/llama:.work/llama /usr/share/icons/hicolor:data/icons/hicolor /usr/share/icons/Ashref:data/icons/Ashref; do "
+                "mkdir -p ${p%%:*}; mountpoint -q ${p%%:*} || mount --bind /mnt/src/${p##*:} ${p%%:*}; done", check=True)
         # Scripts, units and policy are plain files in the image: copy the current ones over them.
         self.sh("cd /mnt/src/packaging/desktop && for f in bin/*; do [ \"${f##*/}\" = nexus-recovery ] && install -m755 $f /usr/sbin/ || install -m755 $f /usr/bin/; done; "
                 "install -m644 systemd-user/* /usr/lib/systemd/user/; install -m644 systemd-system/* /usr/lib/systemd/system/ 2>/dev/null; "

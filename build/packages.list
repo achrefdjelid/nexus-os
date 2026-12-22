@@ -1,5 +1,5 @@
-# NEXUS OS base package set (Debian 13 "trixie"). One or more names per line; '#' starts a comment.
-# Recommends are disabled at build time, so everything NEXUS relies on is listed here explicitly.
+# Ashref OS base package set (Debian 13 "trixie"). One or more names per line; '#' starts a comment.
+# Recommends are disabled at build time, so everything Ashref OS relies on is listed here explicitly.
 
 # --- kernel, boot, live
 linux-image-amd64 initramfs-tools live-boot live-boot-initramfs-tools
@@ -22,17 +22,17 @@ gstreamer1.0-pipewire
 
 # --- graphics, compositor, session
 libgl1-mesa-dri libegl-mesa0 libgles2 mesa-va-drivers intel-media-va-driver xwayland wayfire cage gtklock swayidle
-wlr-randr wl-clipboard grim slurp wlsunset brightnessctl greetd xdg-desktop-portal xdg-desktop-portal-wlr
+wlr-randr wl-clipboard grim slurp wlsunset brightnessctl ddcutil greetd xdg-desktop-portal xdg-desktop-portal-wlr
 xdg-desktop-portal-gtk xdg-user-dirs xdg-utils shared-mime-info desktop-file-utils
 
 # --- system services
 upower udisks2 power-profiles-daemon rtkit libnss-systemd libnss-myhostname linux-sysctl-defaults systemd-cryptsetup brightness-udev libnotify-bin accountsservice packagekit appstream unattended-upgrades apparmor
 apparmor-profiles bubblewrap gnome-keyring libpam-gnome-keyring gvfs gvfs-daemons
 
-# --- python and GTK stack used by the NEXUS shell and apps
+# --- python and GTK stack used by the Ashref OS shell and apps
 python3 python3-gi python3-gi-cairo python3-psutil python3-dateutil python3-icalendar python3-pampy python3-apt
 gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtk4layershell-1.0 libgtk4-layer-shell0 libgtk-4-bin gir1.2-webkit-6.0 gir1.2-gtksource-5 gir1.2-vte-3.91
-gir1.2-nm-1.0 gir1.2-packagekitglib-1.0 gir1.2-appstream-1.0 gir1.2-secret-1 gir1.2-polkit-1.0
+gir1.2-nm-1.0 gir1.2-packagekitglib-1.0 gir1.2-poppler-0.18 gir1.2-secret-1 gir1.2-polkit-1.0
 gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
 gstreamer1.0-libav gstreamer1.0-gtk4 gstreamer1.0-gl libgtk-4-media-gstreamer glib-networking
 gsettings-desktop-schemas dconf-gsettings-backend adwaita-icon-theme hicolor-icon-theme librsvg2-common
@@ -43,7 +43,7 @@ libarchive-tools 7zip zip unzip xz-utils zstd bzip2 rsync e2fsprogs dosfstools n
 parted fdisk gdisk
 
 # --- fonts
-fontconfig fonts-inter fonts-jetbrains-mono fonts-noto-core fonts-noto-color-emoji
+fontconfig fonts-liberation fonts-inter fonts-jetbrains-mono fonts-noto-core fonts-noto-color-emoji
 
 # --- accessibility
 orca speech-dispatcher speech-dispatcher-espeak-ng at-spi2-core wvkbd

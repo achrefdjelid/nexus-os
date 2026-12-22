@@ -17,7 +17,7 @@ class Welcome(NexusApp):
     size = (760, 600)
 
     def page(self, title: str, text: str, *children, icon: str | None = None) -> Gtk.Widget:
-        col = box(vertical=True, spacing=14, valign=Gtk.Align.CENTER, margin_start=48, margin_end=48, margin_top=12, margin_bottom=12)
+        col = box(vertical=True, spacing=14, valign=Gtk.Align.CENTER, hexpand=True, margin_start=48, margin_end=48, margin_top=12, margin_bottom=12)
         if icon:
             col.append(Gtk.Image(icon_name=icon, pixel_size=96))
         col.append(label(title, "title-1", xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER))
@@ -30,10 +30,10 @@ class Welcome(NexusApp):
         s = self.settings
         live = Path("/run/live").exists() or "boot=live" in Path("/proc/cmdline").read_text()
         self.carousel = Adw.Carousel(vexpand=True, allow_scroll_wheel=False)
-        first = [button(label="Install NEXUS OS…", css=("pill",), click=lambda: Gio.DesktopAppInfo.new("org.nexusos.Installer.desktop").launch([], None))] if live else []
+        first = [button(label="Install Ashref OS…", css=("pill",), click=lambda: Gio.DesktopAppInfo.new("org.nexusos.Installer.desktop").launch([], None))] if live else []
         intro = ("You are running the live system: nothing is written to this computer until you install. " if live else "") + \
                 "This short tour sets up the look and shows where things are."
-        self.carousel.append(self.page("Welcome to NEXUS OS", intro, *[box(*first, halign=Gtk.Align.CENTER)] if first else [], icon="org.nexusos.Welcome"))
+        self.carousel.append(self.page("Welcome to Ashref OS", intro, *[box(*first, halign=Gtk.Align.CENTER)] if first else [], icon="org.nexusos.Welcome"))
 
         modes = box(spacing=10, halign=Gtk.Align.CENTER, css=("linked",))
         group = None
@@ -60,7 +60,7 @@ class Welcome(NexusApp):
         for n, (combo, what) in enumerate(SHORTCUTS):
             keys.attach(label(combo, ("mono", "heading"), xalign=1), 0, n, 1, 1)
             keys.attach(label(what), 1, n, 1, 1)
-        self.carousel.append(self.page("Find your way around", "The bar at the top holds the launcher, the clock, search, the assistant and the system status. Your apps and workspaces are in the dock at the bottom.", keys))
+        self.carousel.append(self.page("Find your way around", "The taskbar holds the applications menu, search, your workspaces and apps, the assistant and the system status. Right-click it to move it, resize it or hide it.", keys))
 
         links = box(spacing=10, halign=Gtk.Align.CENTER)
         for text, app in (("Open Settings", "settings"), ("Browse the Store", "store"), ("Set up backups", "backup")):

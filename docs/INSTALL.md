@@ -1,4 +1,4 @@
-# Installing NEXUS OS
+# Installing Ashref OS
 
 ## What you need
 
@@ -25,15 +25,15 @@ needs a newly written stick or an installed system.
 
 The boot menu has three more entries:
 
-- *NEXUS OS (safe graphics)*: for a garbled or frozen desktop. Desktop effects stay off, applications draw with
+- *Ashref OS (safe graphics)*: for a garbled or frozen desktop. Desktop effects stay off, applications draw with
   the processor instead of the graphics card, and acceleration of the open NVIDIA driver is switched off. The
   display driver itself stays in use, because the desktop cannot draw without one.
-- *Load NEXUS OS into memory*: the stick can be removed afterwards. Needs 4 GB of memory.
+- *Load Ashref OS into memory*: the stick can be removed afterwards. Needs 4 GB of memory.
 - *Check this medium for errors*: verifies every file on the stick against its checksum. An intact stick restarts
   the computer; a damaged one stops with a message and does not start the system.
 
 If the kernel has no display driver at all for the computer's graphics card, there is nothing the desktop can draw
-on. NEXUS OS then says so on a text console and leaves a working shell there instead of a black screen; see
+on. Ashref OS then says so on a text console and leaves a working shell there instead of a black screen; see
 [RECOVERY.md](RECOVERY.md#a-black-garbled-or-frozen-screen-instead-of-the-desktop).
 
 ## 2. A virtual machine
@@ -48,7 +48,7 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.2.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 Run both in the folder that holds the image. `-machine q35 -cpu host` is what the tests used; on a host with less
@@ -56,8 +56,8 @@ than 8 GB of memory use `-m 2200`.
 
 UEFI: add `-bios /usr/share/ovmf/OVMF.fd` (the path differs between distributions).
 
-**The look depends on 3D acceleration.** With the command above the desktop is drawn by the processor: the glass
-surfaces are tinted instead of blurred, animations are short, and the 3D effects (wobbly windows, the workspace
+**The look depends on 3D acceleration.** With the command above the desktop is drawn by the processor: the
+surfaces are tinted instead of blurred, animations are short, and the 3D effects (elastic windows, the workspace
 cube, the rotating window switcher) are off. To see all of it, give the machine 3D acceleration by replacing
 `-device virtio-vga` with `-device virtio-vga-gl -display gtk,gl=on`. A real computer with a working graphics driver
 gets the full look by itself.
@@ -73,10 +73,10 @@ After installing, remove the ISO from the virtual drive (or start with `-boot c`
 
 **Back up first.** The installer's automatic mode erases the whole disk you pick.
 
-1. Check the download: `sha256sum -c nexus-os-1.2.0-amd64.iso.sha256`
+1. Check the download: `sha256sum -c nexus-os-2.0.0-amd64.iso.sha256`
 2. Write it to a USB stick of 2 GB or more. Everything on the stick is replaced.
    - Linux or macOS: find the stick's device name (`lsblk` on Linux, `diskutil list` on macOS), then
-     `sudo dd if=nexus-os-1.2.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
+     `sudo dd if=nexus-os-2.0.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
      place of `sdX`. A wrong name destroys that disk instead, so read it twice.
    - Windows: Rufus (choose *DD image* mode when asked) or balenaEtcher.
 3. Start the computer from the stick. The key for the boot menu is usually F12, F9, Esc or F2, shown briefly at
@@ -84,7 +84,7 @@ After installing, remove the ISO from the virtual drive (or start with `-boot c`
 
 ## 4. The installer
 
-Start **Install NEXUS OS** from the desktop. It needs no internet connection.
+Start **Install Ashref OS** from the desktop. It needs no internet connection.
 
 1. **Welcome**: language. It does not continue with less than 10 GB of disk space or 1.5 GB of memory.
 2. **Location**: region and time zone.
@@ -111,7 +111,7 @@ The installed system has no live account and no installer. The installer's log i
 
 ### On an external drive, leaving the computer's own system alone
 
-An external USB drive (an SSD is much faster than a stick) lets you use NEXUS OS as an installed system, with
+An external USB drive (an SSD is much faster than a stick) lets you use Ashref OS as an installed system, with
 updates, on a computer you need for something else.
 
 1. Use two devices: the stick with the image, and the external drive, 32 GB or more. Everything on both is erased.
@@ -129,14 +129,14 @@ mistake can reach it.
 
 The installer offers *Install alongside* and *Replace a partition* when it finds another system. **Neither was tested.** Do not use
 them on a drive that holds anything you have no copy of. The more careful way is to make free space with the other
-system's own tools first, then use *Manual partitioning* to create the NEXUS partitions in that space and leave the
+system's own tools first, then use *Manual partitioning* to create the Ashref OS partitions in that space and leave the
 others alone. The boot menu is built with `os-prober` switched on, which normally adds other systems it finds; if
 yours is missing, pick it from the firmware's boot menu or run `sudo update-grub` once it is mounted. Installing
 next to another system was not tested; see [STATUS.md](STATUS.md).
 
 ## 5. After installing
 
-- **Updates**: when a new version of NEXUS OS is out, the desktop says so: a notification, a button in the top bar and an
+- **Updates**: when a new version of Ashref OS is out, the desktop says so: a notification, a button in the taskbar and an
   entry in the system menu. Settings > Updates and recovery shows what it brings and installs it. Debian's security
   updates install by themselves unless you switch that off; other software is updated in the Store.
 - **Software**: the Store installs from Debian's signed archive.
@@ -145,22 +145,22 @@ next to another system was not tested; see [STATUS.md](STATUS.md).
   missing in Settings > About or in `sudo dmesg | grep -i firmware`.
 - **Backups**: the Backup app keeps dated copies of your home folder on another drive.
 
-## 6. Removing NEXUS OS
+## 6. Removing Ashref OS
 
-NEXUS OS does not change other disks or the firmware beyond its own boot entry, so removing it means reusing its
+Ashref OS does not change other disks or the firmware beyond its own boot entry, so removing it means reusing its
 disk and deleting that entry.
 
 - **In a virtual machine**: delete the machine or its disk file.
-- **The whole disk was NEXUS OS**: install another system over it, or wipe it from any live system with
+- **The whole disk was Ashref OS**: install another system over it, or wipe it from any live system with
   `sudo wipefs -a /dev/sdX` (this destroys everything on that disk).
-- **It shares a disk with another system**: from the other system, delete the NEXUS partitions (the ext4 `/boot`
+- **It shares a disk with another system**: from the other system, delete the Ashref OS partitions (the ext4 `/boot`
   and system partitions; on an encrypted install the system partition shows as "LUKS") and grow or reuse the space.
   Leave the EFI system partition in place when the other system uses it too; you may delete the folder
-  `EFI/debian` on it, which holds the NEXUS boot loader.
+  `EFI/debian` on it, which holds the Ashref OS boot loader.
 - **The firmware's boot entry** (UEFI): from Linux, `sudo efibootmgr` lists the entries and
-  `sudo efibootmgr -b 0003 -B` deletes entry `0003`; use the number shown next to "NEXUS OS". From Windows,
+  `sudo efibootmgr -b 0003 -B` deletes entry `0003`; use the number shown next to "Ashref OS". From Windows,
   `bcdedit /enum firmware` and `bcdedit /delete {identifier}`. Most firmware setup screens can delete it too.
-- **A BIOS computer that no longer starts the other system** after NEXUS was removed needs that system's boot
+- **A BIOS computer that no longer starts the other system** after Ashref OS was removed needs that system's boot
   loader written back (Windows: start its installation medium, *Repair*, then `bootrec /fixmbr`).
 
 Your files are in `/home/<name>`. Copy what you need to another drive before removing anything; the Backup app's

@@ -1,15 +1,15 @@
 # Architecture
 
-NEXUS OS is a Linux distribution: Debian 13 underneath, and a desktop, applications, system service, installer and
+Ashref OS is a Linux distribution: Debian 13 underneath, and a desktop, applications, system service, installer and
 recovery tools written for it. This document describes how the parts fit together and why.
 
 ## What comes from where
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ NEXUS applications      Files  Terminal  Browser  Editor  Store  Settings … │  Python, GTK 4, libadwaita
+│ Ashref OS applications      Files  Terminal  Browser  Editor  Store  Settings … │  Python, GTK 4, libadwaita
 ├──────────────────────────────────────────────────────────────────────────────┤
-│ NEXUS shell             top bar · dock · launcher/search · quick settings · │  one process, layer-shell
+│ Ashref OS shell             taskbar · menu/search · desktop · quick settings · │  one process, layer-shell
 │                         notifications · clipboard · widgets · assistant ·   │
 │                         administrator prompts          lock + login screens │
 ├───────────────────────────────┬──────────────────────────────────────────────┤
@@ -26,18 +26,18 @@ recovery tools written for it. This document describes how the parts fit togethe
 
 The rule that decided what to write and what to reuse: anything that needs years of hardware testing or a security
 team (kernel, drivers, package signing, the browser engine, disk encryption, authentication) is used as Debian
-ships it and kept updatable. Everything a person sees and operates is NEXUS's own.
+ships it and kept updatable. Everything a person sees and operates is Ashref OS's own.
 
 ## From power-on to desktop
 
 1. **Firmware** starts the boot loader: on UEFI Debian's signed shim and GRUB (so Secure Boot stays on), on BIOS
    GRUB from the disk's first sectors.
-2. **GRUB** shows the NEXUS menu: the system, advanced options (older kernels) and *NEXUS OS recovery*.
+2. **GRUB** shows the Ashref OS menu: the system, advanced options (older kernels) and *Ashref OS recovery*.
 3. **Kernel and initramfs**. Plymouth draws the splash; on an encrypted computer it asks for the passphrase here
    and the kernel unlocks the system partition.
 4. **systemd** starts services. Network, Bluetooth, the firewall and AppArmor come up; `nexusd` and PackageKit do
    not start until something asks for them.
-5. **greetd** runs the NEXUS login screen as an unprivileged user inside a kiosk compositor (cage). The login
+5. **greetd** runs the Ashref OS login screen as an unprivileged user inside a kiosk compositor (cage). The login
    screen never sees a password hash: it hands what was typed to greetd, and PAM decides.
 6. **`nexus-session`** starts for the user: it probes the graphics driver, writes the compositor configuration
    from the user's settings, and starts Wayfire.
@@ -51,10 +51,10 @@ ships it and kept updatable. Everything a person sees and operates is NEXUS's ow
 |---|---|---|---|
 | `nexus-shell` | the user | the session | The whole desktop interface. Restarted on a crash; reset to defaults if it keeps crashing |
 | `wayfire` | the user | the session | Window management, input, drawing |
-| NEXUS apps | the user | while open | One Python module each, sharing `nexus.core.ui` |
+| Ashref OS apps | the user | while open | One Python module each, sharing `nexus.core.ui` |
 | `nexus-indexer` | the user, lowest CPU and disk priority | the session | File-name and text index for search (SQLite FTS5) |
 | `nexus-clipboard` | the user | the session | Clipboard history, kept in memory-backed storage only |
-| `nexusd` | root | on demand, exits when idle | The only NEXUS code that runs as root |
+| `nexusd` | root | on demand, exits when idle | The only Ashref OS code that runs as root |
 | greeter | `_greetd` | until login | Login screen |
 | `gtklock` | the user | while locked | Lock screen, using the compositor's session-lock protocol |
 
@@ -70,25 +70,49 @@ Settings never runs as root. When a change needs administrator rights it calls `
 5. appends who, what and the result to `/var/log/nexus/audit.log`. Passwords are never written.
 
 Methods: firewall on/off and rules, create/delete users, administrator rights, passwords, automatic login,
-automatic updates, checking for and installing a new NEXUS version, package repair, reading the audit log. Polkit actions are in
+automatic updates, checking for and installing a new Ashref OS version, package repair, reading the audit log. Polkit actions are in
 `packaging/desktop/polkit/org.nexusos.system.policy`.
 
-## The look: glass, depth and motion
+## The look
 
-Every surface of the shell (top bar, floating dock, launcher, quick settings, notifications, assistant, widgets) is a
-translucent sheet over the wallpaper. How it is drawn depends on what the computer can do, decided once per session
-by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`:
+Every surface of the shell (taskbar, applications menu, control center, notifications, assistant, widgets) and every card
+and button of the applications has the same outline: two round and two sharp corners, a light violet edge, and a thin
+violet-cyan-pink line where something is active. How the surfaces are filled depends on what the computer can do, decided
+once per session by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`:
 
 | Material | When | What is drawn |
 |---|---|---|
-| **blur** | a 3D driver is present | The compositor blurs what lies behind each sheet (Wayfire's blur plugin); sheets get a light edge, a specular highlight and soft shadows; `depth.css` adds perspective tilts, and the compositor adds wobbly windows, the 3D workspace cube and the rotating window switcher |
-| **mica** | drawn by the processor (most virtual machines) | No live blur: sheets are tinted with a softened copy of the wallpaper colours, so the look holds without the cost |
-| **solid** | high contrast is switched on | Opaque sheets with strong borders |
+| **blur** | a 3D driver is present | The compositor blurs what lies behind each surface; it adds elastic windows, the 3D workspace cube and the rotating window switcher |
+| **mica** | drawn by the processor (most virtual machines) | No live blur: surfaces are tinted with a softened copy of the wallpaper |
+| **solid** | high contrast is switched on | Opaque surfaces with strong borders |
 
-Motion follows the same rule: full animations with a 3D driver, short fades without, none when "Reduce motion" is
-on (`still.css`). Accent colours are gradient pairs, and the wallpapers (`tools/make_art.py`) are generated glass
-prisms in six colourways. The style sheets are in `data/css/`; `nexus.core.theme` turns the user's settings into the
-variables they use.
+Text is never tilted or scaled, because both blur it. Full motion needs a 3D driver; without one there are fades of about a tenth of a
+second, and none at all when "Reduce motion" is on (`still.css`). `tools/brand3d.py` renders the logo and the
+application icons from three-dimensional shapes, `tools/make_art.py` the wallpapers and the rest. The style sheets are in `data/css/`;
+`nexus.core.theme` turns the user's settings into the variables they use.
+
+## The Store's catalogue
+
+`tools/make_store.py` reads Debian's signed AppStream data during the build and writes the names, descriptions, icons and
+some pictures of about 1,800 applications to `data/store/`, which is part of `nexus-desktop`. The Store therefore opens at
+once and without a network; more pictures are fetched from Debian's server when an application's page is opened.
+Installing and removing goes through PackageKit, which asks for a password and verifies Debian's signatures.
+
+## The assistant's own language model
+
+`nexus.core.localai` runs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`/usr/lib/nexus/llama`) with a model that is downloaded once, when
+the user asks for it, and checked against a SHA-256 sum in the source. The engine runs in a sandbox (`bwrap`) without
+network and without the user's files, answers over a socket only the user can open, and ends after five minutes
+without a question. Commands are recognised before the model is asked, by rules, so the model never acts on the
+computer. If the user agreed, the subject of a question of fact is looked up on Wikipedia and the beginning of the
+articles is given to the model; the answer names them.
+
+## Brave
+
+New images contain it. A computer updated from 1.x gets it from `nexus-extras.timer`, which installs it once from Brave's
+signed repository (`/etc/apt/sources.list.d/brave-browser-release.sources`); `/etc/apt/preferences.d/nexus` allows only Brave's own
+packages from there. It cannot be a dependency of `nexus-desktop`: Debian does not have it, and an update must not fail
+because another publisher's server is away.
 
 ## Security model
 
@@ -117,7 +141,7 @@ What protects the system, and what does not:
 - **Firewall**: on by default, incoming connections refused, outgoing allowed (ufw/nftables).
 - **Software**: packages come from Debian's archive and are verified with its keys by apt. Security updates
   install automatically by default.
-- **NEXUS updates**: an image built with an update channel carries the publisher's public key. apt accepts NEXUS
+- **Ashref OS updates**: an image built with an update channel carries the publisher's public key. apt accepts Ashref OS
   packages only when the channel's index is signed with that key, and a pin keeps the channel from replacing
   anything but `nexus-*` packages. The shell (`shell/updates.py`) asks `nexusd` to check the channel, which any person
   at the computer may do; installing needs an administrator's password and runs in a unit of its own
@@ -184,7 +208,7 @@ What keeps it in bounds:
 
 ## Performance choices
 
-- The shell is one process; the bar, the dock, the launcher and the overlays are windows of it, not separate programs.
+- The shell is one process; the taskbar, the menu and the overlays are windows of it, not separate programs.
 - Privileged and heavy services start on demand and stop when idle (`nexusd`, PackageKit).
 - The indexer is incremental (by modification time), runs at idle priority and has a memory ceiling.
 - No GPU: the session detects software rendering, uses the mica material instead of live blur, switches the 3D
@@ -208,7 +232,7 @@ src/nexus/
   core/       logic without windows: settings, search, index, file operations, archives, calculator,
               calendar, notes, backup, plugins, assistant back ends, reminders, security readings, update
               channel, compositor client, validation, theme
-  shell/      the desktop shell (bar, dock, glass surfaces, launcher, quick settings, notifications, tray,
+  shell/      the desktop shell (taskbar, applications menu, control center, notifications, tray,
               assistant, polkit agent, …)
   apps/       one module per application
   settings/   the Settings application and its pages
@@ -238,7 +262,7 @@ Everything runs as an ordinary user inside user namespaces.
 |---|---|---|
 | `build/00-toolchain.sh` | Fetches the ISO tools from the host's signed package archive into `.work/` | seconds |
 | `build/01-base.sh` | Bootstraps Debian with the packages in `build/packages.list` (signatures verified) into `.work/base.tar` | minutes, once |
-| `build/02-packages.sh` | Builds the three NEXUS packages into `out/packages/` | seconds |
+| `build/02-packages.sh` | Builds the three Ashref OS packages into `out/packages/` | seconds |
 | `build/03-iso.sh` | Installs them into the base, squashes it, and writes a hybrid BIOS/UEFI image | about 1 min with `FAST=1`, several at full compression |
 
 ## Tests

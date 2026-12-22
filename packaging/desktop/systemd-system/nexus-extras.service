@@ -1,0 +1,15 @@
+[Unit]
+Description=Install the applications that came with this version of Ashref OS
+Documentation=file:/usr/share/doc/nexus-desktop/ARCHITECTURE.md
+After=network-online.target nexus-update.service
+ConditionPathExists=!/var/lib/nexus/extras-2.0
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+StateDirectory=nexus
+StateDirectoryMode=0755
+ExecStart=/usr/lib/nexus/nexus-extras
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=infinity

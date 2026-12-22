@@ -1,9 +1,9 @@
-# Releasing NEXUS OS: sharing the image and shipping updates
+# Releasing Ashref OS: sharing the image and shipping updates
 
 Two things can be published: the **installation image** (one `.iso` file with its checksum) and the **update
 repository** (a folder of static files). One thing must never be published: the **signing key**.
 
-This page is for the person who builds NEXUS OS. People who use it do nothing: their computers look for updates by
+This page is for the person who builds Ashref OS. People who use it do nothing: their computers look for updates by
 themselves.
 
 The published images follow this channel:
@@ -24,7 +24,7 @@ If you build your own edition, use your own address and key: updates signed with
 3. While someone is signed in, the desktop asks that address every hour, a few seconds after the computer comes online,
    and when "Check now" is pressed in Settings > Updates and recovery. It downloads the signed index and checks the
    signature against the public key that is part of the system.
-4. A newer version is announced: a notification, a button in the top bar, an entry in the system menu, and in Settings
+4. A newer version is announced: a notification, a button in the taskbar, an entry in the system menu, and in Settings
    the version with what it brings. That text is the first paragraph under the newest heading of `CHANGELOG.md`; the
    build puts it into the package (`Nexus-News`), so the index that you sign carries it.
 5. **Install** in Settings asks for the password, downloads the packages, checks them against the index and installs
@@ -72,7 +72,7 @@ About the key folder:
 NEXUS_UPDATE_URL=https://achrefdjelid.github.io/nexus-os NEXUS_UPDATE_KEYRING=out/nexus-archive-keyring.gpg make iso
 ```
 
-Without those two variables the image has no channel: it still gets Debian's updates, and a new NEXUS version means
+Without those two variables the image has no channel: it still gets Debian's updates, and a new Ashref OS version means
 installing a new image. Settings > Updates and Settings > Security show which is the case, with the key's
 fingerprint.
 
@@ -132,7 +132,7 @@ minutes, and may serve the previous copy for ten minutes more. Download the publ
 `tools/release.py verify` on it. Then create the release, for example:
 
 ```bash
-gh release create v1.2.0 --title "NEXUS OS 1.2.0" out/nexus-os-1.2.0-amd64.iso out/nexus-os-1.2.0-amd64.iso.sha256
+gh release create v2.0.0 --title "Ashref OS 2.0.0" out/nexus-os-2.0.0-amd64.iso out/nexus-os-2.0.0-amd64.iso.sha256
 ```
 
 ## Where to host
@@ -151,7 +151,7 @@ tells the recipient how to check the download, write it to a USB stick and insta
 ## What was tested, and what was not
 
 `tests/vm/updates.py` runs the whole path on one computer: it creates a throw-away key, serves a repository from a
-local web server, joins a running NEXUS OS to it, publishes a newer version, sees the desktop announce it, installs it
+local web server, joins a running Ashref OS to it, publishes a newer version, sees the desktop announce it, installs it
 from Settings with a password, lets the daily job install a later one, and then offers a changed package, a changed index, a repository signed with another key and one with no
 signature. Results are in `docs/STATUS.md`.
 

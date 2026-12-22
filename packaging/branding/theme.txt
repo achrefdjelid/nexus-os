@@ -1,9 +1,10 @@
-# NEXUS OS boot menu. The fonts are inter15/19/28.pf2 next to this file, built from Inter SemiBold by build/02-packages.sh;
+# Ashref OS boot menu. The fonts are inter15/19.pf2 next to this file, built from Inter SemiBold by build/02-packages.sh;
 # GRUB's converter names every upright, non-bold face "<family> Regular <size>".
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
 title-text: ""
-+ label { left = 50%-240 top = 22% width = 480 align = "center" color = "#f3f5f9" font = "Inter Regular 28" text = "NEXUS OS" }
-+ boot_menu { left = 50%-240 top = 33% width = 480 height = 42% item_font = "Inter Regular 19" item_color = "#c8cedb" selected_item_color = "#ffffff" item_height = 36 item_padding = 14 item_spacing = 6 selected_item_pixmap_style = "select_*.png" scrollbar = false }
-+ label { id = "__timeout__" left = 50%-240 top = 80% width = 480 align = "center" color = "#a9b1bf" font = "Inter Regular 15" text = "Starting in %d s. Press any key to choose." }
-+ label { left = 50%-240 top = 86% width = 480 align = "center" color = "#7b8496" font = "Inter Regular 15" text = "Arrow keys choose, Enter starts, E edits an entry" }
++ image { left = 50%-60 top = 7% width = 120 height = 120 file = "logo.png" }
++ image { left = 50%-150 top = 23% width = 300 height = 48 file = "name.png" }
++ boot_menu { left = 50%-240 top = 33% width = 480 height = 42% item_font = "Inter Regular 19" item_color = "#cfc6e6" selected_item_color = "#ffffff" item_height = 36 item_padding = 14 item_spacing = 6 selected_item_pixmap_style = "select_*.png" scrollbar = false }
++ label { id = "__timeout__" left = 50%-240 top = 80% width = 480 align = "center" color = "#b4acc9" font = "Inter Regular 15" text = "Starting in %d s. Press any key to choose." }
++ label { left = 50%-240 top = 86% width = 480 align = "center" color = "#8b82a3" font = "Inter Regular 15" text = "Arrow keys choose, Enter starts, E edits an entry" }

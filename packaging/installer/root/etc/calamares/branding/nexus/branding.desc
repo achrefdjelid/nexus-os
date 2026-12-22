@@ -1,4 +1,4 @@
-# Look and wording of the NEXUS OS installer.
+# Look and wording of the Ashref OS installer.
 ---
 componentName:  nexus
 welcomeStyleCalamares:  false
@@ -10,13 +10,13 @@ sidebar:                widget
 navigation:             widget
 
 strings:
-    productName:         "NEXUS OS"
-    shortProductName:    "NEXUS"
+    productName:         "Ashref OS"
+    shortProductName:    "Ashref OS"
     version:             "@VERSION@"
     shortVersion:        "@VERSION@"
-    versionedName:       "NEXUS OS @VERSION@"
-    shortVersionedName:  "NEXUS @VERSION@"
-    bootloaderEntryName: "NEXUS OS"
+    versionedName:       "Ashref OS @VERSION@"
+    shortVersionedName:  "Ashref OS @VERSION@"
+    bootloaderEntryName: "Ashref OS"
 
 images:
     productLogo:         "logo.png"
@@ -24,10 +24,10 @@ images:
     productWelcome:      "welcome.png"
 
 style:
-    SidebarBackground:        "#11141a"
-    SidebarText:              "#a9b1bf"
+    SidebarBackground:        "#0f0b19"
+    SidebarText:              "#b4acc9"
     SidebarTextCurrent:       "#ffffff"
-    SidebarBackgroundCurrent: "#4f93ff"
+    SidebarBackgroundCurrent: "#8b52f6"
 
 slideshow:
     - "slide1.png"

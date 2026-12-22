@@ -1,5 +1,5 @@
 [Unit]
-Description=NEXUS system service
+Description=Ashref OS system service
 Documentation=file:/usr/share/doc/nexus-desktop/ARCHITECTURE.md
 
 [Service]

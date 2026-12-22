@@ -1,18 +1,18 @@
-"""Quick settings."""
+"""The Control Center: connections, sound, brightness of every display, and switches."""
 from __future__ import annotations
 
-from ..core import system, ui
+from ..core import account, system, ui
 from ..core.ui import GLib, Gtk, Pango, box, button, label
 from .layer import Overlay
 
 
 class Slider(Gtk.Box):
     """Icon button plus slider. Moves are applied at most every 40 ms, so dragging stays smooth."""
-    def __init__(self, icon: str, tip: str, apply, click=None, top=100):
+    def __init__(self, icon: str, tip: str, apply, click=None, top=100, low=0):
         super().__init__(spacing=8)
         self.apply, self.wanted, self.timer, self.busy = apply, None, 0, False
         self.icon = button(icon, tip=tip, click=click or (lambda: None), css=("flat", "circular"))
-        self.scale = Gtk.Scale(adjustment=Gtk.Adjustment(lower=0, upper=top, step_increment=5, page_increment=10), hexpand=True, draw_value=False)
+        self.scale = Gtk.Scale(adjustment=Gtk.Adjustment(lower=low, upper=top, step_increment=5, page_increment=10), hexpand=True, draw_value=False)
         self.scale.update_property([Gtk.AccessibleProperty.LABEL], [tip])
         self.value = label(css=("small", "tnum"), width_chars=5, xalign=1)
         self.scale.connect("value-changed", self.moved)
@@ -70,32 +70,53 @@ class Quick(Overlay):
     def __init__(self, shell):
         super().__init__(shell)
         s = shell.settings
-        self.grid = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True)
         page = shell.settings_page
+        self.grid = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True)
         self.net = Tile("network-wireless-symbolic", "Network", self.toggle_wifi, lambda: page("network"))
         self.bt = Tile("bluetooth-symbolic", "Bluetooth", lambda: shell.status.set_bluetooth(not shell.status.bluetooth_on()), lambda: page("bluetooth"))
         self.dark = Tile("weather-clear-night-symbolic", "Dark mode", lambda: shell.do("theme"), lambda: page("appearance"))
         self.night = Tile("night-light-symbolic", "Night light", lambda: s.set("display.night_light", not s.get("display.night_light")), lambda: page("display"))
         self.dnd = Tile("notifications-disabled-symbolic", "Do not disturb", lambda: shell.do("dnd"))
-        self.shot = Tile("camera-photo-symbolic", "Screenshot", lambda: (self.close_panel(), GLib.timeout_add(250, lambda: shell.do("screenshot") or False)))
-        self.tiles = [self.net, self.bt, self.dark, self.night, self.dnd, self.shot]
-        self.volume = Slider("audio-volume-high-symbolic", "Mute", system.set_volume,
-                             lambda: shell.do("volume-mute"))
-        self.light = Slider("display-brightness-symbolic", "Brightness", system.set_backlight)
-        self.device = label(css=("small", "dim"), ellipsize=Pango.EllipsizeMode.END, margin_start=44)
-        self.power = label(css=("small", "dim"), hexpand=True)
-        foot = box(self.power, button("emblem-system-symbolic", tip="Settings", click=lambda: (self.close_panel(), page("")), css=("flat",)),
-                   button("system-lock-screen-symbolic", tip="Lock", click=lambda: (self.close_panel(), shell.do("lock")), css=("flat",)),
-                   button("system-shutdown-symbolic", tip="Power", click=lambda: (self.close_panel(), shell.do("power-menu")), css=("flat",)), spacing=4)
-        self.card.append(box(self.grid, self.volume, self.device, self.light, foot, vertical=True, spacing=10, css=("pad",)))
-        self.card.set_size_request(360, -1)
+        self.speed = Tile("power-profile-balanced-symbolic", "Performance", self.next_profile, lambda: page("power"))
+        self.shot = Tile("camera-photo-symbolic", "Screenshot", lambda: (self.close_panel(), shell.spawn(["nexus-app", "screenshot"])))
+        self.assist = Tile("nexus-spark-symbolic", "Assistant", lambda: (self.close_panel(), shell.do("assistant")), lambda: page("assistant"))
+        self.tiles = [self.net, self.bt, self.dark, self.night, self.dnd, self.speed, self.shot, self.assist]
+        # Sound
+        self.volume = Slider("audio-volume-high-symbolic", "Volume", system.set_volume, lambda: shell.do("volume-mute"))
+        self.mic = Slider("audio-input-microphone-symbolic", "Microphone", lambda v: system.set_volume(v, "source"), lambda: shell.do("mic-mute"))
+        self.device = Gtk.DropDown(css_classes=["flat", "nx-device"], hexpand=True, tooltip_text="Where sound is played")
+        self.device.connect("notify::selected", self.pick_device)
+        self.devices: list[tuple[str, str]] = []
+        self.silent = label("No sound device was found on this computer.", ("small", "dim"), wrap=True, visible=False)
+        sound = self.section("Sound", "sound", self.volume, self.device, self.mic, self.silent)
+        # Brightness: a slider per display
+        self.lights = box(vertical=True, spacing=6)
+        light = self.section("Brightness", "display", self.lights)
+        self.light_rows: dict[str, tuple] = {}
+        self.battery = label(css=("small", "dim"), hexpand=True)
+        self.head = box(spacing=10)
+        self.card.append(box(self.head, self.grid, sound, light, vertical=True, spacing=10, css=("pad",)))
+        self.card.set_size_request(392, -1)
         shell.status.connect("changed", lambda *_: self.get_visible() and self.load())
         s.on_change(lambda *_: self.get_visible() and self.load())
 
+    def section(self, title: str, page: str, *rows) -> Gtk.Widget:
+        more = button("go-next-symbolic", tip=f"{title} settings", click=lambda: (self.close_panel(), self.shell.settings_page(page)), css=("flat", "circular", "nx-more"))
+        return box(box(label(title, "section", hexpand=True), more), *rows, vertical=True, spacing=4, css=("cc-section",))
+
     def refresh(self):
-        self.place("end", "start")
+        self.place("end")
+        page = self.shell.settings_page
+        ui.clear(self.head)
+        who = Gtk.Button(css_classes=["hub-account"], has_frame=False, hexpand=True, tooltip_text="Your account",
+                         child=box(account.avatar(34), box(label(account.name(), "rt", ellipsize=Pango.EllipsizeMode.END, max_width_chars=18), self.battery, vertical=True, valign=Gtk.Align.CENTER), spacing=10))
+        who.connect("clicked", lambda *_: (self.close_panel(), page("account")))
+        for w in (who, button("emblem-system-symbolic", tip="Settings", click=lambda: (self.close_panel(), page("")), css=("flat", "circular")),
+                  button("system-lock-screen-symbolic", tip="Lock", click=lambda: (self.close_panel(), self.shell.do("lock")), css=("flat", "circular")),
+                  button("system-shutdown-symbolic", tip="Power", click=lambda: (self.close_panel(), self.shell.do("power-menu")), css=("flat", "circular"))):
+            self.head.append(w)
         ui.clear(self.grid)
-        tiles = list(self.tiles)
+        tiles = [t for t in self.tiles if t is not self.speed or len(self.shell.status.profiles) > 1]
         for _p, t in self.shell.plugins.call("toggle"):
             try:
                 tile = Tile(str(t.get("icon", "application-x-addon-symbolic")), str(t["title"]), lambda t=t: (t["set"](not t["get"]()), self.load()))
@@ -104,8 +125,9 @@ class Quick(Overlay):
             except Exception:
                 self.shell.log.exception("plugin toggle")
         for i, t in enumerate(tiles):
-            self.grid.attach(t, i % 2, i // 2, 1, 1)
+            self.grid.attach(t, i % 2, i // 2, 2 if i == len(tiles) - 1 and i % 2 == 0 else 1, 1)
         self.load()
+        ui.run_async(lambda: system.audio("source"), self.load_mic)
 
     def toggle_wifi(self):
         nm = self.shell.status.nm
@@ -116,31 +138,71 @@ class Quick(Overlay):
             self.close_panel()
             self.shell.settings_page("network")
 
+    def next_profile(self):
+        st = self.shell.status
+        if st.profiles:
+            st.set_profile(st.profiles[(st.profiles.index(st.profile) + 1) % len(st.profiles)] if st.profile in st.profiles else st.profiles[0])
+
+    def pick_device(self, drop, _p):
+        i, a = drop.get_selected(), self.shell.status.audio
+        if a and i < len(self.devices) and self.devices[i][0] != a["name"]:
+            ui.run_async(lambda: system.set_default_device(self.devices[i][0]))
+
+    def load_mic(self, a):
+        self.mic.set_visible(a is not None)
+        if a:
+            self.mic.icon.set_icon_name("microphone-disabled-symbolic" if a["muted"] else "audio-input-microphone-symbolic")
+            self.mic.show_value(min(100, a["volume"]))
+
+    def load_lights(self):
+        entries = self.shell.lights()
+        if [(e["id"], e["kind"]) for e in entries] != [(k, v[1]) for k, v in self.light_rows.items()]:
+            ui.clear(self.lights)
+            self.light_rows = {}
+            for e in entries:
+                slider = Slider("display-brightness-symbolic", f"Brightness of {e['name']}", lambda v, e=e: self.shell.set_light(e, v), low=20 if e["kind"] == "dim" else 1)
+                if e["kind"] == "dim":
+                    slider.set_tooltip_text("This display has no brightness control the computer can reach, so the picture is darkened instead")
+                if len(entries) > 1:
+                    self.lights.append(label(e["name"], ("small", "dim"), margin_start=44, ellipsize=Pango.EllipsizeMode.END))
+                self.lights.append(slider)
+                self.light_rows[e["id"]] = slider, e["kind"]
+        for e in entries:
+            self.light_rows[e["id"]][0].show_value(e["level"])
+
     def load(self):
         st, s = self.shell.status, self.shell.settings
         net = st.network()
-        wifi = st.wifi_device()
-        self.net.title.set_label("Wi-Fi" if wifi else "Network")
+        self.net.title.set_label("Wi-Fi" if st.wifi_device() else "Network")
         self.net.show_state(net["kind"] in ("wifi", "wired", "connecting"), net["label"], net["icon"])
         self.bt.show_state(st.bluetooth_on(), "On" if st.bluetooth_on() else "Off" if st.adapter() else "No adapter", usable=st.adapter() is not None)
         dark = s.get("appearance.scheme") == "dark"
         self.dark.show_state(dark, "On" if dark else "Off")
         self.night.show_state(s.get("display.night_light"), f"{s.get('display.night_temperature')} K" if s.get("display.night_light") else "Off")
         self.dnd.show_state(s.get("notifications.dnd"), "On" if s.get("notifications.dnd") else "Off")
-        self.shot.show_state(False, "Save the screen")
+        self.speed.show_state(st.profile == "performance", {"performance": "Full speed", "balanced": "Balanced", "power-saver": "Saves power"}.get(st.profile, ""),
+                              f"power-profile-{st.profile}-symbolic" if st.profile else None)
+        self.shot.show_state(False, "Capture")
+        self.assist.show_state(False, "Ask something")
         a = st.audio
-        self.volume.set_sensitive(a is not None)
+        for w in (self.volume, self.device):
+            w.set_visible(a is not None)
+        self.silent.set_visible(a is None)
         self.volume.icon.set_icon_name(st.volume_icon())
-        self.volume.show_value(a["volume"] if a else 0)
-        self.device.set_label(a["label"] if a else "No sound device")
-        level = system.backlight()
-        self.light.set_visible(level is not None)
-        if level is not None:
-            self.light.show_value(level)
+        if a:
+            self.volume.show_value(min(100, a["volume"]))
+            if a["devices"] != self.devices:
+                self.devices = a["devices"]
+                self.device.set_model(Gtk.StringList.new([d[1] for d in self.devices]))
+            at = next((i for i, d in enumerate(self.devices) if d[0] == a["name"]), 0)
+            if self.device.get_selected() != at:
+                self.device.set_selected(at)
+            self.device.set_visible(len(self.devices) > 1)
+        self.load_lights()
         b = st.battery
         if b:
             secs = b["to_full"] if b["charging"] else b["to_empty"]
             left = f", {secs // 3600}:{secs % 3600 // 60:02d} {'until full' if b['charging'] else 'left'}" if secs else ""
-            self.power.set_label(f"Battery {b['percent']}%{left}")
+            self.battery.set_label(f"Battery {b['percent']}%{left}")
         else:
-            self.power.set_label("")
+            self.battery.set_label("Local account")

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import psutil
 
-from ..core import ai, calendar, fileops, notes, reminders, security, system, ui
+from ..core import ai, calendar, fileops, localai, notes, reminders, security, system, ui
 from ..core.config import ACCENTS
 from ..core.index import Index
 from ..core.search import PAGES
@@ -17,7 +17,8 @@ from ..core.ui import Adw, GLib, Gtk, Pango, box, button, label  # noqa: F401
 from .layer import Overlay
 
 PAGE_TITLES = {page[0]: page[1] for page in PAGES}
-STARTERS = ("System status", "Security status", "Take a screenshot", "Remind me in 10 minutes to take a break", "What can you do?")
+STARTERS = ("What can you do?", "System status", "Dark mode", "Remind me in 10 minutes to take a break")
+QUESTIONS = ("علاش الحاسوب يولي ثقيل؟", "Explain RAM and SSD simply")      # only where a language model can answer them
 
 
 def make_tools(shell) -> list[ai.Tool]:
@@ -76,14 +77,24 @@ def make_tools(shell) -> list[ai.Tool]:
         system.set_volume(max(0, min(100, percent)))
         return f"Volume set to {max(0, min(100, percent))}%."
 
+    def step_volume(up: bool) -> str:
+        now = (system.audio() or {}).get("volume", 50)
+        return set_volume(now + (10 if up else -10))
+
+    def step_brightness(up: bool) -> str:
+        lights = on_main(shell.lights)
+        return set_brightness((lights[0]["level"] if lights else 50) + (15 if up else -15))
+
     def set_mute(on: bool) -> str:
         system.set_mute(on)
         return "Sound is muted." if on else "Sound is on again."
 
     def set_brightness(percent: int) -> str:
-        if system.backlight() is None:
+        lights = on_main(shell.lights)
+        if not lights:
             return "This screen has no brightness control the system can reach."
-        system.set_backlight(max(1, min(100, percent)))
+        for entry in lights:
+            shell.set_light(entry, max(20 if entry["kind"] == "dim" else 1, min(100, percent)))
         return f"Brightness set to {max(1, min(100, percent))}%."
 
     def take_screenshot() -> str:
@@ -206,6 +217,8 @@ def make_tools(shell) -> list[ai.Tool]:
         ai.Tool("set_night_light", "Turn the warm night-time screen colour on or off.", {"on": flag}, set_night_light),
         ai.Tool("set_do_not_disturb", "Turn Do not disturb on or off.", {"on": flag}, set_do_not_disturb),
         ai.Tool("set_volume", "Set the output volume in percent, 0 to 100.", {"percent": number}, set_volume),
+        ai.Tool("step_volume", "Make the sound a little louder (up) or quieter.", {"up": flag}, step_volume),
+        ai.Tool("step_brightness", "Make the screen a little brighter (up) or darker.", {"up": flag}, step_brightness),
         ai.Tool("set_mute", "Mute or unmute the sound output.", {"on": flag}, set_mute),
         ai.Tool("set_brightness", "Set the screen brightness in percent, 1 to 100 (laptops and screens with a backlight).", {"percent": number}, set_brightness),
         ai.Tool("take_screenshot", "Save a screenshot to the user's Pictures folder. You do not see the picture; use look_at_screen for that.", {}, take_screenshot),
@@ -234,6 +247,7 @@ DESCRIBE = {
     "set_theme": lambda a: f"Switch to {a['scheme']} mode", "set_accent": lambda a: f"Change the accent colour to {a['color']}",
     "set_night_light": lambda a: f"Turn night light {'on' if a['on'] else 'off'}", "set_do_not_disturb": lambda a: f"Turn Do not disturb {'on' if a['on'] else 'off'}",
     "set_volume": lambda a: f"Set the volume to {a['percent']}%", "set_mute": lambda a: "Mute the sound" if a["on"] else "Turn the sound back on",
+    "step_volume": lambda a: f"Make the sound {'louder' if a['up'] else 'quieter'}", "step_brightness": lambda a: f"Make the screen {'brighter' if a['up'] else 'darker'}",
     "set_brightness": lambda a: f"Set the brightness to {a['percent']}%", "take_screenshot": lambda _a: "Save a screenshot to your Pictures folder",
     "lock_screen": lambda _a: "Lock the screen", "switch_workspace": lambda a: f"Go to workspace {a['number']}",
     "set_reminder": lambda a: f"Remind you in {reminders.spoken(max(1, a['seconds']))}: “{a['text'][:120]}”",
@@ -248,6 +262,42 @@ DESCRIBE = {
 }
 
 
+class Fetch:
+    """The download of a language model. It belongs to the desktop, so it goes on while the panel is closed."""
+
+    def __init__(self, shell):
+        self.shell, self.model, self.done, self.watchers = shell, None, 0.0, []
+        self.stop = threading.Event()
+
+    def begin(self, model: localai.Model):
+        if self.model:
+            return
+        self.model, self.done, self.stop = model, 0.0, threading.Event()
+        stop, last = self.stop, [0.0]
+
+        def progress(share):
+            if share - last[0] >= 0.002 or share >= 1:
+                last[0] = share
+                GLib.idle_add(self.tell, share)
+
+        def finish(error=None):
+            self.model = None
+            if not stop.is_set():
+                if error:
+                    self.shell.log.error("model download: %s", error)
+                self.shell.notifications.post("The assistant couldn't be set up" if error else "The assistant is ready",
+                                              (str(error) if isinstance(error, localai.LocalError) else "Try again later.") if error else "Ask it anything with Super + Space.", "nexus-spark-symbolic")
+            self.tell(self.done, error)
+        ui.run_async(lambda: localai.download(model, progress, stop.is_set), lambda _r: finish(), finish)
+        self.tell(0.0)
+
+    def tell(self, share, error=None):
+        self.done = share
+        for w in self.watchers:
+            w(error)
+        return False
+
+
 class Assistant(Overlay):
     kind = "assistant"
 
@@ -258,6 +308,9 @@ class Assistant(Overlay):
         self.memory = ai.Transcript()
         self.stop = threading.Event()
         self.running = False
+        self.fetch = Fetch(shell)
+        self.fetch.watchers.append(lambda error: self.show_setup(error=error))
+        self.setup = None
         self.where = label(css=("dim", "small"), wrap=True, xalign=0)
         self.log = box(vertical=True, spacing=10, css=("pad",), valign=Gtk.Align.END, vexpand=True)
         self.scroll = Gtk.ScrolledWindow(child=self.log, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -274,7 +327,7 @@ class Assistant(Overlay):
                    css=("nx-foot",), spacing=8)
         self.chips = (Adw.WrapBox(child_spacing=6, line_spacing=6, natural_line_length=380, css_classes=["chips"]) if hasattr(Adw, "WrapBox")
                       else Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, column_spacing=6, row_spacing=6, css_classes=["chips"]))
-        for text in STARTERS:
+        for text in STARTERS + (QUESTIONS if shell.settings.get("ai.provider") != "builtin" or localai.fits(localai.MODELS["small"]) else ()):
             self.chips.append(button(label=text, click=lambda text=text: self.send(text), css=("chip",)))
         self.card.append(head)
         self.card.append(self.scroll)
@@ -289,18 +342,64 @@ class Assistant(Overlay):
         if not earlier:
             self.say("bot", "Hello. Ask me to do something on this computer, or pick one of the suggestions below.")
         self.chips.set_visible(not earlier)
+        if shell.settings.get("ai.provider") == "builtin" and not self.model().ready() and not earlier:
+            self.show_setup(ask=True)
+
+    def model(self) -> localai.Model:
+        return localai.MODELS[self.shell.settings.get("ai.local_model")]
+
+    def show_setup(self, ask: bool = False, error=None):
+        """The card that offers the language model, and then shows how far its download is."""
+        if self.setup is not None and self.setup.get_parent():
+            self.log.remove(self.setup)
+        self.setup = None
+        now = self.fetch.model
+        if now is None and not ask and error is None:
+            if self.model().ready():
+                self.connect_backend()
+                self.say("bot", "I'm ready. Ask me anything, in your own language.")
+            return
+        rows = box(vertical=True, spacing=10, css=("bubble", "ask", "setup"))
+        if now:
+            bar = Gtk.ProgressBar(fraction=self.fetch.done, hexpand=True, valign=Gtk.Align.CENTER)
+            rows.append(label("Setting up the AI", "heading"))
+            rows.append(bar)
+            rows.append(box(label(f"{self.fetch.done * now.size / 1e9:.2f} of {now.size / 1e9:.1f} GB", ("dim", "small"), hexpand=True), button(label="Stop", click=self.fetch.stop.set, css=("small",)), spacing=8))
+        elif not localai.fits(localai.MODELS["small"]):
+            rows.append(label("This computer has too little memory for the AI model, so I only carry out commands. Claude or an Ollama server can answer questions: see the assistant's settings.", wrap=True, max_width_chars=40))
+        else:
+            rows.append(label("Turn on the AI", "heading"))
+            rows.append(label("With a language model I can answer questions, explain, write and translate. It is downloaded once and then runs on this computer: what you write to it stays here. "
+                              "It is a small model, so check what matters.", wrap=True, max_width_chars=40))
+            chosen = self.shell.settings.get("ai.local_model")
+            first = None
+            for m in localai.MODELS.values():
+                b = Gtk.CheckButton(label=f"{m.title} · {m.size / 1e9:.1f} GB", active=m.ident == chosen, group=first, sensitive=localai.fits(m), tooltip_text=m.about)
+                first = first or b
+                b.connect("toggled", lambda b, m=m: b.get_active() and self.shell.settings.set("ai.local_model", m.ident))
+                rows.append(b)
+                rows.append(label(m.about, ("dim", "small"), wrap=True, margin_start=28))
+            wiki = Gtk.CheckButton(label="Look facts up on Wikipedia", active=True)
+            rows.append(wiki)
+            rows.append(label("Sends the main words of a question, never the conversation.", ("dim", "small"), wrap=True, margin_start=28))
+            if error:
+                rows.append(label(str(error) if isinstance(error, localai.LocalError) else "The download didn't finish.", ("error", "small"), wrap=True, max_width_chars=40))
+            rows.append(button(label="Download and turn on", css=("suggested-action",), click=lambda: (self.shell.settings.set("ai.lookup", wiki.get_active()), self.fetch.begin(self.model()))))
+        self.setup = rows
+        self.log.append(rows)
 
     def connect_backend(self):
         s = self.shell.settings
         self.backend = None
-        self.where.set_label({"local-commands": "Offline commands. Nothing leaves this computer.",
+        self.where.set_label({"builtin": ("Runs on this computer" + (", looks facts up on Wikipedia" if s.get("ai.lookup") else ", nothing leaves it")) if self.model().ready() else "Commands. The AI isn't set up yet",
+                              "local-commands": "Offline commands. Nothing leaves this computer.",
                               "anthropic": f"Claude ({s.get('ai.model')}). Messages are sent to Anthropic" + (", and it may search the web." if s.get("ai.web_search") else "."),
                               "ollama": f"Ollama at {s.get('ai.ollama_url')}"}[s.get("ai.provider")])
         if not s.get("ai.remember"):
             self.memory.clear()
 
     def refresh(self):
-        self.place("end", "fill")
+        self.place("side")
         self.entry.grab_focus()
 
     def reset(self):
@@ -309,6 +408,7 @@ class Assistant(Overlay):
             self.backend.reset()
         self.memory.clear()
         ui.clear(self.log)
+        self.setup = None
         self.chips.set_visible(True)
 
     def say(self, who: str, text: str) -> Gtk.Label:
@@ -368,7 +468,9 @@ class Assistant(Overlay):
             elif remember and not error:
                 self.memory.add("me", text)
                 self.memory.add("bot", answer)
-            if error:
+            if isinstance(error, ai.NeedsModel):
+                self.show_setup(ask=True)
+            elif error:
                 self.say("error", str(error) if isinstance(error, ai.AIError) else "Something went wrong. Details are in the system log.")
                 if not isinstance(error, ai.AIError):
                     self.shell.log.error("assistant", exc_info=error)

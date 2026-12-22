@@ -38,7 +38,7 @@ class Overlay(Gtk.Window):
 
     def __init__(self, shell):
         super().__init__(application=shell, css_classes=["nx-overlay"] + (["nx-shaded"] if self.dim else []))
-        self.shell = shell
+        self.shell, self.monitor = shell, None
         attach(self, "overlay" if self.dim else "top", "top bottom left right", self.kind, exclusive=-1, keyboard="exclusive")
         self.root = Gtk.Overlay()
         backdrop = Gtk.Box(hexpand=True, vexpand=True)
@@ -54,17 +54,24 @@ class Overlay(Gtk.Window):
         keys.connect("key-pressed", self.on_key)
         self.add_controller(keys)
 
-    def place(self, halign: str, valign: str, margin: int = 10) -> None:
-        a = {"start": Gtk.Align.START, "end": Gtk.Align.END, "center": Gtk.Align.CENTER, "fill": Gtk.Align.FILL}
-        self.card.set_halign(a[halign])
-        self.card.set_valign(a[valign])
-        self.card.set_margin_top(self.shell.bar_height + margin)
-        self.card.set_margin_bottom(self.shell.dock_rest + margin)
-        self.card.set_margin_start(margin)
-        self.card.set_margin_end(margin)
-        for name in ("from-top", "from-bottom", "from-side"):   # the direction a card arrives from
-            self.card.remove_css_class(name)
-        self.card.add_css_class("from-side" if valign == "fill" else "from-top" if valign == "start" else "from-bottom")
+    def place(self, where: str, margin: int = 10) -> None:
+        """Put the card where it belongs: at the 'start', 'center' or 'end' of the taskbar, in the 'middle' of the screen,
+        or as a 'side' panel as high as the screen. It arrives from the edge it sits at."""
+        a = {"start": Gtk.Align.START, "end": Gtk.Align.END, "center": Gtk.Align.CENTER}
+        edge, room = self.shell.settings.get("bar.position"), self.shell.insets(self.monitor)
+        if where == "middle":
+            h, v, way = "center", "center", "from-bottom"
+        elif where == "side":
+            h, v, way = "end", None, "from-right"
+        else:
+            h, v, way = {"bottom": (where, "end", "from-bottom"), "top": (where, "start", "from-top"),
+                         "left": ("start", where, "from-left"), "right": ("end", where, "from-right")}[edge]
+        self.card.set_halign(a[h])
+        self.card.set_valign(a[v] if v else Gtk.Align.FILL)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(self.card, f"set_margin_{side}")(room[side] + margin)
+        for name in ("from-top", "from-bottom", "from-left", "from-right"):
+            (self.card.add_css_class if name == way else self.card.remove_css_class)(name)
 
     def on_key(self, _c, key, _code, _state) -> bool:
         if key == Gdk.KEY_Escape:
@@ -78,7 +85,7 @@ class Overlay(Gtk.Window):
     def open_panel(self, monitor=None) -> None:
         if monitor is not None:
             Layer.set_monitor(self, monitor)
-            self.card.monitor = monitor
+            self.card.monitor = self.monitor = monitor
         self.refresh()
         self.card.remove_css_class("shown")
         self.present()

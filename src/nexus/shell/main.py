@@ -10,21 +10,21 @@ from pathlib import Path
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import glprobe, paths, plugins, system, ui, wfconfig
+from ..core import account, brightness, glprobe, localai, paths, plugins, system, ui, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk
 from .assistant import Assistant
 from .desktop import Desktop
-from .dock import Dock
 from .launcher import Launcher
 from .notifications import Center, Notifications
-from .panel import Panel
+from .dimmer import Dimmer, Number
 from .panels import Clipboard, Osd, PowerMenu, Shortcuts
 from .polkit import Agent
 from .quick import Quick
 from .status import Status
+from .taskbar import GAP, Taskbar
 from .tray import Tray
 from .updates import Updates
 from .windows import Windows
@@ -38,28 +38,33 @@ XML = f"""<node><interface name="{BUS}">
 PANELS = {"launcher": Launcher, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
           "power-menu": PowerMenu, "shortcuts": Shortcuts}
 WAYFIRE_KEYS = ("appearance.", "workspaces.", "input.", "display.outputs", "power.screen_off_after")
+BAR_IN_PLACE = ("bar.labels",)      # settings the taskbar takes up without being built again
 SIGNOUT = "nexus-session.target"
 
 
 class Shell(Adw.Application):
-    bar_height = 34          # the bar along the top
-    dock_rest = Dock.rest    # room kept free for the dock at the bottom
-
     def __init__(self):
         super().__init__(application_id="org.nexusos.ShellUI", flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.log = setup("nexus-shell")
         self.settings = Settings()
         self.panels: dict[str, layer.Overlay] = {}
         self.bars: dict = {}
-        self.docks: dict = {}
+        self.apps_timer = 0
+        self.app_monitor = ui.Gio.AppInfoMonitor.get()
+        self.app_monitor.connect("changed", self.apps_changed)
         self.desktops: dict = {}
+        self.dimmers: dict = {}
+        self.dimmed: dict[str, int] = {}
+        self.dim_timer = self.bar_timer = 0
 
     def do_startup(self):
         Adw.Application.do_startup(self)
         self.hold()
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
+        Gtk.Settings.get_default().set_property("gtk-icon-theme-name", "Ashref")
         self.software = glprobe.is_software(glprobe.renderer())
         paths.atomic_write(ui.look_file(), "software\n" if self.software else "gpu\n", 0o644)   # apps style themselves by this
+        self.dimmed = self.settings.get("display.dim")
         self.styler = ui.Styler(self.settings, ["shell.css"], software=self.software)
         self.apply_look()
         self.windows, self.status, self.tray = Windows(), Status(), Tray()
@@ -109,21 +114,113 @@ class Shell(Adw.Application):
         pass
 
     # -- monitors
-    def sync_monitors(self):
-        current = [self.monitors.get_item(i) for i in range(self.monitors.get_n_items())]
-        for m in [m for m in self.bars if m not in current]:
-            self.bars.pop(m).dispose_panel()
-            self.docks.pop(m).dispose_dock()
+    def connected(self) -> list:
+        return [self.monitors.get_item(i) for i in range(self.monitors.get_n_items())]
+
+    def main_monitor(self):
+        """The display that carries the desktop's icons, widgets and notifications."""
+        every, chosen = self.connected(), self.settings.get("display.primary")
+        return next((m for m in every if m.get_connector() == chosen), every[0] if every else None)
+
+    def insets(self, monitor) -> dict[str, int]:
+        """The room the taskbar takes on each side of a display."""
+        room = {"top": 0, "bottom": 0, "start": 0, "end": 0}
+        s = self.settings
+        if s.get("bar.autohide") or monitor is not None and s.get("bar.displays") == "main" and monitor is not self.main_monitor():
+            return room
+        side = {"left": "start", "right": "end"}.get(s.get("bar.position"), s.get("bar.position"))
+        room[side] = round(s.get("bar.size")) + (GAP if s.get("bar.style") != "full" else 0)
+        return room
+
+    def sync_monitors(self, bars_anew: bool = False):
+        current, main = self.connected(), self.main_monitor()
+        for m in [m for m in self.desktops if m not in current or self.desktops[m].primary != (m is main)]:
             self.desktops.pop(m).dispose_desktop()
-        for i, m in enumerate(current):
-            if m not in self.bars:
-                self.desktops[m] = Desktop(self, m, primary=i == 0)
+        wanted = current if self.settings.get("bar.displays") == "all" else [main]
+        for m in [m for m in self.bars if bars_anew or m not in wanted]:
+            self.bars.pop(m).dispose_bar()
+        for m in [m for m in self.dimmers if m not in current]:
+            self.dimmers.pop(m).destroy()
+        for m in current:
+            if m not in self.desktops:
+                self.desktops[m] = Desktop(self, m, primary=m is main)
                 self.desktops[m].present()
-                self.bars[m] = Panel(self, m)
+            else:
+                self.desktops[m].inset()
+            if m in wanted and m not in self.bars:
+                self.bars[m] = Taskbar(self, m)
                 self.bars[m].present()
-                self.docks[m] = Dock(self, m)
-                self.docks[m].present()
+        self.apply_dimming()
+        ui.run_async(brightness.find_monitors)              # which displays take brightness commands
+        GLib.timeout_add(1500, self.faster_displays)
         return False
+
+    def bars_changed(self):
+        """Several settings may change at once: build the taskbars again only once."""
+        self.bar_timer = 0
+        self.sync_monitors(bars_anew=True)
+        return False
+
+    def faster_displays(self) -> bool:
+        """Displays start at the rate they prefer, which is often 60 Hz on a panel that can do 144. Say so, once each."""
+        def look():
+            found = []
+            for o in system.outputs():
+                modes = o.get("modes", [])
+                now = next((m for m in modes if m.get("current")), None)
+                best = max((m["refresh"] for m in modes if now and (m["width"], m["height"]) == (now["width"], now["height"])), default=0)
+                if now and best > now["refresh"] * 1.15:
+                    found.append((o["name"], round(now["refresh"]), round(best)))
+            return found
+
+        def tell(found):
+            known = self.settings.get("display.hinted")
+            new = [f for f in found if f[0] not in known]
+            if new:
+                self.settings.set("display.hinted", [*known, *(f[0] for f in new)])
+                name, now, best = new[0]
+                self.notifications.post("Your display can be smoother", f"{name} runs at {now} Hz and can do {best} Hz. Choose it under Resolution.", "video-display-symbolic",
+                                        actions=(("Display settings", lambda: self.settings_page("display")),))
+        ui.run_async(look, tell, lambda e: self.log.info("display modes: %s", e))
+        return False
+
+    # -- brightness: every display has one, by whichever means it offers
+    def lights(self) -> list[dict]:
+        names = [(m.get_connector() or "", " ".join(x for x in (m.get_manufacturer(), m.get_model()) if x) or m.get_connector() or "Display") for m in self.connected()]
+        return brightness.displays(names, self.dimmed)
+
+    def set_light(self, entry: dict, percent: int):
+        """Called on a worker thread, because monitors take their time to answer."""
+        if entry["kind"] == "dim":
+            GLib.idle_add(self.dim, entry["id"], max(20, min(100, int(percent))))
+            return
+        try:
+            brightness.set_level(entry, percent)
+        except (OSError, subprocess.SubprocessError) as e:
+            self.log.warning("brightness of %s: %s", entry["id"], e)
+
+    def dim(self, connector: str, percent: int) -> bool:
+        self.dimmed[connector] = percent
+        self.apply_dimming()
+        if self.dim_timer:
+            GLib.source_remove(self.dim_timer)
+        self.dim_timer = GLib.timeout_add(500, self.keep_dimming)    # written once the slider has come to rest
+        return False
+
+    def keep_dimming(self) -> bool:
+        self.dim_timer = 0
+        self.settings.set("display.dim", {k: v for k, v in self.dimmed.items() if v < 100})
+        return False
+
+    def apply_dimming(self):
+        kinds = {e["id"]: e for e in self.lights()}
+        for m in self.connected():
+            e = kinds.get(m.get_connector() or "")
+            level = e["level"] if e and e["kind"] == "dim" else 100
+            if level < 100 and m not in self.dimmers:
+                self.dimmers[m] = Dimmer(self, m)
+            if m in self.dimmers:
+                self.dimmers[m].show_level(level)
 
     def first_steps(self):
         runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
@@ -156,6 +253,11 @@ class Shell(Adw.Application):
             self.unit("restart", "nexus-indexer.service")
         if key.startswith("clipboard."):
             self.unit("restart" if self.settings.get("clipboard.enabled") else "stop", "nexus-clipboard.service")
+        if key.startswith("bar.") and key not in BAR_IN_PLACE or key == "display.primary":
+            self.bar_timer = self.bar_timer or GLib.timeout_add(60, self.bars_changed)
+        if key == "display.dim":
+            self.dimmed = self.settings.get(key)
+            self.apply_dimming()
         if key == "plugins.enabled":
             self.plugins.sync(self.settings.get(key), plugins.discover())
 
@@ -175,7 +277,7 @@ class Shell(Adw.Application):
         dark = s.get("appearance.scheme") == "dark"
         for key, value in (("color-scheme", "prefer-dark" if dark else "prefer-light"), ("accent-color", GNOME_ACCENT[s.get("appearance.accent")]),
                            ("gtk-theme", "Nexus-dark" if dark else "Adwaita"), ("font-name", "Inter 11"), ("monospace-font-name", "JetBrains Mono 11"),
-                           ("cursor-theme", "Adwaita"), ("icon-theme", "Adwaita")):
+                           ("cursor-theme", "Adwaita"), ("icon-theme", "Ashref"), ("font-hinting", "slight"), ("font-antialiasing", "grayscale")):
             g.set_string(key, value)
         g.set_double("text-scaling-factor", s.get("appearance.text_scale"))
         g.set_int("cursor-size", s.get("appearance.cursor_size"))
@@ -207,10 +309,11 @@ class Shell(Adw.Application):
 
     def state(self) -> dict:
         """Diagnostic snapshot, used by the automated tests and by `nexus-shell-state`."""
-        return {"open": [k for k, p in self.panels.items() if p.get_visible()], "monitors": [m.get_connector() for m in self.bars],
+        return {"open": [k for k, p in self.panels.items() if p.get_visible()], "monitors": [m.get_connector() for m in self.desktops],
                 "windows": [{"app": v["app-id"], "title": v["title"], "active": v["activated"], "minimized": v["minimized"]} for v in self.windows.views.values()],
                 "notifications": [n.title for n in self.notifications.history], "software": self.software, "material": glass.state.material,
-                "depth": glass.state.depth, "backdrops": sorted(glass.backdrops), "docks": len(self.docks), "tray": [i.title for i in self.tray.items.values()],
+                "depth": glass.state.depth, "backdrops": sorted(glass.backdrops), "bars": {m.get_connector(): [b.position, b.style, b.thick, list(b.order)] for m, b in self.bars.items()},
+                "main": (m.get_connector() if (m := self.main_monitor()) else None), "lights": self.lights(), "account": account.name(), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
                 "workspace": self.windows.workspace(), "version": self.updates.running,
@@ -231,10 +334,25 @@ class Shell(Adw.Application):
         if not showing:
             p.open_panel(monitor or self.focused_monitor())
 
+    def apps_changed(self, *_):
+        """Applications came or went. A package's menu entry is unpacked before its program, and an entry without its program
+        does not count, so look again once things have been quiet for a moment."""
+        def settled():
+            self.apps_timer = 0
+            ui.refresh_apps()
+            for bar in self.bars.values():
+                bar.load_tasks()
+            if "launcher" in self.panels:
+                self.panels["launcher"].fill()
+            return False
+        if self.apps_timer:
+            GLib.source_remove(self.apps_timer)
+        self.apps_timer = GLib.timeout_add_seconds(3, settled)
+
     def focused_monitor(self):
         view = self.windows.views.get(self.windows.focused)
         name = next((o["name"] for o in self.windows.outputs if view and o["id"] == view.get("output-id")), None)
-        return next((m for m in self.bars if m.get_connector() == name), next(iter(self.bars), None))
+        return next((m for m in self.desktops if m.get_connector() == name), self.main_monitor())
 
     def do(self, action: str):
         s = self.settings
@@ -243,10 +361,11 @@ class Shell(Adw.Application):
         elif action.startswith("volume-") or action == "mic-mute":
             self.change_volume(action)
         elif action.startswith("brightness-"):
-            now = system.backlight()
-            if now is not None:
-                new = max(1, min(100, now + (5 if action.endswith("up") else -5)))
-                ui.run_async(lambda: system.set_backlight(new))
+            here = self.focused_monitor()
+            entry = next((e for e in self.lights() if e["kind"] == "backlight"), None) or next((e for e in self.lights() if here and e["id"] == here.get_connector()), None)
+            if entry:
+                new = max(20 if entry["kind"] == "dim" else 1, min(100, entry["level"] + (5 if action.endswith("up") else -5)))
+                ui.run_async(lambda: self.set_light(entry, new))
                 self.osd.flash("display-brightness-symbolic", new)
         elif action == "lock":
             subprocess.Popen(["loginctl", "lock-session"])
@@ -258,6 +377,15 @@ class Shell(Adw.Application):
             self.logout()
         elif action == "theme":
             s.set("appearance.scheme", "light" if s.get("appearance.scheme") == "dark" else "dark")
+        elif action in ("assistant-setup-small", "assistant-setup-large"):      # chosen in Settings: fetch it, and show how far it is
+            self.panel("assistant").fetch.begin(localai.MODELS[action.rsplit("-", 1)[1]])
+            if not self.panel("assistant").get_visible():
+                self.toggle("assistant")
+        elif action == "reminders":             # the Clock app changed the list
+            self.arm_reminders()
+        elif action == "identify":
+            for n, m in enumerate(sorted(self.connected(), key=lambda m: m.get_connector() or ""), 1):
+                Number(self, m, n).present()
         elif action == "dnd":
             s.set("notifications.dnd", not s.get("notifications.dnd"))
         elif action in ("screenshot", "screenshot-area"):
@@ -308,7 +436,8 @@ class Shell(Adw.Application):
             with open(target, "rb") as f:
                 subprocess.run(["wl-copy", "--type", "image/png"], stdin=f, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
             return True
-        ui.run_async(work, lambda ok: ok and self.notifications.post("Screenshot saved", f"{target.name}\nAlso copied to the clipboard.", str(target)),
+        ui.run_async(work, lambda ok: ok and self.notifications.post("Screenshot saved", f"{target.name}\nAlso copied to the clipboard.", str(target),
+                                                                       actions=(("Edit", lambda: self.spawn(["nexus-app", "screenshot", str(target)])),)),
                      lambda e: self.notifications.post("Screenshot failed", str(e), "dialog-error-symbolic"))
 
     def read_clipboard(self):
@@ -352,6 +481,8 @@ class Shell(Adw.Application):
         if hasattr(info, "get_boolean") and info.get_boolean("Terminal"):
             argv = ["nexus-app", "terminal", "--", *argv]
         if argv:
+            for bar in self.bars.values():
+                bar.launching(info)
             self.spawn(argv)
 
     def open_uri(self, uri: str):

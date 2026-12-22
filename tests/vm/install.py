@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install NEXUS OS from the ISO onto an empty virtual drive, then start the installed system and check it.
+"""Install Ashref OS from the ISO onto an empty virtual drive, then start the installed system and check it.
 
     tests/vm/install.py install [--firmware bios|uefi|secureboot] [--encrypt] [--autologin]
     tests/vm/install.py verify  [--firmware ...] [--encrypt] [--autologin] [--fresh-nvram]
@@ -10,7 +10,7 @@
 `install` boots the ISO the way a computer would (firmware, boot menu, live session), opens the installer (from the
 Welcome window, or from the desktop icon with --from-icon) and operates the real window with pointer and keyboard. `verify` boots the drive without the ISO,
 checks the system from the inside, logs in at the login screen and checks the session. `recovery` starts the
-"NEXUS OS recovery" entry of the boot menu and uses the recovery tool; `safe` starts the "safe graphics" entry. The stages are separate commands so that each
+"Ashref OS recovery" entry of the boot menu and uses the recovery tool; `safe` starts the "safe graphics" entry. The stages are separate commands so that each
 stays short; `all` runs them in order.
 
 The account used is a throw-away one for these virtual machines only (tests/vm/test-account.env, created on first
@@ -177,7 +177,7 @@ class Run:
         if self.a.from_icon:
             self.vm.quit_apps("welcome")
             time.sleep(1)
-            self.vm.click(85, 70, count=2)                 # the "Install NEXUS OS" icon on the desktop
+            self.vm.click(85, 70, count=2)                 # the "Install Ashref OS" icon on the desktop
         else:
             self.vm.click(*WELCOME_INSTALL)
         self.vm.until(lambda: "requirements have been checked" in self.sh(f"cat {LOG} 2>/dev/null"), 40, 1, "the installer window")
@@ -259,7 +259,7 @@ class Run:
             themed = True
         except VMError:
             themed = False                                 # a plain text menu starts the first entry by itself
-        self.check("the boot menu is drawn with the NEXUS theme", themed)
+        self.check("the boot menu is drawn with the Ashref OS theme", themed)
         if a.encrypt:
             self.check("the boot splash asks for the drive's passphrase", self.unlock("unlock-prompt"))
         self.vm.wait(180)
@@ -299,12 +299,12 @@ class Run:
         self.check("the installer's log was kept, readable by root only", self.sh("stat -c '%a %U' /var/log/nexus/install.log") == "600 root")
         conf = self.sh("cat /etc/nexus/bootloader.conf")
         self.check("boot loader location is recorded", ("MODE=efi" if self.uefi else "MODE=bios") in conf, conf)
-        self.check("boot menu has the recovery entry", self.sh("grep -c \"menuentry 'NEXUS OS recovery'\" /boot/grub/grub.cfg") == "1")
+        self.check("boot menu has the recovery entry", self.sh("grep -c \"menuentry 'Ashref OS recovery'\" /boot/grub/grub.cfg") == "1")
         code, out = self.vm.sh("/usr/lib/nexus/refresh-bootloader", timeout=120)
         self.check("the boot loader can be refreshed after an update", code == 0, out)
         if self.uefi:
             entries = self.sh("efibootmgr")
-            self.check("firmware has a NEXUS OS boot entry", "NEXUS OS" in entries, entries)
+            self.check("firmware has an Ashref OS boot entry", "Ashref OS" in entries, entries)
             self.check("fallback boot path exists on the EFI partition", self.sh("ls /boot/efi/EFI/BOOT/ | tr 'a-z' 'A-Z' | grep -c BOOTX64.EFI") == "1")
             if a.firmware == "secureboot":
                 self.check("Secure Boot is enforcing", self.sh("od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-*") == "1")
@@ -438,11 +438,11 @@ class Run:
         self.sh("rm -f /run/qa-pw1 /run/qa-pw2")
 
     def safe(self) -> None:
-        """The boot menu's "NEXUS OS (safe graphics)" entry of the installed system."""
+        """The boot menu's "Ashref OS (safe graphics)" entry of the installed system."""
         t = time.time()
         self.vm.stop(force=True)
         self.start(None)
-        self.boot_menu(3)                                  # "NEXUS OS", "Advanced options", "NEXUS OS recovery", "NEXUS OS (safe graphics)"
+        self.boot_menu(3)                                  # "Ashref OS", "Advanced options", "Ashref OS recovery", "Ashref OS (safe graphics)"
         if self.a.encrypt:
             self.unlock("safe-unlock", splash=False)
         self.vm.wait(180)
@@ -471,7 +471,7 @@ class Run:
         user, t = self.acct["TEST_LOGIN"], time.time()
         self.vm.stop(force=True)
         self.start(None)
-        self.boot_menu(2)                                  # "NEXUS OS", "Advanced options", "NEXUS OS recovery"
+        self.boot_menu(2)                                  # "Ashref OS", "Advanced options", "Ashref OS recovery"
         if self.a.encrypt:
             self.unlock("recovery-unlock", splash=False)
         self.vm.wait(180)

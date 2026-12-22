@@ -1,6 +1,6 @@
 [Plymouth Theme]
-Name=NEXUS
-Description=NEXUS OS boot splash
+Name=Ashref OS
+Description=Ashref OS boot splash
 ModuleName=script
 
 [script]

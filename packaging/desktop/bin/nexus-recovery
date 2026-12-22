@@ -1,8 +1,8 @@
 #!/bin/bash
-# Text-mode recovery tool. Boot menu entry "NEXUS OS recovery", or run it as root from any console or the live system.
+# Text-mode recovery tool. Boot menu entry "Ashref OS recovery", or run it as root from any console or the live system.
 [ "$(id -u)" = 0 ] || { echo "Run this as root: sudo nexus-recovery" >&2; exit 1; }
 export TERM="${TERM:-linux}" LC_ALL=C.UTF-8
-title="NEXUS OS recovery"
+title="Ashref OS recovery"
 # Long text goes to a pager: in a whiptail text box Enter does nothing until Tab has moved to its button.
 show() { clear; LESSSECURE=1 less -c -P"$1 - arrow keys and Page Up/Down scroll, Q returns to the menu" -- "$2"; }
 runlog() { local t; t=$(mktemp); clear; echo "$1"; shift; "$@" 2>&1 | tee "$t"; echo "Finished with status ${PIPESTATUS[0]}. Press Enter."; read -r; rm -f "$t"; }

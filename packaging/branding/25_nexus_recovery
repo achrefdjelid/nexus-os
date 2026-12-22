@@ -1,5 +1,5 @@
 #!/bin/sh
-# Adds "NEXUS OS recovery" and "NEXUS OS (safe graphics)" to the boot menu, right after the normal entries and before the
+# Adds "Ashref OS recovery" and "Ashref OS (safe graphics)" to the boot menu, right after the normal entries and before the
 # firmware-settings entry that UEFI computers get, so they are the third and fourth row on every computer. Recovery
 # boots to a text tool that asks for an administrator login.
 set -e
@@ -15,7 +15,7 @@ entry() {  # title, class, extra kernel options
   [ -e "$initrd" ] && echo "  initrd $(make_system_path_relative_to_its_root "$initrd")"
   echo "}"
 }
-entry "NEXUS OS recovery" recovery "systemd.unit=nexus-recovery.target"
+entry "Ashref OS recovery" recovery "systemd.unit=nexus-recovery.target"
 # Starts the desktop without effects and with applications drawing on the processor, and the open NVIDIA driver's
 # acceleration off: for a garbled or frozen desktop after an update or on new hardware.
-entry "NEXUS OS (safe graphics)" nexus "nexus.safe nouveau.noaccel=1"
+entry "Ashref OS (safe graphics)" nexus "nexus.safe nouveau.noaccel=1"

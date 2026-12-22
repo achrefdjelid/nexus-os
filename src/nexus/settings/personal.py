@@ -9,7 +9,7 @@ import gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf  # noqa: E402
 
-from ..core import ai, paths, plugins  # noqa: E402
+from ..core import ai, localai, paths, plugins  # noqa: E402
 from ..core.config import ACCENT_PAIRS, ACCENTS  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, button, find_app, label  # noqa: E402
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry  # noqa: E402
@@ -21,7 +21,7 @@ class Appearance(Page):
     def build(self):
         s = self.settings
         g = self.group("Theme")
-        row = Adw.ActionRow(title="Style", subtitle="Night is dark glass, Day is light glass")
+        row = Adw.ActionRow(title="Style", subtitle="Night is dark, Day is light")
         modes = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
         first = None
         for key, text in (("dark", "Night"), ("light", "Day")):
@@ -56,12 +56,11 @@ class Appearance(Page):
         self.combo(g, "appearance.effects", "Animations and blur",
                    [("auto", "Automatic"), ("full", "Full"), ("reduced", "Reduced (no blur)"), ("off", "Off")],
                    "Full needs a 3D graphics driver: glass blurs what is behind it, windows and menus move in depth. "
-                   "Automatic chooses Full with such a driver and Off without one, where glass shows the blurred wallpaper instead")
+                   "Automatic chooses Full with such a driver and Reduced without one: short movements, and glass shows a blurred wallpaper")
         self.switch(g, "appearance.elastic", "Elastic windows", "Windows bend while you move them. Part of the Full effects")
         self.switch(g, "appearance.cube", "Workspaces on a cube", "Ctrl + Super + arrow turns the cube; Ctrl + Alt and a drag spins it. Part of the Full effects, with three or more workspaces")
         self.slider(g, "Text size", 0.75, 2.0, 0.05, s.get("appearance.text_scale"), lambda v: s.set("appearance.text_scale", round(v, 2)),
                     marks={1.0: "100 %", 1.5: "150 %", 2.0: "200 %"})
-        self.spin(g, "appearance.cursor_size", "Pointer size", 16, 96, 8, "Applies to newly opened apps")
 
     def load_walls(self):
         while c := self.walls.get_first_child():
@@ -79,7 +78,7 @@ class Appearance(Page):
             b = Gtk.ToggleButton(css_classes=["wall"], group=first, tooltip_text=f.stem.replace("-", " ").capitalize(),
                                  child=Gtk.Picture(paintable=Gdk.Texture.new_for_pixbuf(pix), content_fit=Gtk.ContentFit.COVER, height_request=104, can_shrink=True))
             first = first or b
-            b.set_active(str(f) == chosen or (not chosen and f.name == ("prism-dark.jpg" if self.settings.get("appearance.scheme") == "dark" else "prism-light.jpg")))
+            b.set_active(str(f) == chosen or (not chosen and f.name == ("ashref-dark.jpg" if self.settings.get("appearance.scheme") == "dark" else "ashref-light.jpg")))
             b.connect("toggled", lambda b, f=f: b.get_active() and self.settings.set("appearance.wallpaper", str(f)))
             self.walls.append(b)
 
@@ -88,49 +87,6 @@ class Appearance(Page):
             self.settings.set("appearance.wallpaper", str(files[0]))
             self.load_walls()
         self.app.pick_open(picked, "Choose a wallpaper", patterns=("image/*",))
-
-
-class Desktop(Page):
-    def build(self):
-        s = self.settings
-        g = self.group("Bar and dock")
-        self.switch(g, "panel.clock_24h", "24-hour clock")
-        self.switch(g, "dock.magnify", "Icons grow under the pointer", "Needs a 3D graphics driver")
-        g = self.group("Apps in the dock", "Add more from the launcher: right-click an app.")
-        self.pins = Rows(g)
-        g = self.group("Desktop")
-        self.switch(g, "desktop.icons", "Show icons", "Files and folders from your Desktop folder")
-        for key, title, sub in (("clock", "Clock widget", "Time and date"), ("system", "System widget", "Processor, memory and disk use")):
-            row = Adw.SwitchRow(title=title, subtitle=sub, active=key in s.get("desktop.widgets"))
-            def toggled(r, _p, key=key):
-                have = [w for w in s.get("desktop.widgets") if w != key]
-                s.set("desktop.widgets", have + [key] if r.get_active() else have)
-            row.connect("notify::active", toggled)
-            g.add(row)
-        g = self.group("Workspaces")
-        self.spin(g, "workspaces.count", "Number of workspaces", 1, 9, 1, "Switch with Super + 1 … 9 or Ctrl + Super + arrow keys")
-
-    def shown(self):
-        pinned = self.settings.get("panel.pinned")
-        rows = []
-        for n, ident in enumerate(pinned):
-            app = find_app(ident)
-            row = Adw.ActionRow(title=GLib.markup_escape_text(app.get_display_name() if app else ident), subtitle="" if app else "Not installed")
-            if app and app.get_icon():
-                row.add_prefix(Gtk.Image(gicon=app.get_icon(), pixel_size=28))
-            def move(n=n, by=-1):
-                items = list(self.settings.get("panel.pinned"))
-                if 0 <= n + by < len(items):
-                    items[n], items[n + by] = items[n + by], items[n]
-                    self.settings.set("panel.pinned", items); self.shown()
-            def remove(ident=ident):
-                self.settings.set("panel.pinned", [i for i in self.settings.get("panel.pinned") if i != ident]); self.shown()
-            up, down = button("go-up-symbolic", tip="Move left", css=("flat",), click=move), button("go-down-symbolic", tip="Move right", css=("flat",), click=lambda n=n: move(n, 1))
-            up.set_sensitive(n > 0); down.set_sensitive(n < len(pinned) - 1)
-            for b in (up, down, button("user-trash-symbolic", tip="Unpin", css=("flat",), click=remove)):
-                b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
-            rows.append(row)
-        self.pins.set(rows or [Adw.ActionRow(title="Nothing is pinned")])
 
 
 class Accessibility(Page):
@@ -191,9 +147,21 @@ class Assistant(Page):
         g = self.group("Assistant", "Open it with Super + Space. It can open apps, change settings, set reminders, read files you name and check this "
                        "computer's protection. Whatever a model wants to do or read, it asks you first.")
         self.combo(g, "ai.provider", "Answers come from",
-                   [("local-commands", "Built-in commands"), ("anthropic", "Claude (online)"), ("ollama", "Ollama (local)")],
-                   "Built-in commands understand a fixed list of requests and never use the network")
+                   [("builtin", "Built-in AI (this computer)"), ("local-commands", "Commands only"), ("anthropic", "Claude (online)"), ("ollama", "Ollama server")],
+                   "Whatever you choose, commands such as “volume 40” or “الوضع الليلي” are carried out at once")
         self.switch(g, "ai.remember", "Remember the conversation", "Kept in a file only you can read, on this computer. Turning this off deletes it.")
+        g = self.group("Built-in AI", "A small language model that runs on this computer. It explains, writes and translates in many languages; it can be wrong, so check what matters.")
+        self.model_rows = {}
+        for m in localai.MODELS.values():
+            row = Adw.ActionRow(title=f"{m.title} model")
+            use = button(label="", click=lambda m=m: self.use_model(m))
+            drop = button("user-trash-symbolic", tip="Delete the model from this computer", css=("flat",), click=lambda m=m: self.drop_model(m))
+            for b in (use, drop):
+                b.set_valign(Gtk.Align.CENTER)
+                row.add_suffix(b)
+            g.add(row)
+            self.model_rows[m.ident] = row, use, drop
+        self.switch(g, "ai.lookup", "Look facts up on Wikipedia", "Sends the main words of a question of fact to Wikipedia, never the conversation. Answers name the articles.")
         g = self.group("Claude", "Your requests, and the results of actions you allow, are sent to Anthropic over HTTPS. Nothing is sent unless Claude is selected above.")
         self.key_state = Adw.ActionRow(title="API key")
         self.key_entry = secret_entry("Paste a key to store it")
@@ -207,7 +175,7 @@ class Assistant(Page):
         g.add(row)
         self.switch(g, "ai.web_search", "Let Claude search the web", "Anthropic runs the searches and bills them to your key. Answers list their sources.")
         note(g, "Where the key is kept", "In your login keyring, encrypted with your password. It is never written to the settings file or shown again.", "dialog-password-symbolic")
-        g = self.group("Ollama", "Runs entirely on this computer. Install Ollama and a model yourself; NEXUS only talks to it.")
+        g = self.group("Ollama", "Runs entirely on this computer. Install Ollama and a model yourself; Ashref OS only talks to it.")
         row = Adw.EntryRow(title="Address", text=s.get("ai.ollama_url"), show_apply_button=True)
         row.connect("apply", lambda r: (s.set("ai.ollama_url", r.get_text().strip()), self.load_models()))
         g.add(row)
@@ -216,7 +184,33 @@ class Assistant(Page):
         g.add(self.models)
         self.model_names: list[str] = []
 
+    def show_models(self):
+        chosen = self.settings.get("ai.local_model")
+        for m in localai.MODELS.values():
+            row, use, drop = self.model_rows[m.ident]
+            ready, fits = m.ready(), localai.fits(m)
+            row.set_subtitle(f"{m.about}. {m.size / 1e9:.1f} GB" + ("" if fits else ". This computer has too little memory for it") + (". In use" if ready and m.ident == chosen else ""))
+            use.set_label("Use" if ready else "Download")
+            use.set_visible(not (ready and m.ident == chosen))
+            use.set_sensitive(fits)
+            drop.set_visible(ready)
+
+    def use_model(self, m):
+        self.settings.update({"ai.local_model": m.ident, "ai.provider": "builtin"})
+        if not m.ready():
+            self.tell_shell(f"assistant-setup-{m.ident}")
+            self.app.toast("The assistant shows how far the download is")
+        self.show_models()
+
+    def drop_model(self, m):
+        self.app.confirm(f"Delete the {m.title.lower()} model?", f"This frees {m.size / 1e9:.1f} GB. It can be downloaded again.", "Delete", lambda: (localai.remove(m), self.show_models()))
+
+    @staticmethod
+    def tell_shell(action: str):
+        subprocess.Popen(["busctl", "--user", "call", "org.nexusos.Shell", "/org/nexusos/Shell", "org.nexusos.Shell", "Do", "s", action], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     def shown(self):
+        self.show_models()
         self.refresh_key()
         self.load_models()
 
@@ -282,5 +276,5 @@ class Plugins(Page):
         self.list.set(rows or [Adw.ActionRow(title="No plugins are installed")])
 
 
-PAGES = {"appearance": Appearance, "desktop": Desktop, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
+PAGES = {"appearance": Appearance, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
 __all__ = ["PAGES", "label", "info"]

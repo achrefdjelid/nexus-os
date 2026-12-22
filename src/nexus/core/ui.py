@@ -1,4 +1,4 @@
-"""GTK foundation shared by all NEXUS apps."""
+"""GTK foundation shared by all Ashref OS apps."""
 from __future__ import annotations
 
 import logging

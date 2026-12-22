@@ -2,6 +2,52 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 2.0.0 (22 December 2026)
+
+NEXUS OS is now Ashref OS: a new name, logo and look of its own, a new Store full of pictures, the Brave browser, an AI that answers questions on your own computer, and Settings with an arrangement for two displays.
+
+It is the same system and the same project. A computer with NEXUS OS 1.x becomes Ashref OS through the normal update; files,
+accounts and settings stay. Sign out or restart afterwards. The address of the project and of the updates has not changed.
+
+### Look
+- New name, logo, colours, wallpapers, start-up screen, sign-in and lock screens, and three-dimensional icons for all applications.
+- One shape throughout: panels, buttons and cards with two round and two sharp corners.
+- Text is sharp: nothing that carries text is tilted or scaled any more. Motion is shorter, and without 3D acceleration
+  there are now light fades instead of none.
+
+### Desktop
+- A taskbar in place of the top bar and the dock. It goes on any edge of the screen and can be full, floating or in
+  islands; size, alignment, names, hiding, displays and contents can be chosen. Right-click it for the most used choices.
+- A new applications menu, a Control Center with sound, brightness, network, Bluetooth, dark mode and your account, and
+  the Trash on the desktop.
+- Brightness for desktop monitors: through the monitor's own controls (DDC/CI) where it has them, otherwise by dimming the picture.
+
+### Settings
+- New from the start, in sections, with an overview and an account page.
+- Displays: drag your monitors to where they stand, choose the main one, and see which is which. A wrong choice undoes
+  itself after 15 seconds.
+- Keyboard and Mouse have their own pages, with more choices. New: Taskbar, Desktop, Home, Account.
+
+### Applications
+- **Store**: rebuilt. 1,800 applications with icons and descriptions, also without a network; pictures for hundreds of them.
+- **Brave** is included and opens web pages. An updated computer downloads it from Brave's own signed repository a few
+  minutes after the update (about 160 MB), once: if you remove it, it stays removed. The Web Browser app is still there.
+- **Screenshot**: the screen, a display, a window or an area, with a delay; then draw, highlight or hide parts of it.
+- **Clock**: other cities, alarms, timer and stopwatch. **Reader**: PDF documents with search, chapters and night reading.
+
+### Assistant
+- An AI that runs on your own computer answers questions, explains, writes and translates. Its model is downloaded once,
+  when you ask for it (1.3 GB, or 2.7 GB for better answers). It works without the internet; if you agree, it looks facts
+  up on Wikipedia. It is a small model and can be wrong.
+- Commands are carried out at once, as before, with a few new ones (“louder”, “زيد الصوت”).
+
+### Fixed
+- Games installed from the Store now appear in the applications menu; in all earlier versions they did not.
+- A new application gets its icon in the taskbar at once.
+
+### Under the surface
+- Names that programs rely on are unchanged: packages `nexus-*`, the commands `nexus-…` and the folder `~/.config/nexus`.
+
 ## 1.2.0 (22 December 2026)
 
 The desktop now tells you when a new version of NEXUS OS is out, shows what it brings, and installs it when you say so.

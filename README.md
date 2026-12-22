@@ -1,4 +1,4 @@
-# NEXUS OS
+# Ashref OS
 
 ![Python 91.6%](https://img.shields.io/badge/Python-91.6%25-3572A5)
 ![Shell 5.2%](https://img.shields.io/badge/Shell-5.2%25-89e051)
@@ -10,38 +10,40 @@ ISO image as a live system, installs to a disk (BIOS or UEFI, Secure Boot, optio
 normal, updatable system.
 
 It is a real operating system, not a simulation of one in a browser. It is also not written from the kernel up: the
-kernel, drivers, package manager and compositor come from Debian 13 "trixie". What NEXUS adds is everything the
+kernel, drivers, package manager and compositor come from Debian 13 "trixie". What Ashref OS adds is everything the
 person sitting in front of it touches, plus the parts that tie the system together:
 
 | Layer | What it is |
 |---|---|
 | Kernel, drivers, firmware, package archive | Debian 13 (Linux 6.12), signed packages, security updates |
-| Compositor | Wayfire (Wayland), configured entirely by NEXUS |
-| Desktop shell | NEXUS: glass top bar and floating dock, launcher and search, quick settings, notifications, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
-| Applications | NEXUS: Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Notes, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome |
-| System service | NEXUS `nexusd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
-| Installer, boot, recovery | Calamares with NEXUS configuration and steps; themed boot menu and splash; a recovery mode |
-| Updates | Debian's signed security updates daily; new NEXUS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
+| Compositor | Wayfire (Wayland), configured entirely by Ashref OS |
+| Desktop shell | Ashref OS: a taskbar you can put on any edge, applications menu and search, control center, notifications, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
+| Applications | Ashref OS: Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome. The Brave browser is included and opens web pages |
+| System service | Ashref OS `nexusd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
+| Installer, boot, recovery | Calamares with Ashref OS configuration and steps; themed boot menu and splash; a recovery mode |
+| Updates | Debian's signed security updates daily; new Ashref OS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
 
-Version 1.1 redrew the desktop as translucent glass with depth and motion, extended the assistant (commands in
-English, French and Arabic, reminders, file and calendar tools, optional web search and screen reading with
-Claude), added the signed update channel, and tightened security (a pause after wrong passwords, LUKS2 with
-Argon2id, stricter kernel settings, no memory dumps, a live security check in Settings). Version 1.2 tells you when a
-new version is out and installs it from Settings.
+Until version 1.2 this system was called NEXUS OS. Version 2.0 gave it its own name, logo and look, a taskbar and
+applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
+displays, and an AI that answers questions on the computer itself. It is the same project and the same update channel:
+a computer with NEXUS OS 1.x becomes Ashref OS through its normal update. The address of this repository, the package
+names (`nexus-*`) and the file name of the image have stayed the same for that reason.
 
-![The desktop, launcher, assistant, quick settings, security check and lock screen with 3D acceleration](docs/screenshots/overview-3d.jpg)
+![The desktop, applications menu, Store and control center](docs/screenshots/overview.jpg)
 
-Taken from the 1.1.0 image in a virtual machine with 3D acceleration. Without it the same desktop uses a tinted
-material instead of blur ([more pictures](docs/screenshots/overview-more.jpg)).
+Taken from the 2.0.0 image in a virtual machine without 3D acceleration ([more pictures](docs/screenshots/overview-more.jpg)).
 
 ## Try it
 
-Download `nexus-os-1.2.0-amd64.iso` (1.14 GB) and `nexus-os-1.2.0-amd64.iso.sha256` from the
-[1.2.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v1.2.0), or [build the image yourself](#build-it-yourself). Check the download
+The update to 2.0.0 is published. **The image of 2.0.0 is going through its final tests and appears under Releases when they
+have passed**; until then the newest image there is 1.2.0, which updates itself.
+
+Download `nexus-os-2.0.0-amd64.iso` and `nexus-os-2.0.0-amd64.iso.sha256` from the
+[2.0.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v2.0.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c nexus-os-1.2.0-amd64.iso.sha256
+sha256sum -c nexus-os-2.0.0-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -54,24 +56,24 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.2.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
-That command draws the desktop with the processor, which shows the glass look without live blur. For the blurred
-glass, the depth effects and the 3D workspace cube, give the machine 3D acceleration (QEMU with virgl; `make run-gl`
+That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
+surfaces, elastic windows and the 3D workspace cube, give the machine 3D acceleration (QEMU with virgl; `make run-gl`
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-1.2.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-2.0.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `nexus` and its password is `live` (asked for by
 the lock screen, by administrator prompts and after signing out; six wrong tries pause the account for five
 minutes). Nothing is written to a disk until you run
-**Install NEXUS OS** from the desktop or the Welcome window.
+**Install Ashref OS** from the desktop or the Welcome window.
 
 On a real computer, write the image to a USB stick and boot from it: see [docs/INSTALL.md](docs/INSTALL.md), which
-also covers encryption, dual-boot limits and how to remove NEXUS OS again.
+also covers encryption, dual-boot limits and how to remove Ashref OS again.
 
 ## Documentation
 
@@ -89,7 +91,7 @@ also covers encryption, dual-boot limits and how to remove NEXUS OS again.
 |---|---|---|
 | Python (GTK 4) | 91.6% | desktop shell, applications, assistant, system service, installer steps, tests |
 | Shell | 5.2% | building the image, start-up, installation, recovery |
-| CSS | 2.8% | the glass look of the desktop, applications and installer |
+| CSS | 2.8% | the look of the desktop, applications and installer |
 | Makefile | 0.4% | build and test commands |
 
 Counted by file size for version 1.1.0.
@@ -116,7 +118,7 @@ other targets.
 
 Copyright (C) 2026 achrefdjelid.
 
-NEXUS OS's own code and artwork, which are in this repository, are free software under the
+Ashref OS's own code and artwork, which are in this repository, are free software under the
 [GNU General Public License, version 3](LICENSE). You may use, study, change and share them; if you distribute a
 changed version, you must provide its source code under the same licence. There is no warranty.
 
@@ -126,4 +128,11 @@ WebKitGTK, GStreamer, PackageKit, Calamares and the Inter and JetBrains Mono typ
 builds, unmodified; their source code is available from Debian (<https://deb.debian.org/debian>, and every past version
 at <https://snapshot.debian.org>). The file `live/filesystem.packages` in the image lists each package with its version.
 
-NEXUS OS is not affiliated with or endorsed by the Debian project.
+Two parts do not come from Debian. **Brave** (`brave-browser`, `brave-keyring`) is Brave Software's own build, unmodified, from
+its signed repository, which also updates it; its source is at <https://github.com/brave/brave-browser>. **llama.cpp** (MIT
+licence, <https://github.com/ggml-org/llama.cpp>) runs the assistant's language model. The models, Qwen3.5 2B and 4B
+(Apache 2.0), are not in the image: they are downloaded when you ask for it. The names, descriptions, icons and pictures of
+applications in the Store come from Debian's AppStream data and belong to the projects they show.
+
+Ashref OS is not affiliated with or endorsed by the Debian project, Brave Software or the authors of the language models.
+Program names and logos belong to their owners.

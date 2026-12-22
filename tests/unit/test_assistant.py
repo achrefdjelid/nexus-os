@@ -47,7 +47,7 @@ def tools(log, extra=()):
             tool("find_software", {"name": text}, False), tool("set_theme", {"scheme": {"type": "string", "enum": ["dark", "light"]}}),
             tool("set_accent", {"color": {"type": "string", "enum": ["cobalt", "rose"]}}), tool("set_night_light", {"on": flag}),
             tool("set_do_not_disturb", {"on": flag}), tool("set_volume", {"percent": number}), tool("set_mute", {"on": flag}),
-            tool("set_brightness", {"percent": number}), tool("take_screenshot", {}), tool("lock_screen", {}),
+            tool("set_brightness", {"percent": number}), tool("step_volume", {"up": flag}), tool("step_brightness", {"up": flag}), tool("take_screenshot", {}), tool("lock_screen", {}),
             tool("switch_workspace", {"number": number}), tool("set_reminder", {"seconds": number, "text": text}),
             tool("search_files", {"query": text}, False), tool("read_file", {"path": text}), tool("list_folder", {"path": text}),
             tool("create_note", {"text": text}), tool("find_notes", {"query": text}), tool("list_events", {"days": number}),
@@ -68,7 +68,8 @@ class Commands(unittest.TestCase):
         "night light on": ("set_night_light", {"on": True}), "night light off": ("set_night_light", {"on": False}),
         "do not disturb on": ("set_do_not_disturb", {"on": True}), "dnd off": ("set_do_not_disturb", {"on": False}),
         "volume 40": ("set_volume", {"percent": 40}), "set the volume to 250%": ("set_volume", {"percent": 100}),
-        "mute": ("set_mute", {"on": True}), "unmute": ("set_mute", {"on": False}), "brightness 60": ("set_brightness", {"percent": 60}),
+        "louder": ("step_volume", {"up": True}), "نقص الصوت شوية": ("step_volume", {"up": False}), "زيد الضو": ("step_brightness", {"up": True}),
+        "طفي الصوت": ("set_mute", {"on": True}), "mute": ("set_mute", {"on": True}), "unmute": ("set_mute", {"on": False}), "brightness 60": ("set_brightness", {"percent": 60}),
         "screenshot": ("take_screenshot", {}), "take a screenshot": ("take_screenshot", {}), "lock": ("lock_screen", {}), "lock the screen": ("lock_screen", {}),
         "workspace 2": ("switch_workspace", {"number": 2}), "go to workspace 3": ("switch_workspace", {"number": 3}),
         "remind me in 10 minutes to stretch": ("set_reminder", {"seconds": 600, "text": "stretch"}),
@@ -112,7 +113,7 @@ class Commands(unittest.TestCase):
         offline.ask("what time is it?", said.append, None, None)
         self.assertRegex(said[-1], r"^It's \w+, \d{1,2} \w+ \d{4}, \d\d:\d\d\.$")
         offline.ask("tell me a story", said.append, None, None)
-        self.assertEqual(said[-1], ai.Offline.HELP)
+        self.assertIn(ai.Offline.HELP, said[-1])
         self.assertEqual(len(log), 1)
 
     def test_every_example_in_the_help_text_works(self):
@@ -126,6 +127,9 @@ class Commands(unittest.TestCase):
 
     def test_tools_for_models_only_are_not_offered_offline(self):
         settings = config.Settings(Path(tempfile.mkdtemp()) / "settings.json")
+        self.assertIsInstance(ai.create(settings, list(tools([]).values())), ai.BuiltIn)
+        self.assertNotIn("write_file", ai.create(settings, list(tools([]).values())).offline.tools)
+        settings.set("ai.provider", "local-commands")
         offline = ai.create(settings, list(tools([]).values()))
         self.assertIsInstance(offline, ai.Offline)
         self.assertNotIn("write_file", offline.tools)
@@ -413,7 +417,7 @@ class ClaudeBackend(unittest.TestCase):
         body = seen["body"]
         self.assertEqual((body["model"], body["fallbacks"], body["thinking"], body["output_config"], body["stream"]),
                          ("claude-opus-5-6", "default", {"type": "adaptive"}, {"effort": "medium"}, True))
-        self.assertIn("NEXUS OS", body["system"] if isinstance(body["system"], str) else json.dumps(body["system"]))
+        self.assertIn("Ashref OS", body["system"] if isinstance(body["system"], str) else json.dumps(body["system"]))
         self.assertEqual(body["messages"], [{"role": "user", "content": "hi"}])
         names = [t["name"] for t in body["tools"]]
         self.assertEqual(names, list(tools([])))

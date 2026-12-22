@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage 3: base + NEXUS packages -> squashfs -> hybrid ISO (BIOS and UEFI, Secure Boot capable). FAST=1 trades size for speed.
+# Stage 3: base + Ashref OS packages -> squashfs -> hybrid ISO (BIOS and UEFI, Secure Boot capable). FAST=1 trades size for speed.
 source "$(dirname "$0")/lib.sh"
 [ -f "$WORK/base.tar" ] || die "run build/01-base.sh first"
 compgen -G "$OUT/packages/nexus-desktop_*.deb" >/dev/null || die "run build/02-packages.sh first"
@@ -7,9 +7,10 @@ if [ "${1:-}" != inside ]; then export WORK OUT; exec unshare --map-root-user --
 R="$WORK/root"; T="$WORK/iso"; ISO="$OUT/nexus-os-$VERSION-amd64.iso"
 trap 'remove_tree "$R"; rm -rf "$T"' EXIT
 remove_tree "$R"; rm -rf "$T"; mkdir -p "$R" "$T"/{live,boot/grub/{fonts,i386-pc,x86_64-efi},EFI/boot,.disk}
+[ -f "$WORK/brave/debs/brave-browser.deb" ] || die "run build/brave.sh first"
 log "unpacking the base system"; tar -xf "$WORK/base.tar" -C "$R" --numeric-owner --exclude='./dev/*'
-mkdir "$R/packages"; cp "$OUT"/packages/*.deb "$R/packages/"; cp "$ROOT/build/configure-root.sh" "$R/packages/configure.sh"
-log "installing NEXUS"; in_root "$R" bash /packages/configure.sh
+mkdir "$R/packages"; cp "$OUT"/packages/*.deb "$WORK"/brave/debs/*.deb "$R/packages/"; cp "$ROOT/build/configure-root.sh" "$R/packages/configure.sh"
+log "installing Ashref OS"; in_root "$R" bash /packages/configure.sh
 log "building the boot images"
 in_root "$R" grub-mkimage -O i386-pc-eltorito -p /boot/grub -o /boot/eltorito.img biosdisk iso9660
 mv "$R/boot/eltorito.img" "$T/boot/grub/"; cp "$R"/usr/lib/grub/i386-pc/*.{mod,lst} "$T/boot/grub/i386-pc/"
@@ -24,21 +25,21 @@ set prefix=($root)/boot/grub
 if loadfont $prefix/fonts/unicode.pf2; then
   set gfxmode=1920x1080,1280x800,1280x720,1024x768,auto; insmod all_video; insmod gfxterm; terminal_output gfxterm
   insmod png; insmod gfxmenu
-  for f in inter15 inter19 inter28; do loadfont $prefix/theme/$f.pf2; done
+  for f in inter15 inter19; do loadfont $prefix/theme/$f.pf2; done
   set theme=$prefix/theme/theme.txt; export theme
 fi
 set default=0; set timeout=6
 set live="boot=live noeject"
-menuentry "Try or install NEXUS OS" { linux /live/vmlinuz $live quiet splash; initrd /live/initrd.img }
+menuentry "Try or install Ashref OS" { linux /live/vmlinuz $live quiet splash; initrd /live/initrd.img }
 # Safe graphics keeps the display driver (the desktop cannot draw without one; "nomodeset" would leave none on this
 # kernel), switches the open NVIDIA driver's acceleration off, and tells the session to run without effects and to
 # let applications draw with the processor (nexus/session/prepare.py).
-menuentry "NEXUS OS (safe graphics)" { linux /live/vmlinuz $live nexus.safe nouveau.noaccel=1; initrd /live/initrd.img }
-menuentry "Load NEXUS OS into memory" { linux /live/vmlinuz $live toram quiet splash; initrd /live/initrd.img }
+menuentry "Ashref OS (safe graphics)" { linux /live/vmlinuz $live nexus.safe nouveau.noaccel=1; initrd /live/initrd.img }
+menuentry "Load Ashref OS into memory" { linux /live/vmlinuz $live toram quiet splash; initrd /live/initrd.img }
 menuentry "Check this medium for errors" { linux /live/vmlinuz $live verify-checksums; initrd /live/initrd.img }
 if [ "$grub_platform" = efi ]; then menuentry "Firmware settings" { fwsetup }; fi
 G
-echo "NEXUS OS $VERSION" > "$T/.disk/info"; touch "$T/.disk/nexus"
+echo "Ashref OS $VERSION" > "$T/.disk/info"; touch "$T/.disk/nexus"
 S="$R/usr/lib/grub/x86_64-efi-signed"
 cp "$R/usr/lib/shim/shimx64.efi.signed" "$T/EFI/boot/bootx64.efi"; cp "$S/gcdx64.efi.signed" "$T/EFI/boot/grubx64.efi"; cp "$R/usr/lib/shim/mmx64.efi.signed" "$T/EFI/boot/mmx64.efi"
 printf 'search --no-floppy --file --set=root /.disk/nexus\nset prefix=($root)/boot/grub\nsource $prefix/grub.cfg\n' > "$WORK/stub.cfg"

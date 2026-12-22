@@ -114,7 +114,8 @@ def _stop(offset: float, alpha: float) -> Gsk.ColorStop:
 class Tilt(Gtk.Box):
     """Leans its child towards the pointer and moves a highlight under it, as light does on a real pane of glass.
 
-    The lean is a real perspective transform and needs a GPU renderer; the highlight works everywhere."""
+    The lean is a real perspective transform and needs a GPU renderer; the highlight works everywhere. A leaning child is
+    drawn as a picture that is bent, which roughens its text: give anything with words in it an angle of 0."""
     __gtype_name__ = "NexusTilt"
 
     def __init__(self, child: Gtk.Widget, angle: float = 6.0, radius: float = 20.0, **props):
@@ -155,7 +156,7 @@ class Tilt(Gtk.Box):
 
     def do_snapshot(self, snapshot: Gtk.Snapshot) -> None:
         w, h = self.get_width(), self.get_height()
-        lean = state.depth and (self.lean[0] != 0 or self.lean[1] != 0)
+        lean = state.depth and self.angle and (self.lean[0] != 0 or self.lean[1] != 0)
         if lean:
             snapshot.save()
             snapshot.translate(Graphene.Point().init(w / 2, h / 2))

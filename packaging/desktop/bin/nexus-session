@@ -1,5 +1,5 @@
 #!/bin/sh
-# Entry point of a NEXUS login session. Started by greetd after authentication.
+# Entry point of an Ashref OS login session. Started by greetd after authentication.
 [ -r /etc/profile ] && . /etc/profile
 [ -r "$HOME/.profile" ] && . "$HOME/.profile"
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=NEXUS XDG_SESSION_DESKTOP=nexus DESKTOP_SESSION=nexus

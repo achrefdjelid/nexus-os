@@ -1,3 +1,5 @@
-// The daily update job installs Debian's security updates. New versions of NEXUS OS itself, from the NEXUS update channel
+// The daily update job installs Debian's security updates. New versions of Ashref OS itself, from the Ashref OS update channel
 // (/etc/apt/sources.list.d/nexus.sources), are announced on the desktop and installed when the user says so. Settings >
 // Updates can hand them to the daily job as well: it then writes the channel's origin into 53nexus-automatic.
+// A browser needs its security updates as soon as they exist, so the daily job also takes those of Brave.
+Unattended-Upgrade::Origins-Pattern { "origin=Brave Software,label=Brave Browser"; };

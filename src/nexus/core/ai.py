@@ -1,6 +1,8 @@
 """Assistant back ends.
 
-* Offline commands: a small intent parser. Always available, sends nothing anywhere.
+* Built in: a small intent parser for commands, and for everything else a small language model that runs on this
+  computer (nexus.core.localai). With the user's agreement it looks facts up on Wikipedia.
+* Commands only: the parser alone. Sends nothing anywhere.
 * Claude: the official Anthropic SDK, used only after the user adds an API key in Settings.
 * Ollama: a model server the user runs, by default on this machine.
 
@@ -27,8 +29,8 @@ from . import calc, paths
 
 log = logging.getLogger("nexus.ai")
 VENDOR = Path("/usr/lib/nexus/vendor")
-SYSTEM = """You are the built-in assistant of NEXUS OS, a Debian 13 based Linux distribution with a Wayland desktop \
-(Wayfire compositor, GTK 4 apps, a top bar and a dock). Help the user with their computer and general questions. \
+SYSTEM = """You are the built-in assistant of Ashref OS, a Debian 13 based Linux distribution with a Wayland desktop \
+(Wayfire compositor, GTK 4 apps, a taskbar with an applications menu). Help the user with their computer and general questions. \
 Keep answers short and practical; they appear in a narrow side panel, so avoid tables. Light Markdown is shown \
 (bold, lists, inline code). Answer in the language the user writes in. Software is installed with the Store app or \
 apt. Use the provided tools when the user asks you to do something on the computer, and say plainly what happened. \
@@ -39,6 +41,10 @@ MAX_ROUNDS = 8
 
 class AIError(RuntimeError):
     pass
+
+
+class NeedsModel(AIError):
+    """The built-in assistant was asked something that takes its language model, which isn't on this computer yet."""
 
 
 @dataclass(frozen=True)
@@ -88,7 +94,7 @@ def _secret_schema():
 def store_key(key: str) -> None:
     secret, schema = _secret_schema()
     if key:
-        secret.password_store_sync(schema, {"provider": "anthropic"}, secret.COLLECTION_DEFAULT, "NEXUS assistant: Claude API key",
+        secret.password_store_sync(schema, {"provider": "anthropic"}, secret.COLLECTION_DEFAULT, "Ashref OS assistant: Claude API key",
                                    key.strip(), None)
     else:
         secret.password_clear_sync(schema, {"provider": "anthropic"}, None)
@@ -129,15 +135,29 @@ def plain(text: str) -> str:
     return text.translate({ord(a): str(i) for i, a in enumerate("٠١٢٣٤٥٦٧٨٩")}).strip()
 
 
+SMALL_TALK = [      # a greeting needs no language model
+    (r"(?:hello|hi|hey|good (?:morning|evening|afternoon))(?: there)?", "Hello! What can I do for you?"),
+    (r"(?:hi |hello )?how are you(?: doing)?(?: today)?|what'?s up", "All is well, thank you. What can I do for you?"),
+    (r"thanks|thank you(?: very much| so much)?", "You're welcome."),
+    (r"bonjour|salut|bonsoir|coucou", "Bonjour ! Que puis-je faire pour vous ?"),
+    (r"(?:comment )?(?:ça|ca) va(?: bien)?|comment (?:vas[- ]tu|allez[- ]vous)", "Ça va bien, merci ! Que puis-je faire pour vous ?"),
+    (r"merci(?: beaucoup| bien)?", "Avec plaisir."),
+    (r"(?:ال)?سلام(?: عليكم)?(?: ورحمه الله(?: وبركاته)?)?", "وعليكم السلام! واش نقدر نعاونك؟"),
+    (r"مرحبا|اهلا|صباح الخير|مساء الخير|صباح النور", "أهلا وسهلا! واش نقدر نعاونك؟"),
+    (r"(?:سلام )?(?:واش راك|واش راك خويا|واش راكم|كيراك|كي راك|كيف حالك|كيفك|لاباس|لاباس عليك|واش احوالك)", "لاباس، الحمد لله! وانت؟ واش نقدر نعاونك؟"),
+    (r"شكرا(?: جزيلا| بزاف)?|يعطيك الصحه|صحيت|بارك الله فيك|صحا", "العفو، راني هنا كي تحتاجني."),
+]
+
+
 class Offline:
     """Understands a fixed set of commands, in English and in everyday French and Arabic, and says so when it does not."""
-    HELP = ("I'm running offline, so I only understand commands. Try:\n"
+    UNKNOWN = "That isn't a command I know."
+    HELP = ("Commands I carry out at once:\n"
             "• open files   • settings display   • install vlc\n• dark mode   • accent rose   • night light on\n"
-            "• volume 40   • mute   • brightness 60\n• find budget report   • read notes.txt   • list Documents\n"
+            "• volume 40   • louder   • mute   • brightness 60\n• find budget report   • read notes.txt   • list Documents\n"
             "• note buy milk   • notes about milk   • events today\n• remind me in 10 minutes to stretch\n"
             "• screenshot   • lock   • workspace 2\n• system status   • security status   • time   • 12% * 80\n\n"
-            "The basic ones also work in French and Arabic (“ouvre fichiers”, “الوضع الليلي”, “ذكرني بعد 5 دقائق”).\n"
-            "For open questions, connect Claude or a local model in Settings › Assistant.")
+            "The basic ones also work in French and Arabic (“ouvre fichiers”, “الوضع الليلي”, “ذكرني بعد 5 دقائق”).")
 
     def __init__(self, tools: dict[str, Tool]):
         self.tools = tools
@@ -162,6 +182,10 @@ class Offline:
              lambda m: {"scheme": "light" if (m[1] or m[2]) in ("نهاري", "فاتح") else "dark"}),
             (r"(?:set )?(?:the )?(?:accent|couleur|لون)(?: colou?r)?(?: to)?\s+(\w+)", "set_accent", lambda m: {"color": m[1].lower()}),
             (r"(?:set )?(?:the |le |ال)?(?:volume|صوت)(?: to| à)?\s+(\d{1,3})\s*%?", "set_volume", lambda m: {"percent": min(100, int(m[1]))}),
+            (r"(louder|volume up|turn (?:it|the volume|the sound) up|monte le son|plus fort|(?:زيد|علي|ارفع)(?: في)? (?:ال)?صوت)(?: شويه)?|(?:quieter|softer|volume down|turn (?:it|the volume|the sound) down|baisse le son|moins fort|(?:نقص|هبط|اخفض)(?: من| في)? (?:ال)?صوت)(?: شويه)?",
+             "step_volume", lambda m: {"up": bool(m[1])}),
+            (r"(brighter|(?:زيد|ارفع)(?: في)? (?:ال)?(?:ضو|سطوع|اضاءه))(?: شويه)?|(?:darker|dimmer|(?:نقص|هبط|اخفض)(?: من| في)? (?:ال)?(?:ضو|سطوع|اضاءه))(?: شويه)?", "step_brightness", lambda m: {"up": bool(m[1])}),
+            (r"(?:طفي|سكت|حبس) (?:ال)?صوت", "set_mute", lambda m: {"on": True}),
             (r"(un)?mute|(?:couper|coupe) le son|(?:اكتم|كتم) الصوت", "set_mute", lambda m: {"on": not (m.lastindex and m[1])}),
             (r"(?:set )?(?:the |la |ال)?(?:brightness|luminosité|luminosite|سطوع)(?: to| à)?\s+(\d{1,3})\s*%?", "set_brightness", lambda m: {"percent": min(100, int(m[1]))}),
             (rf"night light\s+({ON}|{OFF})|(?:mode nuit|éclairage nocturne)\s+({ON}|{OFF})", "set_night_light", lambda m: {"on": bool(re.fullmatch(ON, m[1] or m[2], re.I))}),
@@ -199,25 +223,80 @@ class Offline:
         return None
 
     def ask(self, text, on_text, confirm, cancelled) -> None:
+        if not self.command(text, on_text):
+            on_text(f"{self.UNKNOWN}\n\n{self.HELP}\n\nFor open questions, turn on the built-in AI in Settings › Assistant.")
+
+    def command(self, text, on_text) -> bool:
+        """Carry out a command, or say that this isn't one."""
         if call := self.parse(text):
             name, args = call  # typed by the user, so no second confirmation is needed
             result = self.tools[name].run(**args)
             on_text(result.note if isinstance(result, Picture) else result)
-            return
+            return True
         t = plain(text).rstrip(".!?؟ ").lower()
         if re.fullmatch(r"(?:what(?:'s| is) the )?(?:time|date)|what time is it|what day is it|quelle heure(?: est[- ]il)?|heure|(?:كم|شحال)(?: راهي)? الساعه|الوقت|الساعه", t):
             on_text(f"It's {dt.datetime.now():%A, %-d %B %Y, %H:%M}.")
-            return
+            return True
+        for pattern, answer in SMALL_TALK:
+            if re.fullmatch(pattern, t):
+                on_text(answer)
+                return True
+        if re.fullmatch(r"help|commands|what can (?:you|i) (?:do|say|ask).*|que (?:peux|sais)[- ]tu faire|aide|(?:مساعده|واش تقدر (?:دير|تدير)|ماذا (?:تستطيع|يمكنك).*|عاوني)", t):
+            on_text(self.HELP)
+            return True
         try:
             if re.search(r"\d", text):
                 on_text(calc.pretty(calc.evaluate(plain(text).rstrip("=?"))))
-                return
+                return True
         except calc.CalcError:
             pass
-        on_text(self.HELP)
+        return False
 
     def reset(self) -> None:
         pass
+
+
+class BuiltIn:
+    """Commands first; everything else goes to the model on this computer."""
+    KEEP = 8                    # messages of the conversation the model sees again
+
+    def __init__(self, tools: dict[str, Tool], model: str, lookup: bool):
+        from . import localai
+        self.local, self.offline, self.lookup = localai, Offline(tools), lookup
+        self.model = localai.MODELS.get(model) or localai.MODELS["small"]
+        self.messages: list[dict] = []
+
+    def reset(self) -> None:
+        self.messages = []
+
+    @staticmethod
+    def system() -> str:
+        return (f"You are the assistant of Ashref OS, a Linux desktop based on Debian 13. You run on the user's own computer. Today is {dt.date.today():%A, %-d %B %Y}. "
+                "Answer in the language and dialect the user writes in. Answer directly, in a few sentences or a short list; no tables. "
+                "If you don't know something, say so instead of guessing. Software is installed with the Store app or with apt. "
+                "You can't see the screen or files. The user can type commands such as “dark mode”, “volume 40”, “open files” or “remind me in 10 minutes”, and the system carries them out.")
+
+    def ask(self, text, on_text, confirm, cancelled) -> None:
+        if self.offline.command(text, on_text):
+            return
+        if not self.model.ready():
+            on_text(f"{Offline.UNKNOWN} To answer questions I need my language model, which is downloaded once ({self.model.size / 1e9:.1f} GB) and then runs on this computer.")
+            raise NeedsModel()
+        found = self.local.look_up(text) if self.lookup and self.local.wants_facts(text) else []
+        question = text
+        if found:
+            notes = "\n\n".join(f"{title}: {beginning}" for title, beginning, _url in found)
+            question = f"{text}\n\n(Beginnings of Wikipedia articles found for this question. Take facts and numbers only from them. If they don't contain a number or name that was asked for, say that you aren't sure of it. If they are about something else, ignore them.)\n{notes}"
+        history = [m for m in self.messages[-self.KEEP:]]
+        engine = self.local.ENGINE_PROCESS
+        try:
+            engine.start(self.model, cancelled)
+            answer = engine.chat([{"role": "system", "content": self.system()}, *history, {"role": "user", "content": question}], on_text, cancelled)
+        except self.local.LocalError as e:
+            raise AIError(str(e)) from e
+        if found:
+            on_text("\n\nLooked up: " + ", ".join(f"[{title}]({url})" for title, _b, url in found))
+        self.messages += [{"role": "user", "content": text}, {"role": "assistant", "content": answer[:2000]}]
 
 
 class Claude:
@@ -494,4 +573,8 @@ def create(settings, tools: list[Tool], context: list[dict] | None = None):
         ollama = Ollama(settings.get("ai.ollama_url"), settings.get("ai.ollama_model"))
         ollama.messages = list(context or [])
         return ollama
+    if provider == "builtin":
+        own = BuiltIn({name: t for name, t in table.items() if not t.model_only}, settings.get("ai.local_model"), bool(settings.get("ai.lookup")))
+        own.messages = list(context or [])
+        return own
     return Offline({name: t for name, t in table.items() if not t.model_only})

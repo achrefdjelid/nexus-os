@@ -10,6 +10,7 @@ import gi
 gi.require_version("GtkSource", "5")
 from gi.repository import GtkSource  # noqa: E402
 
+from ..core import paths  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, NexusApp, Pango, box, button, label, run_async  # noqa: E402
 
 MAX_BYTES = 40 * 1024 * 1024
@@ -176,8 +177,10 @@ class Editor(NexusApp):
         return self.docs.get(page)
 
     def style(self, doc: Document):
-        dark = self.settings.get("appearance.scheme") == "dark"
-        doc.buffer.set_style_scheme(GtkSource.StyleSchemeManager.get_default().get_scheme("Adwaita-dark" if dark else "Adwaita"))
+        dark, known = self.settings.get("appearance.scheme") == "dark", GtkSource.StyleSchemeManager.get_default()
+        if (own := str(paths.SHARE / "styles")) not in known.get_search_path():
+            known.append_search_path(own)
+        doc.buffer.set_style_scheme(known.get_scheme("ashref-dark" if dark else "ashref-light") or known.get_scheme("Adwaita-dark" if dark else "Adwaita"))
 
     def add(self, doc: Document) -> Document:
         page = self.tabs.append(doc.widget)
@@ -200,7 +203,7 @@ class Editor(NexusApp):
             self.win.set_title(f"{doc.name}{' (changed)' if changed else ''} — Text Editor")
 
     def open_dialog(self):
-        self.pick_open(lambda paths: [self.open_path(p) for p in paths], title="Open files", multiple=True)
+        self.pick_open(lambda files: [self.open_path(p) for p in files], title="Open files", multiple=True)
 
     def open_path(self, path: Path):
         path = path.absolute()

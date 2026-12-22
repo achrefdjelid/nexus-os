@@ -1,0 +1,250 @@
+"""Settings pages about the person and their desktop: the overview, the account, the taskbar, the desktop and its widgets."""
+from __future__ import annotations
+
+import json
+import os
+import pwd
+from pathlib import Path
+
+from ..core import account, fileops, system, validate
+from ..core.search import PAGES as ALL
+from ..core.ui import Adw, Gio, GLib, Gtk, Pango, box, button, find_app, icon_for, label, run_async
+from .widgets import Page, Rows, action, info, note
+
+
+class Home(Page):
+    """What this computer is, how it is doing, and every section at a glance."""
+    SHOW = ["display", "sound", "network", "bluetooth", "taskbar", "appearance", "keyboard", "mouse", "power", "storage", "security", "updates"]
+
+    def build(self):
+        from .main import chip
+        s = system.summary()
+        g = self.group()
+        logo = Gtk.Image(icon_name="nexus-logo", pixel_size=88)
+        self.version = label("", "title-1")
+        text = box(self.version, label(s["host"], "heading"), label(f"{s['cpu']}\n{fileops.human_size(s['memory'])} memory · {fileops.human_size(s['disk_free'])} free", ("dim", "small"), wrap=True),
+                   vertical=True, spacing=3, valign=Gtk.Align.CENTER, hexpand=True)
+        self.state = button(label="Updates", click=lambda: self.app.open_page("updates"), css=("pill",))
+        self.state.set_valign(Gtk.Align.CENTER)
+        hero = box(logo, text, self.state, spacing=20, css=("card", "hero"))
+        g.add(hero)
+        self.version.set_label(s["os"])
+        info_of = {i: (t, ic) for i, t, _w, ic in ALL}
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=2, max_children_per_line=3, homogeneous=True, column_spacing=10, row_spacing=10)
+        self.lines: dict[str, Gtk.Label] = {}
+        for ident in self.SHOW:
+            title, icon = info_of[ident]
+            line = self.lines[ident] = label("", ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=20)
+            b = Gtk.Button(css_classes=["card", "section-card"], child=box(chip(ident, icon, 22), box(label(title, "heading", ellipsize=Pango.EllipsizeMode.END), line, vertical=True, valign=Gtk.Align.CENTER), spacing=12))
+            b.connect("clicked", lambda _b, ident=ident: self.app.open_page(ident))
+            flow.append(b)
+        g = self.group("Sections")
+        g.add(flow)
+
+    def shown(self):
+        s = self.settings
+
+        def read():
+            from ..core import updates
+            shell = {}
+            try:
+                shell = json.loads(system.call("org.nexusos.Shell", "/org/nexusos/Shell", "org.nexusos.Shell", "State", session=True, timeout=4000))
+            except (system.SystemProblem, ValueError):
+                pass
+            try:
+                outs = [o for o in system.outputs() if o.get("enabled")]
+            except Exception:
+                outs = []
+            return shell, outs, updates.status(), system.audio(), system.battery()
+
+        def show(found):
+            shell, outs, up, audio, battery = found
+            line = lambda k, t: self.lines[k].set_label(t)  # noqa: E731
+            mode = next((m for o in outs for m in o.get("modes", []) if m.get("current")), None)
+            line("display", f"{len(outs)} displays" if len(outs) > 1 else f"{mode['width']} × {mode['height']}, {mode['refresh']:.0f} Hz" if mode else "")
+            line("sound", f"Volume {audio['volume']}%" + (" (muted)" if audio["muted"] else "") if audio else "No output device")
+            line("network", {"wifi": "Wi-Fi connected", "wired": "Cable connected", "connecting": "Connecting"}.get(shell.get("network"), "Not connected"))
+            line("bluetooth", "Devices nearby" if any(Path("/sys/class/bluetooth").glob("hci*")) else "No adapter")
+            line("power", f"Battery {battery['percent']}%" if battery else "Mains power")
+            new = up["available"]
+            self.state.set_label(f"Update to {new}" if new else "Up to date" if up["checked"] else "Updates")
+            self.state.set_css_classes(["pill", "suggested-action"] if new else ["pill"])
+            line("updates", f"Version {new} is available" if new else f"Version {up['installed']}")
+        run_async(read, show, lambda e: self.app.log.warning("overview: %s", e))
+        self.lines["taskbar"].set_label(f"At the {s.get('bar.position')}")
+        self.lines["appearance"].set_label(("Dark" if s.get("appearance.scheme") == "dark" else "Light") + f", {s.get('appearance.accent')}")
+        self.lines["keyboard"].set_label("Layout " + s.get("input.kb_layout").replace(",", " and ").upper())
+        self.lines["mouse"].set_label("Pointer and scrolling")
+        self.lines["security"].set_label("Firewall and checks")
+        d = os.statvfs(Path.home())
+        self.lines["storage"].set_label(f"{fileops.human_size(d.f_bavail * d.f_frsize)} free")
+
+
+class Account(Page):
+    def build(self):
+        g = self.group()
+        self.face = box(halign=Gtk.Align.CENTER)
+        self.title_ = label("", "title-1", xalign=0.5)
+        self.under = label("", "dim", xalign=0.5)
+        change = button(label="Choose a picture…", click=self.choose, css=("pill", "suggested-action"))
+        self.drop = button(label="Remove picture", click=lambda: (account.set_picture(None), self.refresh()), css=("pill",))
+        g.add(box(self.face, self.title_, self.under, box(change, self.drop, spacing=8, halign=Gtk.Align.CENTER, margin_top=8), vertical=True, spacing=6, halign=Gtk.Align.CENTER))
+        g = self.group("Your details")
+        self.name = Adw.EntryRow(title="Name", show_apply_button=True)
+        self.name.connect("apply", self.rename)
+        g.add(self.name)
+        info(g, "User name", account.login())
+        info(g, "Home folder", str(Path.home()))
+        g = self.group("Signing in")
+        action(g, "Password", "Used to sign in, to unlock the screen and to approve changes to the system", "Change…", self.password)
+        action(g, "Other people on this computer", "Add accounts, choose who administers it, log in automatically", "Users", lambda: self.app.open_page("users"))
+        g = self.group("Online account")
+        note(g, "There is no Ashref OS online account yet", "Your account lives on this computer only. Nothing about you is sent anywhere.", "network-offline-symbolic")
+
+    def shown(self):
+        self.refresh()
+
+    def refresh(self):
+        from .system_pages import admins
+        while c := self.face.get_first_child():
+            self.face.remove(c)
+        self.face.append(account.avatar(112))
+        self.title_.set_label(account.name())
+        self.under.set_label("Administrator" if account.login() in admins() else "Standard account")
+        self.name.set_text(account.name())
+        self.drop.set_visible(account.picture() is not None)
+        self.app.load_account()
+
+    def choose(self):
+        def picked(files):
+            try:
+                account.set_picture(files[0])
+            except (GLib.Error, OSError) as e:
+                return self.app.error("That picture can't be used", e)
+            self.refresh()
+        self.app.pick_open(picked, "Choose your picture", patterns=("image/*",))
+
+    def rename(self, row):
+        try:
+            name = validate.full_name(row.get_text())
+        except ValueError as e:
+            return self.app.error("That name can't be used", e)
+        path = f"/org/freedesktop/Accounts/User{os.getuid()}"
+        self.run(lambda: system.call("org.freedesktop.Accounts", path, "org.freedesktop.Accounts.User", "SetRealName", "s", name or row.get_text().strip(), timeout=60000),
+                 lambda _r: self.app.toast("Your name was changed"), "The name wasn't changed", after=lambda: GLib.timeout_add(300, lambda: self.refresh() and False))
+
+    def password(self):
+        from .system_pages import Users
+        Users.change_password(self, pwd.getpwuid(os.getuid()))
+
+    def form(self, *args, **kw):
+        from .system_pages import Users
+        Users.form(self, *args, **kw)
+
+
+class Taskbar(Page):
+    EDGES = [("bottom", "Bottom"), ("top", "Top"), ("left", "Left"), ("right", "Right")]
+
+    def build(self):
+        s = self.settings
+        g = self.group("Place and shape")
+        row = Adw.ActionRow(title="Position", subtitle="The edge of the screen the taskbar lies along")
+        row.add_suffix(self.choices("bar.position", self.EDGES))
+        g.add(row)
+        row = Adw.ActionRow(title="Shape")
+        row.add_suffix(self.choices("bar.style", [("full", "Full width"), ("floating", "Floating"), ("islands", "Islands")]))
+        g.add(row)
+        row = Adw.ActionRow(title="Applications")
+        row.add_suffix(self.choices("bar.align", [("center", "In the middle"), ("start", "At the start")]))
+        g.add(row)
+        self.slider(g, "Size", 38, 80, 1, s.get("bar.size"), self.resize, marks={38: "Small", 52: "Normal", 80: "Large"})
+        self.size_timer = 0
+        self.switch(g, "bar.autohide", "Hide automatically", "Slides away while you work and returns when the pointer touches the edge")
+        self.combo(g, "bar.displays", "Show on", [("all", "All displays"), ("main", "The main display only")])
+        g = self.group("What it shows")
+        self.combo(g, "bar.labels", "Window names", [("active", "Beside the active window"), ("always", "Beside every open window"), ("never", "Never")], "On the sides of the screen there is room for icons only")
+        self.switch(g, "bar.search", "Search")
+        self.switch(g, "bar.spaces", "Workspaces")
+        self.spin(g, "workspaces.count", "Number of workspaces", 1, 9, 1, "Switch with Super + 1 … 9 or Ctrl + Super + arrow keys")
+        self.switch(g, "bar.assistant", "Assistant")
+        self.switch(g, "bar.date", "Date under the clock")
+        self.switch(g, "panel.clock_24h", "24-hour clock")
+        self.pins = Rows(self.group("Kept in the taskbar", "Drag the icons on the taskbar to change their order. To add one, right-click it in the applications menu."))
+
+    def choices(self, key: str, options: list[tuple[str, str]]) -> Gtk.Widget:
+        row = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
+        first = None
+        for value, text in options:
+            b = Gtk.ToggleButton(label=text, active=self.settings.get(key) == value, group=first)
+            first = first or b
+            b.connect("toggled", lambda b, value=value: b.get_active() and self.settings.set(key, value))
+            row.append(b)
+        return row
+
+    def resize(self, value: float):
+        """The taskbar is built anew for its size, so wait until the slider rests."""
+        if self.size_timer:
+            GLib.source_remove(self.size_timer)
+
+        def apply():
+            self.size_timer = 0
+            self.settings.set("bar.size", int(value))
+            return False
+        self.size_timer = GLib.timeout_add(250, apply)
+
+    def shown(self):
+        pinned = self.settings.get("panel.pinned")
+        rows = []
+        for n, ident in enumerate(pinned):
+            app = find_app(ident)
+            row = Adw.ActionRow(title=GLib.markup_escape_text(app.get_display_name() if app else ident), subtitle="" if app else "Not installed")
+            row.add_prefix(Gtk.Image(gicon=icon_for(ident), pixel_size=32))
+
+            def move(n=n, by=-1):
+                items = list(self.settings.get("panel.pinned"))
+                if 0 <= n + by < len(items):
+                    items[n], items[n + by] = items[n + by], items[n]
+                    self.settings.set("panel.pinned", items)
+                    self.shown()
+
+            def remove(ident=ident):
+                self.settings.set("panel.pinned", [i for i in self.settings.get("panel.pinned") if i != ident])
+                self.shown()
+            up, down = button("go-up-symbolic", tip="Earlier", css=("flat",), click=move), button("go-down-symbolic", tip="Later", css=("flat",), click=lambda n=n: self_move(n))
+            self_move = lambda n, move=move: move(n, 1)  # noqa: E731
+            up.set_sensitive(n > 0)
+            down.set_sensitive(n < len(pinned) - 1)
+            for b in (up, down, button("list-remove-symbolic", tip="Remove from the taskbar", css=("flat",), click=remove)):
+                b.set_valign(Gtk.Align.CENTER)
+                row.add_suffix(b)
+            rows.append(row)
+        self.pins.set(rows or [Adw.ActionRow(title="Nothing is kept in the taskbar")])
+
+
+class Desktop(Page):
+    WIDGETS = [("clock", "Clock", "Hands, time and date"), ("performance", "Performance", "Processor and memory over the last minutes"), ("storage", "Storage", "How full the drive is"),
+               ("calendar", "Calendar", "This month and what comes next"), ("system", "System load", "Processor, memory and disk as bars"), ("agenda", "Agenda", "Events of the next seven days"),
+               ("notes", "Pinned note", "The note you pinned in Notes")]
+
+    def build(self):
+        s = self.settings
+        g = self.group("Icons")
+        self.switch(g, "desktop.icons", "Files on the desktop", "What is in your Desktop folder")
+        self.switch(g, "desktop.trash", "Trash", "Drop files on it to throw them away")
+        self.slider(g, "Icon size", 32, 96, 4, s.get("desktop.icon_size"), lambda v: s.set("desktop.icon_size", int(v)), marks={52: "Normal"})
+        g = self.group("Widgets", "They sit at the right of the desktop, in this order. A click on one opens its application.")
+        for key, title, sub in self.WIDGETS:
+            row = Adw.SwitchRow(title=title, subtitle=sub, active=key in s.get("desktop.widgets"))
+            row.connect("notify::active", lambda r, _p, key=key: self.toggle(key, r.get_active()))
+            g.add(row)
+        g = self.group("Background")
+        action(g, "Wallpaper, colours and effects", "", "Appearance", lambda: self.app.open_page("appearance"))
+
+    def toggle(self, key: str, on: bool):
+        have = [w for w in self.settings.get("desktop.widgets") if w != key]
+        order = [k for k, _t, _s in self.WIDGETS]
+        self.settings.set("desktop.widgets", sorted(have + [key], key=lambda k: order.index(k) if k in order else 99) if on else have)
+
+
+PAGES = {"home": Home, "account": Account, "taskbar": Taskbar, "desktop": Desktop}
+__all__ = ["PAGES", "Gio"]

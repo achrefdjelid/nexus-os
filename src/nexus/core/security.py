@@ -16,7 +16,7 @@ from . import autologin, updates
 FAILLOCK_CONF = "/etc/security/nexus-faillock.conf"
 GOOD, ATTENTION, INFO = "good", "attention", "info"
 
-# Kernel settings NEXUS ships in /etc/sysctl.d/60-nexus.conf. tests/unit checks that the file and this table agree.
+# Kernel settings Ashref OS ships in /etc/sysctl.d/60-nexus.conf. tests/unit checks that the file and this table agree.
 HARDENING = {
     "kernel.dmesg_restrict": "1",                   # the kernel log is for administrators
     "kernel.kptr_restrict": "1",                    # no kernel addresses for ordinary programs
@@ -72,7 +72,7 @@ def secure_boot(root: Path = Path("/")) -> str:
         return "Not available: this computer started in legacy BIOS mode"
     for f in (root / "sys/firmware/efi/efivars").glob("SecureBoot-*"):
         try:
-            return "On" if f.read_bytes()[-1] == 1 else "Off. Turn it on in the firmware setup; NEXUS starts with it enabled."
+            return "On" if f.read_bytes()[-1] == 1 else "Off. Turn it on in the firmware setup; Ashref OS starts with it enabled."
         except (OSError, IndexError):
             break
     return "Unknown"
@@ -164,7 +164,7 @@ def kernel(root: Path = Path("/")) -> tuple[int, int, list[str]]:
 
 def sysctl_file() -> str:
     """The text of /etc/sysctl.d/60-nexus.conf."""
-    lines = ["# NEXUS OS kernel settings. The Security page in Settings reports which of them are in force.",
+    lines = ["# Ashref OS kernel settings. The Security page in Settings reports which of them are in force.",
              "# Memory: compressed swap in RAM is cheap, so use it early.", "vm.swappiness = 100", ""]
     # A leading "-" tells the system not to complain if the setting does not exist (IPv6 switched off).
     return "\n".join(lines + [f"{'-' if k.startswith('net.ipv6.') else ''}{k} = {v}" for k, v in HARDENING.items()]) + "\n"
@@ -192,11 +192,11 @@ def checks(lock_after: int | None = None, firewall: dict | None = None, root: Pa
         add("updates", "Automatic updates", GOOD if auto else ATTENTION,
             "On: security updates are installed daily, after their signatures are checked" if auto else "Off: updates wait until you install them in the Store")
     if channel and channel.get("problem"):
-        add("channel", "NEXUS update channel", ATTENTION, channel["problem"])
+        add("channel", "Ashref OS update channel", ATTENTION, channel["problem"])
     elif channel:
-        add("channel", "NEXUS update channel", GOOD, f"{channel['url']}, signed with key {updates.grouped(channel['fingerprint'])}")
+        add("channel", "Ashref OS update channel", GOOD, f"{channel['url']}, signed with key {updates.grouped(channel['fingerprint'])}")
     else:
-        add("channel", "NEXUS update channel", INFO, "None: this build gets Debian's updates, and new NEXUS versions by reinstalling")
+        add("channel", "Ashref OS update channel", INFO, "None: this build gets Debian's updates, and new Ashref OS versions by reinstalling")
 
     enc = encryption(root)
     add("encryption", "Disk encryption", GOOD if enc.startswith("On") else INFO if enc.startswith(("Not", "Unknown")) else ATTENTION, enc)

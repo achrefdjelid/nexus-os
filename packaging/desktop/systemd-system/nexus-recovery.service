@@ -1,5 +1,5 @@
 [Unit]
-Description=NEXUS OS recovery
+Description=Ashref OS recovery
 After=multi-user.target systemd-user-sessions.service plymouth-quit.service
 Conflicts=getty@tty1.service greetd.service
 Before=getty@tty1.service

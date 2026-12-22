@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Make, sign and check the NEXUS OS update repository.
+"""Make, sign and check the Ashref OS update repository.
 
-Computers that run NEXUS OS get new versions of its own packages from a small APT repository: a folder of static files
+Computers that run Ashref OS get new versions of its own packages from a small APT repository: a folder of static files
 that any web host can serve. Every file in it is covered by one signature, made with a key that only the publisher
 holds; the matching public key is built into the image, and APT refuses anything that key did not sign.
 
@@ -12,7 +12,7 @@ holds; the matching public key is built into the image, and APT refuses anything
     release.py verify   --repo DIR --keyring FILE            check a repository the way a computer will
 
 The signing key lives in DIR (default: $NEXUS_RELEASE_KEY, or ~/.config/nexus-release). Whoever has a copy of that
-folder can publish updates that every installed NEXUS OS accepts, so it must never be uploaded or shared, and losing
+folder can publish updates that every installed Ashref OS accepts, so it must never be uploaded or shared, and losing
 it means no update can be published for the images built with it. Keep a copy somewhere offline.
 """
 from __future__ import annotations
@@ -137,7 +137,7 @@ def build_repo(home: Path, packages: Path, out: Path, iso: Path | None = None, v
     release = [f"Origin: {ORIGIN}", f"Label: {ORIGIN}", f"Suite: {SUITE}", f"Codename: {SUITE}", f"Date: {now}"]
     if valid_days:
         release.append("Valid-Until: " + email.utils.formatdate(email.utils.mktime_tz(email.utils.parsedate_tz(now)) + valid_days * 86400, usegmt=True))
-    release += [f"Architectures: {ARCH}", f"Components: {COMPONENT}", "Description: Updates for NEXUS OS", "SHA256:"]
+    release += [f"Architectures: {ARCH}", f"Components: {COMPONENT}", "Description: Updates for Ashref OS", "SHA256:"]
     for f in sorted(p for p in suite_dir.rglob("*") if p.is_file()):
         release.append(f" {sha256(f)} {f.stat().st_size} {f.relative_to(suite_dir).as_posix()}")
     (suite_dir / "Release").write_text("\n".join(release) + "\n")
@@ -171,14 +171,14 @@ def front_page(p: dict) -> str:
         name, digest, size = p["iso"]
         iso = (f'<h2>Install</h2><p><a class="get" href="iso/{html.escape(name)}">Download {html.escape(name)}</a> '
                f'({size / 1e9:.2f} GB)</p><p>SHA-256: <code>{digest}</code></p>'
-               "<p>Write it to a USB stick of 2 GB or more, start the computer from the stick, and choose Install NEXUS OS.</p>")
+               "<p>Write it to a USB stick of 2 GB or more, start the computer from the stick, and choose Install Ashref OS.</p>")
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NEXUS OS</title><style>
+<title>Ashref OS</title><style>
 body{{font:16px/1.55 Inter,system-ui,sans-serif;max-width:46rem;margin:3rem auto;padding:0 1.2rem;background:#11141a;color:#f3f5f9}}
 h1{{font-size:2rem;letter-spacing:-.02em}} h2{{margin-top:2.2rem;font-size:1.15rem}} code{{font-size:.86em;word-break:break-all;color:#a9b1bf}}
 a{{color:#7fb0ff}} .get{{display:inline-block;padding:.6rem 1.1rem;border-radius:.8rem;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;text-decoration:none;font-weight:600}}
 table{{border-collapse:collapse}} td{{padding:.2rem 1.4rem .2rem 0;color:#a9b1bf}}</style>
-<h1>NEXUS OS</h1><p>This address serves NEXUS OS and its updates. Installed systems check it by themselves and install what
+<h1>Ashref OS</h1><p>This address serves Ashref OS and its updates. Installed systems check it by themselves and install what
 is signed with the key below; nothing has to be done by hand.</p>{iso}
 <h2>Packages in this repository</h2><table>{rows}</table>
 <h2>Signing key</h2><p><code>{fpr}</code></p><p><a href="{KEYRING_NAME}">{KEYRING_NAME}</a></p></html>

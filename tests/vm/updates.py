@@ -4,7 +4,7 @@
     tests/vm/updates.py
 
 A throw-away signing key and a small web server on this computer stand in for the publisher. The test builds
-NEXUS's packages tied to that server, installs them in the running system (which is how a computer joins a channel),
+Ashref OS's packages tied to that server, installs them in the running system (which is how a computer joins a channel),
 then publishes newer versions. The desktop must announce the first one and install it from Settings when asked, with a
 password; after that the daily update job is allowed to install the next ones by itself. Then the test plays
 the attacker: a changed package file, a changed package list, a complete repository signed with someone else's key,
@@ -114,10 +114,10 @@ class Updates:
         nxt.mkdir()
         for deb in self.built.values():
             self.repack(deb, self.v(n), nxt)
-        if extra:   # something that is not part of NEXUS, offered by the same repository
+        if extra:   # something that is not part of Ashref OS, offered by the same repository
             tree = T / "other"
             (tree / "DEBIAN").mkdir(parents=True)
-            (tree / "DEBIAN/control").write_text("Package: zz-other\nVersion: 99\nArchitecture: all\nMaintainer: Test <t@example.invalid>\nDescription: not a NEXUS package\n")
+            (tree / "DEBIAN/control").write_text("Package: zz-other\nVersion: 99\nArchitecture: all\nMaintainer: Test <t@example.invalid>\nDescription: not an Ashref OS package\n")
             subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(tree), str(nxt / "zz-other_99.deb")], check=True, capture_output=True)
             shutil.rmtree(tree)
         release.build_repo(key or self.key, nxt, self.site / "repo")
@@ -244,8 +244,8 @@ class Updates:
         self.check("the system now names the channel's address", f"'url': '{self.url}'" in seen, seen)
         self.check("the system names the channel's signing key and no problem", f"'fingerprint': '{fpr}'" in seen and "'problem': ''" in seen, seen)
         conf = self.sh("apt-config dump | grep -i 'Origins-Pattern'")[1]
-        self.check("the daily job installs Debian's security updates, and new NEXUS versions only when it is told to",
-                   "origin=NEXUS OS" not in conf and "label=Debian-Security" in conf, conf)
+        self.check("the daily job installs Debian's security updates, and new Ashref OS versions only when it is told to",
+                   "origin=Ashref OS" not in conf and "label=Debian-Security" in conf, conf)
         self.sh("runuser -u nexus -- env XDG_RUNTIME_DIR=/run/user/$(id -u nexus) systemctl --user restart nexus-shell; sleep 6")   # as after signing in again
         self.check("the desktop runs from the new packages", "docks" in self.vm.shell(), "")
         # 2. A release is published. The computer finds and installs it by itself.
@@ -256,7 +256,7 @@ class Updates:
         self.check("the newer version is offered", self.candidate() == self.v(2), self.candidate())
         other = self.sh("apt-cache policy zz-other")[1]
         rc, out = self.sh(f"apt-get {ONLY} install -y zz-other")
-        self.check("a package that is not part of NEXUS is never taken from the channel",
+        self.check("a package that is not part of Ashref OS is never taken from the channel",
                    "Candidate: (none)" in other and rc != 0 and self.sh("dpkg -s zz-other")[0] != 0, other + out)
         rc, out = self.daily_job()
         self.check("the daily update job leaves the new version for the user to install", rc == 0 and self.versions() == [self.v(1)] * 3, out)
@@ -267,7 +267,7 @@ class Updates:
         self.wait_for("the desktop's own check reaches the channel", lambda: self.sh("test -f /var/lib/nexus/update-checked")[0] == 0, 40)
         self.check("it asked the channel and nothing else", any("/repo/dists/stable/InRelease" in r for r in self.requests), self.requests)
         self.wait_for("the desktop announces the new version with a notification", lambda: self.notified(self.v(2), "available"), 20, lambda: self.vm.shell()["notifications"])
-        self.check("the top bar offers it", self.update()["offer"] == self.v(2) and not self.update()["waiting"], self.update())
+        self.check("the taskbar offers it", self.update()["offer"] == self.v(2) and not self.update()["waiting"], self.update())
         self.shot("announced")
         rc, out = self.daemon("InstallUpdate")
         self.check("a live system refuses to install it and says why", rc != 0 and "live system" in out, out)
@@ -288,14 +288,14 @@ class Updates:
         self.vm.type(demo_password() + "\n")
         self.wait_for("the right password starts the installation", lambda: self.update()["installing"] or self.versions()[0] == self.v(2), 20)
         self.shot("installing")
-        self.wait_for("the top bar says that it is being installed", lambda: self.update()["installing"], 10)
+        self.wait_for("the taskbar says that it is being installed", lambda: self.update()["installing"], 10)
         self.wait_for("all three packages are updated", lambda: self.versions() == [self.v(2)] * 3 and not self.update()["installing"], 180,
                       lambda: self.sh("journalctl -u nexus-update --no-pager | tail -n 20")[1])
         self.check("the update finished without an error", self.sh("systemctl show -p Result --value nexus-update")[1].strip() == "success"
                    and self.sh("test -e /var/lib/nexus/update-install-error")[0] != 0)
         self.check("the version on record is the new one", self.sh("cat /usr/share/nexus/VERSION")[1].strip() == self.v(2))
         self.wait_for("the desktop says that a new version was installed", lambda: self.notified(self.v(2), "installed"), 20, lambda: self.vm.shell()["notifications"])
-        self.check("the top bar asks for a restart", self.update() == {"offer": "", "waiting": True, "installing": False}, self.update())
+        self.check("the taskbar asks for a restart", self.update() == {"offer": "", "waiting": True, "installing": False}, self.update())
         time.sleep(2)
         self.shot("installed")
         self.press_offer()

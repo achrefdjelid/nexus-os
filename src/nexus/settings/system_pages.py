@@ -39,7 +39,7 @@ class Users(Page):
                                  "administrator prompts still ask for the password.")
         self.auto.connect("notify::selected", self.set_automatic)
         g.add(self.auto)
-        note(g, "Passwords", "Stored as salted yescrypt hashes in /etc/shadow, which only the system can read. NEXUS has no password hints.",
+        note(g, "Passwords", "Stored as salted yescrypt hashes in /etc/shadow, which only the system can read. Ashref OS has no password hints.",
              "dialog-password-symbolic")
 
     def shown(self):
@@ -151,7 +151,7 @@ class Security(Page):
         g = self.group("Always in place")
         info(g, "Web content", "Runs in WebKit's sandbox (bubblewrap), separated from your files", False)
         info(g, "Software sources", "Packages are installed only when their signature matches the keys of their archive", False)
-        g = self.group("Audit log", "Every administrative change made through NEXUS, with who asked for it and whether it was allowed. Passwords are never recorded.")
+        g = self.group("Audit log", "Every administrative change made through Ashref OS, with who asked for it and whether it was allowed. Passwords are never recorded.")
         action(g, "Recent entries", "/var/log/nexus/audit.log", "Show", self.show_audit)
         self.loading = False
 
@@ -376,7 +376,7 @@ class Services(Page):
 class Updates(Page):
     def build(self):
         self.timer, self.running, self.problem = 0, "", ""
-        g = self.group("New versions of NEXUS OS")
+        g = self.group("New versions of Ashref OS")
         self.offer = Adw.ActionRow(title="Looking…", title_lines=0, subtitle_lines=0)
         self.offer.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic", pixel_size=32, margin_top=8, margin_bottom=8))
         self.spinner = Adw.Spinner(visible=False)
@@ -387,20 +387,20 @@ class Updates(Page):
         self.versions = Adw.SwitchRow(title="Install new versions automatically", subtitle="When off, you are told about them and choose when to install")
         self.versions.connect("notify::active", self.toggle_versions)
         g.add(self.versions)
-        g = self.group("Updates", "Debian's packages come from the signed Debian archive, NEXUS's own from the NEXUS update channel.")
-        self.auto = Adw.SwitchRow(title="Check for updates and install security updates automatically", subtitle="Security updates once a day, new versions of NEXUS OS every hour", title_lines=0)
+        g = self.group("Updates", "Debian's packages come from the signed Debian archive, Ashref OS's own from the Ashref OS update channel.")
+        self.auto = Adw.SwitchRow(title="Check for updates and install security updates automatically", subtitle="Security updates once a day, new versions of Ashref OS every hour", title_lines=0)
         self.auto.connect("notify::active", self.toggle)
         g.add(self.auto)
         self.last = info(g, "Last checked", "…", False)
         action(g, "Updates for other software", "The Store lists and installs them", "Open Store", lambda: subprocess.Popen(["nexus-app", "store"]))
-        g = self.group("Where NEXUS OS comes from")
+        g = self.group("Where Ashref OS comes from")
         self.version = info(g, "Installed version", "…", False)
         self.channel = info(g, "Update channel", "…")
         self.key = info(g, "Signed by", "…")
         g = self.group("Repair and recovery")
         action(g, "Repair packages", "Finishes interrupted installations and fixes broken dependencies", "Repair", self.repair)
         action(g, "Reset desktop settings", "Returns the look and behaviour of your desktop to the defaults. Files and apps are not touched.", "Reset…", self.reset, ("destructive-action",))
-        note(g, "If the desktop doesn't start", "Choose “NEXUS OS recovery” in the boot menu, or press Ctrl + Alt + F2, sign in and run “sudo nexus-recovery”. "
+        note(g, "If the desktop doesn't start", "Choose “Ashref OS recovery” in the boot menu, or press Ctrl + Alt + F2, sign in and run “sudo nexus-recovery”. "
              "It can repair packages, reset settings, set a new password and rebuild the boot files.", "dialog-information-symbolic")
         self.loading = False
 
@@ -421,20 +421,20 @@ class Updates(Page):
         failed = now["install_error"] if new and not busy else ""
         self.want, button = "", ""
         if busy:
-            title, text = f"Installing NEXUS OS {new or ''}…".replace(" …", "…"), "You can keep working. Please don't switch the computer off."
+            title, text = f"Installing Ashref OS {new or ''}…".replace(" …", "…"), "You can keep working. Please don't switch the computer off."
         elif waiting:
-            title, text = f"NEXUS OS {have} is installed", f"This desktop still runs {running}. Sign out and in again, or restart, to start using the new version."
+            title, text = f"Ashref OS {have} is installed", f"This desktop still runs {running}. Sign out and in again, or restart, to start using the new version."
             self.want, button = "finish", "Sign out or restart…"
         elif new and now["live"]:
-            title = f"NEXUS OS {new} is available"
-            text = f"You are using NEXUS OS {have} from a USB stick or disc, which can't be updated. Write the new image to it, or install NEXUS OS on a drive: an installed system updates itself."
+            title = f"Ashref OS {new} is available"
+            text = f"You are using Ashref OS {have} from a USB stick or disc, which can't be updated. Write the new image to it, or install Ashref OS on a drive: an installed system updates itself."
         elif new:
-            title, text = f"NEXUS OS {new} is available", (f"The installation didn't finish: {failed}" if failed else now["news"] or f"You have {have}.")
+            title, text = f"Ashref OS {new} is available", (f"The installation didn't finish: {failed}" if failed else now["news"] or f"You have {have}.")
             self.want, button = "install", "Try again" if failed else "Install"
         elif not now["channel"]:
-            title, text = f"NEXUS OS {have}", "This copy was built without an update channel. New versions are installed by hand."
+            title, text = f"Ashref OS {have}", "This copy was built without an update channel. New versions are installed by hand."
         else:
-            title = "NEXUS OS is up to date" if when else f"NEXUS OS {have}"
+            title = "Ashref OS is up to date" if when else f"Ashref OS {have}"
             text = f"Version {have}. " + (f"Last checked {when}." if when else "Not checked for a new version yet.")
             self.want, button = "check", "Check now"
         if self.problem and self.want == "check":
@@ -486,7 +486,7 @@ class Updates(Page):
         run_async(lambda: system.nexusd("GetAutomaticUpdates"), got, lambda e: self.auto.set_subtitle(str(e)))
         stamps = [Path(p) for p in ("/var/lib/apt/periodic/update-success-stamp", "/var/lib/apt/lists/partial", "/var/cache/apt/pkgcache.bin")]
         ch = updates.channel()
-        self.channel.set_subtitle(ch["url"] if ch else "None: this image was built without one. NEXUS's own packages change only when a newer image or package is installed by hand.")
+        self.channel.set_subtitle(ch["url"] if ch else "None: this image was built without one. Ashref OS's own packages change only when a newer image or package is installed by hand.")
         self.key.set_visible(bool(ch))
         if ch:
             self.key.set_subtitle(ch["problem"] or "Key " + updates.grouped(ch["fingerprint"]) + ". Anything not signed with it is refused.")
@@ -566,12 +566,12 @@ class About(Page):
             release = dict(l.strip().split("=", 1) for l in Path("/etc/os-release").read_text().splitlines() if "=" in l)
         except OSError:
             pass
-        self.soft = [("NEXUS OS", release.get("VERSION", "").strip('"') or s["os"]), ("Based on", "Debian 13 “trixie”"), ("Kernel", f"Linux {s['kernel']}"),
-                     ("Desktop", f"NEXUS shell on Wayfire (Wayland), GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}")]
+        self.soft = [("Ashref OS", release.get("VERSION", "").strip('"') or s["os"]), ("Based on", "Debian 13 “trixie”"), ("Kernel", f"Linux {s['kernel']}"),
+                     ("Desktop", f"Ashref OS shell on Wayfire (Wayland), GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}")]
         for title, value in self.soft:
             info(g, title, value)
         action(g, "Copy these details", "Useful when asking for help", "Copy", self.copy)
-        note(g, "Licences", "NEXUS OS is free software built from Debian packages. Each package's licence is in /usr/share/doc/<package>/copyright.", "text-x-generic-symbolic")
+        note(g, "Licences", "Ashref OS is free software built from Debian packages. Each package's licence is in /usr/share/doc/<package>/copyright.", "text-x-generic-symbolic")
 
     def copy(self):
         text = "\n".join(f"{t}: {v}" for t, v in [("Computer name", self.host.get_text()), *self.facts, *self.soft])

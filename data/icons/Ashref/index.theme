@@ -1,0 +1,37 @@
+[Icon Theme]
+Name=Ashref
+Comment=The folders and places of Ashref OS
+Inherits=Adwaita,hicolor
+Directories=128x128/places,256x256/places,32x32/places,48x48/places,64x64/places,96x96/places
+
+[128x128/places]
+Context=Places
+Size=128
+Type=Threshold
+
+[256x256/places]
+Context=Places
+Size=256
+Type=Scalable
+MinSize=200
+MaxSize=512
+
+[32x32/places]
+Context=Places
+Size=32
+Type=Threshold
+
+[48x48/places]
+Context=Places
+Size=48
+Type=Threshold
+
+[64x64/places]
+Context=Places
+Size=64
+Type=Threshold
+
+[96x96/places]
+Context=Places
+Size=96
+Type=Threshold

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Welcome
-Comment=Get to know NEXUS OS
+Comment=Get to know Ashref OS
 Exec=nexus-app welcome
 Icon=org.nexusos.Welcome
 Categories=System;

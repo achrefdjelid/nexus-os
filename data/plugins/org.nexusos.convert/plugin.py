@@ -1,4 +1,4 @@
-"""Example NEXUS plugin: launcher results.
+"""Example Ashref OS plugin: launcher results.
 
 `search(text)` is called as the user types in the launcher. Return a list of dictionaries:
     {"title": str, "subtitle": str, "icon": icon name, "command": [program, argument, ...]}

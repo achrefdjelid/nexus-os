@@ -1,34 +1,23 @@
-# Status of NEXUS OS 1.2.0
+# Status of Ashref OS 2.0.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
-The results below are for one image, built on 22 December 2026:
+**The full test run on the 2.0.0 image is still going on.** Until it has finished, the numbers in the table below are those of
+1.2.0. Already done with 2.0.0: the unit tests, and the update of an installed 1.1.0 and 1.2.0.
 
-    nexus-os-1.2.0-amd64.iso    1 141 960 704 bytes
-    SHA-256  b3ecbd45fb82e7f85aabef4434be1e1e97d29b2d0a5bf5e4c8d71ffade526c3c
+## What is new since 1.2.0
 
-## What is new since 1.1.0
-
-- **Updates**: the desktop asks the update channel every hour and announces a new version (notification, button in the top
-  bar, entry in the system menu); Settings > Updates and recovery installs it after asking for the password. Until now
-  the daily job installed new versions without asking; a switch brings that back.
-- "Repair packages" no longer runs with overly strict file permissions.
-- Nothing else in the desktop, the applications or the installer changed.
-
-## What came with 1.1.0
-
-- **Look**: the desktop was redrawn as translucent glass: a top bar and a floating dock that magnifies under the
-  pointer, new launcher, quick settings, notifications, widgets, login and lock screens, boot menu and wallpapers.
-  With a 3D driver the glass blurs what is behind it and the compositor adds depth and 3D effects; without one a
-  cheaper tinted material is used. See "The look" in [ARCHITECTURE.md](ARCHITECTURE.md).
-- **Assistant**: commands in English, French and Arabic; 25 tools (reminders, files, notes, calendar, settings,
-  system and security status, Store search); conversation memory; with Claude also web search and reading the
-  screen, each only after an explicit yes.
-- **Updates**: NEXUS's own packages can now be delivered through a signed channel ([RELEASING.md](RELEASING.md)).
-  This image follows the channel at <https://achrefdjelid.github.io/nexus-os>, signed with the key
-  `FFA2 3B07 524E 7442 A847 B69F 65C4 496E F58D 9C7D`.
-- **Security**: a pause after six wrong passwords; LUKS2 with Argon2id for the encrypted system; stricter kernel
-  settings; no memory dumps; a security check in Settings that reads the real state.
+- **Name and look**: NEXUS OS is now Ashref OS, with its own logo, colours, icons, wallpapers and shape. Package names, the
+  repository's address and the update channel are unchanged, so 1.x computers follow by a normal update.
+- **Desktop**: a taskbar on any edge, a new applications menu, the control center with sound and brightness, the Trash on
+  the desktop. **Settings** rewritten in sections, with an arrangement for several displays and own pages for keyboard,
+  mouse, taskbar, desktop and account.
+- **Store** rewritten around a catalogue of 1,842 applications; pictures for 758 of them.
+- **Brave**, **Screenshot**, **Clock** and **Reader** are new.
+- **Assistant**: an optional language model that runs on the computer (llama.cpp with Qwen3.5 2B or 4B) and, if allowed,
+  looks facts up on Wikipedia.
+- **Fixed**: games installed from the Store appeared in no menu, because the folder Debian puts them in was missing from
+  the desktop's search path. This affected every earlier version.
 
 ## Where the tests ran
 
@@ -52,7 +41,7 @@ Run with `make test-release`, which keeps a log per suite. The suites operate th
 | Medium (`tests/vm/medium.py`) | The image's other boot entries and the fallbacks: safe graphics, no display driver, failing compositor, load into memory, medium check, damaged medium | 35 of 35 with BIOS; safe graphics again with UEFI, 11 of 11 |
 | Installation, BIOS (`tests/vm/install.py all --firmware bios --from-icon`) | Installer from the desktop icon, first start, login, system service, recovery mode, safe graphics | 75 of 75 |
 | Installation, UEFI with Secure Boot | The same with Secure Boot enforced by the firmware | 81 of 81; first start repeated with emptied firmware settings (fallback boot path), 63 of 63 |
-| Installation on a USB drive (`tests/vm/second_disk.py`) | A computer whose internal drive holds a system gets NEXUS OS on an external USB drive; Secure Boot on | 17 of 17 |
+| Installation on a USB drive (`tests/vm/second_disk.py`) | A computer whose internal drive holds a system gets Ashref OS on an external USB drive; Secure Boot on | 17 of 17 |
 | Installation, Secure Boot and encryption | The same with the system partition encrypted (LUKS2) | 86 of 86 |
 
 Together: 614 checks in virtual machines and 153 unit tests, none failed on this image in the end. The
@@ -90,17 +79,18 @@ What the suites cover, in the words of their checks:
   switch allows it, then installs them. A live system refuses to install and says why. A changed package, a changed index, a repository signed with
   another key and one without signature are all refused; the channel cannot replace a Debian package.
 - **Installation on a USB drive** (`second_disk.py`): the internal drive is bit for bit the same after installing and after
-  using the new system; the computer starts NEXUS OS from the USB drive, another computer starts from it too, and
+  using the new system; the computer starts Ashref OS from the USB drive, another computer starts from it too, and
   without it the first computer starts its old system. The installer **proposes the internal drive first**; the
   external one has to be picked from the list.
 - **Windows**: move, resize, maximise, snap to halves, full screen, minimise and restore, switch, workspaces, close,
   move between two displays by shortcut and by dragging, windows return when a display is unplugged.
-- **Shell**: launcher search and start, quick settings, notifications, clipboard history, light and dark theme,
+- **Shell**: applications menu search and start, control center, notifications, clipboard history, light and dark theme,
   volume, screenshot, restart after a crash.
-- **Applications**: each of the fifteen opens a window without errors and closes; the browser shows a page and
+- **Applications**: each of the eighteen opens a window without errors and closes; the browser shows a page and
   saves a download, the terminal runs a typed command, the editor saves typed text and opens the built-in file
   chooser, the media player produces sound, the image viewer and archive manager open the file they are given;
-  every Settings page builds.
+  every Settings page builds; Brave opens a window with its
+  sandbox on and is the default for web pages.
 - **Files**: create, rename, move to the wastebasket, restore, delete for good.
 - **Software**: refresh package lists, search, install, run and remove a package from the signed Debian archive
   through PackageKit (needs internet in the VM).
@@ -118,62 +108,27 @@ What the suites cover, in the words of their checks:
 
 ## Measured
 
-Measured on the 1.1.0 image and not repeated for 1.2.0. On the test machine described above (no 3D acceleration), with the host's NVMe storage behind the virtual disk.
-Times "after the kernel starts" are the system's own clock, so they leave out the firmware and the boot menu.
+On the test machine described above (no 3D acceleration), with the host's NVMe storage behind the virtual disk.
 
-| | |
-|---|---|
-| Image size | 1.14 GB (1.06 GiB) |
-| Live session: desktop running | 8.7 s after the kernel starts |
-| Installed system: login screen | 5.4 s (BIOS) and 7.7 s (Secure Boot) after the kernel starts |
-| The same, encrypted | 14.7 s after the kernel starts, of which the test waits 2 s and then types the passphrase; unlocking takes a few seconds by design (Argon2id) |
-| Installation, from "Install" to "All done" | 74 s (BIOS), 88 s (Secure Boot), 147 s (encrypted); measured on the build named below, before the channel was added |
-| Memory in use, live desktop idle for 20 s | 539 MB of 2.1 GB |
-
-How long each application takes to open was measured for 1.0.0 (about a second) and not again for 1.1.
+To be measured on the final image.
 
 ## Exercised by hand in a virtual machine
 
-- **Update from 1.1.0 through the published channel** (for 1.2.0): an installed 1.1.0 found 1.2.0 on GitHub Pages and installed
-  it the way the Store does; no question asked, no failed service, the new desktop in use after signing in again, and
-  its own check reached the channel (9 of 9 checks of a one-off script).
+Operated in the interface or with a one-off script, each result read back from the system or from a screenshot. These are not
+part of the automated suites; most were done on development builds of 2.0.0.
 
-The rest of this section was done for 1.1.0 and not repeated.
+- **The update from 1.1.0 and from 1.2.0** on an installed system with Secure Boot, from a copy of the signed channel: the new version is announced, installs, keeps files and settings, renames the boot menu and the firmware's entry, brings Brave, and restarts into Ashref OS.
+- **The taskbar** on all four edges, in its three styles; **Settings > Displays** with two virtual displays, dragged to
+  the left, right and above, and the automatic return after 15 seconds.
+- **The Store**: Discover, an application's page with pictures fetched live, search, and installing a game with the mouse and a
+  password.
+- **Screenshot** (choices, area, drawing), **Clock** (its pages), **Reader** (finding text, chapters).
+- **The assistant's model**, on the build computer (13th-generation Core i5, 16 threads), not in a virtual machine: both models answered
+  in Arabic, French and English through the sandboxed engine. The first words came after 5 to 12 seconds with the small
+  model and 3 to 28 with the large one. Facts taken from Wikipedia were right and named their article; without it the small model
+  made mistakes about facts, and it is weaker in Algerian Arabic than in the other languages.
 
-Operated in the interface or with a one-off script, each result read back from the system or from a screenshot.
-These are not part of the automated suites. They were done on development builds of 1.1 (the same code, before the
-final image was built), except where the final image is named.
-
-- **The look with 3D acceleration** (QEMU with virgl): blurred glass on the bar, dock, launcher, quick settings and
-  notifications; the dock magnifying under the pointer; perspective tilt; wobbly windows; the workspace cube; the
-  rotating window switcher. And without acceleration: the tinted material, short animations, no 3D effects.
-- **The look of the final code**: the build before this one, which differs only in carrying no update channel, was started once with 3D acceleration and once without, and the desktop,
-  open windows, launcher, quick settings, the assistant answering "security status", Settings > Security and the
-  lock screen were captured and looked at (the pictures are in `docs/screenshots/`; `gl-` means with acceleration,
-  `soft-` without). From the screenshots the automated suites take: boot menu, passphrase prompt, login screen (also
-  with the "Too many wrong passwords" message), lock screen while paused, installer pages.
-- **Assistant panel**, offline: the greeting and suggestion chips; "security status" (real readings); "remind me in
-  12 seconds …" (a notification appeared after 12 s and the reminder was gone from its file); "what can you do?";
-  "12% * 80"; "accent rose" (the accent changed at once); "install vlc" (the Store opened with results and installed
-  nothing); the conversation was still there after the shell restarted; its file is readable by the user only.
-- **Assistant tools**, called inside a running session: reading a text file; `/etc/shadow` and a hidden file
-  refused; listing a folder; writing a new file once and refusing to replace it; notes; calendar; system status; a
-  screen capture (a 1280 x 800 JPEG).
-- **Update from 1.0.0**: `nexus-branding` and `nexus-desktop` 1.1.0 installed over a running 1.0.0 image:
-  no question asked, the old kernel-settings file replaced, all protections in force at once, wrong passwords
-  limited, the automatic sign-in choice kept, no failed service, the published channel followed and its signature accepted, the
-  desktop on the new code after a shell restart (13 of 13 checks of a one-off script, with the published packages).
-
-The by-hand checks of 1.0.0 (calendar, notes, calculator, image viewer, system monitor, displays, users, default
-applications, the Store's buttons) were **not repeated** for 1.1. Their code did not change apart from the new
-style sheets; the automated suite opens every application and every Settings page on the published image.
-
-Defects found on the way to 1.1 and fixed before the final build: an update would have reset the automatic sign-in
-choice; the first sign-in rule made a wrong password come back as "permission denied" instead of "wrong password";
-that rule would have refused every sign-in if its settings file were deleted (it now lets sign-in go on and the
-security check reports the protection as off); the installer's layout check was first placed where the installer
-has not published the layout yet; the assistant's list did not follow the newest message; wallpaper names of the
-old design were still referenced by the lock screen.
+The by-hand checks of 1.0.0 and 1.1.0 were not repeated.
 
 ## Not tested
 
@@ -186,16 +141,18 @@ old design were still referenced by the lock screen.
   in both cases ("No battery", "Power modes aren't available").
 - **Night light.** virtio graphics has no colour table to change.
 - **A second physical monitor.** Two displays were tested with a virtual second output only.
+- **Brightness of real monitors.** The slider speaks to monitors through DDC/CI or to a laptop's backlight; a virtual screen
+  has neither, so only the fallback, dimming the picture, was seen working.
+- **The assistant's download inside the system.** The model's address and checksum were checked, and downloading, resuming and refusing a wrong file
+  are unit-tested against a local server. A virtual machine with enough memory for the model did not fit on the build computer.
 - **The Claude back end with a real API key.** Requests, tool calls, consent, web-search results with sources, the
   screen picture and error messages were tested against a local stand-in for the API, never against the real
   service. Note that the default model, Claude Opus 5.6, needs an Anthropic organisation with 30-day data
   retention, and that requests enable Anthropic's server-side fallback for declined requests. **Ollama** was not
   run either.
-- **Arabic and French commands typed into the panel.** The command parser is unit-tested with about seventy
+- **Arabic and French commands typed into the panel.** The command parser is unit-tested with about eighty
   sentences in the three languages; how right-to-left text looks in the panel was not checked.
-- **A new version announced from the published channel.** 1.1.0 installed 1.2.0 from it, but the announcement and the Install
-  button first exist in 1.2.0, and nothing newer is published yet. Both were tested with a repository served by the test
-  computer. A channel followed over weeks and the `--valid-days` expiry were not tested.
+- **A channel followed over weeks** and the `--valid-days` expiry.
 - **The 3D look on a physical graphics card.** Only QEMU's virgl was used.
 - **Installing next to another operating system on the same drive, and manual partitioning.** Only "Erase disk" was tested; the
   installer's "Install alongside" and "Replace a partition" were not. The
@@ -210,23 +167,25 @@ old design were still referenced by the lock screen.
 
 - Switching off took more than 30 seconds once with 1.1.0, for a reason that was not found (see the note above).
 - Windows of programs that do not draw their own title bar (the installer, programs written for GTK 3 or Qt) get a
-  plain one from the compositor that does not follow the NEXUS theme.
+  plain one from the compositor that does not follow the Ashref OS theme.
 - A disk passphrase typed in the very instant its prompt appears can be lost, leaving the prompt empty; typing it
   again works. Seen once, in the automated test described above.
 - "1 item copied" stays on screen longer than other confirmations.
-- The firmware's boot entry and the boot menu's first row read "NEXUS OS GNU/Linux".
+- The boot menu's first row reads "Ashref OS GNU/Linux".
+- After the update from 1.x the old desktop keeps running, with its old name, until you sign out.
+- Names inside the system that programs rely on still say `nexus`: packages, commands, folders, and the live account.
 - The compositor logs harmless "compound-option" warnings at start.
 - Applications that are open while an update installs keep the old look until they are opened again; the shell
   itself changes at the next sign-in.
 - While an account is paused, the lock screen shows the system's own two lines ("The account is locked due to 6
-  failed logins.", "(5 minutes left to unlock)") and "Login failed"; only the login screen has NEXUS's wording.
+  failed logins.", "(5 minutes left to unlock)") and "Login failed"; only the login screen has Ashref OS's wording.
 - When the installer stops a manual layout it cannot start, the partitions that were marked for formatting have
   already been formatted; the installer publishes the layout only while partitioning.
 
 ## Limits by design
 
-- Applications are not isolated from your files: a program you run can read what you can read. What 1.1 adds is
-  that it cannot read another running program's memory. See [ARCHITECTURE.md](ARCHITECTURE.md).
+- Applications are not isolated from your files: a program you run can read what you can read. Since 1.1
+  it cannot read another running program's memory. See [ARCHITECTURE.md](ARCHITECTURE.md).
 - "Safe graphics" reduces what the desktop asks of a graphics driver; it cannot replace the driver. Debian's kernel
   has no generic display driver, so a card without a driver, or the kernel option `nomodeset`, leads to the text
   console described in [RECOVERY.md](RECOVERY.md).
@@ -236,9 +195,11 @@ old design were still referenced by the lock screen.
 - The pause after wrong passwords belongs to the account, not to the person typing: someone at the keyboard can
   keep an account paused by typing wrong passwords, five minutes at a time. It slows guessing; it does not stop
   someone who removes the drive, which is what encryption is for.
+- With Secure Boot on, the boot loader refuses font files, so the entries of the boot menu appear in its own small lettering.
+  The name and the logo are pictures and look the same everywhere.
 - Secure Boot works because the Debian-signed loader is used unchanged; the loader's folder on the EFI partition is
   therefore named `debian`.
 - NVIDIA cards use the open `nouveau` driver. The proprietary driver is not shipped.
-- Software comes from Debian 13's signed archive. NEXUS OS's own packages come from its update channel. 1.0.0 has no
+- Software comes from Debian 13's signed archive, Brave from Brave's own. Ashref OS's own packages come from its update channel. 1.0.0 has no
   channel: it needs the two 1.1.0 packages installed by hand once. If the signing key is lost, no update can be published
   for the images that trust it.

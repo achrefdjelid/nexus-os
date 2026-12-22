@@ -1,9 +1,7 @@
 /* Rules that lean things in three dimensions. Loaded only where GTK draws with a GPU renderer: the CPU renderer cannot
    draw a perspective transform. */
-.nx-card.from-bottom { transform: perspective(1000px) translateY(36px) rotateX(-13deg) scale(0.94); }
-.nx-card.from-top { transform: perspective(1000px) translateY(-28px) rotateX(13deg) scale(0.94); }
-.nx-card.from-side { transform: perspective(1200px) translateX(44px) rotateY(-14deg); }
+.nx-card.from-bottom { transform: perspective(1100px) translateY(34px) rotateX(-9deg); }
+.nx-card.from-top { transform: perspective(1100px) translateY(-34px) rotateX(9deg); }
+.nx-card.from-left { transform: perspective(1200px) translateX(-40px) rotateY(10deg); }
+.nx-card.from-right { transform: perspective(1200px) translateX(40px) rotateY(-10deg); }
 .nx-card.shown { transform: none; }
-.nx-power-btn:hover, .nx-power-btn:focus-visible { transform: perspective(520px) translateY(-4px) rotateX(7deg); }
-.nx-tile:hover { transform: perspective(520px) rotateX(5deg); }
-.nx-tile:active { transform: perspective(520px) rotateX(0deg) scale(0.97); }
