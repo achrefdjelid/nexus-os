@@ -1,0 +1,680 @@
+#!/usr/bin/env python3
+"""Desktop tests on the live image, driven the way a person would: mouse, keyboard, and then a look at the result.
+
+    tests/vm/desktop.py [--keep] [windows] [shell] [apps] [files] [software] [displays] [session]
+
+Boots out/nexus-os-*.iso in a VM named "qa" (or uses it if it is already running) and runs the named sections, all of
+them when none is named. Each section takes about a minute. What a click or key press did is read back from the
+compositor (window position, size, state), from the shell's own state report, or from the files on disk, never from
+the fact that the click was sent.
+
+Sections
+    windows   move, resize, maximise, snap, full screen, minimise, switch, workspaces, close
+    shell     launcher, quick settings, notifications, clipboard, theme, volume, screenshot, lock screen (also killed),
+              text console, shell crash
+    apps      every application starts, shows a window, does one real thing where that can be read back, and closes
+    files     the unit tests inside the guest, then create / rename / trash / restore / delete in Files
+    software  refresh the package lists, find, install, run and remove a package (skipped without internet)
+    displays  a second display is plugged in: panel on both, windows move between them, unplugging brings them back
+    session   sign out, sign in at the login screen (wrong, then right password), settings kept across sessions
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import io
+import json
+import re
+import sys
+import tarfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+from vm import VM, VMError, WORK  # noqa: E402
+
+SHOTS = WORK / "test-shots"
+USER = "nexus"
+APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "notes", "images", "media", "monitor", "store", "archive", "backup",
+        "welcome", "settings"]
+
+
+def settings_pages() -> list[str]:
+    """Every page Settings lists in its sidebar, read from its own source."""
+    text = (ROOT / "src/nexus/settings/main.py").read_text()
+    groups = text[text.index("GROUPS = "):text.index("def page_class")]
+    return re.findall(r'"([a-z]+)"', "".join(re.findall(r"\[([^\[\]]*)\]", groups)))
+
+
+def demo_password() -> str:
+    """The live session's fixed demo password, as the image itself sets it."""
+    text = (ROOT / "packaging/installer/root/usr/lib/nexus/live-setup").read_text()
+    return re.search(rf'echo "{USER}:([^"]+)" \| chpasswd', text).group(1)
+
+
+class Desktop:
+    def __init__(self, vm: VM):
+        self.vm, self.failed, self.count = vm, [], 0
+        SHOTS.mkdir(parents=True, exist_ok=True)
+
+    # -- plumbing
+    def check(self, what: str, ok: bool, detail: object = "") -> bool:
+        self.count += 1
+        print(("PASS  " if ok else "FAIL  ") + what + (f"  [{str(detail)[:300]}]" if detail != "" and not ok else ""), flush=True)
+        if not ok:
+            self.failed.append(what)
+        return bool(ok)
+
+    def step(self, what: str, fn, *args, **kw):
+        """Run one check that waits for something; a timeout is that check's failure, not the end of the run."""
+        try:
+            result = fn(*args, **kw)
+            self.check(what, True)
+            return result
+        except VMError as e:
+            self.check(what, False, e)
+            return None
+
+    def ush(self, command: str, **kw) -> str:
+        return self.vm.ush(command, user=USER, **kw)[1].strip()
+
+    def py(self, code: str) -> str:
+        return self.ush("python3 - <<'PYEOF'\n" + code + "\nPYEOF")
+
+    def shot(self, tag: str) -> Path:
+        return self.vm.screenshot(SHOTS / f"desktop-{tag}.png")
+
+    def views(self) -> list[dict]:
+        out = self.py("from nexus.core.wayfire import Wayfire\nimport json\nprint(json.dumps(Wayfire().views()))")
+        return [v for v in json.loads(out.splitlines()[-1]) if v.get("role") == "toplevel" and v.get("mapped")]
+
+    def view(self, app: str) -> dict | None:
+        return next((v for v in self.views() if app.lower() in v["app-id"].lower()), None)
+
+    def output(self) -> dict:
+        return json.loads(self.py("from nexus.core.wayfire import Wayfire\nimport json\nprint(json.dumps(Wayfire().outputs()[0]))").splitlines()[-1])
+
+    def wait_view(self, app: str, timeout: float = 20) -> dict:
+        return self.vm.until(lambda: self.view(app), timeout, 0.4, f"a window of {app}")
+
+    def wait_gone(self, app: str, timeout: float = 8) -> None:
+        self.vm.until(lambda: self.view(app) is None, timeout, 0.4, f"the {app} window to close")
+
+    def close_all(self) -> None:
+        self.vm.quit_apps()
+        self.ush("pkill -f '[n]exus[.]apps[.]welcome'; true")
+        try:
+            self.vm.until(lambda: not self.views(), 10, 0.5, "all windows to close")
+        except VMError:
+            pass
+
+    def launch(self, app: str, *args: str) -> dict:
+        self.vm.app(app, *args)
+        return self.wait_view("settings" if app == "settings" else app)
+
+    def geo(self, app: str) -> tuple[int, int, int, int]:
+        g = self.view(app)["geometry"]
+        return g["x"], g["y"], g["width"], g["height"]
+
+    def settle(self, app: str, timeout: float = 5) -> tuple[int, int, int, int]:
+        """The window's geometry once it has stopped changing (animations off or finished)."""
+        last, same, end = None, 0, time.time() + timeout
+        while time.time() < end:
+            now = self.geo(app)
+            same = same + 1 if now == last else 0
+            if same >= 2:
+                return now
+            last = now
+            time.sleep(0.25)
+        return last
+
+    def state(self) -> dict:
+        return self.vm.shell(user=USER)
+
+    def setting(self, key: str):
+        return json.loads(self.py(f"from nexus.core.config import Settings\nimport json\nprint(json.dumps(Settings().get({key!r})))").splitlines()[-1])
+
+    # -- sections
+    def windows(self) -> None:
+        self.close_all()
+        self.launch("editor")
+        time.sleep(1)
+        x, y, w, h = self.settle("editor")
+        area = self.output()["workarea"]
+        # Resize by the bottom-right corner (done first, while the corner is clear of the panel).
+        self.vm.drag(x + w + 2, y + h + 2, x + w - 88, y + h - 58)
+        nx, ny, nw, nh = self.settle("editor")
+        self.check("dragging a corner resizes the window", abs(nw - (w - 90)) <= 16 and abs(nh - (h - 60)) <= 16 and (nx, ny) == (x, y), (x, y, w, h, nx, ny, nw, nh))
+        # Move by the title bar.
+        x, y, w, h = nx, ny, nw, nh
+        self.vm.drag(x + w // 2, y + 18, x + w // 2 + 130, y + 18 + 70)
+        nx, ny, nw, nh = self.settle("editor")
+        self.check("dragging the title bar moves the window", abs(nx - x - 130) <= 14 and abs(ny - y - 70) <= 14 and (nw, nh) == (w, h), (x, y, w, h, nx, ny, nw, nh))
+        normal = (nx, ny, nw, nh)
+        # Maximise and restore with a double click on the title bar.
+        self.vm.click(nx + nw // 2, ny + 18, count=2)
+        g = self.settle("editor")
+        v = self.view("editor")
+        self.check("double-clicking the title bar maximises", v["tiled-edges"] == 15 and g == (area["x"], area["y"], area["width"], area["height"]), (g, area, v["tiled-edges"]))
+        self.vm.click(g[0] + g[2] // 2, g[1] + 18, count=2)
+        self.check("double-clicking again restores the size", self.settle("editor") == normal and self.view("editor")["tiled-edges"] == 0, (self.geo("editor"), normal))
+        # Keyboard: maximise, snap to a half, restore.
+        self.vm.key("super+m")
+        self.settle("editor")
+        self.check("Super+M maximises", self.view("editor")["tiled-edges"] == 15)
+        self.vm.key("super+m")
+        self.settle("editor")
+        self.vm.key("super+left")
+        g = self.settle("editor")
+        self.check("Super+Left snaps to the left half", g[0] == area["x"] and abs(g[2] - area["width"] // 2) <= 2 and g[3] == area["height"], (g, area))
+        self.vm.key("super+right")
+        g = self.settle("editor")
+        self.check("Super+Right snaps to the right half", abs(g[0] - area["width"] // 2) <= 2 and abs(g[2] - area["width"] // 2) <= 2, (g, area))
+        self.vm.key("super+down")
+        self.check("Super+Down restores the size", self.settle("editor")[2:] == normal[2:], (self.geo("editor"), normal))
+        # Full screen.
+        out = self.output()["geometry"]
+        self.vm.key("super+F11")
+        g = self.settle("editor")
+        self.check("Super+F11 fills the screen", self.view("editor")["fullscreen"] and g[2:] == (out["width"], out["height"]), (g, out))
+        self.vm.key("super+F11")
+        self.settle("editor")
+        self.check("Super+F11 again leaves full screen", not self.view("editor")["fullscreen"])
+        # Minimise; the shell's window list follows; the dock brings it back.
+        self.vm.key("super+h")
+        self.step("Super+H minimises", self.vm.until, lambda: self.view("editor")["minimized"], 5, 0.3, "the window to be minimised")
+        shell = [w_ for w_ in self.state()["windows"] if "Editor" in w_["app"]]
+        self.check("the shell shows the window as minimised", bool(shell) and shell[0]["minimized"], shell)
+        self.py("from nexus.shell.windows import Windows\nw = Windows()\nw.reload()\nv = [v for v in w.views.values() if 'Editor' in v['app-id']]\nw.click(v)")
+        self.step("activating it from the window list brings it back", self.vm.until,
+                  lambda: not self.view("editor")["minimized"] and self.view("editor")["activated"], 5, 0.3, "the window to return")
+        # Two windows: Alt+Tab switches.
+        self.launch("calculator")
+        self.vm.until(lambda: self.view("calculator")["activated"], 5, 0.3, "the new window to be active")
+        self.vm.key("alt+Tab")
+        self.step("Alt+Tab switches to the other window", self.vm.until, lambda: self.view("editor")["activated"], 6, 0.3, "focus on the editor")
+        # Workspaces.
+        self.vm.key("ctrl+super+right")
+        self.step("Ctrl+Super+Right goes to the next workspace", self.vm.until, lambda: self.output()["workspace"]["x"] == 1, 5, 0.3, "workspace 2")
+        self.check("windows stay on their workspace", self.geo("editor")[0] < 0 or self.geo("editor")[0] + 5 < 0 or self.view("editor")["geometry"]["x"] < 0, self.geo("editor"))
+        self.check("the shell reports the workspace", self.state()["workspace"][0] == 1, self.state()["workspace"])
+        self.vm.key("super+1")
+        self.step("Super+1 returns to the first workspace", self.vm.until, lambda: self.output()["workspace"]["x"] == 0, 5, 0.3, "workspace 1")
+        self.vm.until(lambda: self.view("editor")["activated"] or self.view("calculator")["activated"], 5, 0.3, "a focused window")
+        active = "editor" if self.view("editor")["activated"] else "calculator"
+        self.vm.key("super+shift+2")
+        time.sleep(1.2)
+        self.vm.key("super+2")
+        self.vm.until(lambda: self.output()["workspace"]["x"] == 1, 5, 0.3, "workspace 2")
+        g = self.settle(active)
+        self.check("Super+Shift+2 sends the active window to workspace 2", 0 <= g[0] < out["width"], (active, g))
+        self.vm.key("super+1")
+        self.vm.until(lambda: self.output()["workspace"]["x"] == 0, 5, 0.3, "workspace 1")
+        # Close.
+        other = "calculator" if active == "editor" else "editor"
+        self.vm.until(lambda: self.view(other)["activated"], 5, 0.3, "focus on the remaining window")
+        self.vm.key("super+q")
+        self.step("Super+Q closes the active window", self.wait_gone, other)
+        self.check("its process has ended", self.ush(f"pgrep -fc '[n]exus[.]apps[.]{other}'") == "0")
+        self.shot("windows")
+        self.close_all()
+
+    def shell(self) -> None:
+        self.close_all()
+        # Launcher.
+        self.vm.key("super")
+        self.step("the Super key opens the launcher", self.vm.until, lambda: "launcher" in self.state()["open"], 6, 0.3, "the launcher")
+        time.sleep(0.5)
+        self.vm.type("calcu")
+        time.sleep(1.2)
+        self.shot("launcher")
+        self.vm.key("enter")
+        self.step("typing a name and Enter starts the app", self.wait_view, "calculator")
+        self.check("the launcher closes after starting something", "launcher" not in self.state()["open"])
+        self.close_all()
+        # Quick settings.
+        self.vm.key("super+a")
+        self.step("Super+A opens quick settings", self.vm.until, lambda: "quick" in self.state()["open"], 6, 0.3, "quick settings")
+        self.shot("quick")
+        self.vm.key("escape")
+        self.step("Escape closes it", self.vm.until, lambda: "quick" not in self.state()["open"], 6, 0.3, "quick settings to close")
+        # Notifications.
+        self.ush('busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Notify susssasa{sv}i '
+                 '"desktop test" 0 "" "Backup finished" "42 files copied" 0 0 6000')
+        self.step("a notification from an app reaches the shell", self.vm.until,
+                  lambda: any("Backup finished" in json.dumps(n) for n in self.state()["notifications"]), 6, 0.3, "the notification")
+        time.sleep(0.6)
+        self.shot("notification")
+        # Clipboard history.
+        had = self.state()["clipboard"] or 0
+        self.ush("setsid -f wl-copy 'copied by the desktop test' > /dev/null 2>&1 < /dev/null")   # it stays behind to serve the clipboard
+        self.step("copied text reaches the clipboard history", self.vm.until, lambda: (self.state()["clipboard"] or 0) == had + 1, 8, 0.4, "the clipboard history to grow")
+        self.vm.key("super+v")
+        self.step("Super+V opens the clipboard history", self.vm.until, lambda: "clipboard" in self.state()["open"], 6, 0.3, "the clipboard panel")
+        time.sleep(0.6)
+        self.shot("clipboard")
+        self.vm.key("escape")
+        self.vm.until(lambda: "clipboard" not in self.state()["open"], 6, 0.3, "the clipboard panel to close")
+        # Theme.
+        before = self.setting("appearance.scheme")
+        other = "light" if before == "dark" else "dark"
+        self.vm.shell("theme", user=USER)
+        self.step("switching the theme changes the setting", self.vm.until, lambda: self.setting("appearance.scheme") == other, 6, 0.3, "the theme setting")
+        self.step("apps are told about it", self.vm.until,
+                  lambda: ("dark" in self.ush("gsettings get org.gnome.desktop.interface color-scheme")) == (other == "dark"), 6, 0.3, "the colour scheme")
+        time.sleep(1)
+        self.shot("theme-" + other)
+        self.vm.shell("theme", user=USER)
+        self.vm.until(lambda: self.setting("appearance.scheme") == before, 6, 0.3, "the theme to switch back")
+        # Volume.
+        vol = self.state()["audio"]["volume"]
+        self.vm.shell("volume-up", user=USER)
+        self.step("the volume key raises the volume", self.vm.until, lambda: self.state()["audio"]["volume"] == min(100, vol + 5), 6, 0.3, "the volume")
+        self.vm.shell("volume-down", user=USER)
+        # Screenshot.
+        n = int(self.ush("ls ~/Pictures/Screenshots 2>/dev/null | wc -l"))
+        self.vm.key("sysrq")
+        self.step("Print Screen saves a screenshot", self.vm.until, lambda: int(self.ush("ls ~/Pictures/Screenshots 2>/dev/null | wc -l")) == n + 1, 8, 0.5, "the file")
+        self.check("the screenshot is a real image", "PNG image data, 1280 x 800" in self.ush("file ~/Pictures/Screenshots/* | tail -1"), self.ush("file ~/Pictures/Screenshots/* | tail -1"))
+        # Lock screen.
+        self.vm.key("super+l")
+        self.step("Super+L locks the screen", self.vm.until, lambda: self.ush("pgrep -c gtklock") != "0", 8, 0.4, "the lock screen")
+        time.sleep(1.5)
+        self.shot("locked")
+        self.vm.type("not-the-password")
+        self.vm.key("enter")
+        time.sleep(3.5)
+        self.check("a wrong password does not unlock", self.ush("pgrep -c gtklock") != "0")
+        self.vm.key("ctrl+a")
+        self.vm.key("backspace")
+        self.vm.type(demo_password())
+        self.vm.key("enter")
+        self.step("the right password unlocks", self.vm.until, lambda: self.ush("pgrep -c gtklock") == "0", 10, 0.4, "the lock screen to go")
+        # A lock screen that dies must neither reveal the desktop nor lock its owner out for good.
+        self.vm.key("super+l")
+        self.vm.until(lambda: self.ush("pgrep -x gtklock") != "", 8, 0.4, "the lock screen")
+        time.sleep(1)
+        old = self.ush("pgrep -x gtklock")
+        self.vm.sh("pkill -KILL -x gtklock")
+        time.sleep(0.4)
+        self.vm.key("super")                               # opens the launcher on a desktop that takes input
+        self.step("a lock screen that is killed comes back by itself", self.vm.until, lambda: self.ush("pgrep -x gtklock") not in ("", old), 10, 0.4, "a new lock screen")
+        self.check("the desktop takes no input while its lock screen is gone", "launcher" not in self.state()["open"], self.state()["open"])
+        time.sleep(1.5)
+        self.vm.type(demo_password())
+        self.vm.key("enter")
+        self.step("and unlocks with the password", self.vm.until, lambda: self.ush("pgrep -c gtklock") == "0", 10, 0.4, "the lock screen to go")
+        time.sleep(1.5)
+        self.check("it stays unlocked", self.ush("pgrep -c gtklock") == "0" and self.ush("systemctl --user is-active nexus-lock.service") != "active")
+        # A text console is the way in when the desktop itself is in trouble.
+        console = lambda: self.vm.sh("cat /sys/class/tty/tty0/active")[1].strip()  # noqa: E731
+        home = console()
+        self.vm.key("ctrl+alt+f2")
+        self.step("Ctrl+Alt+F2 opens a text console", self.vm.until, lambda: console() == "tty2", 6, 0.4, "the console")
+        self.step("with a login prompt", self.vm.until, lambda: self.vm.sh("systemctl is-active getty@tty2.service")[1].strip() == "active", 8, 0.5, "the login prompt")
+        self.vm.key(f"ctrl+alt+f{home.removeprefix('tty')}")
+        self.step("and the desktop comes back from it", self.vm.until, lambda: console() == home and "windows" in self.state(), 8, 0.4, "the desktop")
+        # The shell is restarted if it dies; open apps are not taken down with it.
+        self.launch("calculator")
+        old = self.ush("pgrep -f '[n]exus[.]shell[.]main'")
+        self.ush("pkill -KILL -f '[n]exus[.]shell[.]main'")
+        self.step("the shell comes back after a crash", self.vm.until,
+                  lambda: self.ush("systemctl --user is-active nexus-shell") == "active" and self.ush("pgrep -f '[n]exus[.]shell[.]main'") not in ("", old), 15, 0.5, "the shell")
+        self.step("and answers again", self.vm.until, lambda: "windows" in self.state(), 15, 0.5, "the shell's state")
+        self.check("apps survive a shell crash", self.view("calculator") is not None)
+        time.sleep(1.5)
+        self.shot("after-shell-crash")
+        self.close_all()
+
+    def apps(self) -> None:
+        self.close_all()
+        home = self.ush("echo $HOME")
+        self.py("import zipfile, wave, struct, math, os\n"
+                "from pathlib import Path\n"
+                "d = Path.home() / 'qa'; d.mkdir(exist_ok=True)\n"
+                "(d / 'page.html').write_text('<title>Desktop test page</title><h1>It works</h1>')\n"
+                "(d / 'notes.txt').write_text('first line\\n')\n"
+                "with zipfile.ZipFile(d / 'bundle.zip', 'w') as z: z.writestr('inside.txt', 'zipped')\n"
+                "with wave.open(str(d / 'tone.wav'), 'wb') as w:\n"
+                "    w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)\n"
+                "    w.writeframes(b''.join(struct.pack('<h', int(9000 * math.sin(i * 0.12))) for i in range(22050 * 8)))\n"
+                "import gi; gi.require_version('GdkPixbuf', '2.0')\nfrom gi.repository import GdkPixbuf\n"
+                "p = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 320, 200); p.fill(0xd9703aff); p.savev(str(d / 'swatch.png'), 'png', [], [])\n")
+        arguments = {"browser": [f"file://{home}/qa/page.html"], "editor": [f"{home}/qa/notes.txt"], "images": [f"{home}/qa/swatch.png"],
+                     "archive": [f"{home}/qa/bundle.zip"], "media": [f"{home}/qa/tone.wav"], "files": [f"{home}/qa"]}
+        for app in APPS:
+            started = time.time()
+            self.ush(f"rm -f /tmp/app-{app}.log")
+            self.vm.app(app, *arguments.get(app, []))
+            try:
+                v = self.wait_view("settings" if app == "settings" else app, 25)
+            except VMError as e:
+                self.check(f"{app} opens a window", False, f"{e}; log: {self.ush(f'tail -c 400 /tmp/app-{app}.log')}")
+                continue
+            took = time.time() - started
+            time.sleep(1.0)
+            extra = ""
+            if app == "browser":
+                self.step("browser shows the page it was given", self.vm.until, lambda: "Desktop test page" in self.view("browser")["title"], 12, 0.5, "the page title")
+            elif app == "terminal":
+                time.sleep(1.0)
+                self.vm.type("echo typed-in-terminal > ~/qa/term.txt\n")
+                self.step("terminal runs what is typed into it", self.vm.until, lambda: self.ush("cat ~/qa/term.txt 2>/dev/null") == "typed-in-terminal", 8, 0.5, "the command's output file")
+            elif app == "editor":
+                self.vm.key("ctrl+End")
+                self.vm.type("second line")
+                self.vm.key("ctrl+s")
+                self.step("editor saves what is typed", self.vm.until, lambda: self.ush("cat ~/qa/notes.txt") == "first line\nsecond line", 8, 0.5, "the saved file")
+            elif app == "media":
+                self.step("media player plays sound", self.vm.until, lambda: "tone.wav" in self.ush("pactl list sink-inputs 2>/dev/null") or
+                          self.ush("pactl list short sink-inputs 2>/dev/null | wc -l") != "0", 10, 0.5, "an audio stream")
+            elif app in ("images", "archive"):
+                name = "swatch.png" if app == "images" else "bundle.zip"
+                self.check(f"{app} opens the file it was given", name in self.view(app)["title"], self.view(app)["title"])
+            log = self.ush(f"cat /tmp/app-{app}.log 2>/dev/null")
+            if "Traceback" in log or "CRITICAL" in log:
+                extra = log[-400:]
+            self.check(f"{app} opens a window ({took:.1f} s) without errors", extra == "", extra)
+            self.shot(f"app-{app}")
+            self.py(f"from nexus.core.wayfire import Wayfire\nw = Wayfire()\n[w.close_view(v['id']) for v in w.views() if v['id'] == {v['id']}]")
+            try:
+                self.wait_gone("settings" if app == "settings" else app, 8)
+                gone = self.vm.until(lambda: self.ush(f"pgrep -fc '[n]exus[.](apps[.]{app}|settings[.]main)'") == "0" if app != "settings"
+                                     else self.ush("pgrep -fc '[n]exus[.]settings[.]main'") == "0", 8, 0.5, "the process to end")
+            except VMError as e:
+                gone = False
+                extra = str(e)
+            self.check(f"{app} closes when asked", bool(gone), extra)
+            self.vm.quit_apps()
+        # Every Settings page builds.
+        for page in settings_pages():
+            self.ush("rm -f /tmp/app-settings.log")
+            self.vm.app("settings", "--page", page)
+            try:
+                self.wait_view("settings", 20)
+                time.sleep(1.2)
+                log = self.ush("cat /tmp/app-settings.log 2>/dev/null")
+                self.check(f"Settings > {page} opens without errors", "Traceback" not in log, log[-400:])
+            except VMError as e:
+                self.check(f"Settings > {page} opens", False, e)
+            self.ush("pkill -f '[n]exus[.]settings[.]main'; true")
+            self.vm.until(lambda: self.view("settings") is None, 8, 0.4, "Settings to close")
+        self.downloads_and_dialogs(home)
+
+    def downloads_and_dialogs(self, home: str) -> None:
+        # A link to something the browser cannot show is saved, under the name it has on the server.
+        self.ush("rm -f ~/Downloads/bundle*.zip; cd ~/qa && setsid -f python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 </dev/null")
+        try:
+            self.vm.until(lambda: "200" in self.ush("curl -sI http://127.0.0.1:8123/bundle.zip | head -1"), 10, 0.5, "the test web server")
+            self.vm.app("browser", "http://127.0.0.1:8123/bundle.zip")
+            self.wait_view("browser", 25)
+            self.step("browser saves a download in Downloads", self.vm.until,
+                      lambda: self.ush("cmp -s ~/qa/bundle.zip ~/Downloads/bundle.zip && echo same") == "same", 15, 0.5, "the downloaded file")
+            self.step("the tab a download started in shows the start page", self.vm.until,
+                      lambda: "New tab" in (self.view("browser") or {}).get("title", ""), 8, 0.5, "the start page")
+        except VMError as e:
+            self.check("browser downloads a file", False, e)
+        self.ush("pkill -f '[h]ttp.server 8123'; true")
+        self.vm.quit_apps()
+        self.wait_gone("browser", 10)
+        # A file chooser is GTK's own, runs inside the application and shares the application's dock entry.
+        self.vm.app("editor", f"{home}/qa/notes.txt")
+        self.wait_view("editor", 20)
+        time.sleep(1.0)
+        env = self.ush("tr '\\0' '\\n' < /proc/$(pgrep -f '[n]exus[.]apps[.]editor' | head -1)/environ | grep '^GDK_DEBUG='")
+        self.check("applications use the built-in file chooser", "no-portals" in env, env)
+        self.vm.key("ctrl+o")
+        try:
+            self.vm.until(lambda: len([v for v in self.views() if "editor" in v["app-id"].lower()]) == 2, 10, 0.5, "the file chooser")
+            entries = [w for w in self.state()["windows"] if "editor" in w["app"].lower()]
+            self.check("a file chooser shares its application's dock entry", len(entries) == 1, entries)
+            self.shot("file-chooser")
+        except VMError as e:
+            self.check("Ctrl+O opens a file chooser", False, e)
+        self.vm.key("Escape")
+        self.vm.quit_apps()
+        # Programs written for GTK 3 follow the dark and light scheme through a theme of their own.
+        want = "Nexus-dark" if self.setting("appearance.scheme") == "dark" else "Adwaita"
+        got = self.ush("test -f /usr/share/themes/Nexus-dark/gtk-3.0/gtk.css && gsettings get org.gnome.desktop.interface gtk-theme")
+        self.check("GTK 3 programs are given the theme that matches the scheme", got == f"'{want}'", got)
+
+    def files(self) -> None:
+        self.close_all()
+        # The unit tests, including the ones that need the desktop's libraries and are skipped on a build machine.
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for part in ("tests/unit", "src", "data", "packaging", "build", "tools", "VERSION"):
+                tar.add(ROOT / part, arcname=part, filter=lambda i: None if "__pycache__" in i.name or i.name.endswith((".jpg", ".otf", ".pf2")) else i)
+        self.vm.sh("rm -rf /tmp/qa-src && mkdir -p /tmp/qa-src && base64 -d | tar -xz -C /tmp/qa-src && chown -R nexus: /tmp/qa-src", stdin=base64.b64encode(buf.getvalue()).decode(), timeout=60)
+        out = self.vm.ush("cd /tmp/qa-src && python3 -m unittest discover -s tests/unit 2>&1 | tail -4", user=USER, timeout=120)[1]
+        ran = re.search(r"Ran (\d+) tests", out)
+        self.check(f"unit tests pass inside the system ({ran.group(1) if ran else '?'} tests)", "OK" in out.splitlines()[-1] and "skipped" not in out.splitlines()[-1], out[-300:])
+        # Files, with mouse and keyboard.
+        self.ush("rm -rf ~/qa-files; mkdir -p ~/qa-files; printf 'keep me' > ~/qa-files/report.txt; gio trash --empty")
+        home = self.ush("echo $HOME")
+        self.launch("files", f"{home}/qa-files")
+        time.sleep(1.5)
+        x, y, _w, _h = self.settle("files")
+        first, second, trash_row = (x + 296, y + 96), (x + 450, y + 96), (x + 58, y + 336)   # the first two items of the grid; "Trash" in the sidebar
+        exists = lambda rel: self.ush(f"test -e ~/qa-files/{rel} && echo yes") == "yes"  # noqa: E731
+        trashed = lambda: "summary.txt" in self.ush("gio trash --list")  # noqa: E731
+        action = lambda name: self.ush(f"gdbus call --session --dest org.nexusos.Files --object-path /org/nexusos/Files/window/1 --method org.gtk.Actions.Activate {name} '[]' '{{}}'")  # noqa: E731
+        self.vm.key("ctrl+shift+n")
+        time.sleep(1.0)
+        self.vm.type("Projects")
+        self.vm.key("enter")
+        self.step("Ctrl+Shift+N makes a folder", self.vm.until, lambda: self.ush("test -d ~/qa-files/Projects && echo yes") == "yes", 6, 0.4, "the folder")
+        time.sleep(1.0)
+        self.shot("files")
+        self.vm.click(*second)                             # folders sort first: the file is the second item
+        time.sleep(0.4)
+        self.vm.key("F2")
+        time.sleep(0.8)
+        self.vm.key("ctrl+a")
+        self.vm.type("summary.txt")
+        self.vm.key("enter")
+        self.step("F2 renames the selected file", self.vm.until, lambda: self.ush("cat ~/qa-files/summary.txt 2>/dev/null") == "keep me" and not exists("report.txt"), 6, 0.4, "the renamed file")
+        time.sleep(1.0)
+        self.vm.click(*second)
+        time.sleep(0.4)
+        self.vm.key("ctrl+c")
+        time.sleep(0.3)
+        self.vm.click(*first, count=2)
+        self.step("double-clicking a folder opens it", self.vm.until, lambda: self.view("files")["title"] == "Projects", 6, 0.4, "the folder to open")
+        time.sleep(0.6)
+        self.vm.key("ctrl+v")
+        self.step("copy and paste copies the file into the folder", self.vm.until,
+                  lambda: self.ush("cat ~/qa-files/Projects/summary.txt 2>/dev/null") == "keep me" and exists("summary.txt"), 8, 0.4, "the copy")
+        time.sleep(2.0)                                    # the listing catches up with a file that was renamed into place
+        self.shot("files-pasted")
+        self.vm.click(*first)                              # only possible if the pasted file is listed
+        time.sleep(0.4)
+        self.vm.key("Delete")
+        self.step("the pasted file is listed, and Delete moves it to the trash", self.vm.until, lambda: not exists("Projects/summary.txt") and trashed(), 8, 0.4, "the file in the trash")
+        self.vm.click(*trash_row)
+        self.step("the sidebar opens the trash", self.vm.until, lambda: self.view("files")["title"] == "Trash", 6, 0.4, "the trash")
+        time.sleep(1.2)
+        self.vm.click(*first)
+        time.sleep(0.4)
+        self.vm.click(*first, button="right")
+        time.sleep(0.8)
+        self.shot("files-trash-menu")
+        self.vm.key("escape")
+        time.sleep(0.4)
+        self.vm.click(*first)
+        time.sleep(0.3)
+        action("restore")                                  # the menu's "Restore", run on what is selected in the window
+        self.step("Restore puts a trashed file back where it was", self.vm.until, lambda: self.ush("cat ~/qa-files/Projects/summary.txt 2>/dev/null") == "keep me" and not trashed(), 6, 0.4, "the restored file")
+        time.sleep(1.5)
+        self.shot("files-trash-after-restore")
+        # Back to the folder; delete for good, which asks first.
+        self.vm.key("ctrl+l")
+        time.sleep(0.6)
+        self.vm.key("ctrl+a")
+        self.vm.type(f"{home}/qa-files/Projects")
+        self.vm.key("enter")
+        self.step("typing a location opens it", self.vm.until, lambda: self.view("files")["title"] == "Projects", 6, 0.4, "the folder")
+        time.sleep(1.2)
+        self.vm.click(*first)
+        time.sleep(0.4)
+        self.vm.key("shift+Delete")
+        time.sleep(1.2)
+        self.shot("files-delete-confirm")
+        self.check("deleting forever asks first", exists("Projects/summary.txt"))
+        self.vm.key("Tab")                                 # the dialog opens on Cancel
+        self.vm.key("enter")
+        self.step("confirming deletes the file for good", self.vm.until, lambda: not exists("Projects/summary.txt") and not trashed(), 6, 0.4, "the deletion")
+        self.close_all()
+
+    def software(self) -> None:
+        """The calls the Store makes, for real: needs the internet (the signed Debian archive)."""
+        if "1 received" not in self.vm.sh("ping -c1 -W4 deb.debian.org 2>&1")[1]:
+            print("SKIP  software: the VM has no internet connection", flush=True)
+            return
+        code = (
+            "import gi, subprocess\ngi.require_version('PackageKitGlib', '1.0')\nfrom gi.repository import PackageKitGlib as Pk\n"
+            "task = Pk.Task(); task.set_interactive(False)\nflt = Pk.filter_bitfield_from_string\nquiet = lambda *_: None\n"
+            "state = lambda: subprocess.run(['dpkg-query', '-W', '-f=${Status}', 'cowsay'], capture_output=True, text=True).stdout or 'absent'\n"
+            "task.refresh_cache_sync(True, None, quiet, None); print('refreshed', flush=True)\n"
+            "pk = [p for p in task.search_details(flt('newest;arch'), ['cowsay'], None, quiet, None).get_package_array() if p.get_name() == 'cowsay']\n"
+            "print('found', pk[0].get_id().split(';')[3], flush=True)\n"
+            "task.install_packages_sync([pk[0].get_id()], None, quiet, None); print('installed:', state(), flush=True)\n"
+            "print('runs:', subprocess.run(['/usr/games/cowsay', 'moo'], capture_output=True, text=True).returncode, flush=True)\n"
+            "inst = task.resolve(flt('installed'), ['cowsay'], None, quiet, None).get_package_array()\n"
+            "task.remove_packages_sync([inst[0].get_id()], False, True, None, quiet, None); print('removed:', state(), flush=True)\n"
+            "print('updates:', len(task.get_updates(flt('none'), None, quiet, None).get_package_array()), flush=True)\n")
+        self.ush("cat > /tmp/pk-test.py <<'PYEOF'\n" + code + "PYEOF")
+        # Run as a unit of the user's session, as apps are: that is what the system's permission rules look at.
+        out = self.vm.ush("timeout 200 systemd-run --user --wait --pipe --collect --quiet python3 /tmp/pk-test.py", user=USER, timeout=220)[1]
+        self.check("the package lists are refreshed from the archive", "refreshed" in out, out[-300:])
+        self.check("a package is found in the signed Debian archive", "found debian-" in out, out[-300:])
+        self.check("it installs", "installed: install ok installed" in out, out[-300:])
+        self.check("the installed program runs", "runs: 0" in out, out[-300:])
+        self.check("it is removed again", "removed: absent" in out or "removed: deinstall" in out or "removed: unknown" in out, out[-300:])
+        self.check("available updates can be listed", "updates: " in out, out[-300:])
+
+    def displays(self) -> None:
+        """A second display is plugged in and out while the desktop runs (a virtual one the compositor provides)."""
+        wf = lambda code: self.py("from nexus.core.wayfire import Wayfire\nimport json\nw = Wayfire()\n" + code)  # noqa: E731
+        self.close_all()
+        self.launch("calculator")
+        time.sleep(1)
+        wf("w.call('wayfire/create-headless-output', width=1280, height=800)")
+        second = lambda: next((m for m in self.state()["monitors"] if m.startswith("HEADLESS")), None)  # noqa: E731
+        name = self.step("the shell notices a display that is plugged in", self.vm.until, second, 10, 0.5, "the second display")
+        if not name:
+            return
+        time.sleep(2)
+        areas = json.loads(wf("print(json.dumps({o['name']: o['workarea'] for o in w.outputs()}))").splitlines()[-1])
+        self.check("the new display gets its own panel", areas[name]["height"] < 800, areas)
+        self.ush("grim /tmp/both-displays.png")
+        (SHOTS / "desktop-displays.png").write_bytes(base64.b64decode(self.vm.sh("base64 -w0 /tmp/both-displays.png", timeout=30)[1]))
+        # The pointer now spans both displays, so half the x coordinate reaches the first one.
+        x, y, w, _h = self.geo("calculator")
+        self.vm.click((x + w // 2) // 2, y + 18)
+        self.vm.until(lambda: self.view("calculator")["activated"], 5, 0.3, "the window to be active")
+        self.vm.key("super+shift+o")
+        self.step("Super+Shift+O moves the window to the other display", self.vm.until, lambda: self.view("calculator")["output-name"] == name, 6, 0.4, "the window on the second display")
+        self.vm.key("super+shift+o")
+        self.step("and back again", self.vm.until, lambda: self.view("calculator")["output-name"] != name, 6, 0.4, "the window on the first display")
+        x, y, w, _h = self.settle("calculator")
+        self.vm.drag((x + w // 2) // 2, y + 18, (1280 + 620) // 2, y + 150, steps=24)
+        self.step("dragging a window across the edge moves it to the other display", self.vm.until, lambda: self.view("calculator")["output-name"] == name, 6, 0.4, "the window on the second display")
+        wf(f"w.call('wayfire/destroy-headless-output', output={name!r})")
+        self.step("unplugging a display is noticed", self.vm.until, lambda: second() is None, 10, 0.5, "the display to go")
+        v = self.view("calculator")
+        self.check("its windows move to the display that is left", v is not None and v["output-name"] != name and 0 <= v["geometry"]["x"] < 1280, v and (v["output-name"], v["geometry"]))
+        self.check("the shell is still running", self.ush("systemctl --user is-active nexus-shell") == "active")
+        self.close_all()
+
+    def session(self) -> None:
+        self.close_all()
+        before = self.setting("appearance.accent")
+        self.py("from nexus.core.config import Settings\nfrom nexus.core.theme import ACCENTS\ns = Settings()\n"
+                "s.set('appearance.accent', next(a for a in ACCENTS if a != s.get('appearance.accent')))")
+        changed = self.setting("appearance.accent")
+        self.check("a setting can be changed", changed != before, (before, changed))
+        self.vm.shell("logout", user=USER)
+        greeter = lambda: self.vm.sh("pgrep -fc 'nexus[.]greeter[.]main'")[1].strip() != "0"  # noqa: E731
+        sessions = lambda: self.vm.sh(f"loginctl list-sessions --no-legend | grep -c ' {USER} .* user '")[1].strip()  # noqa: E731
+        try:
+            self.vm.until(greeter, 12, 0.5, "the login screen")
+        except VMError:
+            self.shot("logout-dialog")                     # signing out asks first when the shell shows a confirmation
+            self.vm.key("enter")
+        self.step("signing out from the shell returns to the login screen", self.vm.until, greeter, 30, 0.5, "the login screen")
+        self.step("nobody is logged in after signing out", self.vm.until, lambda: sessions() == "0", 15, 0.5, "the session to end")
+        time.sleep(3)
+        self.shot("greeter")
+        # The login screen takes no typing while a password is being checked, and a refusal is deliberately slow.
+        refusals = lambda: int(self.vm.sh("journalctl -b -u greetd --no-pager | grep -c 'authentication error'")[1].strip() or 0)  # noqa: E731
+        n = refusals()
+        self.vm.type("wrong-password")
+        self.vm.key("enter")
+        self.step("the login screen refuses a wrong password", self.vm.until, lambda: refusals() > n and sessions() == "0", 20, 0.5, "the refusal")
+        time.sleep(1.5)
+        self.shot("greeter-wrong")
+        self.vm.type(demo_password())
+        self.vm.key("enter")
+        self.step("the right password starts the desktop", self.vm.until, lambda: self.ush("systemctl --user is-active nexus-shell") == "active", 40, 1, "the desktop")
+        self.vm.until(lambda: "windows" in self.state(), 20, 1, "the shell")
+        self.check("the changed setting was kept across sessions", self.setting("appearance.accent") == changed, self.setting("appearance.accent"))
+        failed = self.ush("systemctl --user --failed --no-legend")
+        self.check("no failed services in the new session", failed == "", failed)
+        self.py(f"from nexus.core.config import Settings\nSettings().set('appearance.accent', {before!r})")
+        time.sleep(2)
+        self.shot("after-login")
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
+    p.add_argument("--name", default="qa")
+    a = p.parse_args()
+    isos = sorted((ROOT / "out").glob("nexus-os-*.iso"))
+    if not isos:
+        print("no ISO in out/: run the build first", file=sys.stderr)
+        return 2
+    vm = VM(a.name)
+    d = Desktop(vm)
+    try:
+        fresh = not vm.running()
+        if fresh:
+            vm.start(isos[-1])
+            print(f"live system reachable after {vm.wait(180):.0f} s", flush=True)
+        vm.until(lambda: d.ush("systemctl --user is-active nexus-shell") == "active", 90, 1, "the desktop")
+        vm.until(lambda: "windows" in d.state(), 30, 1, "the shell")
+        if fresh:
+            # Figures for docs/STATUS.md, taken from the system's own clocks and counters.
+            up = float(d.ush("systemctl --user show nexus-shell -p ActiveEnterTimestampMonotonic --value") or 0) / 1e6
+            print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
+            time.sleep(20)
+            print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
+        for name in a.sections or ["windows", "shell", "apps", "files", "software", "displays", "session"]:
+            t = time.time()
+            print(f"-- {name}", flush=True)
+            try:
+                getattr(d, name)()
+            except (VMError, KeyError, TypeError, IndexError, ValueError) as e:
+                d.check(f"{name}: the section ran to its end", False, f"{type(e).__name__}: {e}")
+                try:
+                    d.shot(f"{name}-stopped")
+                except (VMError, OSError):
+                    pass
+            print(f"   {name} took {time.time() - t:.0f} s", flush=True)
+    except VMError as e:
+        d.check("the live system starts", False, e)
+    finally:
+        if not a.keep:
+            try:
+                vm.stop()
+            except (VMError, OSError):
+                pass
+    print(f"\n{d.count - len(d.failed)} of {d.count} checks passed" + ("" if not d.failed else "; failed: " + "; ".join(d.failed)))
+    return 1 if d.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

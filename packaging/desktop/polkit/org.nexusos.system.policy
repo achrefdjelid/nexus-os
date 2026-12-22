@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>NEXUS OS</vendor>
+  <action id="org.nexusos.system.firewall">
+    <description>Change the firewall</description>
+    <message>Authentication is required to change the firewall.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.users">
+    <description>Manage user accounts</description>
+    <message>Authentication is required to manage user accounts.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.own-password">
+    <description>Change your own password</description>
+    <message>Enter your current password to change it.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_self</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.updates">
+    <description>Change automatic updates</description>
+    <message>Authentication is required to change automatic updates.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.repair">
+    <description>Repair installed packages</description>
+    <message>Authentication is required to repair packages.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.audit">
+    <description>Read the audit log</description>
+    <message>Authentication is required to read the audit log.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+</policyconfig>

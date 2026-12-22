@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install NEXUS OS
+Comment=Install NEXUS OS on this computer
+Exec=/usr/lib/nexus/start-installer
+Icon=org.nexusos.Installer
+Categories=System;
+Keywords=setup;install;disk;
+StartupWMClass=calamares
+Terminal=false

@@ -1,0 +1,6 @@
+[Unit]
+Description=NEXUS OS recovery mode
+Requires=multi-user.target nexus-recovery.service
+Conflicts=graphical.target
+After=multi-user.target
+AllowIsolate=yes

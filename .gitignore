@@ -1,0 +1,6 @@
+.work/
+out/
+__pycache__/
+*.pyc
+# Generated on first use by tests/vm/install.py: a throw-away account for test virtual machines.
+tests/vm/test-account.env

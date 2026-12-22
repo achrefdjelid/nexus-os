@@ -1,0 +1,21 @@
+#!/bin/sh
+# Lock the screen.
+#
+# gtklock uses the session-lock protocol: if it dies, the compositor keeps the screen covered and takes no input, so
+# the desktop is never revealed. But then nobody could get back in either. So the lock screen runs as a unit of the
+# user's session, which starts it again whenever it ends in any other way than by unlocking.
+# From a text console (Ctrl+Alt+F2) the same command brings a lost lock screen back.
+unit=nexus-lock.service
+systemctl --user is-active --quiet "$unit" && exit 0
+wall=$(PYTHONPATH=/usr/lib/nexus python3 -c 'from nexus.core.config import Settings; from nexus.core.paths import SHARE
+s = Settings(); print(s.get("appearance.wallpaper") or SHARE/"wallpapers"/f"strata-{s.get(chr(97)+"ppearance.scheme")}.jpg")')
+[ -r "$wall" ] || wall=/usr/share/nexus/wallpapers/strata-dark.jpg
+flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nexus-locked"; rm -f "$flag"
+systemctl --user reset-failed "$unit" 2>/dev/null
+systemd-run --user --quiet --collect --unit="$unit" --slice=session.slice --description="Lock screen" \
+  -p Restart=on-failure -p RestartSec=1 -p PartOf=graphical-session.target \
+  gtklock --style /usr/share/nexus/css/lock.css --background "$wall" --time-format "%H:%M" --date-format "%A, %-d %B" \
+  --lock-command "touch $flag" --unlock-command "rm -f $flag" || exit 1
+# Return once the screen is covered: the computer must not go to sleep before that.
+i=0; while [ ! -e "$flag" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+exit 0

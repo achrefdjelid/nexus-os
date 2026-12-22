@@ -1,0 +1,192 @@
+"""User settings: a flat, typed, validated key/value store in ~/.config/nexus/settings.json.
+
+* Every key is declared in SCHEMA. Unknown keys and invalid values are rejected on write and ignored on read.
+* Writes are atomic. The previous good file is kept as settings.json.bak and used if the main file is damaged.
+* Processes share the file. `watch()` delivers changes made by other processes on the GLib main loop.
+"""
+from __future__ import annotations
+
+import copy
+import fcntl
+import json
+import logging
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from . import paths
+
+log = logging.getLogger("nexus.config")
+
+
+@dataclass(frozen=True)
+class Opt:
+    default: Any
+    choices: tuple | None = None
+    lo: float | None = None
+    hi: float | None = None
+
+    def check(self, value: Any) -> Any:
+        kind = type(self.default)
+        if kind is float and type(value) is int:
+            value = float(value)
+        if type(value) is not kind:
+            raise ValueError(f"expected {kind.__name__}, got {type(value).__name__}")
+        if self.choices is not None and value not in self.choices:
+            raise ValueError(f"{value!r} is not one of {self.choices}")
+        if self.lo is not None and value < self.lo or self.hi is not None and value > self.hi:
+            raise ValueError(f"{value!r} is outside {self.lo}..{self.hi}")
+        return value
+
+
+ACCENTS = {
+    "copper": "#d9703a", "verdigris": "#1f9d8b", "cobalt": "#3f74e0",
+    "orchid": "#b257b8", "moss": "#6f9a35", "slate": "#6b7a8c",
+}
+
+SCHEMA: dict[str, Opt] = {
+    "appearance.scheme": Opt("dark", ("dark", "light")),
+    "appearance.accent": Opt("copper", tuple(ACCENTS)),
+    "appearance.wallpaper": Opt(""),
+    "appearance.effects": Opt("auto", ("auto", "full", "reduced", "off")),
+    "appearance.text_scale": Opt(1.0, lo=0.75, hi=2.0),
+    "appearance.high_contrast": Opt(False),
+    "appearance.cursor_size": Opt(24, lo=16, hi=96),
+    "panel.position": Opt("bottom", ("bottom", "top")),
+    "panel.pinned": Opt(["org.nexusos.Files.desktop", "org.nexusos.Browser.desktop",
+                         "org.nexusos.Terminal.desktop", "org.nexusos.Store.desktop",
+                         "org.nexusos.Settings.desktop"]),
+    "panel.clock_24h": Opt(True),
+    "desktop.icons": Opt(True),
+    "desktop.widgets": Opt(["clock", "system"]),
+    "workspaces.count": Opt(4, lo=1, hi=9),
+    "input.kb_layout": Opt("us"),
+    "input.kb_variant": Opt(""),
+    "input.kb_options": Opt("grp:alt_shift_toggle"),
+    "input.repeat_rate": Opt(30, lo=1, hi=100),
+    "input.repeat_delay": Opt(400, lo=100, hi=2000),
+    "input.pointer_speed": Opt(0.0, lo=-1.0, hi=1.0),
+    "input.natural_scroll": Opt(False),
+    "input.tap_to_click": Opt(True),
+    "input.left_handed": Opt(False),
+    "display.outputs": Opt({}),
+    "display.night_light": Opt(False),
+    "display.night_temperature": Opt(4000, lo=2500, hi=6000),
+    "power.lock_after": Opt(600, lo=0, hi=7200),
+    "power.screen_off_after": Opt(900, lo=0, hi=7200),
+    "power.suspend_after": Opt(0, lo=0, hi=14400),
+    "notifications.dnd": Opt(False),
+    "clipboard.enabled": Opt(True),
+    "clipboard.limit": Opt(50, lo=5, hi=500),
+    "search.index": Opt(True),
+    "search.index_content": Opt(True),
+    "ai.provider": Opt("local-commands", ("local-commands", "anthropic", "ollama")),
+    "ai.model": Opt("claude-opus-5-6"),
+    "ai.ollama_url": Opt("http://127.0.0.1:11434"),
+    "ai.ollama_model": Opt(""),
+    "a11y.screen_reader": Opt(False),
+    "a11y.on_screen_keyboard": Opt(False),
+    "plugins.enabled": Opt([]),
+    "backup.target": Opt(""),
+    "backup.keep": Opt(10, lo=1, hi=365),
+    "session.welcomed": Opt(False),
+}
+
+
+class Settings:
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path else paths.CONFIG / "settings.json"
+        self._values: dict[str, Any] = {}
+        self._listeners: list[Callable[[str, Any], None]] = []
+        self._monitor = None
+        self.recovered = False
+        self._values = self._load()
+
+    # -- reading
+    def _parse(self, path: Path) -> dict[str, Any]:
+        raw = json.loads(path.read_text("utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError("top level is not an object")
+        out = {}
+        for key, value in raw.items():
+            if key not in SCHEMA:
+                continue
+            try:
+                out[key] = SCHEMA[key].check(value)
+            except ValueError as e:
+                log.warning("ignoring setting %s: %s", key, e)
+        return out
+
+    def _load(self) -> dict[str, Any]:
+        backup = self.path.with_suffix(".json.bak")
+        for candidate in (self.path, backup):
+            try:
+                values = self._parse(candidate)
+                self.recovered = candidate is backup
+                if self.recovered:
+                    log.warning("settings file was damaged; restored the backup")
+                return values
+            except FileNotFoundError:
+                if candidate is self.path and not backup.exists():
+                    return {}
+            except (ValueError, OSError) as e:
+                log.error("cannot read %s: %s", candidate, e)
+        return {}
+
+    def get(self, key: str) -> Any:
+        opt = SCHEMA[key]
+        return copy.deepcopy(self._values.get(key, opt.default))
+
+    # -- writing
+    def set(self, key: str, value: Any) -> None:
+        self.update({key: value})
+
+    def update(self, changes: dict[str, Any]) -> None:
+        checked = {k: SCHEMA[k].check(v) for k, v in changes.items()}
+        paths.ensure(self.path.parent)
+        with open(self.path.parent / ".settings.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            merged = self._load() | copy.deepcopy(checked)
+            if self.path.exists() and not self.recovered:
+                paths.atomic_write(self.path.with_suffix(".json.bak"), self.path.read_bytes())
+            paths.atomic_write(self.path, json.dumps(merged, indent=2, sort_keys=True))
+            self.recovered = False
+        self._apply(merged)
+
+    def reset(self, key: str) -> None:
+        self.set(key, copy.deepcopy(SCHEMA[key].default))
+
+    def _apply(self, new: dict[str, Any]) -> None:
+        old, self._values = self._values, new
+        for key in sorted(set(old) | set(new)):
+            before = old.get(key, SCHEMA[key].default)
+            after = new.get(key, SCHEMA[key].default)
+            if before != after:
+                for listener in list(self._listeners):
+                    try:
+                        listener(key, copy.deepcopy(after))
+                    except Exception:
+                        log.exception("settings listener failed for %s", key)
+
+    # -- notifications
+    def on_change(self, callback: Callable[[str, Any], None]) -> Callable[[], None]:
+        self._listeners.append(callback)
+        self.watch()
+        return lambda: callback in self._listeners and self._listeners.remove(callback)
+
+    def watch(self) -> None:
+        if self._monitor is not None:
+            return
+        try:
+            from gi.repository import Gio
+        except ImportError:
+            return
+        paths.ensure(self.path.parent)
+        self._monitor = Gio.File.new_for_path(os.fspath(self.path)).monitor_file(
+            Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self._monitor.connect("changed", lambda *_: self.reload())
+
+    def reload(self) -> None:
+        if self.path.exists():
+            self._apply(self._load())

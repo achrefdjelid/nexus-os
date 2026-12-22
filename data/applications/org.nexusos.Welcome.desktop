@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Comment=Get to know NEXUS OS
+Exec=nexus-app welcome
+Icon=org.nexusos.Welcome
+Categories=System;
+Keywords=tour;help;start;
+StartupWMClass=org.nexusos.Welcome
+Terminal=false

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Change how NEXUS works
+Exec=nexus-app settings
+Icon=org.nexusos.Settings
+Categories=Settings;System;
+Keywords=preferences;options;control panel;
+StartupWMClass=org.nexusos.Settings
+Terminal=false

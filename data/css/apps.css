@@ -1,0 +1,55 @@
+/* NEXUS apps: refinements on top of libadwaita. Colours come from nexus.core.theme. */
+window { font-family: "Inter", sans-serif; }
+headerbar { min-height: 46px; box-shadow: none; border-bottom: 1px solid var(--nx-line); }
+headerbar .title { font-weight: 600; }
+button, entry, .card, listview row, .navigation-sidebar row { transition: background 120ms ease, border-color 120ms ease; }
+button { border-radius: 8px; }
+entry, searchbar entry { border-radius: 8px; }
+.card { border: 1px solid var(--nx-line); box-shadow: none; border-radius: 12px; }
+.mono { font-family: "JetBrains Mono", monospace; }
+.dim { color: var(--nx-dim); }
+.small { font-size: 0.86em; }
+.section { font-weight: 650; font-size: 0.86em; color: var(--nx-dim); }
+.big { font-size: 1.7em; font-weight: 650; letter-spacing: -0.02em; }
+.accent-fill { background: var(--nx-accent); color: var(--nx-accent-ink); }
+.pathbar button { padding: 2px 9px; font-weight: 500; min-height: 28px; }
+.statusbar { padding: 6px 14px; border-top: 1px solid var(--nx-line); color: var(--nx-dim); font-size: 0.86em; }
+gridview.files { background: var(--nx-view); padding: 10px; }
+gridview.files > child { border-radius: 10px; padding: 8px 4px; }
+gridview.files > child:selected { background: color-mix(in srgb, var(--nx-accent) 24%, transparent); color: var(--nx-fg); }
+.drop-target { box-shadow: inset 0 0 0 2px var(--nx-accent); }
+
+/* calculator */
+.calc-display { padding: 18px 20px 10px; }
+.calc-result { font-size: 40px; font-weight: 600; font-feature-settings: "tnum"; letter-spacing: -0.02em; min-height: 52px; }
+.calc-result.long { font-size: 30px; }
+.calc-result.longer { font-size: 22px; }
+.calc-input { font-size: 18px; background: none; border: none; outline: none; box-shadow: none; }
+.calc-key { font-size: 18px; border-radius: 12px; min-height: 46px; font-weight: 500; background: var(--nx-raised); border: 1px solid var(--nx-line); }
+.calc-key:hover { background: color-mix(in srgb, var(--nx-fg) 10%, var(--nx-raised)); }
+.calc-key.fn { background: transparent; color: var(--nx-dim); }
+.calc-key.op { color: var(--nx-accent-text); }
+.calc-key.go { background: var(--nx-accent); color: var(--nx-accent-ink); }
+
+/* calendar */
+.cal-day { border-radius: 10px; padding: 6px 8px; background: transparent; border: 1px solid transparent; }
+.cal-day:hover { background: var(--nx-raised); }
+.cal-day.today .cal-num { background: var(--nx-accent); color: var(--nx-accent-ink); border-radius: 99px; }
+.cal-day.picked { border-color: var(--nx-accent); }
+.cal-day.other { opacity: 0.45; }
+.cal-num { min-width: 24px; min-height: 24px; font-feature-settings: "tnum"; font-weight: 550; }
+.cal-chip { font-size: 0.78em; border-radius: 5px; padding: 1px 6px; background: color-mix(in srgb, var(--nx-accent) 26%, transparent); }
+
+/* monitor */
+.pad-card { padding: 14px 16px; }
+.meter-value { font-size: 26px; font-weight: 650; font-feature-settings: "tnum"; letter-spacing: -0.02em; }
+
+/* editor, terminal, media */
+.editor { font-family: "JetBrains Mono", monospace; font-size: 11pt; }
+.stage { background: #0d0f10; color: #eceae4; }
+.note-body { font-size: 1.08em; }
+.swatch { min-width: 34px; min-height: 34px; border-radius: 99px; padding: 0; border: 2px solid transparent; }
+.swatch:checked { outline: 2px solid var(--nx-fg); outline-offset: 2px; }
+.wall { border-radius: 10px; padding: 0; border: 2px solid transparent; }
+.wall:checked { border-color: var(--nx-accent); }
+.wall picture { border-radius: 8px; }

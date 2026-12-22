@@ -1,0 +1,279 @@
+"""GTK foundation shared by all NEXUS apps."""
+from __future__ import annotations
+
+import logging
+import sys
+import threading
+from pathlib import Path
+from typing import Callable
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402,F401
+
+from . import paths, theme  # noqa: E402
+from .config import Settings  # noqa: E402
+from .log import setup  # noqa: E402
+
+log = logging.getLogger("nexus.ui")
+
+
+class Styler:
+    """Loads the stylesheets and keeps colours in step with the settings."""
+
+    def __init__(self, settings: Settings, sheets: list[str], glass: bool = True):
+        self.settings, self.glass = settings, glass
+        display = Gdk.Display.get_default()
+        self.vars = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_display(display, self.vars, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+        for name in sheets:
+            p = Gtk.CssProvider()
+            p.connect("parsing-error", lambda _p, sec, err: log.warning("css: %s: %s", sec.to_string(), err.message))
+            p.load_from_path(str(paths.SHARE / "css" / name))
+            Gtk.StyleContext.add_provider_for_display(display, p, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        self.apply()
+        settings.on_change(lambda key, _v: key.startswith("appearance.") and self.apply())
+
+    def apply(self):
+        s = self.settings
+        scheme = s.get("appearance.scheme")
+        Adw.StyleManager.get_default().set_color_scheme(
+            Adw.ColorScheme.FORCE_DARK if scheme == "dark" else Adw.ColorScheme.FORCE_LIGHT)
+        self.vars.load_from_string(theme.css_variables(scheme, s.get("appearance.accent"),
+                                                       s.get("appearance.high_contrast"), self.glass))
+
+
+def run_async(work: Callable, done: Callable | None = None, failed: Callable[[Exception], None] | None = None) -> threading.Thread:
+    """Run `work` on a thread, then deliver the result or the exception on the main loop."""
+    def body():
+        try:
+            result = work()
+        except Exception as e:
+            if failed:
+                GLib.idle_add(lambda e=e: failed(e) and False)
+            else:
+                log.exception("background task failed")
+            return
+        if done:
+            GLib.idle_add(lambda: done(result) and False)
+    t = threading.Thread(target=body, daemon=True)
+    t.start()
+    return t
+
+
+def button(icon: str | None = None, label: str | None = None, tip: str | None = None, click: Callable | None = None,
+           css: tuple = ()) -> Gtk.Button:
+    b = Gtk.Button()
+    if icon and label:
+        b.set_child(Adw.ButtonContent(icon_name=icon, label=label))
+    elif icon:
+        b.set_icon_name(icon)
+    else:
+        b.set_label(label or "")
+    if tip:
+        b.set_tooltip_text(tip)
+        b.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+    if click:
+        b.connect("clicked", lambda *_: click())
+    for c in css:
+        b.add_css_class(c)
+    return b
+
+
+def label(text: str = "", css: tuple | str = (), **props) -> Gtk.Label:
+    props.setdefault("xalign", 0)
+    l = Gtk.Label(label=text, **props)
+    for c in (css,) if isinstance(css, str) else css:
+        l.add_css_class(c)
+    return l
+
+
+def box(*children, vertical=False, spacing=0, css: tuple = (), **props) -> Gtk.Box:
+    b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=spacing, **props)
+    for c in children:
+        b.append(c)
+    for c in css:
+        b.add_css_class(c)
+    return b
+
+
+def clear(container) -> None:
+    while child := container.get_first_child():
+        container.remove(child)
+
+
+def icon_for(app_id: str) -> Gio.Icon:
+    """Icon of a desktop app from a window's app id, which may differ in case from the desktop file."""
+    info = find_app(app_id)
+    return info.get_icon() if info and info.get_icon() else Gio.ThemedIcon.new_from_names(
+        [app_id, app_id.lower(), "application-x-executable-symbolic"])
+
+
+_apps: dict[str, Gio.AppInfo] = {}
+
+
+def refresh_apps(*_):
+    _apps.clear()
+
+
+def find_app(app_id: str):
+    if not _apps:
+        for a in Gio.AppInfo.get_all():
+            key = (a.get_id() or "").removesuffix(".desktop").lower()
+            _apps[key] = a
+            wm = a.get_startup_wm_class() if hasattr(a, "get_startup_wm_class") else None
+            if wm:
+                _apps.setdefault(wm.lower(), a)
+    key = app_id.lower().removesuffix(".desktop")
+    return _apps.get(key) or next((a for k, a in _apps.items() if k.rsplit(".", 1)[-1] == key), None)
+
+
+def fit(width: int, height: int) -> tuple[int, int]:
+    """A start size for a window that fits on the smallest connected display and leaves the panel free."""
+    display = Gdk.Display.get_default()
+    monitors = display.get_monitors() if display else None
+    sizes = [monitors.get_item(i).get_geometry() for i in range(monitors.get_n_items())] if monitors else []
+    if not sizes:
+        return width, height
+    return max(360, min(width, min(g.width for g in sizes) - 24)), max(300, min(height, min(g.height for g in sizes) - 84))
+
+
+class NexusApp(Adw.Application):
+    """Base class: application id, styling, standard shortcuts, error dialogs and toasts."""
+    name = "App"
+    icon = "application-x-executable"
+    size = (980, 680)
+
+    def __init__(self, flags=Gio.ApplicationFlags.DEFAULT_FLAGS):
+        super().__init__(application_id=f"org.nexusos.{self.name}", flags=flags)
+        self.settings = Settings()
+        self.log = setup(f"nexus-{self.name.lower()}")
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        GLib.set_application_name(self.title())
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
+        self.styler = Styler(self.settings, ["apps.css"], glass=False)
+        self.action("quit", lambda: self.quit(), "<Control>q")
+        self.action("close-window", lambda: (w := self.get_active_window()) and w.close(), "<Control>w")
+        self.setup()
+
+    def title(self) -> str:
+        return self.name
+
+    def setup(self):
+        """Override to register actions."""
+
+    def build(self) -> Gtk.Window:
+        raise NotImplementedError
+
+    def do_activate(self):
+        w = self.get_active_window() or self.build()
+        w.present()
+
+    def window(self, content: Gtk.Widget, header: Gtk.Widget | None = None, size=None, title: str | None = None) -> Adw.ApplicationWindow:
+        width, height = fit(*(size or self.size))
+        w = Adw.ApplicationWindow(application=self, title=title or self.title(), default_width=width, default_height=height, width_request=360, height_request=300)
+        w.toasts = Adw.ToastOverlay()
+        if header is not None:
+            view = Adw.ToolbarView(content=content)
+            view.add_top_bar(header)
+            w.toasts.set_child(view)
+        else:
+            w.toasts.set_child(content)
+        w.set_content(w.toasts)
+        return w
+
+    def action(self, name: str, run: Callable, *accels: str, param: str | None = None) -> Gio.SimpleAction:
+        a = Gio.SimpleAction.new(name, GLib.VariantType(param) if param else None)
+        a.connect("activate", lambda _a, p: run(p.unpack()) if param else run())
+        self.add_action(a)
+        if accels:
+            self.set_accels_for_action(f"app.{name}", list(accels))
+        return a
+
+    def toast(self, text: str, action: str | None = None, run: Callable | None = None):
+        w = self.get_active_window() or (self.get_windows() or [None])[0]
+        if w is None or not hasattr(w, "toasts"):
+            self.log.info("%s", text)
+            return
+        t = Adw.Toast(title=GLib.markup_escape_text(text), timeout=8 if action else 4)   # long enough to reach the button
+        if action:
+            t.set_button_label(action)
+            t.connect("button-clicked", lambda *_: run())
+        w.toasts.add_toast(t)
+
+    def error(self, heading: str, e: Exception | str):
+        text = e.message if isinstance(e, GLib.Error) else str(e)
+        self.log.error("%s: %s", heading, text)
+        d = Adw.AlertDialog(heading=heading, body=text)
+        d.add_response("ok", "Close")
+        d.present(self.get_active_window())
+
+    def confirm(self, heading: str, body: str, verb: str, run: Callable, destructive=True):
+        d = Adw.AlertDialog(heading=heading, body=body, close_response="cancel", default_response="cancel")
+        d.add_response("cancel", "Cancel")
+        d.add_response("go", verb)
+        d.set_response_appearance("go", Adw.ResponseAppearance.DESTRUCTIVE if destructive else Adw.ResponseAppearance.SUGGESTED)
+        d.connect("response", lambda _d, r: r == "go" and run())
+        d.present(self.get_active_window())
+
+    def prompt(self, heading: str, value: str, verb: str, run: Callable[[str], None], body: str = "", select: tuple | None = None):
+        entry = Gtk.Entry(text=value, activates_default=True)
+        d = Adw.AlertDialog(heading=heading, body=body, extra_child=entry, close_response="cancel", default_response="go")
+        d.add_response("cancel", "Cancel")
+        d.add_response("go", verb)
+        d.set_response_appearance("go", Adw.ResponseAppearance.SUGGESTED)
+        entry.connect("changed", lambda *_: d.set_response_enabled("go", bool(entry.get_text().strip())))
+        d.connect("response", lambda _d, r: r == "go" and run(entry.get_text()))
+        d.present(self.get_active_window())
+        entry.grab_focus()
+        if select:
+            entry.select_region(*select)
+
+    @staticmethod
+    def dialog_failed(e: GLib.Error) -> bool:
+        """True for real file dialog errors; closing the dialog is not an error."""
+        return not (e.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED)
+                    or e.matches(Gtk.DialogError.quark(), Gtk.DialogError.CANCELLED))
+
+    def pick_open(self, run: Callable[[list[Path]], None], title="Open", patterns: tuple = (), multiple=False, folder=False):
+        d = Gtk.FileDialog(title=title)
+        if patterns:
+            f = Gtk.FileFilter(name="Supported files")
+            for p in patterns:
+                f.add_mime_type(p) if "/" in p else f.add_suffix(p)
+            store = Gio.ListStore.new(Gtk.FileFilter)
+            store.append(f)
+            store.append(Gtk.FileFilter(name="All files", patterns=["*"]))
+            d.set_filters(store)
+
+        def done(dialog, res):
+            try:
+                if folder:
+                    got = [dialog.select_folder_finish(res)]
+                elif multiple:
+                    got = list(dialog.open_multiple_finish(res))
+                else:
+                    got = [dialog.open_finish(res)]
+            except GLib.Error as e:
+                if self.dialog_failed(e):
+                    self.error("Couldn't open the file", e)
+                return
+            run([Path(g.get_path()) for g in got if g.get_path()])
+        (d.select_folder if folder else d.open_multiple if multiple else d.open)(self.get_active_window(), None, done)
+
+    def pick_save(self, run: Callable[[Path], None], name: str, title="Save"):
+        d = Gtk.FileDialog(title=title, initial_name=name)
+
+        def done(dialog, res):
+            try:
+                got = dialog.save_finish(res)
+            except GLib.Error as e:
+                if self.dialog_failed(e):
+                    self.error("Couldn't save the file", e)
+                return
+            run(Path(got.get_path()))
+        d.save(self.get_active_window(), None, done)

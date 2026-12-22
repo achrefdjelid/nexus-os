@@ -1,0 +1,64 @@
+#!/bin/sh
+# Writes the boot loader to the drive from the packages installed on this system and rebuilds the boot menu.
+#
+# The installer runs it once (--install). After that it runs whenever a software update changes GRUB or the
+# Secure Boot shim, so the copy on the drive never lags behind the packages. Where the boot loader belongs is
+# recorded in /etc/nexus/bootloader.conf; without that file (the live medium) there is nothing to do.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+CONF=/etc/nexus/bootloader.conf
+LABEL="NEXUS OS"
+say() { echo "refresh-bootloader: $*"; }
+die() { echo "refresh-bootloader: $*" >&2; exit 1; }
+
+install=no; [ "${1:-}" = --install ] && install=yes
+[ "$(id -u)" = 0 ] || die "this needs to run as root"
+if [ ! -r "$CONF" ]; then say "no $CONF, nothing to do"; exit 0; fi
+MODE=""; DEVICE=""; ESP=/boot/efi
+# shellcheck disable=SC1090
+. "$CONF"
+
+case "$MODE" in
+efi)
+  [ -d "$ESP" ] || die "the EFI system partition directory $ESP does not exist"
+  mountpoint -q "$ESP" || mount "$ESP" || die "could not mount $ESP"
+  # Debian's signed GRUB reads its settings from EFI/debian on the EFI partition; that path is part of the signed
+  # file, so the directory keeps that name. Only the label shown by the firmware says NEXUS OS.
+  # A second copy goes to EFI/BOOT, the path firmware falls back to when its own boot entries are lost.
+  grub-install --target=x86_64-efi --efi-directory="$ESP" --bootloader-id=debian --uefi-secure-boot \
+    --force-extra-removable --no-nvram --recheck
+  [ -f "$ESP/EFI/debian/shimx64.efi" ] || die "grub-install did not put the Secure Boot shim on $ESP"
+  # The shim's fallback program recreates lost boot entries from this list (UTF-16 text without a byte-order mark, as Debian ships it).
+  printf 'shimx64.efi,%s,,This is the boot entry for %s\n' "$LABEL" "$LABEL" | iconv -f UTF-8 -t UTF-16LE > "$ESP/EFI/debian/BOOTX64.CSV"
+  if [ -d /sys/firmware/efi/efivars ] && command -v efibootmgr >/dev/null && efibootmgr >/dev/null 2>&1; then
+    have=$(efibootmgr | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)[* ] *$LABEL\([[:space:]].*\)\?$/\1/p")
+    if [ "$install" = yes ]; then
+      for n in $have; do efibootmgr -q -b "$n" -B || true; done
+      have=""
+    fi
+    if [ -z "$have" ]; then
+      part=$(findmnt -n -o SOURCE "$ESP")
+      name=${part##*/}
+      number=$(cat "/sys/class/block/$name/partition" 2>/dev/null || true)
+      parent=$(lsblk -n -d -o PKNAME "$part" 2>/dev/null | head -n1)
+      if [ -n "$number" ] && [ -n "$parent" ]; then
+        efibootmgr -q -c -d "/dev/$parent" -p "$number" -L "$LABEL" -l '\EFI\debian\shimx64.efi' ||
+          say "the firmware refused a new boot entry; the fallback path EFI/BOOT still starts the system"
+      else
+        say "could not work out which drive holds $ESP; relying on the fallback path EFI/BOOT"
+      fi
+    fi
+  else
+    say "firmware boot entries are not writable here; relying on the fallback path EFI/BOOT"
+  fi
+  ;;
+bios)
+  [ -n "$DEVICE" ] || die "$CONF names no drive"
+  [ -b "$DEVICE" ] || die "$DEVICE is not a drive on this computer"
+  grub-install --target=i386-pc --recheck "$DEVICE"
+  ;;
+*) die "$CONF has no usable MODE (expected efi or bios)";;
+esac
+if [ -x /usr/lib/nexus-branding/install-boot-theme ]; then /usr/lib/nexus-branding/install-boot-theme || say "the boot menu theme was not copied"; fi
+grub-mkconfig -o /boot/grub/grub.cfg
+say "boot loader written ($MODE)"

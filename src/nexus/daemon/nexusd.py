@@ -1,0 +1,299 @@
+"""nexusd: the only NEXUS component that runs as root.
+
+A small D-Bus service (org.nexusos.System1) started on demand. Every method that changes something asks polkit first,
+validates its arguments, calls the standard Debian tool with an argument list (never a shell), and appends the outcome
+to /var/log/nexus/audit.log. It exits after a few idle minutes.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import pwd
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import gi
+gi.require_version("Polkit", "1.0")
+from gi.repository import Gio, GLib, Polkit  # noqa: E402
+
+from ..core import autologin, validate  # noqa: E402
+from ..core.log import setup  # noqa: E402
+
+NAME, PATH, IFACE = "org.nexusos.System1", "/org/nexusos/System1", "org.nexusos.System1"
+AUDIT = Path(os.environ.get("NEXUS_AUDIT_LOG", "/var/log/nexus/audit.log"))
+AUTO_UPGRADES = Path("/etc/apt/apt.conf.d/20auto-upgrades")
+IDLE_EXIT = 180
+ACTIONS = {
+    "firewall": "org.nexusos.system.firewall", "users": "org.nexusos.system.users",
+    "own-password": "org.nexusos.system.own-password", "updates": "org.nexusos.system.updates",
+    "repair": "org.nexusos.system.repair", "audit": "org.nexusos.system.audit",
+}
+XML = f"""<node><interface name="{IFACE}">
+  <method name="GetFirewall"><arg type="s" direction="out"/></method>
+  <method name="SetFirewallEnabled"><arg type="b" direction="in"/></method>
+  <method name="AddFirewallRule"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+  <method name="DeleteFirewallRule"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+  <method name="CreateUser"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="DeleteUser"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="SetAdministrator"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="SetPassword"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+  <method name="SetAutomaticLogin"><arg type="s" direction="in"/></method>
+  <method name="GetAutomaticUpdates"><arg type="b" direction="out"/></method>
+  <method name="SetAutomaticUpdates"><arg type="b" direction="in"/></method>
+  <method name="RepairPackages"><arg type="s" direction="out"/></method>
+  <method name="GetAuditLog"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
+</interface></node>"""
+log = logging.getLogger("nexusd")
+
+
+class Failure(Exception):
+    """An expected problem whose text is safe to show to the user."""
+
+
+def run(argv: list[str], stdin: str | None = None, timeout: int = 60) -> str:
+    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout,
+                       env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "DEBIAN_FRONTEND": "noninteractive"})
+    if p.returncode:
+        text = (p.stderr or p.stdout).strip()
+        raise Failure(text.splitlines()[-1] if text else f"{argv[0]} failed ({p.returncode})")
+    return p.stdout
+
+
+def audit(uid: int, action: str, detail: dict, result: str) -> None:
+    try:
+        who = pwd.getpwuid(uid).pw_name
+    except KeyError:
+        who = str(uid)
+    entry = {"time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "user": who, "action": action, "detail": detail, "result": result}
+    log.info("audit: %s", json.dumps(entry))
+    AUDIT.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
+    fd = os.open(AUDIT, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o640)
+    with os.fdopen(fd, "a") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def parse_ufw(added: str) -> list[dict]:
+    """Parse `ufw show added`, whose lines look like 'ufw allow 22/tcp'."""
+    out = []
+    for m in re.finditer(r"^ufw (allow|deny) (\d+)/(tcp|udp)$", added, re.M):
+        out.append({"action": m[1], "port": int(m[2]), "proto": m[3]})
+    return out
+
+
+class Service:
+    """The operations. Method names match the D-Bus interface; the first argument is the caller's uid."""
+
+    # -- firewall
+    def GetFirewall(self, uid):
+        status = run(["ufw", "status", "verbose"])
+        return json.dumps({"enabled": "Status: active" in status, "rules": parse_ufw(run(["ufw", "show", "added"]))})
+
+    def SetFirewallEnabled(self, uid, on):
+        run(["ufw", "--force", "enable"] if on else ["ufw", "disable"])
+
+    def AddFirewallRule(self, uid, port, proto, action):
+        port, proto, action = validate.firewall_rule(port, proto, action)
+        run(["ufw", action, f"{port}/{proto}"])
+
+    def DeleteFirewallRule(self, uid, port, proto, action):
+        port, proto, action = validate.firewall_rule(port, proto, action)
+        run(["ufw", "--force", "delete", action, f"{port}/{proto}"])
+
+    # -- users
+    @staticmethod
+    def _regular(name: str) -> pwd.struct_passwd:
+        try:
+            entry = pwd.getpwnam(validate.username(name))
+        except KeyError:
+            raise Failure(f"There is no user named “{name}”.") from None
+        if not 1000 <= entry.pw_uid < 60000:
+            raise Failure("System accounts can't be changed here.")
+        return entry
+
+    @staticmethod
+    def _admins() -> set[str]:
+        import grp
+        return set(grp.getgrnam("sudo").gr_mem)
+
+    def CreateUser(self, uid, name, full_name, password, admin):
+        validate.username(name)
+        full_name = validate.full_name(full_name)
+        validate.password(password, name)
+        try:
+            pwd.getpwnam(name)
+            raise Failure(f"“{name}” already exists.")
+        except KeyError:
+            pass
+        run(["useradd", "--create-home", "--shell", "/bin/bash", "--comment", full_name, name])
+        try:
+            os.chmod(pwd.getpwnam(name).pw_dir, 0o700)
+            run(["chpasswd"], stdin=f"{name}:{password}\n")
+            groups = ["audio", "video", "plugdev", "netdev", "bluetooth"] + (["sudo"] if admin else [])
+            run(["usermod", "-aG", ",".join(groups), name])
+        except Exception:
+            run(["userdel", "--remove", name])
+            raise
+
+    def DeleteUser(self, uid, name, remove_files):
+        entry = self._regular(name)
+        if entry.pw_uid == uid:
+            raise Failure("You can't delete the account you're using.")
+        if self._admins() == {name}:
+            raise Failure("This is the only administrator.")
+        if subprocess.run(["pgrep", "-u", str(entry.pw_uid)], capture_output=True).returncode == 0:
+            raise Failure(f"{name} is still signed in.")
+        run(["userdel", *(["--remove"] if remove_files else []), name])
+
+    def SetAdministrator(self, uid, name, admin):
+        self._regular(name)
+        if not admin and self._admins() == {name}:
+            raise Failure("This is the only administrator.")
+        run(["gpasswd", "--add" if admin else "--delete", name, "sudo"])
+
+    def SetPassword(self, uid, name, password):
+        self._regular(name)
+        validate.password(password, name)
+        run(["chpasswd"], stdin=f"{name}:{password}\n")
+
+    def SetAutomaticLogin(self, uid, name):
+        """Log `name` in without a password when the computer starts; "" always shows the login screen."""
+        if name:
+            self._regular(name)
+        try:
+            autologin.set_user(name)
+        except (OSError, ValueError) as e:
+            raise Failure(f"The login screen's settings couldn't be changed: {e}") from None
+
+    # -- updates and repair
+    def GetAutomaticUpdates(self, uid):
+        try:
+            return 'Unattended-Upgrade "1"' in AUTO_UPGRADES.read_text()
+        except FileNotFoundError:
+            return False
+
+    def SetAutomaticUpdates(self, uid, on):
+        n = int(on)
+        tmp = AUTO_UPGRADES.with_suffix(".tmp")
+        tmp.write_text(f'APT::Periodic::Update-Package-Lists "{n}";\nAPT::Periodic::Unattended-Upgrade "{n}";\n')
+        tmp.chmod(0o644)
+        tmp.rename(AUTO_UPGRADES)
+
+    def RepairPackages(self, uid):
+        out = run(["dpkg", "--configure", "-a"], timeout=1800)
+        out += run(["apt-get", "--yes", "--fix-broken", "install"], timeout=1800)
+        return out[-4000:]
+
+    def GetAuditLog(self, uid, limit):
+        if not AUDIT.exists():
+            return "[]"
+        lines = AUDIT.read_text("utf-8", "replace").splitlines()[-max(1, min(limit, 1000)):]
+        return "[" + ",".join(l for l in lines if l.startswith("{")) + "]"
+
+
+OPEN = {"GetFirewall", "GetAutomaticUpdates"}  # read-only and free of personal data
+
+
+def action_for(method: str, uid: int, args: tuple) -> str | None:
+    if method in OPEN:
+        return None
+    if method == "SetPassword":
+        try:
+            own = pwd.getpwnam(args[0]).pw_uid == uid
+        except KeyError:
+            own = False
+        return ACTIONS["own-password" if own else "users"]
+    if "Firewall" in method:
+        return ACTIONS["firewall"]
+    if method == "GetAuditLog":
+        return ACTIONS["audit"]
+    return ACTIONS[{"SetAutomaticUpdates": "updates", "RepairPackages": "repair"}.get(method, "users")]
+
+
+def redact(method: str, args: tuple) -> dict:
+    """Arguments for the audit log. Passwords are never logged."""
+    if method == "SetPassword":
+        return {"user": args[0]}
+    if method == "CreateUser":
+        return {"user": args[0], "administrator": args[3]}
+    return {"args": list(args)}
+
+
+class Daemon:
+    def __init__(self, bus_type=Gio.BusType.SYSTEM):
+        self.service, self.loop, self.last, self.busy = Service(), GLib.MainLoop(), time.monotonic(), 0
+        self.lock = threading.Lock()
+        self.owner = Gio.bus_own_name(bus_type, NAME, Gio.BusNameOwnerFlags.NONE, self.acquired, None,
+                                      lambda *_: self.loop.quit())
+        GLib.timeout_add_seconds(30, self.idle)
+
+    def idle(self):
+        if not self.busy and time.monotonic() - self.last > IDLE_EXIT:
+            self.loop.quit()
+        return True
+
+    def acquired(self, conn, _name):
+        self.conn = conn
+        self.authority = Polkit.Authority.get_sync(None)
+        info = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
+        conn.register_object(PATH, info, self.called, None, None)
+
+    def called(self, _conn, sender, _path, _iface, method, params, invocation):
+        self.last = time.monotonic()
+        self.busy += 1
+        threading.Thread(target=self.handle, args=(sender, method, params.unpack(), invocation), daemon=True).start()
+
+    def caller_uid(self, sender: str) -> int:
+        return self.conn.call_sync("org.freedesktop.DBus", "/", "org.freedesktop.DBus", "GetConnectionUnixUser",
+                                   GLib.Variant("(s)", (sender,)), None, 0, 5000, None).unpack()[0]
+
+    def handle(self, sender, method, args, invocation):
+        uid, changed = -1, method not in OPEN and method != "GetAuditLog"
+        try:
+            uid = self.caller_uid(sender)
+            if action := action_for(method, uid, args):
+                result = self.authority.check_authorization_sync(
+                    Polkit.SystemBusName.new(sender), action, None, Polkit.CheckAuthorizationFlags.ALLOW_USER_INTERACTION, None)
+                if not result.get_is_authorized():
+                    audit(uid, method, redact(method, args), "denied")
+                    return self.fail(invocation, "NotAuthorized", "This action wasn't authorized.")
+            with self.lock:
+                value = getattr(self.service, method)(uid, *args)
+            if changed:
+                audit(uid, method, redact(method, args), "ok")
+            kind = {str: "(s)", bool: "(b)"}.get(type(value))
+            GLib.idle_add(invocation.return_value, GLib.Variant(kind, (value,)) if kind else None)
+        except (Failure, ValueError) as e:
+            if changed:
+                audit(uid, method, redact(method, args), f"failed: {e}")
+            self.fail(invocation, "Failed", str(e))
+        except Exception as e:
+            log.exception("%s failed", method)
+            if changed:
+                audit(uid, method, redact(method, args), f"error: {type(e).__name__}")
+            self.fail(invocation, "Failed", "The system service ran into an unexpected problem. Details are in the journal.")
+        finally:
+            self.last = time.monotonic()
+            self.busy -= 1
+
+    @staticmethod
+    def fail(invocation, kind, text):
+        GLib.idle_add(invocation.return_dbus_error, f"{NAME}.Error.{kind}", text)
+
+
+def main() -> int:
+    setup("nexusd")
+    if os.geteuid() != 0:
+        print("nexusd must run as root; systemd starts it on demand", file=sys.stderr)
+        return 1
+    os.umask(0o077)
+    Daemon().loop.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

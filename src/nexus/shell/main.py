@@ -1,0 +1,328 @@
+"""nexus-shell: one process that draws the whole desktop interface."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
+from ..core import glprobe, paths, plugins, system, ui, wfconfig
+from ..core.config import Settings
+from ..core.log import setup
+from ..core.ui import Adw, Gdk, Gio, GLib, Gtk
+from .assistant import Assistant
+from .desktop import Desktop
+from .launcher import Launcher
+from .notifications import Center, Notifications
+from .panel import Panel
+from .panels import Clipboard, Osd, PowerMenu, Shortcuts
+from .polkit import Agent
+from .quick import Quick
+from .status import Status
+from .tray import Tray
+from .windows import Windows
+
+BUS = "org.nexusos.Shell"
+XML = f"""<node><interface name="{BUS}">
+  <method name="Do"><arg type="s" direction="in"/></method>
+  <method name="ClipboardChanged"/>
+  <method name="State"><arg type="s" direction="out"/></method>
+</interface></node>"""
+PANELS = {"launcher": Launcher, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
+          "power-menu": PowerMenu, "shortcuts": Shortcuts}
+WAYFIRE_KEYS = ("appearance.", "workspaces.", "input.", "display.outputs", "power.screen_off_after")
+SIGNOUT = "nexus-session.target"
+
+
+class Shell(Adw.Application):
+    panel_height = 58
+
+    def __init__(self):
+        super().__init__(application_id="org.nexusos.ShellUI", flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.log = setup("nexus-shell")
+        self.settings = Settings()
+        self.panels: dict[str, layer.Overlay] = {}
+        self.bars: dict = {}
+        self.desktops: dict = {}
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        self.hold()
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
+        self.software = glprobe.is_software(glprobe.renderer())
+        glass = wfconfig.effects(self.settings.get("appearance.effects"), self.software) == "full"
+        self.styler = ui.Styler(self.settings, ["shell.css"], glass=glass)
+        self.windows, self.status, self.tray = Windows(), Status(), Tray()
+        self.plugins = plugins.Host()
+        self.plugins.sync(self.settings.get("plugins.enabled"), plugins.discover())
+        self.notifications = Notifications(self)
+        self.osd = Osd(self)
+        self.agent = Agent(self)
+        self.agent.start()
+        self.settings.on_change(self.on_setting)
+        self.apply_desktop()
+        self.apply_night_light()
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        bus.register_object("/org/nexusos/Shell", Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], self.called, None, None)
+        Gio.bus_own_name_on_connection(bus, BUS, Gio.BusNameOwnerFlags.REPLACE, None, None)
+        self.monitors = Gdk.Display.get_default().get_monitors()
+        self.monitors.connect("items-changed", lambda *_: GLib.timeout_add(150, self.sync_monitors))
+        self.sync_monitors()
+        if self.settings.recovered:
+            self.notifications.post("Settings restored", "The settings file was damaged, so the last good copy is in use.", "dialog-warning-symbolic")
+        GLib.timeout_add(1200, self.first_steps)
+
+    def do_activate(self):
+        pass
+
+    # -- monitors
+    def sync_monitors(self):
+        current = [self.monitors.get_item(i) for i in range(self.monitors.get_n_items())]
+        for m in [m for m in self.bars if m not in current]:
+            self.bars.pop(m).dispose_panel()
+            self.desktops.pop(m).dispose_desktop()
+        for i, m in enumerate(current):
+            if m not in self.bars:
+                self.desktops[m] = Desktop(self, m, primary=i == 0)
+                self.desktops[m].present()
+                self.bars[m] = Panel(self, m)
+                self.bars[m].present()
+        return False
+
+    def first_steps(self):
+        runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+        live = Path("/run/live/medium").exists()
+        shown = runtime / "nexus-welcomed"          # the live system greets once per start, an installed one once ever
+        if (live and not shown.exists()) or not self.settings.get("session.welcomed"):
+            shown.touch()
+            self.settings.set("session.welcomed", True)
+            self.spawn(["nexus-app", "welcome"])
+        rescue = runtime / "nexus-rescue"
+        if rescue.exists() and time.time() - rescue.stat().st_mtime < 120 and (paths.CONFIG / "settings.json.broken").exists():
+            self.notifications.post("Desktop settings were reset", "The desktop could not start with your settings, so it is using the defaults. "
+                                    "Your previous settings are kept as settings.json.broken in ~/.config/nexus.", "dialog-warning-symbolic", 2)
+        return False
+
+    # -- settings that the shell applies to the system
+    def on_setting(self, key, _value):
+        if key.startswith(WAYFIRE_KEYS):
+            wfconfig.write(self.settings, self.software, testing=paths.testing())
+        if key.startswith(("appearance.", "a11y.")):
+            self.apply_desktop()
+        if key == "appearance.effects":
+            self.styler.glass = wfconfig.effects(self.settings.get("appearance.effects"), self.software) == "full"
+            self.styler.apply()
+        if key.startswith("display.night"):
+            self.apply_night_light()
+        if key.startswith("power."):
+            self.unit("restart", "nexus-idle.service")
+        if key.startswith("search."):
+            self.unit("restart", "nexus-indexer.service")
+        if key.startswith("clipboard."):
+            self.unit("restart" if self.settings.get("clipboard.enabled") else "stop", "nexus-clipboard.service")
+        if key == "plugins.enabled":
+            self.plugins.sync(self.settings.get(key), plugins.discover())
+        if key == "panel.position":
+            for p in self.panels.values():
+                p.close_panel()
+
+    def unit(self, verb, name):
+        subprocess.Popen(["systemctl", "--user", "--no-block", verb, name])
+
+    def apply_desktop(self):
+        """Publish the look through GSettings, which GTK, portals and most third-party apps follow."""
+        from ..core.theme import GNOME_ACCENT
+        s = self.settings
+        g = Gio.Settings.new("org.gnome.desktop.interface")
+        dark = s.get("appearance.scheme") == "dark"
+        for key, value in (("color-scheme", "prefer-dark" if dark else "prefer-light"), ("accent-color", GNOME_ACCENT[s.get("appearance.accent")]),
+                           ("gtk-theme", "Nexus-dark" if dark else "Adwaita"), ("font-name", "Inter 11"), ("monospace-font-name", "JetBrains Mono 11"),
+                           ("cursor-theme", "Adwaita"), ("icon-theme", "Adwaita")):
+            g.set_string(key, value)
+        g.set_double("text-scaling-factor", s.get("appearance.text_scale"))
+        g.set_int("cursor-size", s.get("appearance.cursor_size"))
+        g.set_boolean("enable-animations", wfconfig.effects(s.get("appearance.effects"), self.software) != "off")
+        a = Gio.Settings.new("org.gnome.desktop.a11y.interface")
+        a.set_boolean("high-contrast", s.get("appearance.high_contrast"))
+        Gio.Settings.new("org.gnome.desktop.wm.preferences").set_string("button-layout", ":minimize,maximize,close")
+        # GTK's file dialog opens very small until somebody has resized it once. Give it a start size, once.
+        chooser = Gio.Settings.new("org.gtk.gtk4.Settings.FileChooser")
+        for key, value in (("window-size", GLib.Variant("(ii)", (940, 620))), ("sidebar-width", GLib.Variant("i", 200))):
+            if chooser.get_user_value(key) is None:
+                chooser.set_value(key, value)
+        for key, name in (("a11y.screen_reader", "nexus-screen-reader.service"), ("a11y.on_screen_keyboard", "nexus-keyboard.service")):
+            self.unit("start" if s.get(key) else "stop", name)
+
+    def apply_night_light(self):
+        self.unit("restart" if self.settings.get("display.night_light") else "stop", "nexus-night-light.service")
+
+    # -- D-Bus
+    def called(self, _b, _s, _p, _i, method, params, inv):
+        if method == "Do":
+            inv.return_value(None)
+            self.do(params.unpack()[0])
+        elif method == "ClipboardChanged":
+            inv.return_value(None)
+            self.read_clipboard()
+        else:
+            inv.return_value(GLib.Variant("(s)", (json.dumps(self.state()),)))
+
+    def state(self) -> dict:
+        """Diagnostic snapshot, used by the automated tests and by `nexus-shell-state`."""
+        return {"open": [k for k, p in self.panels.items() if p.get_visible()], "monitors": [m.get_connector() for m in self.bars],
+                "windows": [{"app": v["app-id"], "title": v["title"], "active": v["activated"], "minimized": v["minimized"]} for v in self.windows.views.values()],
+                "notifications": [n.title for n in self.notifications.history], "software": self.software, "tray": [i.title for i in self.tray.items.values()],
+                "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
+                "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
+                "workspace": self.windows.workspace()}
+
+    # -- actions
+    def panel(self, name: str) -> layer.Overlay:
+        if name not in self.panels:
+            self.panels[name] = PANELS[name](self)
+        return self.panels[name]
+
+    def toggle(self, name: str, monitor=None):
+        p = self.panel(name)
+        showing = p.get_visible()
+        for other in self.panels.values():
+            if other.get_visible():
+                other.close_panel()
+        if not showing:
+            p.open_panel(monitor or self.focused_monitor())
+
+    def focused_monitor(self):
+        view = self.windows.views.get(self.windows.focused)
+        name = next((o["name"] for o in self.windows.outputs if view and o["id"] == view.get("output-id")), None)
+        return next((m for m in self.bars if m.get_connector() == name), next(iter(self.bars), None))
+
+    def do(self, action: str):
+        s = self.settings
+        if action in PANELS:
+            self.toggle(action)
+        elif action.startswith("volume-") or action == "mic-mute":
+            self.change_volume(action)
+        elif action.startswith("brightness-"):
+            now = system.backlight()
+            if now is not None:
+                new = max(1, min(100, now + (5 if action.endswith("up") else -5)))
+                ui.run_async(lambda: system.set_backlight(new))
+                self.osd.flash("display-brightness-symbolic", new)
+        elif action == "lock":
+            subprocess.Popen(["loginctl", "lock-session"])
+        elif action == "logout":
+            self.logout()
+        elif action == "theme":
+            s.set("appearance.scheme", "light" if s.get("appearance.scheme") == "dark" else "dark")
+        elif action == "dnd":
+            s.set("notifications.dnd", not s.get("notifications.dnd"))
+        elif action in ("screenshot", "screenshot-area"):
+            self.screenshot(action.endswith("area"))
+        else:
+            self.log.warning("unknown action %r", action)
+
+    def change_volume(self, action):
+        kind = "source" if action == "mic-mute" else "sink"
+
+        def work():
+            a = system.audio(kind)
+            if a is None:
+                return None
+            if action.endswith("mute"):
+                system.set_mute(not a["muted"], kind)
+            else:
+                system.set_volume(min(100, max(0, a["volume"] + (5 if action == "volume-up" else -5))), kind)
+                if a["muted"] and action == "volume-up":
+                    system.set_mute(False, kind)
+            return system.audio(kind)
+
+        def done(a):
+            if a is None:
+                self.osd.flash("audio-volume-muted-symbolic", None, "No device")
+                return
+            if kind == "source":
+                self.osd.flash("microphone-disabled-symbolic" if a["muted"] else "audio-input-microphone-symbolic", None, "Off" if a["muted"] else "On")
+                return
+            self.status.audio = a
+            self.status.emit("changed")
+            self.osd.flash(self.status.volume_icon(), 0 if a["muted"] else a["volume"], "Muted" if a["muted"] else None)
+        ui.run_async(work, done, lambda e: self.log.warning("volume: %s", e))
+
+    def screenshot(self, area: bool):
+        folder = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or Path.home() / "Pictures") / "Screenshots"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / time.strftime("Screenshot %Y-%m-%d %H.%M.%S.png")
+
+        def work():
+            region = []
+            if area:
+                p = subprocess.run(["slurp"], capture_output=True, text=True)
+                if p.returncode:
+                    return False
+                region = ["-g", p.stdout.strip()]
+            subprocess.run(["grim", *region, str(target)], check=True, capture_output=True)
+            with open(target, "rb") as f:
+                subprocess.run(["wl-copy", "--type", "image/png"], stdin=f, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            return True
+        ui.run_async(work, lambda ok: ok and self.notifications.post("Screenshot saved", f"{target.name}\nAlso copied to the clipboard.", str(target)),
+                     lambda e: self.notifications.post("Screenshot failed", str(e), "dialog-error-symbolic"))
+
+    def read_clipboard(self):
+        if self.settings.get("clipboard.enabled"):
+            def work():
+                # Password managers mark what they copy; such content never enters the history.
+                kinds = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=5).stdout.split()
+                if "x-kde-passwordManagerHint" in kinds:
+                    hint = subprocess.run(["wl-paste", "--no-newline", "--type", "x-kde-passwordManagerHint"], capture_output=True, timeout=5).stdout
+                    if hint.strip() == b"secret":
+                        return ""
+                p = subprocess.run(["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"], capture_output=True, timeout=5)
+                return p.stdout.decode("utf-8", "replace") if p.returncode == 0 else ""
+            ui.run_async(work, lambda text: text and self.panel("clipboard").history.add(text), lambda e: self.log.info("clipboard: %s", e))
+
+    def copy(self, text: str):
+        subprocess.run(["wl-copy", "--type", "text/plain;charset=utf-8"], input=text.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+
+    def logout(self):
+        subprocess.Popen(["nexus-session-end"])
+
+    # -- launching: every app runs in its own systemd scope, so it outlives the shell and has its own resource accounting
+    def spawn(self, argv: list[str]):
+        name = "".join(c for c in Path(argv[0]).name if c.isalnum() or c in "-_") or "app"
+        unit = f"app-nexus-{name}-{time.monotonic_ns()}.scope"
+        try:
+            subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", f"--unit={unit}", "--", *argv],
+                             start_new_session=True, stdin=subprocess.DEVNULL, cwd=Path.home())
+        except OSError as e:
+            self.notifications.post("Couldn't start the app", str(e), "dialog-error-symbolic")
+
+    def launch(self, info):
+        line = info.get_commandline()
+        if not line:
+            return
+        import shlex
+        try:
+            argv = [a.replace("%%", "%") for a in shlex.split(line) if a not in ("%f", "%F", "%u", "%U", "%i", "%c", "%k", "%d", "%D", "%n", "%N", "%v", "%m")]
+        except ValueError:
+            argv = []
+        if hasattr(info, "get_boolean") and info.get_boolean("Terminal"):
+            argv = ["nexus-app", "terminal", "--", *argv]
+        if argv:
+            self.spawn(argv)
+
+    def open_uri(self, uri: str):
+        self.spawn(["gio", "open", uri])
+
+    def settings_page(self, page: str):
+        self.spawn(["nexus-app", "settings", *([f"--page={page}"] if page else [])])
+
+
+def main() -> int:
+    return Shell().run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

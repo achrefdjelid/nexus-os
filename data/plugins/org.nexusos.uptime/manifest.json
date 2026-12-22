@@ -1,0 +1,8 @@
+{
+  "id": "org.nexusos.uptime",
+  "name": "Uptime",
+  "description": "A desktop widget that shows how long this computer has been running and how busy it is.",
+  "version": "1.0",
+  "module": "plugin.py",
+  "provides": ["widget"]
+}

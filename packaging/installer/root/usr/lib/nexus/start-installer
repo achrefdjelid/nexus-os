@@ -1,0 +1,8 @@
+#!/bin/sh
+# Calamares partitions disks, so it needs root. The live account may use sudo; the display is passed through explicitly.
+# installer-bin comes first on PATH: its setxkbmap makes the live desktop follow the keyboard layout chosen in the installer.
+# -stylesheet is Qt's own option; it styles the windows the installer opens outside its main one (error reports).
+exec sudo env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" QT_QPA_PLATFORM=wayland \
+  QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough DBUS_SESSION_BUS_ADDRESS= LANG="${LANG:-en_US.UTF-8}" \
+  PATH="/usr/lib/nexus/installer-bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  calamares -stylesheet /etc/calamares/branding/nexus/stylesheet.qss

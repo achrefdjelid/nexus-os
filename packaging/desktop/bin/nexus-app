@@ -1,0 +1,10 @@
+#!/bin/sh
+# Start a NEXUS application: nexus-app NAME [ARGUMENTS]
+case "$1" in ''|*[!a-z]*) echo "usage: nexus-app NAME [arguments]" >&2; exit 2;; esac
+name="$1"; shift
+[ "$name" = settings ] && module=nexus.settings.main || module="nexus.apps.$name"
+unset LP_NUM_THREADS NEXUS_COMPOSITOR_ENV   # compositor-only settings; see nexus/session/prepare.py
+[ -n "$NEXUS_SAFE_GRAPHICS" ] && export LIBGL_ALWAYS_SOFTWARE=1           # "safe graphics": no app uses the 3D driver
+# NEXUS applications draw their own file dialogs, which follow the desktop's theme; the portal's dialog does not.
+export GDK_DEBUG="${GDK_DEBUG:+$GDK_DEBUG,}no-portals"
+PYTHONPATH=/usr/lib/nexus exec python3 -m "$module" "$@"

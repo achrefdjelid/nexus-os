@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+# A new GRUB or Secure Boot shim was unpacked: put it on the drive too.
+if [ "$1" = triggered ]; then /usr/lib/nexus/refresh-bootloader || echo "nexus-desktop: the boot loader on the drive was not updated" >&2; exit 0; fi
+[ "$1" = configure ] || exit 0
+python3 -m compileall -q /usr/lib/nexus || true
+mkdir -p /var/lib/nexus-greeter && chown _greetd:_greetd /var/lib/nexus-greeter && chmod 700 /var/lib/nexus-greeter
+install -Dm644 /usr/share/nexus/greetd.toml /etc/greetd/config.toml
+# Icons, file associations and boot splash
+gtk-update-icon-cache -qf /usr/share/icons/hicolor 2>/dev/null || true
+update-desktop-database -q 2>/dev/null || true
+if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme nexus || true; fi
+systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+  systemctl reload dbus || true
+  systemctl try-restart nexusd.service || true
+fi

@@ -1,0 +1,37 @@
+#!/bin/bash
+# Text-mode recovery tool. Boot menu entry "NEXUS OS recovery", or run it as root from any console or the live system.
+[ "$(id -u)" = 0 ] || { echo "Run this as root: sudo nexus-recovery" >&2; exit 1; }
+export TERM="${TERM:-linux}" LC_ALL=C.UTF-8
+title="NEXUS OS recovery"
+# Long text goes to a pager: in a whiptail text box Enter does nothing until Tab has moved to its button.
+show() { clear; LESSSECURE=1 less -c -P"$1 - arrow keys and Page Up/Down scroll, Q returns to the menu" -- "$2"; }
+runlog() { local t; t=$(mktemp); clear; echo "$1"; shift; "$@" 2>&1 | tee "$t"; echo "Finished with status ${PIPESTATUS[0]}. Press Enter."; read -r; rm -f "$t"; }
+while :; do
+  choice=$(whiptail --title "$title" --cancel-button "Exit" --default-item "${choice:-packages}" --menu "Your files are not changed unless an item says so." 20 74 9 \
+    packages "Repair interrupted or broken package installs" \
+    desktop "Reset one user's desktop settings (keeps a copy)" \
+    password "Set a new password for a user" \
+    login "Reinstall and restart the login screen" \
+    boot "Rebuild the boot files and boot menu" \
+    disks "Show disks, space and health of file systems" \
+    logs "Show errors from the current and previous start" \
+    shell "Open a root shell" \
+    reboot "Restart the computer" 3>&1 1>&2 2>&3) || exit 0
+  case "$choice" in
+    packages) runlog "Repairing packages…" sh -c 'dpkg --configure -a && apt-get -y --fix-broken install';;
+    desktop|password)
+      mapfile -t users < <(awk -F: '$3>=1000 && $3<60000 {print $1; print $5}' /etc/passwd)
+      [ ${#users[@]} -gt 0 ] || { whiptail --msgbox "No user accounts were found." 8 50; continue; }
+      u=$(whiptail --title "$title" --menu "Choose a user" 16 60 6 "${users[@]}" 3>&1 1>&2 2>&3) || continue
+      if [ "$choice" = password ]; then clear; passwd "$u"; echo "Press Enter."; read -r; else
+        h=$(getent passwd "$u" | cut -d: -f6)
+        if [ -d "$h/.config/nexus" ]; then mv "$h/.config/nexus" "$h/.config/nexus.before-reset-$(date +%Y%m%d%H%M%S)" && whiptail --msgbox "Done. $u starts with default settings at the next login." 8 64
+        else whiptail --msgbox "$u already uses the default settings." 8 50; fi; fi;;
+    login) runlog "Restoring the login screen…" sh -c 'dpkg-reconfigure -f noninteractive nexus-desktop; systemctl enable greetd; systemctl set-default graphical.target; systemctl restart greetd';;
+    boot) runlog "Rebuilding boot files…" sh -c 'update-initramfs -u -k all && if [ -f /etc/nexus/bootloader.conf ]; then /usr/lib/nexus/refresh-bootloader; else update-grub; fi';;
+    disks) t=$(mktemp); { lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS; echo; df -h -x tmpfs -x devtmpfs; } > "$t" 2>&1; show "Disks" "$t"; rm -f "$t";;
+    logs) t=$(mktemp); { echo "== current start"; journalctl -b -p err --no-pager | tail -150; echo; echo "== previous start"; journalctl -b -1 -p err --no-pager | tail -150; } > "$t" 2>&1; show "Errors" "$t"; rm -f "$t";;
+    shell) clear; echo "Type exit to return."; bash;;
+    reboot) systemctl reboot; exit 0;;
+  esac
+done

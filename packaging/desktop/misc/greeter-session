@@ -1,0 +1,23 @@
+#!/bin/sh
+# Runs as the unprivileged _greetd user and shows the login screen in a single-window compositor.
+export XDG_SESSION_TYPE=wayland WLR_RENDERER_ALLOW_SOFTWARE=1 GTK_USE_PORTAL=0 GSETTINGS_BACKEND=memory PYTHONPATH=/usr/lib/nexus HOME=/var/lib/nexus-greeter
+[ -r /etc/default/keyboard ] && . /etc/default/keyboard && export XKB_DEFAULT_LAYOUT="$XKBLAYOUT" XKB_DEFAULT_VARIANT="$XKBVARIANT" XKB_DEFAULT_OPTIONS="${XKBOPTIONS:-grp:alt_shift_toggle}"
+# The desktop draws through a display driver with mode setting (a card in /dev/dri). Give drivers a moment to load.
+n=0; while ! ls /dev/dri/card* >/dev/null 2>&1 && [ "$n" -lt 32 ]; do sleep 0.25; n=$((n + 1)); done
+# Without one there is no login screen to draw: ask for the name and password in text mode instead.
+ls /dev/dri/card* >/dev/null 2>&1 || exec /usr/sbin/agreety --cmd /usr/bin/nexus-session
+eval "$(python3 -m nexus.session.prepare --env-only)"
+started=$(date +%s)
+# shellcheck disable=SC2086
+systemd-cat -t nexus-greeter env $NEXUS_COMPOSITOR_ENV cage -s -- python3 -m nexus.greeter.main &
+greeter=$!
+# greetd ends the login screen with a signal once somebody has logged in; pass it on and leave quietly.
+trap 'kill -TERM "$greeter" 2>/dev/null; wait "$greeter"; exit 0' TERM HUP INT
+wait "$greeter"
+status=$?
+trap - TERM HUP INT
+# A login screen that cannot draw fails within seconds, and would again: ask in text mode instead of looping.
+if [ "$status" -ne 0 ] && [ $(( $(date +%s) - started )) -lt 5 ]; then
+  exec /usr/sbin/agreety --cmd /usr/bin/nexus-session
+fi
+exit "$status"

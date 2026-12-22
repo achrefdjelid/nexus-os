@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily backup of the home folder
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,13 @@
+[Unit]
+Description=Night light
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/nexus
+ExecCondition=/usr/bin/nexus-session-alive
+ExecStart=/usr/bin/python3 -m nexus.session.nightlight
+Slice=session.slice
+Restart=on-failure
+RestartSec=5

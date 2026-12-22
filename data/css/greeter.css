@@ -1,0 +1,14 @@
+window { font-family: "Inter", sans-serif; color: #f3f0ea; }
+.g-shade { background: linear-gradient(to bottom, rgba(10,13,14,0.35), rgba(10,13,14,0.12) 40%, rgba(10,13,14,0.55)); }
+.g-clock { font-family: "Inter Display", "Inter"; font-size: 84px; font-weight: 300; letter-spacing: -0.04em; font-feature-settings: "tnum"; }
+.g-date { font-size: 18px; font-weight: 500; }
+.g-form { margin-top: 90px; }
+.g-name { font-size: 23px; font-weight: 600; letter-spacing: -0.01em; }
+.g-entry { min-width: 270px; min-height: 42px; border-radius: 13px; background: rgba(20,24,25,0.72); color: #f3f0ea; padding: 0 14px; border: 1px solid rgba(255,255,255,0.16); }
+.g-entry:focus-within { border-color: var(--nx-accent); outline: none; }
+button.suggested-action { min-width: 42px; min-height: 42px; background: var(--nx-accent); color: var(--nx-accent-ink); }
+.g-msg { font-size: 14px; font-weight: 500; color: #ffc2ae; }
+.g-user { border-radius: 99px; padding: 5px 14px 5px 6px; background: rgba(20,24,25,0.5); color: #f3f0ea; }
+.g-user:checked { background: rgba(243,240,234,0.9); color: #15110e; }
+.g-power { min-width: 42px; min-height: 42px; background: rgba(20,24,25,0.6); color: #f3f0ea; }
+.g-mark { font-weight: 650; letter-spacing: 0.02em; }

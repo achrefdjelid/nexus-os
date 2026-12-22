@@ -1,0 +1,4 @@
+#!/bin/sh
+# Succeeds while this user's compositor is running. Used so that desktop services stop quietly at logout
+# instead of being treated as crashed.
+[ -n "$WAYLAND_DISPLAY" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY" ] && pgrep -u "$(id -u)" -x wayfire >/dev/null

@@ -1,0 +1,17 @@
+[Unit]
+Description=NEXUS desktop shell
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+StartLimitIntervalSec=30
+StartLimitBurst=4
+OnFailure=nexus-rescue.service
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/nexus
+ExecCondition=/usr/bin/nexus-session-alive
+ExecStart=/usr/bin/python3 -m nexus.shell.main
+Slice=session.slice
+Restart=on-failure
+RestartMode=direct
+RestartSec=1
+TimeoutStopSec=5

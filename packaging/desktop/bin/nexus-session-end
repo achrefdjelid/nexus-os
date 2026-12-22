@@ -1,0 +1,14 @@
+#!/bin/sh
+# Log out: ask applications to quit first, then stop the desktop and the compositor.
+#
+# The shell is what usually calls this, and the shell is among the things stopped here. Left in the shell's own
+# service, this script would be stopped with it before it reached the compositor, leaving an empty screen. So it
+# first starts itself again as a unit of its own.
+if [ -z "$NEXUS_SESSION_END" ] && systemd-run --user --quiet --collect --setenv=NEXUS_SESSION_END=1 "$(command -v "$0")"; then
+  exit 0
+fi
+# Only the scopes the desktop started are stopped. (Stopping all of app.slice would also take down the
+# user's D-Bus socket and audio, and the next login would start without a session bus.)
+systemctl --user stop 'app-nexus-*.scope' 2>/dev/null
+systemctl --user stop nexus-session.target
+pkill -TERM -u "$(id -u)" -x wayfire

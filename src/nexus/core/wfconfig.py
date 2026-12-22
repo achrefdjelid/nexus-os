@@ -1,0 +1,123 @@
+"""Generates the compositor configuration from the user's settings.
+
+wayfire.ini is an output, not a place for manual edits: it is rewritten whenever a related setting changes, and
+Wayfire reloads it live. Personal additions go to ~/.config/nexus/wayfire-extra.ini, which is appended.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import paths, theme
+
+DO = "busctl --user call org.nexusos.Shell /org/nexusos/Shell org.nexusos.Shell Do s "
+KEYS = [  # name, binding, shell action or command
+    ("launcher", "<super>", DO + "launcher"), ("quick", "<super> KEY_A", DO + "quick"), ("center", "<super> KEY_N", DO + "center"),
+    ("clipboard", "<super> KEY_V", DO + "clipboard"), ("assistant", "<super> KEY_SPACE", DO + "assistant"),
+    ("shortcuts", "<super> KEY_SLASH", DO + "shortcuts"), ("lock", "<super> KEY_L", DO + "lock"),
+    ("power", "<ctrl> <alt> KEY_DELETE | KEY_POWER", DO + "power-menu"), ("terminal", "<super> KEY_ENTER", "nexus-app terminal"),
+    ("files", "<super> KEY_E", "nexus-app files"), ("settings", "<super> KEY_I", "nexus-app settings"),
+    ("monitor", "<ctrl> <shift> KEY_ESC", "nexus-app monitor"), ("shot", "KEY_SYSRQ", DO + "screenshot"),
+    ("shotarea", "<shift> KEY_SYSRQ", DO + "screenshot-area"), ("mute", "KEY_MUTE", DO + "volume-mute"),
+    ("micmute", "KEY_MICMUTE", DO + "mic-mute"),
+]
+REPEAT = [("volup", "KEY_VOLUMEUP", DO + "volume-up"), ("voldown", "KEY_VOLUMEDOWN", DO + "volume-down"),
+          ("lightup", "KEY_BRIGHTNESSUP", DO + "brightness-up"), ("lightdown", "KEY_BRIGHTNESSDOWN", DO + "brightness-down")]
+SAFE = re.compile(r"[A-Za-z0-9_:,.()+ -]*")  # keeps user values from adding lines or sections
+MODE = re.compile(r"\d{3,5}x\d{3,5}(@\d{4,6})?")
+TRANSFORMS = ("normal", "90", "180", "270", "flipped", "90_flipped", "180_flipped", "270_flipped")
+
+
+def _safe(value: str) -> str:
+    return value if SAFE.fullmatch(value) else ""
+
+
+def effects(setting: str, software: bool) -> str:
+    """'auto' means full effects with a real GPU and none on software rendering, where they would make the desktop slow."""
+    return ("off" if software else "full") if setting == "auto" else setting
+
+
+def _color(value: str, alpha: float = 1.0) -> str:
+    return " ".join(f"{int(value[i:i + 2], 16) / 255:.3f}" for i in (1, 3, 5)) + f" {alpha}"
+
+
+def render(settings, software: bool = False, extra: str = "", testing: bool = False) -> str:
+    g = settings.get
+    fx = effects(g("appearance.effects"), software)
+    t = theme.tokens(g("appearance.scheme"), g("appearance.accent"), g("appearance.high_contrast"))
+    ms = {"full": 180, "reduced": 90, "off": 0}[fx]
+    plugins = ("autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
+               "oswitch session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
+    plugins += (["animate"] if fx != "off" else []) + (["blur"] if fx == "full" else []) + (["stipc"] if testing else [])
+    bg = _color(t["view"])
+    # NEXUS apps draw their own title bars and say so. Programs that leave the choice open (Qt, some X11 ones) get
+    # the compositor's title bar, styled in the [decoration] section, so every window can be moved and closed.
+    s: dict[str, dict[str, object]] = {
+        "core": {"plugins": " ".join(plugins), "vwidth": g("workspaces.count"), "vheight": 1, "close_top_view": "<super> KEY_Q | <alt> KEY_F4",
+                 "preferred_decoration_mode": "server", "background_color": bg, "xwayland": "true"},
+        "input": {"xkb_layout": _safe(g("input.kb_layout")) or "us", "xkb_variant": _safe(g("input.kb_variant")), "xkb_options": _safe(g("input.kb_options")),
+                  "kb_repeat_rate": g("input.repeat_rate"), "kb_repeat_delay": g("input.repeat_delay"), "mouse_cursor_speed": g("input.pointer_speed"),
+                  "touchpad_cursor_speed": g("input.pointer_speed"), "natural_scroll": str(g("input.natural_scroll")).lower(),
+                  "mouse_natural_scroll": str(g("input.natural_scroll")).lower(), "tap_to_click": str(g("input.tap_to_click")).lower(),
+                  "left_handed_mode": str(g("input.left_handed")).lower(), "disable_touchpad_while_typing": "true",
+                  "cursor_theme": "Adwaita", "cursor_size": g("appearance.cursor_size"), "modifier_binding_timeout": 300},
+        "autostart": {"autostart_wf_shell": "false", "session": "nexus-session-start"},
+        "idle": {"screensaver_timeout": -1, "dpms_timeout": g("power.screen_off_after") or -1},
+        "decoration": {"active_color": _color(t["header"]), "inactive_color": _color(t["window"]), "font": "Inter", "title_height": 26, "border_size": 1,
+                       "button_order": "minimize maximize close"},
+        "grid": {"duration": f"{ms}ms circle", "type": "crossfade" if ms else "none", "slot_l": "<super> KEY_LEFT", "slot_r": "<super> KEY_RIGHT", "slot_c": "<super> KEY_UP",
+                 "restore": "<super> KEY_DOWN"},
+        "move": {"activate": "<super> BTN_LEFT", "enable_snap": "true", "preview_base_color": _color(t["accent"], 0.25), "preview_base_border": _color(t["accent"], 0.9)},
+        "resize": {"activate": "<super> BTN_RIGHT"},
+        "place": {"mode": "center"},
+        "wm-actions": {"minimize": "<super> KEY_H", "toggle_showdesktop": "<super> KEY_D", "toggle_fullscreen": "<super> KEY_F11", "toggle_maximize": "<super> KEY_M"},
+        "scale": {"toggle": "<super> KEY_TAB", "duration": f"{ms * 2 or 1}ms circle", "spacing": 40, "outer_margin": 30, "title_overlay": "all", "include_minimized": "true",
+                  "bg_color": _color(t["header"], 0.95), "text_color": _color(t["fg"]), "title_font_size": 12},
+        "expo": {"toggle": "<super> KEY_W", "duration": f"{ms * 2 or 1}ms circle", "background": bg, "offset": 14},
+        "vswitch": {"duration": f"{ms or 1}ms circle", "background": bg, "binding_left": "<ctrl> <super> KEY_LEFT", "binding_right": "<ctrl> <super> KEY_RIGHT",
+                    "with_win_left": "<ctrl> <super> <shift> KEY_LEFT", "with_win_right": "<ctrl> <super> <shift> KEY_RIGHT"},
+        "oswitch": {"next_output": "<super> KEY_O", "next_output_with_win": "<super> <shift> KEY_O"},
+        "switcher": {"next_view": "<alt> KEY_TAB", "prev_view": "<alt> <shift> KEY_TAB", "speed": f"{ms * 2 or 1}ms circle"},
+        "zoom": {"modifier": "<super>", "speed": "0.01"},
+        "command": {},
+    }
+    for i in range(1, g("workspaces.count") + 1):
+        s["vswitch"] |= {f"binding_{i}": f"<super> KEY_{i}", f"send_win_{i}": f"<super> <shift> KEY_{i}"}
+        s["expo"][f"select_workspace_{i}"] = f"KEY_{i}"
+    for name, binding, command in KEYS:
+        s["command"] |= {f"binding_{name}": binding, f"command_{name}": command}
+    for name, binding, command in REPEAT:
+        s["command"] |= {f"repeatable_binding_{name}": binding, f"command_{name}": command}
+    if fx != "off":
+        s["animate"] = {"open_animation": "zoom" if fx == "full" else "fade", "close_animation": "zoom" if fx == "full" else "fade", "duration": f"{ms}ms circle",
+                        "enabled_for": '(type equals "toplevel" | (type equals "x-or" & focusable equals true))', "fade_enabled_for": "none", "fade_duration": f"{ms}ms",
+                        "startup_duration": "400ms"}
+    if fx == "full":
+        s["blur"] = {"blur_by_default": 'type is "panel" | type is "overlay"', "method": "kawase", "kawase_offset": 3, "kawase_degrade": 4, "kawase_iterations": 3, "saturation": 1.25}
+    for name, o in g("display.outputs").items():
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", name) or not isinstance(o, dict):
+            continue
+        section = {}
+        if o.get("enabled") is False:
+            section["mode"] = "off"
+        elif MODE.fullmatch(str(o.get("mode", ""))):
+            section["mode"] = o["mode"]
+        if isinstance(o.get("scale"), (int, float)) and 0.5 <= o["scale"] <= 4:
+            section["scale"] = o["scale"]
+        if o.get("transform") in TRANSFORMS:
+            section["transform"] = o["transform"]
+        if re.fullmatch(r"-?\d{1,5},\s?-?\d{1,5}", str(o.get("position", ""))):
+            section["position"] = o["position"]
+        if section:
+            s[f"output:{name}"] = section
+    body = "\n".join(f"[{k}]\n" + "".join(f"{a} = {b}\n" for a, b in v.items()) for k, v in s.items())
+    return "# Generated by NEXUS OS from your settings. Put manual additions in wayfire-extra.ini.\n" + body + (f"\n{extra}\n" if extra else "")
+
+
+def write(settings, software: bool = False, testing: bool = False) -> Path:
+    target, extra = paths.CONFIG / "wayfire.ini", paths.CONFIG / "wayfire-extra.ini"
+    text = render(settings, software, extra.read_text() if extra.exists() else "", testing)
+    if not target.exists() or target.read_text() != text:
+        paths.ensure(target.parent)
+        target.write_text(text)  # written in place, because Wayfire watches this file rather than its folder
+    return target

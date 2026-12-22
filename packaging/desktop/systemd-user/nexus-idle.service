@@ -1,0 +1,13 @@
+[Unit]
+Description=Screen locking and idle actions
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/nexus
+ExecCondition=/usr/bin/nexus-session-alive
+ExecStart=/usr/bin/nexus-idle
+Slice=session.slice
+Restart=on-failure
+RestartSec=3

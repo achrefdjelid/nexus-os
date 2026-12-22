@@ -1,0 +1,60 @@
+/* NEXUS OS installer: the desktop's Basalt palette and copper accent for Qt widgets. */
+* { font-family: "Inter"; }
+QWidget { background-color: #1a1d1e; color: #eceae4; selection-background-color: #d9703a; selection-color: #15110e; font-size: 10.5pt; }
+QLabel, QCheckBox, QRadioButton { background: transparent; }
+QToolTip { background-color: #232829; color: #eceae4; border: 1px solid #3a4042; padding: 4px 8px; }
+
+#sidebarApp, #logoApp { background-color: #141718; }
+
+QPushButton { background-color: #282d2e; border: 1px solid #353b3d; border-radius: 8px; padding: 7px 18px; min-height: 20px; }
+QPushButton:hover { background-color: #30373a; }
+QPushButton:pressed { background-color: #232829; }
+QPushButton:focus { border-color: #d9703a; }
+QPushButton:disabled { color: #6c7371; background-color: #202425; border-color: #2a2f31; }
+QPushButton:default { background-color: #d9703a; border-color: #d9703a; color: #15110e; font-weight: 600; }
+QPushButton:default:hover { background-color: #e58150; }
+QPushButton:default:disabled { background-color: #5a3b2c; border-color: #5a3b2c; color: #a08e84; }
+
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
+  background-color: #141718; border: 1px solid #353b3d; border-radius: 8px; padding: 6px 10px; min-height: 20px; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: #d9703a; }
+QLineEdit:disabled, QComboBox:disabled { color: #6c7371; }
+QComboBox::drop-down { border: none; width: 26px; }
+QComboBox QAbstractItemView { background-color: #232829; border: 1px solid #3a4042; outline: none; padding: 4px; }
+
+QListView, QTreeView, QTableView { background-color: #141718; alternate-background-color: #171b1c; border: 1px solid #2c3234; border-radius: 8px; outline: none; }
+QListView::item, QTreeView::item { padding: 5px 6px; }
+QListView::item:hover, QTreeView::item:hover { background-color: #232829; }
+QListView::item:selected, QTreeView::item:selected, QComboBox QAbstractItemView::item:selected { background-color: #d9703a; color: #15110e; }
+QHeaderView::section { background-color: #1f2324; color: #a3aaa7; border: none; padding: 6px 8px; }
+
+QCheckBox, QRadioButton { spacing: 9px; }
+QCheckBox::indicator, QRadioButton::indicator { width: 15px; height: 15px; border: 1px solid #6c7371; background-color: #141718; }
+QCheckBox::indicator { border-radius: 4px; }
+QRadioButton::indicator { border-radius: 8px; }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: #d9703a; }
+QCheckBox::indicator:checked { background-color: #d9703a; border-color: #d9703a; image: url(/etc/calamares/branding/nexus/check.svg); }
+QRadioButton::indicator:checked { background-color: #d9703a; border: 4px solid #141718; width: 9px; height: 9px; border-radius: 8px; outline: 1px solid #d9703a; }
+QCheckBox:disabled, QRadioButton:disabled { color: #6c7371; }
+
+QProgressBar { background-color: #282d2e; border: none; border-radius: 4px; max-height: 8px; color: transparent; }
+QProgressBar::chunk { background-color: #d9703a; border-radius: 4px; }
+
+QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
+QScrollBar:horizontal { background: transparent; height: 12px; margin: 2px; }
+QScrollBar::handle { background-color: #4a5153; border-radius: 4px; min-height: 28px; min-width: 28px; }
+QScrollBar::handle:hover { background-color: #626a6c; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+QGroupBox { border: 1px solid #2c3234; border-radius: 8px; margin-top: 16px; padding-top: 12px; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; color: #a3aaa7; }
+QMenu { background-color: #232829; border: 1px solid #3a4042; padding: 4px; }
+QMenu::item { padding: 6px 18px; border-radius: 5px; }
+QMenu::item:selected { background-color: #d9703a; color: #15110e; }
+QTabWidget::pane { border: 1px solid #2c3234; border-radius: 8px; }
+QTabBar::tab { background: transparent; color: #a3aaa7; padding: 7px 14px; }
+QTabBar::tab:selected { color: #eceae4; border-bottom: 2px solid #d9703a; }
+
+/* The partition legend paints its names in black whatever the theme, so it sits on a light strip. */
+PartitionLabelsView { background-color: #dedad0; border-radius: 6px; }

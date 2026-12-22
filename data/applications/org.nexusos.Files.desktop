@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Browse and organise files
+Exec=nexus-app files %U
+Icon=org.nexusos.Files
+Categories=System;FileTools;FileManager;
+Keywords=folder;explorer;copy;move;trash;
+StartupWMClass=org.nexusos.Files
+Terminal=false
+MimeType=inode/directory;

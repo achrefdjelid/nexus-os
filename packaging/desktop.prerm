@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+[ "$1" = remove ] || [ "$1" = upgrade ] || exit 0
+find /usr/lib/nexus -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then systemctl stop nexusd.service || true; fi

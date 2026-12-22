@@ -1,0 +1,13 @@
+PRETTY_NAME="NEXUS OS @VERSION@"
+NAME="NEXUS OS"
+VERSION_ID="@VERSION@"
+VERSION="@VERSION@"
+VERSION_CODENAME=trixie
+DEBIAN_CODENAME=trixie
+ID=nexus
+ID_LIKE=debian
+ANSI_COLOR="38;2;217;112;58"
+LOGO=nexus-mark-symbolic
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"

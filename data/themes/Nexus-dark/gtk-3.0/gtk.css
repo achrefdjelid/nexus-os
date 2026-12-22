@@ -1,0 +1,3 @@
+/* GTK 3 has its dark look built in but only reaches it through a theme of this shape. Programs written for GTK 4
+   and libadwaita follow the desktop's colour scheme by themselves and do not read this file. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");

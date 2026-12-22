@@ -1,0 +1,62 @@
+"""Prepare a login session: detect the graphics driver, write the compositor configuration, print shell variables."""
+import os
+import re
+import sys
+from pathlib import Path
+
+from ..core import glprobe, paths, wfconfig
+from ..core.config import Settings
+
+
+def system_keyboard() -> tuple[str, str]:
+    """The layout chosen during installation, used as the default for new users."""
+    try:
+        text = Path("/etc/default/keyboard").read_text()
+    except OSError:
+        return "us", ""
+    def val(k):
+        m = re.search(rf'^{k}="?([a-z0-9_,-]*)"?', text, re.M)
+        return m.group(1) if m else ""
+    return val("XKBLAYOUT") or "us", val("XKBVARIANT")
+
+
+def safe_graphics() -> bool:
+    """Whether the system was started with the boot option nexus.safe ("safe graphics" in the boot menu)."""
+    try:
+        return "nexus.safe" in Path("/proc/cmdline").read_text().split()
+    except OSError:
+        return False
+
+
+def main() -> int:
+    safe = safe_graphics()
+    software = glprobe.is_software(glprobe.renderer())
+    if software or safe:
+        # GTK's OpenGL renderer on a software driver is slower than its CPU renderer.
+        print("export GSK_RENDERER=cairo")
+    if software:
+        # Mesa's software renderer draws on worker threads and returns from glFlush before they finish. Display
+        # drivers that copy the frame when it is shown (virtio-gpu, and the firmware framebuffer drivers) then
+        # show half-drawn frames: windows keep stale areas for seconds. Without worker threads the compositor's
+        # frame is complete before it is shown. Only the compositor gets this; apps keep their threads.
+        print("export NEXUS_COMPOSITOR_ENV=LP_NUM_THREADS=0")
+    if safe:
+        # "Safe graphics" keeps as much as possible away from the graphics card's 3D driver: applications draw with
+        # the processor (nexus-session-start and nexus-app set LIBGL_ALWAYS_SOFTWARE for them) and the compositor
+        # runs without effects, so all it asks of the driver is to put finished windows on the screen. It cannot
+        # be made to draw in software itself while a 3D driver answers: this compositor has no switch for that,
+        # and Mesa's own switches make it crash. Where the driver's 3D part is off or broken (the boot entry turns
+        # it off for the open NVIDIA driver), Mesa falls back to the processor by itself.
+        print("export NEXUS_SAFE_GRAPHICS=1")
+    if "--env-only" in sys.argv:
+        return 0
+    s = Settings()
+    if not s.path.exists():
+        layout, variant = system_keyboard()
+        s.update({"input.kb_layout": layout, "input.kb_variant": variant})
+    wfconfig.write(s, software or safe, testing=paths.testing())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

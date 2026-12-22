@@ -1,0 +1,7 @@
+[Unit]
+Description=NEXUS desktop session
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target nexus-shell.service nexus-idle.service nexus-clipboard.service nexus-indexer.service xdg-desktop-autostart.target
+After=graphical-session-pre.target
+Before=xdg-desktop-autostart.target

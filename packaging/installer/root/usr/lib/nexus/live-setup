@@ -1,0 +1,30 @@
+#!/bin/sh
+# Prepare the live session: a passwordless-login demo account. Runs only when booted from the NEXUS medium.
+set -e
+id nexus >/dev/null 2>&1 || {
+  useradd --create-home --shell /bin/bash --comment "Live user" --groups sudo,audio,video,plugdev,netdev,bluetooth nexus
+  echo "nexus:live" | chpasswd
+}
+echo "nexus ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/nexus-live; chmod 440 /etc/sudoers.d/nexus-live
+mkdir -p /etc/polkit-1/rules.d
+cat > /etc/polkit-1/rules.d/10-nexus-live.rules <<'R'
+// Live session only: the demo account may administer the (temporary) system without a password.
+polkit.addRule(function(action, subject) { if (subject.user == "nexus" && subject.local) return polkit.Result.YES; });
+R
+cat > /etc/greetd/config.toml <<'T'
+[terminal]
+vt = 7
+[initial_session]
+command = "/usr/bin/nexus-session"
+user = "nexus"
+[default_session]
+command = "/usr/lib/nexus/greeter-session"
+user = "_greetd"
+T
+mkdir -p /home/nexus/Desktop /home/nexus/.config/nexus
+# The desktop starts launchers only when they are marked executable.
+install -m 755 /usr/share/applications/org.nexusos.Installer.desktop /home/nexus/Desktop/
+for word in $(cat /proc/cmdline); do case "$word" in
+  nexus.layout=*) echo "XKBLAYOUT=\"$(printf %s "${word#*=}" | tr -cd 'a-z,')\"" > /etc/default/keyboard;;
+  nexus.test) touch /run/nexus-test;; esac; done
+chown -R nexus:nexus /home/nexus

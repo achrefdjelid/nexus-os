@@ -1,0 +1,8 @@
+#!/bin/bash
+# Recovery mode gate: an administrator must sign in before the recovery tool opens, so that the boot menu is not a way
+# around the login password.
+clear; echo "NEXUS OS recovery"; echo "Sign in with an administrator account."; echo
+read -rp "User name: " user
+[[ "$user" =~ ^[a-z_][a-z0-9_-]*$ ]] && id -nG "$user" 2>/dev/null | grep -qw sudo || { echo "Not an administrator."; sleep 3; exit 1; }
+exec setpriv --reuid="$user" --regid="$(id -g "$user")" --init-groups env -i HOME=/ TERM=linux PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+  sudo -k -p "Password for %u: " /usr/sbin/nexus-recovery

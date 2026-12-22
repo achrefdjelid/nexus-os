@@ -1,0 +1,508 @@
+"""Settings pages for the system itself: accounts, security, applications, services, updates, backup, about.
+
+Anything that changes the system goes through the `nexusd` service or another D-Bus service that asks polkit,
+so this app never runs as root and every privileged change is checked, prompted for and written to the audit log.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import grp
+import json
+import os
+import pwd
+import subprocess
+from pathlib import Path
+
+from ..core import autologin, fileops, glprobe, paths, system, validate
+from ..core.backup import Backup, BackupError
+from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, box, button, label, run_async
+from .widgets import Page, Rows, action, choice_row, info, note, secret_entry
+
+
+# ------------------------------------------------------------------------------------------------------------- users
+def accounts() -> list[pwd.struct_passwd]:
+    return sorted((u for u in pwd.getpwall() if 1000 <= u.pw_uid < 60000 and not u.pw_shell.endswith(("nologin", "false"))), key=lambda u: u.pw_uid)
+
+
+def admins() -> set[str]:
+    try:
+        return set(grp.getgrnam("sudo").gr_mem)
+    except KeyError:
+        return set()
+
+
+class Users(Page):
+    def build(self):
+        self.rows = Rows(self.group("Accounts", suffix=button("list-add-symbolic", label="Add", click=self.add_user, css=("flat",))))
+        g = self.group("Signing in")
+        self.auto = Adw.ComboRow(title="Log in automatically", subtitle="Skips the login screen when the computer starts. Locking the screen and "
+                                 "administrator prompts still ask for the password.")
+        self.auto.connect("notify::selected", self.set_automatic)
+        g.add(self.auto)
+        note(g, "Passwords", "Stored as salted yescrypt hashes in /etc/shadow, which only the system can read. NEXUS has no password hints.",
+             "dialog-password-symbolic")
+
+    def shown(self):
+        me, adm = os.getuid(), admins()
+        rows = []
+        for u in accounts():
+            name = u.pw_gecos.split(",")[0] or u.pw_name
+            exp = Adw.ExpanderRow(title=GLib.markup_escape_text(name), subtitle=f"{u.pw_name} · {'Administrator' if u.pw_name in adm else 'Standard'}" + (" · you" if u.pw_uid == me else ""))
+            exp.add_prefix(Adw.Avatar(size=36, text=name, show_initials=True))
+            row = Adw.ActionRow(title="Password")
+            b = button(label="Change…", click=lambda u=u: self.change_password(u)); b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
+            exp.add_row(row)
+            sw = Adw.SwitchRow(title="Administrator", subtitle="May install software and change system settings after entering a password", active=u.pw_name in adm)
+            sw.connect("notify::active", lambda r, _p, u=u: r.get_active() != (u.pw_name in admins()) and
+                       self.run(lambda: system.nexusd("SetAdministrator", "sb", u.pw_name, r.get_active()), what="Couldn't change the account", after=self.shown))
+            exp.add_row(sw)
+            if u.pw_uid != me:
+                row = Adw.ActionRow(title="Remove this account")
+                b = button(label="Remove…", click=lambda u=u: self.remove(u), css=("destructive-action",)); b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
+                exp.add_row(row)
+            rows.append(exp)
+        self.rows.set(rows or [Adw.ActionRow(title="No accounts were found")])
+        self.names = [""] + [u.pw_name for u in accounts()]
+        chosen = autologin.current()
+        self.loading = True
+        self.auto.set_model(Gtk.StringList.new(["Nobody"] + self.names[1:]))
+        self.auto.set_selected(self.names.index(chosen) if chosen in self.names else 0)
+        self.loading = False
+
+    def set_automatic(self, row, _p):
+        if getattr(self, "loading", True) or row.get_selected() >= len(self.names):
+            return
+        name = self.names[row.get_selected()]
+        if name != autologin.current():
+            self.run(lambda: system.nexusd("SetAutomaticLogin", "s", name), what="Couldn't change automatic login", after=self.shown,
+                     done=lambda _r: self.app.toast(f"{name} will be logged in automatically" if name else "The login screen will always be shown"))
+
+    def form(self, heading: str, fields: list[tuple[str, Gtk.Widget]], verb: str, run, body: str = "", destructive: bool = False):
+        g = Adw.PreferencesGroup()
+        for title, w in fields:
+            if isinstance(w, (Adw.EntryRow, Adw.PasswordEntryRow, Adw.SwitchRow)):
+                g.add(w)
+            else:
+                row = Adw.ActionRow(title=title); row.add_suffix(w); g.add(row)
+        d = Adw.AlertDialog(heading=heading, body=body, extra_child=g, close_response="cancel", default_response="go")
+        d.add_response("cancel", "Cancel"); d.add_response("go", verb)
+        d.set_response_appearance("go", Adw.ResponseAppearance.DESTRUCTIVE if destructive else Adw.ResponseAppearance.SUGGESTED)
+        if destructive:
+            d.set_default_response("cancel")
+        d.connect("response", lambda _d, r: r == "go" and run())
+        d.present(self.app.get_active_window())
+
+    def add_user(self):
+        full, name = Adw.EntryRow(title="Full name"), Adw.EntryRow(title="User name")
+        pw1, pw2 = Adw.PasswordEntryRow(title="Password (8 or more characters)"), Adw.PasswordEntryRow(title="Password again")
+        admin = Adw.SwitchRow(title="Administrator")
+        def suggest(*_):
+            if not name.get_text() or name.get_text() == getattr(suggest, "last", ""):
+                suggest.last = "".join(c for c in full.get_text().split(" ")[0].lower() if c.isascii() and c.isalnum())[:30]
+                name.set_text(suggest.last)
+        full.connect("changed", suggest)
+        def go():
+            try:
+                validate.username(name.get_text()); validate.full_name(full.get_text()); validate.password(pw1.get_text(), name.get_text())
+                if pw1.get_text() != pw2.get_text():
+                    raise ValueError("The two passwords are different.")
+            except ValueError as e:
+                return self.app.error("The account wasn't created", e)
+            n, f, p, a = name.get_text(), full.get_text(), pw1.get_text(), admin.get_active()
+            self.run(lambda: system.nexusd("CreateUser", "sssb", n, f, p, a), lambda _r: self.app.toast(f"Created the account {n}"), "The account wasn't created", after=self.shown)
+        self.form("Add an account", [("", full), ("", name), ("", pw1), ("", pw2), ("", admin)], "Create", go)
+
+    def change_password(self, u):
+        pw1, pw2 = Adw.PasswordEntryRow(title="New password"), Adw.PasswordEntryRow(title="New password again")
+        def go():
+            try:
+                validate.password(pw1.get_text(), u.pw_name)
+                if pw1.get_text() != pw2.get_text():
+                    raise ValueError("The two passwords are different.")
+            except ValueError as e:
+                return self.app.error("The password wasn't changed", e)
+            p = pw1.get_text()
+            self.run(lambda: system.nexusd("SetPassword", "ss", u.pw_name, p), lambda _r: self.app.toast("Password changed"), "The password wasn't changed")
+        self.form(f"New password for {u.pw_name}", [("", pw1), ("", pw2)], "Change", go,
+                  "At least 8 characters. " + ("You will be asked for your current password." if u.pw_uid == os.getuid()
+                                               else "You will be asked for an administrator's password."))
+
+    def remove(self, u):
+        files = Adw.SwitchRow(title="Also delete their files", subtitle=u.pw_dir)
+        self.form(f"Remove {u.pw_name}?", [("", files)], "Remove",
+                  lambda: self.run(lambda: system.nexusd("DeleteUser", "sb", u.pw_name, files.get_active()), lambda _r: self.app.toast(f"Removed {u.pw_name}"), "The account wasn't removed",
+                                   after=self.shown), "The account can no longer sign in. This can't be undone.", destructive=True)
+
+
+# ---------------------------------------------------------------------------------------------------------- security
+def secure_boot() -> str:
+    if not Path("/sys/firmware/efi").exists():
+        return "Not available: this computer started in legacy BIOS mode"
+    for f in Path("/sys/firmware/efi/efivars").glob("SecureBoot-*"):
+        try:
+            return "On" if f.read_bytes()[-1] == 1 else "Off. Turn it on in the firmware setup; NEXUS starts with it enabled."
+        except OSError:
+            break
+    return "Unknown"
+
+
+def encryption() -> str:
+    try:
+        data = json.loads(subprocess.run(["lsblk", "-J", "-o", "TYPE,MOUNTPOINTS"], capture_output=True, text=True, timeout=5).stdout)["blockdevices"]
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return "Unknown"
+    def crypt_root(nodes, inside=False):
+        for n in nodes:
+            here = inside or n.get("type") == "crypt"
+            if here and "/" in (n.get("mountpoints") or []):
+                return True
+            if crypt_root(n.get("children") or [], here):
+                return True
+        return False
+    if Path("/run/live/medium").exists():
+        return "Not applicable to the live system. The installer offers full-disk encryption."
+    return "On: the system drive is encrypted (LUKS)" if crypt_root(data) else "Off. Encryption is chosen during installation."
+
+
+class Security(Page):
+    def build(self):
+        self.fw = Adw.SwitchRow(title="Firewall", subtitle="Blocks incoming connections except the ones allowed below. Outgoing connections are not limited.")
+        self.fw.connect("notify::active", self.toggle)
+        g = self.group("Firewall", suffix=button("list-add-symbolic", label="Add rule", click=self.add_rule, css=("flat",)))
+        g.add(self.fw)
+        self.rules = Rows(g)
+        g = self.group("Protection in place")
+        self.apparmor = info(g, "Application confinement (AppArmor)", "…", False)
+        self.sb = info(g, "Secure Boot", "…", False)
+        self.enc = info(g, "Disk encryption", "…", False)
+        info(g, "Web content", "Runs in WebKit's sandbox (bubblewrap), separated from your files", False)
+        info(g, "Software sources", "Packages are installed only when their signature matches the Debian archive keys", False)
+        g = self.group("Audit log", "Every administrative change made through NEXUS, with who asked for it and whether it was allowed. Passwords are never recorded.")
+        action(g, "Recent entries", "/var/log/nexus/audit.log", "Show", self.show_audit)
+        self.loading = False
+
+    def shown(self):
+        def got(fw):
+            self.loading = True
+            self.fw.set_active(fw["enabled"])
+            rows = []
+            for r in fw["rules"]:
+                row = Adw.ActionRow(title=f"{r['action'].capitalize()} port {r['port']}/{r['proto']}", subtitle="Incoming")
+                b = button("user-trash-symbolic", tip="Delete this rule", css=("flat",), click=lambda r=r: self.run(
+                    lambda: system.nexusd("DeleteFirewallRule", "iss", int(r["port"]), r["proto"], r["action"]), what="The rule wasn't deleted", after=self.shown))
+                b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
+                rows.append(row)
+            self.rules.set(rows or [Adw.ActionRow(title="No extra rules", subtitle="All incoming connections are blocked while the firewall is on")])
+            self.loading = False
+        run_async(system.firewall, got, lambda e: self.rules.set([Adw.ActionRow(title="The firewall state isn't available", subtitle=str(e))]))
+        def facts():
+            aa = subprocess.run(["aa-enabled"], capture_output=True, text=True).stdout.strip()
+            try:
+                n = len(Path("/sys/kernel/security/apparmor/profiles").read_text().splitlines())
+            except OSError:
+                n = 0
+            return ("On" + (f" · {n} profiles loaded" if n else "")) if aa == "Yes" else "Off", secure_boot(), encryption()
+        run_async(facts, lambda r: (self.apparmor.set_subtitle(r[0]), self.sb.set_subtitle(r[1]), self.enc.set_subtitle(r[2])))
+
+    def toggle(self, row, _p):
+        if not self.loading:
+            on = row.get_active()
+            self.run(lambda: system.nexusd("SetFirewallEnabled", "b", on), what="The firewall wasn't changed", after=self.shown)
+
+    def add_rule(self):
+        port = Gtk.SpinButton.new_with_range(1, 65535, 1); port.set_value(22); port.set_valign(Gtk.Align.CENTER)
+        proto, act = choice_row("Protocol", ["TCP", "UDP"]), choice_row("Action", ["Allow", "Deny"])
+        g = Adw.PreferencesGroup()
+        row = Adw.ActionRow(title="Port"); row.add_suffix(port); g.add(row); g.add(proto); g.add(act)
+        d = Adw.AlertDialog(heading="Add a firewall rule", body="Applies to incoming connections on every network.", extra_child=g, close_response="cancel", default_response="go")
+        d.add_response("cancel", "Cancel"); d.add_response("go", "Add")
+        d.set_response_appearance("go", Adw.ResponseAppearance.SUGGESTED)
+        def go(_d, r):
+            if r == "go":
+                args = (int(port.get_value()), ["tcp", "udp"][proto.get_selected()], ["allow", "deny"][act.get_selected()])
+                self.run(lambda: system.nexusd("AddFirewallRule", "iss", *args), what="The rule wasn't added", after=self.shown)
+        d.connect("response", go)
+        d.present(self.app.get_active_window())
+
+    def show_audit(self):
+        def got(text):
+            entries = json.loads(text)
+            lines = [f"{e['time'][:19].replace('T', ' ')}  {e['user']:<10} {e['action']:<22} {e['result']:<8} {json.dumps(e.get('detail', {}), ensure_ascii=False)}" for e in reversed(entries)]
+            view = Gtk.TextView(editable=False, monospace=True, cursor_visible=False, top_margin=10, left_margin=12, right_margin=12, bottom_margin=10)
+            view.get_buffer().set_text("\n".join(lines) or "Nothing has been recorded yet.")
+            d = Adw.Dialog(title="Audit log", content_width=860, content_height=520)
+            tv = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=view))
+            tv.add_top_bar(Adw.HeaderBar())
+            d.set_child(tv)
+            d.present(self.app.get_active_window())
+        self.run(lambda: system.nexusd("GetAuditLog", "i", 300), got, "The audit log couldn't be read")
+
+
+# -------------------------------------------------------------------------------------------------------------- apps
+DEFAULTS = [("Web browser", "x-scheme-handler/https", ["x-scheme-handler/http", "text/html"]), ("Text editor", "text/plain", []), ("Images", "image/jpeg", ["image/png", "image/webp", "image/gif"]),
+            ("Video", "video/mp4", ["video/webm", "video/x-matroska"]), ("Music", "audio/mpeg", ["audio/flac", "audio/ogg"]), ("Files", "inode/directory", []),
+            ("Archives", "application/zip", ["application/x-tar", "application/x-7z-compressed"])]
+AUTOSTART = paths.CONFIG.parent / "autostart"
+
+
+class Apps(Page):
+    def build(self):
+        g = self.group("Default applications", "Which app opens each kind of file or link")
+        for title, mime, also in DEFAULTS:
+            apps = Gio.AppInfo.get_all_for_type(mime)
+            if not apps:
+                continue
+            row = choice_row(title, [a.get_display_name() for a in apps])
+            current = Gio.AppInfo.get_default_for_type(mime, False)
+            ids = [a.get_id() for a in apps]
+            if current and current.get_id() in ids:
+                row.set_selected(ids.index(current.get_id()))
+            def chosen(r, _p, apps=apps, mime=mime, also=also):
+                try:
+                    for m in [mime, *also]:
+                        apps[r.get_selected()].set_as_default_for_type(m)
+                except GLib.Error as e:
+                    self.app.error("Couldn't change the default", e)
+            row.connect("notify::selected", chosen)
+            g.add(row)
+        self.startup = Rows(self.group("Startup applications", "Started each time you sign in", suffix=button("list-add-symbolic", label="Add", click=self.add_startup, css=("flat",))))
+        g = self.group("Installed software")
+        action(g, "Install, update or remove applications", "Opens the Store", "Open Store", lambda: subprocess.Popen(["nexus-app", "store"]))
+
+    def entries(self):
+        out = []
+        for f in sorted(AUTOSTART.glob("*.desktop")) if AUTOSTART.is_dir() else []:
+            kf = GLib.KeyFile()
+            try:
+                kf.load_from_file(str(f), GLib.KeyFileFlags.KEEP_COMMENTS)
+                name = kf.get_locale_string("Desktop Entry", "Name", None)
+            except GLib.Error:
+                continue
+            try:
+                hidden = kf.get_boolean("Desktop Entry", "Hidden")
+            except GLib.Error:   # the key is absent
+                hidden = False
+            out.append((f, kf, name, not hidden))
+        return out
+
+    def shown(self):
+        rows = []
+        for f, kf, name, on in self.entries():
+            row = Adw.SwitchRow(title=GLib.markup_escape_text(name), subtitle=GLib.markup_escape_text(kf.get_string("Desktop Entry", "Exec")), active=on)
+            def toggled(r, _p, f=f, kf=kf):
+                kf.set_boolean("Desktop Entry", "Hidden", not r.get_active())
+                kf.save_to_file(str(f))
+            row.connect("notify::active", toggled)
+            b = button("user-trash-symbolic", tip="Remove", css=("flat",), click=lambda f=f: (f.unlink(missing_ok=True), self.shown()))
+            b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
+            rows.append(row)
+        self.startup.set(rows or [Adw.ActionRow(title="Nothing starts automatically", subtitle="Apart from the desktop itself")])
+
+    def add_startup(self):
+        listbox = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        d = Adw.Dialog(title="Start at sign-in", content_width=460, content_height=560)
+        have = {f.name for f, *_ in self.entries()}
+        for a in sorted((a for a in Gio.AppInfo.get_all() if a.should_show() and a.get_id() not in have), key=lambda a: a.get_display_name().casefold()):
+            row = Adw.ActionRow(title=GLib.markup_escape_text(a.get_display_name()), activatable=True)
+            if a.get_icon():
+                row.add_prefix(Gtk.Image(gicon=a.get_icon(), pixel_size=28))
+            def pick(_r, a=a):
+                AUTOSTART.mkdir(parents=True, exist_ok=True)
+                kf = GLib.KeyFile()
+                kf.set_string("Desktop Entry", "Type", "Application"); kf.set_string("Desktop Entry", "Name", a.get_display_name())
+                kf.set_string("Desktop Entry", "Exec", a.get_commandline() or a.get_executable())
+                kf.save_to_file(str(AUTOSTART / a.get_id()))
+                d.close(); self.shown()
+            row.connect("activated", pick)
+            listbox.append(row)
+        tv = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box(listbox, margin_top=6, margin_bottom=16, margin_start=16, margin_end=16, vertical=True), hscrollbar_policy=Gtk.PolicyType.NEVER))
+        tv.add_top_bar(Adw.HeaderBar())
+        d.set_child(tv)
+        d.present(self.app.get_active_window())
+
+
+# ---------------------------------------------------------------------------------------------------------- services
+SD = ("org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager")
+# Stopping one of these ends the session or leaves the system unable to authorise anything, so they get no button.
+ESSENTIAL = ("dbus.service", "dbus-broker.service", "greetd.service", "polkit.service", "nexusd.service", "systemd-logind.service", "systemd-journald.service",
+             "systemd-udevd.service", "user@", "nexus-shell.service", "pipewire.service", "wireplumber.service")
+
+
+class Services(Page):
+    def build(self):
+        self.scope = choice_row("Show", ["System services", "My session's services"])
+        self.scope.connect("notify::selected", lambda *_: self.shown())
+        self.only_running = Adw.SwitchRow(title="Only running", active=True)
+        self.only_running.connect("notify::active", lambda *_: self.shown())
+        g = self.group("Background services", "Programs without a window that the system keeps running. Stopping one the system needs can break things until the next restart.")
+        g.add(self.scope); g.add(self.only_running)
+        self.rows = Rows(self.group())
+
+    def user(self) -> bool:
+        return self.scope.get_selected() == 1
+
+    def shown(self):
+        user = self.user()
+        def work():
+            units = system.call(*SD, "ListUnits", reply="(a(ssssssouso))", session=user, timeout=8000)
+            files = dict((Path(p).name, state) for p, state in system.call(*SD, "ListUnitFiles", reply="(a(ss))", session=user, timeout=8000))
+            return [(u[0], u[1], u[3], u[4], files.get(u[0], "")) for u in units if u[0].endswith(".service")]
+        def got(units):
+            rows = []
+            for name, desc, active, sub, enabled in sorted(units, key=lambda u: (u[1] or u[0]).casefold()):
+                running = active == "active" and sub == "running"
+                if self.only_running.get_active() and not running:
+                    continue
+                row = Adw.ActionRow(title=GLib.markup_escape_text(desc or name), subtitle=f"{name} · {sub}" + (f" · {enabled} at start" if enabled in ("enabled", "disabled") else ""))
+                row.add_prefix(Gtk.Image(icon_name="media-playback-start-symbolic" if running else "dialog-warning-symbolic" if active == "failed" else "media-playback-stop-symbolic"))
+                essential = name.startswith(ESSENTIAL)
+                if essential:
+                    row.add_suffix(label("Required", ("dim", "small")))
+                else:
+                    b = button(label="Stop" if running else "Start", click=lambda name=name, running=running: self.unit("StopUnit" if running else "StartUnit", name))
+                    b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
+                if enabled in ("enabled", "disabled") and not essential:
+                    sw = Gtk.Switch(active=enabled == "enabled", valign=Gtk.Align.CENTER, tooltip_text="Start automatically")
+                    sw.connect("notify::active", lambda s, _p, name=name: self.enable(name, s.get_active()))
+                    row.add_suffix(sw)
+                rows.append(row)
+            self.rows.set(rows[:150] or [Adw.ActionRow(title="Nothing to show")])
+        run_async(work, got, lambda e: self.rows.set([Adw.ActionRow(title="The service list isn't available", subtitle=str(e))]))
+
+    def unit(self, method: str, name: str):
+        user = self.user()
+        self.run(lambda: system.call(*SD, method, "ss", name, "replace", session=user, timeout=60000), what=f"Couldn't {'stop' if method == 'StopUnit' else 'start'} {name}",
+                 after=lambda: GLib.timeout_add(700, lambda: self.shown() and False))
+
+    def enable(self, name: str, on: bool):
+        user = self.user()
+        def work():
+            if on:
+                system.call(*SD, "EnableUnitFiles", "asbb", [name], False, True, session=user, timeout=60000)
+            else:
+                system.call(*SD, "DisableUnitFiles", "asb", [name], False, session=user, timeout=60000)
+            system.call(*SD, "Reload", session=user, timeout=60000)
+        self.run(work, what=f"Couldn't change {name}", after=self.shown)
+
+
+# ----------------------------------------------------------------------------------------------------------- updates
+class Updates(Page):
+    def build(self):
+        g = self.group("Updates", "Updates come from the signed Debian archive.")
+        self.auto = Adw.SwitchRow(title="Install security updates automatically", subtitle="Once a day, in the background")
+        self.auto.connect("notify::active", self.toggle)
+        g.add(self.auto)
+        self.last = info(g, "Last checked", "…", False)
+        action(g, "Check for updates now", "Opens the Store on its Updates page", "Open Store", lambda: subprocess.Popen(["nexus-app", "store"]))
+        g = self.group("Repair and recovery")
+        action(g, "Repair packages", "Finishes interrupted installations and fixes broken dependencies", "Repair", self.repair)
+        action(g, "Reset desktop settings", "Returns the look and behaviour of your desktop to the defaults. Files and apps are not touched.", "Reset…", self.reset, ("destructive-action",))
+        note(g, "If the desktop doesn't start", "Choose “NEXUS OS recovery” in the boot menu, or press Ctrl + Alt + F2, sign in and run “sudo nexus-recovery”. "
+             "It can repair packages, reset settings, set a new password and rebuild the boot files.", "dialog-information-symbolic")
+        self.loading = False
+
+    def shown(self):
+        def got(on):
+            self.loading = True; self.auto.set_active(bool(on)); self.loading = False
+        run_async(lambda: system.nexusd("GetAutomaticUpdates"), got, lambda e: self.auto.set_subtitle(str(e)))
+        stamps = [Path(p) for p in ("/var/lib/apt/periodic/update-success-stamp", "/var/lib/apt/lists/partial", "/var/cache/apt/pkgcache.bin")]
+        times = [p.stat().st_mtime for p in stamps if p.exists()]
+        self.last.set_subtitle(dt.datetime.fromtimestamp(max(times)).strftime("%-d %B %Y, %H:%M") if times else "Never")
+
+    def toggle(self, row, _p):
+        if not self.loading:
+            on = row.get_active()
+            self.run(lambda: system.nexusd("SetAutomaticUpdates", "b", on), what="The setting wasn't changed", after=self.shown)
+
+    def repair(self):
+        self.app.toast("Repairing… this can take a few minutes")
+        def done(text):
+            d = Adw.AlertDialog(heading="Repair finished", body=(text or "Nothing needed repair.").strip()[-1500:])
+            d.add_response("ok", "Close")
+            d.present(self.app.get_active_window())
+        self.run(lambda: system.nexusd("RepairPackages"), done, "The repair didn't finish")
+
+    def reset(self):
+        def go():
+            import copy
+            from ..core.config import SCHEMA
+            self.settings.update({k: copy.deepcopy(o.default) for k, o in SCHEMA.items() if k != "session.welcomed"})
+            self.app.toast("Desktop settings were reset")
+        self.app.confirm("Reset desktop settings?", "Theme, wallpaper, panel, input, power and search settings return to their defaults. Your files and apps are not touched.",
+                         "Reset", go, destructive=True)
+
+
+# ------------------------------------------------------------------------------------------------------------ backup
+class BackupPage(Page):
+    def build(self):
+        g = self.group("Backup", "Versioned copies of your home folder on another drive.")
+        self.where = info(g, "Location", "…", False)
+        self.state = info(g, "Last backup", "…", False)
+        action(g, "Back up, restore or change the schedule", "Opens the Backup app", "Open Backup", lambda: subprocess.Popen(["nexus-app", "backup"]), ("suggested-action",))
+
+    def shown(self):
+        target = self.settings.get("backup.target")
+        self.where.set_subtitle(target or "Not set up yet")
+        if not target:
+            return self.state.set_subtitle("Never")
+        def work():
+            snaps = Backup(Path(target)).snapshots()
+            return snaps[-1] if snaps else None
+        def got(s):
+            self.state.set_subtitle(f"{dt.datetime.fromtimestamp(s.created).strftime('%-d %B %Y, %H:%M')} · {s.files:,} files · {fileops.human_size(s.bytes)}" if s else "Never")
+        run_async(work, got, lambda e: self.state.set_subtitle(str(e) if isinstance(e, BackupError) else "The backup drive isn't connected"))
+
+
+# ------------------------------------------------------------------------------------------------------------- about
+class About(Page):
+    def build(self):
+        s = system.summary()
+        self.summary = s
+        head = box(Gtk.Image(icon_name="org.nexusos.Welcome", pixel_size=72), label(s["os"], "title-1", xalign=0.5), vertical=True, spacing=10, halign=Gtk.Align.CENTER, margin_bottom=6)
+        g = self.group()
+        g.add(head)
+        g = self.group("This computer")
+        self.host = Adw.EntryRow(title="Computer name", text=s["host"], show_apply_button=True)
+        self.host.connect("apply", self.rename)
+        g.add(self.host)
+        self.facts = [("Device", s["device"] + (f" (virtual machine: {s['virtual']})" if s["virtual"] not in ("", "none") else "")), ("Processor", f"{s['cpu']} · {s['threads']} threads"),
+                      ("Memory", fileops.human_size(s["memory"])), ("Graphics", ", ".join(system.gpu_names()) or "Unknown"),
+                      ("System drive", f"{fileops.human_size(s['disk_free'])} free of {fileops.human_size(s['disk_total'])}"), ("Firmware", s["firmware"])]
+        for title, value in self.facts:
+            info(g, title, value)
+        drawing = info(g, "Drawing", "…")
+        def probed(name):
+            text = (name or "Unknown") + (" (drawn by the processor, so effects are reduced)" if glprobe.is_software(name) else "")
+            drawing.set_subtitle(GLib.markup_escape_text(text))
+            self.facts.append(("Drawing", text))
+        run_async(glprobe.renderer, probed)
+        g = self.group("Software")
+        release = {}
+        try:
+            release = dict(l.strip().split("=", 1) for l in Path("/etc/os-release").read_text().splitlines() if "=" in l)
+        except OSError:
+            pass
+        self.soft = [("NEXUS OS", release.get("VERSION", "").strip('"') or s["os"]), ("Based on", "Debian 13 “trixie”"), ("Kernel", f"Linux {s['kernel']}"),
+                     ("Desktop", f"NEXUS shell on Wayfire (Wayland), GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}")]
+        for title, value in self.soft:
+            info(g, title, value)
+        action(g, "Copy these details", "Useful when asking for help", "Copy", self.copy)
+        note(g, "Licences", "NEXUS OS is free software built from Debian packages. Each package's licence is in /usr/share/doc/<package>/copyright.", "text-x-generic-symbolic")
+
+    def copy(self):
+        text = "\n".join(f"{t}: {v}" for t, v in [("Computer name", self.host.get_text()), *self.facts, *self.soft])
+        Gdk.Display.get_default().get_clipboard().set(text)
+        self.app.toast("Copied")
+
+    def rename(self, row):
+        try:
+            name = validate.hostname(row.get_text())
+        except ValueError as e:
+            row.set_text(self.summary["host"])
+            return self.app.error("That name can't be used", e)
+        self.run(lambda: system.call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", "org.freedesktop.hostname1", "SetStaticHostname", "sb", name, True, timeout=60000),
+                 lambda _r: self.app.toast(f"This computer is now called {name}"), "The name wasn't changed")
+
+
+PAGES = {"users": Users, "security": Security, "apps": Apps, "services": Services, "updates": Updates, "backup": BackupPage, "about": About}
+__all__ = ["PAGES", "secret_entry"]

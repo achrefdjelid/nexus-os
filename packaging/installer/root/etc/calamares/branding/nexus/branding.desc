@@ -1,0 +1,37 @@
+# Look and wording of the NEXUS OS installer.
+---
+componentName:  nexus
+welcomeStyleCalamares:  false
+welcomeExpandingLogo:   true
+windowExpanding:        normal
+windowSize:             1000px,660px
+windowPlacement:        center
+sidebar:                widget
+navigation:             widget
+
+strings:
+    productName:         "NEXUS OS"
+    shortProductName:    "NEXUS"
+    version:             "@VERSION@"
+    shortVersion:        "@VERSION@"
+    versionedName:       "NEXUS OS @VERSION@"
+    shortVersionedName:  "NEXUS @VERSION@"
+    bootloaderEntryName: "NEXUS OS"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+
+style:
+    SidebarBackground:        "#141718"
+    SidebarText:              "#a3aaa7"
+    SidebarTextCurrent:       "#15110e"
+    SidebarBackgroundCurrent: "#d9703a"
+
+slideshow:
+    - "slide1.png"
+    - "slide2.png"
+    - "slide3.png"
+    - "slide4.png"
+slideshowAPI: -1

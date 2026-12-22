@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Run commands
+Exec=nexus-app terminal
+Icon=org.nexusos.Terminal
+Categories=System;TerminalEmulator;
+Keywords=shell;console;command;bash;prompt;
+StartupWMClass=org.nexusos.Terminal
+Terminal=false

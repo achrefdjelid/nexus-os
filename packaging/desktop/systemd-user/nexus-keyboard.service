@@ -1,0 +1,11 @@
+[Unit]
+Description=On-screen keyboard
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/nexus
+ExecStart=/usr/bin/wvkbd-mobintl -L 260
+Slice=session.slice
+
