@@ -121,6 +121,8 @@ class Display(Page):
         self.where.add(self.canvas)
         self.single = self.group("Display")
         self.rows = Rows(self.single)
+        g = self.group("Smoothness")
+        self.switch(g, "display.fastest", "Fastest refresh rate", "Each display runs at the highest rate it offers for its resolution: 75, 120, 144, 165, 200 or 240 Hz. A rate you choose above stays as you set it.")
         self.light = Rows(self.group("Brightness"))
         g = self.group("Colour")
         self.switch(g, "display.night_light", "Night light", "Warmer colours between sunset and sunrise. Needs a graphics driver with colour (gamma) control; "

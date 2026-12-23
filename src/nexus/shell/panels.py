@@ -11,7 +11,7 @@ SHORTCUTS = [("Super", "Applications menu"), ("Super + A", "Control Center"), ("
              ("Super + E", "Files"), ("Super + L", "Lock the screen"), ("Super + Tab", "Show all windows"),
              ("Super + W", "Show all workspaces"), ("Super + D", "Show the desktop"), ("Alt + Tab", "Switch windows"),
              ("Super + 1 … 9", "Go to a workspace"), ("Super + Shift + 1 … 9", "Move the window to a workspace"),
-             ("Super + O", "Go to the next display"), ("Super + Shift + O", "Move the window to the next display"),
+             ("Super + P", "Display settings"), ("Super + O", "Go to the next display"), ("Super + Shift + O", "Move the window to the next display"),
              ("Ctrl + Super + ← →", "Turn to the next workspace"), ("Ctrl + Alt + drag", "Spin the workspaces"), ("Super + Arrow keys", "Snap, maximise or restore the window"), ("Super + H", "Minimise the window"),
              ("Super + Q", "Close the window"), ("Super + Scroll", "Magnify the screen"), ("Print", "Screenshot of everything"),
              ("Shift + Print", "Screenshot of an area"), ("Super + Shift + S", "Screenshot app"), ("Ctrl + Alt + Delete", "Power menu"), ("Super + /", "This list")]

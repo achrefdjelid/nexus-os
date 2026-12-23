@@ -26,7 +26,7 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 
 Until version 1.2 this system was called NEXUS OS. Version 2.0 gave it its own name, logo and look, a taskbar and
 applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
-displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, kept the ten best designs, and version 4.3 added control over what applications may reach, snapshots of the system, a clipboard with a memory, a focus mode and many more applications. It is the same project and the same update channel:
+displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, kept the ten best designs, and version 4.3 added control over what applications may reach, snapshots of the system, a clipboard with a memory, a focus mode and many more applications; 4.3.1 added an optional offline assistant (Ollama), NVIDIA's driver with one press, a developer pack and a link to the phone. It is the same project and the same update channel:
 a computer with NEXUS OS 1.x becomes Ashref OS through its normal update. The address of this repository, the package
 names (`nexus-*`) and the file name of the image have stayed the same for that reason.
 
@@ -36,6 +36,10 @@ names (`nexus-*`) and the file name of the image have stayed the same for that r
 
 New in 4.3: everything you copied (Super + V), what each application may reach, VS Code and many others in the Store, and a focus mode.
 
+![The offline assistant asking before it runs a command, developer tools, the first questions, and the phone link](docs/screenshots/new-4.3.1.jpg)
+
+New in 4.3.1: an optional assistant that works without internet and never runs a command without your yes, developer tools with one press, a short tour, and a link to the phone. [Everything that changed](CHANGELOG.md).
+
 **Ten templates**, each with its own icons, menus, windows and arrangement, by night and by day: Settings, Personal, Templates.
 
 ![The ten templates by night and by day](docs/screenshots/templates.jpg)
@@ -44,12 +48,12 @@ Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg))
 
 ## Try it
 
-Download `nexus-os-4.2.1-amd64.iso` (1.64 GB) and `nexus-os-4.2.1-amd64.iso.sha256` from the
-[4.2.1 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.2.1), or [build the image yourself](#build-it-yourself). Check the download
+Download `nexus-os-4.3.1-amd64.iso` (1.64 GB) and `nexus-os-4.3.1-amd64.iso.sha256` from the
+[4.3.1 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.3.1), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c nexus-os-4.2.1-amd64.iso.sha256
+sha256sum -c nexus-os-4.3.1-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -62,15 +66,15 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.2.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.3.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
-surfaces, elastic windows and the 3D workspace cube, give the machine 3D acceleration (QEMU with virgl; `make run-gl`
+surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with virgl; `make run-gl`
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.2.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.3.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `nexus` and its password is `live` (asked for by

@@ -86,4 +86,16 @@
     <icon_name>package-x-generic</icon_name>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>
+  <action id="org.nexusos.system.sets">
+    <description>Install or remove optional parts of Ashref OS</description>
+    <message>Authentication is required to install these programs.</message>
+    <icon_name>package-x-generic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.containers">
+    <description>Use Docker without sudo</description>
+    <message>Whoever may use Docker without sudo has the rights of an administrator. Authentication is required to allow it.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+  </action>
 </policyconfig>

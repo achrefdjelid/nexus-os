@@ -17,7 +17,7 @@ KEYS = [  # name, binding, shell action or command
     ("shortcuts", "<super> KEY_SLASH", DO + "shortcuts"), ("lock", "<super> KEY_L", DO + "lock"),
     ("power", "<ctrl> <alt> KEY_DELETE | KEY_POWER", DO + "power-menu"), ("terminal", "<super> KEY_ENTER", "nexus-app terminal"),
     ("files", "<super> KEY_E", "nexus-app files"), ("settings", "<super> KEY_I", "nexus-app settings"),
-    ("monitor", "<ctrl> <shift> KEY_ESC", "nexus-app monitor"), ("shot", "KEY_SYSRQ", DO + "screenshot"), ("shotapp", "<super> <shift> KEY_S", "nexus-app screenshot"),
+    ("displays", "<super> KEY_P | KEY_SWITCHVIDEOMODE", "nexus-app settings --page display"), ("monitor", "<ctrl> <shift> KEY_ESC", "nexus-app monitor"), ("shot", "KEY_SYSRQ", DO + "screenshot"), ("shotapp", "<super> <shift> KEY_S", "nexus-app screenshot"),
     ("shotarea", "<shift> KEY_SYSRQ", DO + "screenshot-area"), ("mute", "KEY_MUTE", DO + "volume-mute"),
     ("micmute", "KEY_MICMUTE", DO + "mic-mute"),
 ]
@@ -54,7 +54,7 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         return f"{motion.ms(settings, base) if motion.on(settings, kind) else still}ms circle"
     elastic = fx == "full" and g("motion.on") and g("appearance.elastic")
     cube = fx == "full" and motion.on(settings, "workspaces") and g("appearance.cube") and g("workspaces.count") >= 3  # a cube needs at least three faces
-    plugins = ("autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
+    plugins = ("nexus-steady autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
                "oswitch session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
     plugins += (["animate"] if g("motion.on") else []) + (["blur"] if fx == "full" else []) + (["wobbly"] if elastic else [])
     plugins += (["cube"] if cube else []) + (["stipc"] if testing else [])
@@ -100,6 +100,11 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         s["command"] |= {f"binding_{name}": binding, f"command_{name}": command}
     for name, binding, command in REPEAT:
         s["command"] |= {f"repeatable_binding_{name}": binding, f"command_{name}": command}
+    if g("input.gestures"):     # three fingers sideways on a touchpad; the "swipe" bindings are for touchscreens, Wayfire has none for touchpads
+        s["core"]["plugins"] += " vswipe"
+        s["vswipe"] = {"enable_horizontal": "true", "enable_vertical": "false", "fingers": 3, "background": bg, "duration": span("workspaces", 180), "threshold": 0.25, "speed_factor": 256}
+        s["scale"]["toggle"] += " | swipe up 3"
+        s["expo"]["toggle"] += " | swipe down 3"
     turn = {"rotate_left": "<ctrl> <super> KEY_LEFT", "rotate_right": "<ctrl> <super> KEY_RIGHT"}
     if cube:  # workspaces are the faces of a cube: the same keys turn it, and Ctrl+Alt with a drag spins it freely
         s["cube"] = turn | {"activate": "<ctrl> <alt> BTN_LEFT", "background_mode": "simple", "background": _color(theme._mix(t["view"], "#000000", 0.55)),
@@ -118,7 +123,11 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
                      "kawase_degrade": 3, "kawase_iterations": 2, "saturation": 1.35}
     if elastic:
         s["wobbly"] = {"friction": 3.6, "spring_k": 9.5, "grid_resolution": 8}
-    for name, o in g("display.outputs").items():
+    outputs, fast = g("display.outputs"), g("display.fast") if g("display.fastest") else {}
+    for name in dict.fromkeys((*outputs, *fast)):
+        o = outputs.get(name, {})
+        if isinstance(o, dict) and not o.get("mode") and name in fast:
+            o = {**o, "mode": fast[name]}
         if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", name) or not isinstance(o, dict):
             continue
         section = {}

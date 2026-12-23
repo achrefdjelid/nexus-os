@@ -13,8 +13,9 @@
 Without a usable GPU the desktop draws with the processor. It notices this by itself, switches blur and animations
 off and stays usable; Settings > Appearance > Effects says which mode is active.
 
-Not supported: 32-bit and ARM computers. NVIDIA cards run on the open `nouveau` driver; the proprietary driver is not
-included.
+Not supported: 32-bit and ARM computers. NVIDIA cards start on the open `nouveau` driver.
+NVIDIA's own driver is not part of the image; once installed, the system fetches and builds it with one press
+(Settings, Devices, Graphics). That was tested in a virtual machine without such a card, so not with a real one.
 
 ## 1. Try it without installing
 
@@ -142,6 +143,8 @@ next to another system was not tested; see [STATUS.md](STATUS.md).
 - **Software**: the Store installs from Debian's signed archive, VS Code, Chrome and Brave from their makers' own, and a chosen list from Flathub.
 - **Privacy**: Settings, Privacy shows and limits what each application may reach.
 - **Snapshots**: made before every update; Settings, System, Snapshots goes back.
+- **Optional parts**: Welcome offers them at the first start, Settings has them for later: developer tools (Apps, Developer), NVIDIA's driver
+  (Devices, Graphics), an offline assistant (Apps, Assistant) and the link to a phone (Connections, Phone).
 - **Drivers**: the image carries the open drivers and the firmware Debian may distribute (Intel, AMD, Realtek,
   Atheros, Broadcom and MediaTek network and Bluetooth chips, sound firmware, processor microcode). Hardware that needs something else shows up as
   missing in Settings > About or in `sudo dmesg | grep -i firmware`.

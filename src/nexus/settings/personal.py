@@ -11,7 +11,7 @@ from gi.repository import GdkPixbuf  # noqa: E402
 
 from ..core import ai, fonts, localai, looks, paths, plugins, theme  # noqa: E402
 from ..core.config import ACCENT_PAIRS, ACCENTS  # noqa: E402
-from ..core.gallery import Gallery  # noqa: E402
+from ..core.gallery import Cards, Gallery  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, button, find_app, label, software_rendering  # noqa: E402
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry  # noqa: E402
 
@@ -127,7 +127,7 @@ class Appearance(Page):
         row.add_suffix(swatches)
         g.add(row)
 
-        self.walls = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=3, column_spacing=10, row_spacing=10, homogeneous=True)
+        self.walls = Gtk.Box(layout_manager=Cards(least=170, gap=10))
         g = self.group("Wallpaper", suffix=button(label="Choose a picture…", click=self.choose_wallpaper, css=("flat",)))
         g.add(self.walls)
         self.wall_group = None
@@ -234,10 +234,13 @@ class Assistant(Page):
         g = self.group("Assistant", "Open it with Super + Space. It can open apps, change settings, set reminders, read files you name and check this "
                        "computer's protection. Whatever a model wants to do or read, it asks you first.")
         self.combo(g, "ai.provider", "Answers come from",
-                   [("builtin", "Built-in AI (this computer)"), ("local-commands", "Commands only"), ("anthropic", "Claude (online)"), ("ollama", "Ollama server")],
+                   [("local-commands", "Commands only, no AI"), ("ollama", "Offline assistant (Ollama)"), ("builtin", "Built-in small AI"), ("anthropic", "Claude (online, with your API key)")],
                    "Whatever you choose, commands such as “volume 40” or “الوضع الليلي” are carried out at once")
         self.switch(g, "ai.remember", "Remember the conversation", "Kept in a file only you can read, on this computer. Turning this off deletes it.")
-        g = self.group("Built-in AI", "A small language model that runs on this computer. It explains, writes and translates in many languages; it can be wrong, so check what matters.")
+        from .extras import OfflineGroup
+        self.offline = OfflineGroup(self.app)
+        self.add(self.offline)
+        g = self.group("Built-in small AI", "Needs less than the offline assistant above: a small language model for explaining, writing and translating. It carries out nothing by itself and can be wrong, so check what matters.")
         self.model_rows = {}
         for m in localai.MODELS.values():
             row = Adw.ActionRow(title=f"{m.title} model")
@@ -262,7 +265,7 @@ class Assistant(Page):
         g.add(row)
         self.switch(g, "ai.web_search", "Let Claude search the web", "Anthropic runs the searches and bills them to your key. Answers list their sources.")
         note(g, "Where the key is kept", "In your login keyring, encrypted with your password. It is never written to the settings file or shown again.", "dialog-password-symbolic")
-        g = self.group("Ollama", "Runs entirely on this computer. Install Ollama and a model yourself; Ashref OS only talks to it.")
+        g = self.group("Another Ollama server", "For somebody who runs Ollama themselves, here or on another computer in the house.")
         row = Adw.EntryRow(title="Address", text=s.get("ai.ollama_url"), show_apply_button=True)
         row.connect("apply", lambda r: (s.set("ai.ollama_url", r.get_text().strip()), self.load_models()))
         g.add(row)
@@ -343,7 +346,7 @@ class Plugins(Page):
                                     "so only enable ones you trust. Changes apply immediately."))
         g = self.group("Add a plugin")
         action(g, "Plugin folder", "Put a plugin's folder here, then reopen this page", "Open folder", self.open_folder)
-        note(g, "Writing one", "A plugin is a folder with manifest.json and a Python file. See the bundled examples and /usr/share/doc/nexus-desktop/PLUGINS.md.", "text-x-script-symbolic")
+        note(g, "Writing one", "A plugin is a folder with manifest.json and a Python file. See the bundled examples and /usr/share/doc/nexus-desktop/PLUGINS.md.", "nexus-code-symbolic")
 
     def open_folder(self):
         folder = paths.ensure(paths.DATA / "plugins")

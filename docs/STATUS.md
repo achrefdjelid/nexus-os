@@ -1,15 +1,31 @@
-# Status of Ashref OS 4.3.0
+# Status of Ashref OS 4.3.1
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 23 December 2026:
 
-    nexus-os-4.3.0-amd64.iso    1644730368 bytes
-    SHA-256  d46bf762fbdd7eb78275be32423760a2403b1fea6558a87c872cabd16508d733
+    nexus-os-4.3.1-amd64.iso    1644849152 bytes
+    SHA-256  99e167f94332436be8e608189d515c4c6d2cf0005603ac0e065483cb9344a4ba
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.3.0: the unit tests; the update of an installed 4.2.1, with a snapshot and going back to it (24 of 24 checks); the security suite (58 of 58) and the update suite (50 of 50); an installation with Secure Boot, with recovery mode going back to a snapshot. On the build just before, which differs only in how long a service may take to end at sign-out: an installation with BIOS, the Store suite (17 of 17) and the desktop suite (328 of 329; the one that failed read a settings file too early, a mistake in the test).
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.3.1: the unit tests (297), the whole desktop suite (354 of 354 checks), the security suite (58 of 58) and the update suite (50 of 50) on a build that differs from this one in one package setting (whoever comes second waits for the package lock); with this very image the checks of the new features (23 of 23) and the update of an installed 4.3.0, with a snapshot and the way back (36 of 36). The result of the installation test is on the release page.
 
-**Not tested**: any physical computer, and with it Brave on a real graphics card, sleeping and waking, and two monitors of different sizes.
+**Not tested**: any physical computer, and with it Brave on a real graphics card, a battery, a real touchpad and phone, and two monitors of
+different sizes.
+
+## What is new since 4.3.0
+
+- **Offline assistant**: Ollama and a model of 1.7 billion parameters were downloaded through Settings' own code in a machine with 2.5 GB
+  of memory. It answered with the network switched off, asked before it ran a command, ran it after "Allow" only, and left nothing behind when it was
+  removed. The 3 and 8 billion models were not downloaded. Answers on a graphics card: not tested.
+- **NVIDIA driver**: installed, built for the running kernel, started with, and removed again in a machine without such a card. The key for
+  Secure Boot was enrolled on the firmware's own screens. Not tested: a real NVIDIA card.
+- **Developer pack**: every part was installed; C and C++ were removed again as well.
+- **Phone link**: paired in both directions with a program that speaks KDE Connect's protocol; a file, the clipboard and "ring" arrived. Not
+  tested: a real phone.
+- **Windows**: a window dragged several times in a row stays exactly under the pointer; before, it jumped from the second time on.
+- **Fastest rate of a display, low battery**: the rules are covered by unit tests; no such display or battery was there.
+- **Sleep**: suspended and woken in a machine with a simple graphics card. With QEMU's virtio card the picture does not come back;
+  the system goes on, and its display hangs. Not tested: a real computer.
 
 ## What is new since 4.2.1
 

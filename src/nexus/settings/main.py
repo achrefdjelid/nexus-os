@@ -14,16 +14,13 @@ from ..core.ui import Adw, Gio, GLib, Gtk, NexusApp, Pango, box, label
 
 GROUPS = [("Overview", "This computer at a glance", "go-home-symbolic", ["home"]),
           ("Personal", "Look, animations, taskbar", "preferences-desktop-appearance-symbolic", ["templates", "appearance", "animations", "taskbar", "desktop", "account"]),
-          ("Devices", "Displays, sound, keyboard", "preferences-system-devices-symbolic", ["display", "sound", "keyboard", "mouse", "power", "storage"]),
-          ("Connections", "Network and Bluetooth", "network-wireless-symbolic", ["network", "bluetooth"]),
-          ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "notifications", "assistant", "search", "plugins", "accessibility"]),
+          ("Devices", "Displays, sound, keyboard", "preferences-system-devices-symbolic", ["display", "driver", "sound", "keyboard", "mouse", "power", "storage"]),
+          ("Connections", "Network, Bluetooth, phone", "network-wireless-symbolic", ["network", "bluetooth", "phone"]),
+          ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "developer", "notifications", "assistant", "search", "plugins", "accessibility"]),
           ("Privacy", "Permissions, security, users", "nexus-privacy-symbolic", ["privacy", "security", "users"]),
           ("System", "Updates, snapshots, backup", "preferences-system-symbolic", ["updates", "snapshots", "backup", "services", "about"])]
 ALIASES = {"themes": "templates", "input": "keyboard", "bar": "taskbar", "focus": "notifications", "permissions": "privacy", "motion": "animations"}      # names that older shortcuts may still use
-TABS = {"desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "notifications": "Notifications", "updates": "Updates", "services": "Services", "about": "About"}   # short names
-
-
-WIDTH = 860          # how wide a page grows
+TABS = {"driver": "Graphics", "developer": "Developer", "phone": "Phone", "desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "notifications": "Notifications", "updates": "Updates", "services": "Services", "about": "About"}   # short names
 
 
 def area_of(ident: str) -> int:
@@ -31,8 +28,8 @@ def area_of(ident: str) -> int:
 
 
 def page_class(ident: str):
-    from . import desk, devices, displays, personal, privacy_pages, system_pages
-    for module in (desk, displays, personal, devices, privacy_pages, system_pages):
+    from . import desk, devices, displays, extras, personal, privacy_pages, system_pages
+    for module in (desk, displays, extras, personal, devices, privacy_pages, system_pages):
         if ident in module.PAGES:
             return module.PAGES[ident]
     raise KeyError(ident)
@@ -74,8 +71,8 @@ class SettingsApp(NexusApp):
         self.stack = Gtk.Stack(vexpand=True)
         self.results = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
         self.results.connect("row-activated", lambda _l, row: (self.clear_search(), self.open_page(row.ident)))
-        self.stack.add_named(Gtk.ScrolledWindow(child=Adw.Clamp(child=box(self.results, margin_top=18, margin_bottom=24, margin_start=12, margin_end=12, vertical=True), maximum_size=WIDTH, tightening_threshold=WIDTH - 100)), "search")
-        top = Adw.Clamp(child=box(self.heading, self.tab_scroll, vertical=True, spacing=8, margin_start=12, margin_end=12), maximum_size=WIDTH, tightening_threshold=WIDTH - 100)
+        self.stack.add_named(Gtk.ScrolledWindow(child=box(self.results, margin_top=18, margin_bottom=24, margin_start=12, margin_end=12, vertical=True)), "search")
+        top = box(self.heading, self.tab_scroll, vertical=True, spacing=8, margin_start=12, margin_end=12)
         self.frame = Frame(self, "Settings", box(top, Gtk.Separator(css_classes=["set-line"]), self.stack, vertical=True), Adw.HeaderBar(show_title=False), self.go_area, self.search, self.who)
         self.frame.set_items([(str(n), g[0], g[2]) for n, g in enumerate(GROUPS)], {str(n): g[1] for n, g in enumerate(GROUPS)})
         w = self.window(self.frame, None)
@@ -97,7 +94,7 @@ class SettingsApp(NexusApp):
                 self.tabs.remove(c)
             self.tab_buttons, first = {}, None
             for other in GROUPS[area][3]:
-                b = Gtk.ToggleButton(label=TABS.get(other, self.info[other][0]), css_classes=["flat", "set-tab"], group=first, active=other == ident)
+                b = Gtk.ToggleButton(label=TABS.get(other, self.info[other][0]), css_classes=["flat", "set-tab"], hexpand=True, group=first, active=other == ident)
                 first = first or b
                 b.connect("toggled", lambda b, other=other: b.get_active() and other != self.current and self.open_page(other))
                 self.tabs.append(b)

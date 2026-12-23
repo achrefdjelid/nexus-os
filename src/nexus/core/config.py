@@ -66,7 +66,7 @@ SCHEMA: dict[str, Opt] = {
     "appearance.font_sharp": Opt("auto", ("auto", "sharp", "smooth")),
     "appearance.high_contrast": Opt(False),
     "appearance.cursor_size": Opt(24, lo=16, hi=96),
-    "appearance.elastic": Opt(True),
+    "appearance.elastic": Opt(False),
     "appearance.cube": Opt(True),
     # movement; what each one does is explained on the Animations page of Settings
     "motion.on": Opt(True),
@@ -139,16 +139,22 @@ SCHEMA: dict[str, Opt] = {
     "input.touchpad_while_typing": Opt(False),
     "input.tap_to_click": Opt(True),
     "input.left_handed": Opt(False),
+    "input.gestures": Opt(True),             # three fingers on a touchpad: workspaces; on a touchscreen also all windows
     "display.outputs": Opt({}),
     "display.primary": Opt(""),              # connector of the main display; "" is the first one
     "display.dim": Opt({}),                  # software dimming per connector, for screens without a brightness control
-    "display.hinted": Opt([]),               # displays whose higher refresh rate has been pointed out
+    "display.fastest": Opt(True),            # every display at the highest rate it offers, unless a mode was chosen for it
+    "display.fast": Opt({}),                 # the modes found for that, per connector; written by the shell
+    "display.refused": Opt([]),              # "connector mode" that did not work, or that the user went back from
+    "display.offered": Opt([]),              # displays with a chosen mode whose higher rate has been pointed out
     "display.night_light": Opt(False),
     "display.night_temperature": Opt(4000, lo=2500, hi=6000),
     "power.lock_after": Opt(0, lo=0, hi=18000),
     "power.lock_on_sleep": Opt(False),       # ask for the password when the computer wakes up
     "power.screen_off_after": Opt(900, lo=0, hi=18000),
     "power.suspend_after": Opt(0, lo=0, hi=18000),
+    "power.saver_at": Opt(20, lo=0, hi=50),  # percent of the battery at which the power saver takes over; 0 is never
+    "phone.on": Opt(True),                   # counts once the phone link is installed
     "notifications.dnd": Opt(False),
     "notifications.known": Opt({}),          # applications that have sent something: key -> name
     "notifications.rules": Opt({}),          # key -> "quiet" or "off" (core/focus.py)
@@ -171,7 +177,7 @@ SCHEMA: dict[str, Opt] = {
     "snapshots.told": Opt(0.0),              # the last way back that was reported
     "search.index": Opt(True),
     "search.index_content": Opt(True),
-    "ai.provider": Opt("builtin", ("builtin", "local-commands", "anthropic", "ollama")),
+    "ai.provider": Opt("local-commands", ("builtin", "local-commands", "anthropic", "ollama")),
     "ai.local_model": Opt("small", ("small", "large")),
     "ai.lookup": Opt(False),               # asked for when the model is fetched
     "ai.model": Opt("claude-opus-5-6"),
@@ -186,6 +192,7 @@ SCHEMA: dict[str, Opt] = {
     "backup.keep": Opt(10, lo=1, hi=365),
     "usage.count": Opt(True),                # hours of use per day, for the System Hub (core/usage.py)
     "session.welcomed": Opt(False),
+    "session.driver_offered": Opt(False),
     "updates.announced": Opt(""),            # the version of Ashref OS this user has been told about
 }
 

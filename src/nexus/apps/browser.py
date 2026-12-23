@@ -161,7 +161,7 @@ class TabStrip(Gtk.Box):
             if page.get_icon():
                 icon.set_from_gicon(page.get_icon())
             else:
-                icon.set_from_icon_name("nexus-mark-symbolic" if (view.get_uri() or HOME_PAGE).startswith(HOME_PAGE) else "text-html-symbolic")
+                icon.set_from_icon_name("nexus-mark-symbolic" if (view.get_uri() or HOME_PAGE).startswith(HOME_PAGE) else "nexus-window-symbolic")
         for what in ("title", "loading", "icon"):
             self.link(page, f"notify::{what}", say)
         say()

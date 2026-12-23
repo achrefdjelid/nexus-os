@@ -21,7 +21,7 @@ import gi
 gi.require_version("Polkit", "1.0")
 from gi.repository import Gio, GLib, Polkit  # noqa: E402
 
-from ..core import autologin, looks, makers, security, sensors, snapshots, updates, validate  # noqa: E402
+from ..core import autologin, looks, makers, security, sensors, sets, snapshots, updates, validate  # noqa: E402
 from ..core.config import ACCENTS  # noqa: E402
 from ..core.log import setup  # noqa: E402
 
@@ -43,6 +43,7 @@ ACTIONS = {
     "check-updates": "org.nexusos.system.check-updates", "login-look": "org.nexusos.system.login-look", "install-update": "org.nexusos.system.install-update",
     "ask-more": "org.nexusos.system.ask-more", "ask-less": "org.nexusos.system.ask-less", "repair": "org.nexusos.system.repair", "audit": "org.nexusos.system.audit",
     "snapshots": "org.nexusos.system.snapshots", "devices": "org.nexusos.system.devices", "makers": "org.nexusos.system.makers",
+    "sets": "org.nexusos.system.sets", "containers": "org.nexusos.system.containers",
 }
 XML = f"""<node><interface name="{IFACE}">
   <method name="GetFirewall"><arg type="s" direction="out"/></method>
@@ -70,6 +71,8 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="RestoreSnapshot"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
   <method name="CancelRestore"/>
   <method name="SetMaker"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="ChangeSets"><arg type="as" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="SetContainerAccess"><arg type="b" direction="in"/></method>
   <method name="SetSensor"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
   <method name="GetAuditLog"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>"""
@@ -124,7 +127,8 @@ class Service:
     # -- firewall
     def GetFirewall(self, uid):
         status = run(["ufw", "status", "verbose"])
-        return json.dumps({"enabled": "Status: active" in status, "rules": parse_ufw(run(["ufw", "show", "added"]))})
+        added = run(["ufw", "show", "added"])
+        return json.dumps({"enabled": "Status: active" in status, "rules": parse_ufw(added), "phone": f"port {sets.PHONE_PORTS} " in added})
 
     def SetFirewallEnabled(self, uid, on):
         run(["ufw", "--force", "enable"] if on else ["ufw", "disable"])
@@ -318,6 +322,31 @@ class Service:
         except RuntimeError as e:
             raise Failure(str(e)) from None
 
+    # -- optional parts: tools for developers, NVIDIA's driver, the link to a phone
+    def ChangeSets(self, uid, names, on):
+        """Start installing or removing sets of programs whose contents are fixed in nexus.core.sets."""
+        if updates.live():
+            raise Failure("The live system can't be extended. Install Ashref OS on a drive first.")
+        names = sets.check(names)
+        if subprocess.run(["systemctl", "is-active", "--quiet", sets.UNIT]).returncode == 0 or sets.busy() and self._starting():
+            raise Failure("Something is being installed already. Wait until it is done.")
+        sets.write(sets.WANTED, json.dumps({"names": names, "on": bool(on)}))
+        sets.write(sets.STATE, json.dumps({"names": names, "on": bool(on), "phase": "download", "share": 0.0, "error": "", "code": "", "restart": False, "time": time.time()}))
+        run(["systemctl", "start", "--no-block", sets.UNIT])
+
+    @staticmethod
+    def _starting() -> bool:
+        p = subprocess.run(["systemctl", "show", "--property=ActiveState", "--value", sets.UNIT], capture_output=True, text=True)
+        return p.stdout.strip() in ("activating", "reloading")
+
+    def SetContainerAccess(self, uid, on):
+        """Let the caller use Docker without sudo. Whoever may do that can become root, hence the password."""
+        name = pwd.getpwuid(uid).pw_name
+        self._regular(name)
+        if on:
+            run(["groupadd", "--system", "--force", "docker"])
+        run(["gpasswd", "--add" if on else "--delete", name, "docker"])
+
     # -- camera and microphone
     def SetSensor(self, uid, name, on):
         """Let everybody use the camera or the microphones of this computer, or nobody."""
@@ -372,6 +401,10 @@ def action_for(method: str, uid: int, args: tuple) -> str | None:
         return ACTIONS["snapshots"]
     if method == "SetSensor":
         return ACTIONS["devices"]
+    if method == "ChangeSets":
+        return ACTIONS["sets"]
+    if method == "SetContainerAccess":
+        return ACTIONS["containers"]
     if method == "SetMaker":
         return ACTIONS["makers"]
     if "Firewall" in method:

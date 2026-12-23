@@ -12,7 +12,7 @@ import psutil
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, focus, fonts, forms, glprobe, guard, localai, looks, motion, paths, plugins, snapshots, system, ui, usage, wfconfig
+from ..core import account, brightness, focus, fonts, forms, glprobe, guard, localai, looks, motion, paths, plugins, rates, snapshots, system, ui, usage, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -25,6 +25,7 @@ from .notifications import Center, Notifications
 from .dimmer import Dimmer, Number
 from . import clipboard as copied
 from .clipboard import Clipboard
+from .extras import Extras
 from .focus import Focus
 from .privacy import Privacy
 from .panels import Osd, PowerMenu, Shortcuts
@@ -47,7 +48,7 @@ XML = f"""<node><interface name="{BUS}">
 </interface></node>"""
 PANELS = {"launcher": Launcher, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
           "power-menu": PowerMenu, "shortcuts": Shortcuts}
-WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "power.screen_off_after")
+WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "display.fast", "power.screen_off_after")
 BAR_IN_PLACE = ("bar.labels",)      # settings the taskbar takes up without being built again
 SIGNOUT = "nexus-session.target"
 
@@ -108,6 +109,7 @@ class Shell(Adw.Application):
         layer.give_back = self.windows.give_back
         self.focus = Focus(self)
         self.privacy = Privacy(self)
+        self.extras = Extras(self)
         self.panel("clipboard")
         self.reminders, self.reminder_timer = Reminders(), 0
         self.arm_reminders()
@@ -239,27 +241,42 @@ class Shell(Adw.Application):
         return False
 
     def faster_displays(self) -> bool:
-        """Displays start at the rate they prefer, which is often 60 Hz on a panel that can do 144. Say so, once each."""
-        def look():
-            found = []
-            for o in system.outputs():
-                modes = o.get("modes", [])
-                now = next((m for m in modes if m.get("current")), None)
-                best = max((m["refresh"] for m in modes if now and (m["width"], m["height"]) == (now["width"], now["height"])), default=0)
-                if now and best > now["refresh"] * 1.15:
-                    found.append((o["name"], round(now["refresh"]), round(best)))
-            return found
+        """Displays start at the rate they prefer, which is often 60 Hz on a panel that can do 144: let each run as fast as it can.
+        Where the user has chosen a slower mode, only say so, once each."""
+        s = self.settings
+        if not s.get("display.fastest"):
+            return False
 
-        def tell(found):
-            known = self.settings.get("display.hinted")
-            new = [f for f in found if f[0] not in known]
-            if new:
-                self.settings.set("display.hinted", [*known, *(f[0] for f in new)])
-                name, now, best = new[0]
-                self.notifications.post("Your display can be smoother", f"{name} runs at {now} Hz and can do {best} Hz. Choose it under Resolution.", "video-display-symbolic",
-                                        actions=(("Display settings", lambda: self.settings_page("display")),))
-        ui.run_async(look, tell, lambda e: self.log.info("display modes: %s", e))
+        def found(outs):
+            fast, refused = s.get("display.fast"), s.get("display.refused")
+            modes, news = rates.plan(outs, s.get("display.outputs"), fast, refused)
+            here = {o["name"] for o in outs}
+            want = {**{k: v for k, v in fast.items() if k not in here}, **modes}        # one that is unplugged keeps its mode for the next time
+            if want != fast:
+                s.set("display.fast", want)
+            if own := [n for n in news if n["own"] and n["name"] not in s.get("display.offered")]:
+                s.set("display.offered", [*s.get("display.offered"), *(n["name"] for n in own)])
+                self.notifications.post("Your display can be smoother", f"{own[0]['label']} runs at {own[0]['now']} Hz and can do {own[0]['best']} Hz.", "video-display-symbolic",
+                                        actions=((f"Use {own[0]['best']} Hz", lambda n=own[0]: self.choose_mode(n["name"], n["mode"])), ("Display settings", lambda: self.settings_page("display"))))
+            if switched := [n for n in news if not n["own"]]:
+                GLib.timeout_add(3000, lambda: ui.run_async(system.outputs, lambda outs: check(outs, switched)) and False)
+
+        def check(outs, switched):
+            """A cable or an adapter may not carry the rate the monitor offers. Then the display goes back, and it isn't tried again."""
+            for n in switched:
+                if rates.running(outs, n["name"], n["mode"]):
+                    self.notifications.post(f"Your display now runs at {n['best']} Hz", f"{n['label']} offers more than the {n['now']} Hz it started with, so everything moves more smoothly.",
+                                            "video-display-symbolic", actions=((f"Go back to {n['now']} Hz", lambda n=n: self.choose_mode(n["name"], n["old"])),))
+                    s.set("display.offered", list(dict.fromkeys([*s.get("display.offered"), n["name"]])))        # whoever goes back isn't asked again
+                else:
+                    s.set("display.refused", [*s.get("display.refused"), f"{n['name']} {n['mode']}"])
+                    s.set("display.fast", {k: v for k, v in s.get("display.fast").items() if k != n["name"]})
+        ui.run_async(system.outputs, found, lambda e: self.log.info("display modes: %s", e))
         return False
+
+    def choose_mode(self, name: str, mode: str):
+        outs = self.settings.get("display.outputs")
+        self.settings.set("display.outputs", {**outs, name: {**outs.get(name, {}), "mode": mode}})
 
     # -- brightness: every display has one, by whichever means it offers
     def lights(self) -> list[dict]:
@@ -328,6 +345,8 @@ class Shell(Adw.Application):
             self.apply_look()
         if key.startswith("display.night"):
             self.apply_night_light()
+        if key == "display.fastest" and self.settings.get(key):
+            self.faster_displays()
         if key.startswith("power."):
             self.unit("restart", "nexus-idle.service")
         if key.startswith("search."):
@@ -341,6 +360,8 @@ class Shell(Adw.Application):
         if key == "display.dim":
             self.dimmed = self.settings.get(key)
             self.apply_dimming()
+        if key == "phone.on":
+            self.extras.phone()
         if key == "plugins.enabled":
             self.plugins.sync(self.settings.get(key), plugins.discover())
 

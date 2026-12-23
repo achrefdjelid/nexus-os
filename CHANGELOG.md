@@ -2,6 +2,43 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.3.1 (23 December 2026)
+
+An optional assistant that works without internet, NVIDIA's driver with one press, a developer pack, a link to your phone, and smoother displays.
+
+### Offline assistant (Settings, Apps, Assistant)
+- With **Ollama**, on this computer. It is **off until you turn it on**, and you can switch it off or remove it completely at any time.
+- The page looks at the memory and the graphics card first: under 8 GB it advises against it, from 8 GB it suggests a model of 1 to 3 billion parameters, from 16 GB one of 8 billion. What will be downloaded, engine and model, is shown before anything starts.
+- After the download it works without internet. It sees nothing of your files except what you allow, and answers only on this computer.
+- It can suggest a command. The whole command is shown, and **nothing runs before you press Allow**.
+- Claude with your own API key, the small built-in model and plain commands without any AI stay as choices. A new system now starts with plain commands; whoever uses the built-in model keeps it.
+
+### At the first start
+- The Welcome tour offers, each with one press and each optional: the **developer pack** (Git, Visual Studio Code, Docker, Python, Node.js, C and C++), the **NVIDIA driver** where there is such a card, and the offline assistant.
+- It then asks whether you would like a **short tutorial**. Every tip has a "Try it" button, and "Skip" ends it. The Welcome app shows it again.
+- All of this is in Settings as well: Apps, Developer; Devices, Graphics; Apps, Assistant.
+
+### NVIDIA driver (Settings, Devices, Graphics)
+- One press installs NVIDIA's own driver: a snapshot is taken first, the driver is built for this computer, and one press brings the free one back.
+- With Secure Boot on, the page shows a code and the steps for the blue screen that asks for it at the next start.
+- Cards the driver no longer or not yet supports are told apart, and stay with the free driver.
+
+### Phone link (Settings, Connections, Phone)
+- **KDE Connect**: files, clipboard, battery and "make it ring", over your own network, with a guide in four steps. The firewall opens its ports to home and office networks only, and closes them when you remove it.
+
+### Displays, windows, Settings
+- **Every display now runs at the fastest rate it offers**, whatever that is. Many monitors ask for 60 Hz although they can do 75, 144 or 200, and then Brave and everything else moved at 60. A rate that doesn't work is undone, and one you chose yourself is left alone.
+- **A window you take by its title bar stays under the pointer.** From the second move on it used to jump back to an older place as soon as it was dragged: the window toolkit and the compositor misunderstood each other. That is repaired for every program. Windows no longer bend either; Settings, Personal, Animations turns it on.
+- The tabs and the templates in Settings use the whole width of the window.
+- The boot menu waits 30 seconds before it starts Ashref OS by itself; it was 3.
+- The Store waits its turn while something else is being installed, instead of giving up with an error.
+- Six symbols that were missing in some places are there now.
+
+### Laptops
+- Three fingers sideways on a touchpad change the workspace and follow your hand. On a touchscreen, three fingers up show all windows and down all workspaces.
+- When the battery runs low there is a message, and the power saver takes over until the charger is connected.
+- A desktop computer no longer shows battery settings. Super + P opens the display settings.
+
 ## 4.3.0 (23 December 2026)
 
 See and decide what each application may reach, go back when an update goes wrong, a clipboard with a memory, notifications in groups with a focus mode, and VS Code, Discord, Steam and many others in the Store.

@@ -45,6 +45,11 @@ ships it and kept updatable. Everything a person sees and operates is Ashref OS'
    and lock handler, the clipboard service and the file indexer. Applications run in their own systemd scopes, so
    one misbehaving app can be stopped without touching the rest.
 
+One plugin of our own is loaded into Wayfire: `src/wayfire/steady.cpp`, about fifty lines of C++. GTK 4.18 asks to leave full screen
+right before every move of a window, and Wayfire 0.9 answered that by putting the window back to an older place, so it
+jumped away from the pointer. The plugin says "done" when there is no full screen to leave. `build/steady.sh` compiles it with
+Debian's compiler in a throw-away copy of the base system.
+
 ## Processes and privileges
 
 | Process | Runs as | Lifetime | Job |
@@ -55,6 +60,9 @@ ships it and kept updatable. Everything a person sees and operates is Ashref OS'
 | `nexus-indexer` | the user, lowest CPU and disk priority | the session | File-name and text index for search (SQLite FTS5) |
 | `nexus-clipboard` | the user | the session | Tells the shell what was copied. The history is kept in memory-backed storage; pinned entries on the drive |
 | `nexusd` | root | on demand, exits when idle | The only Ashref OS code that runs as root |
+| `nexus-sets` | root | while it works | Installs or removes an optional part whose packages are fixed in `nexus.core.sets`; started by `nexusd` |
+| `nexus-ollama` | the user, in a container | if turned on | The offline assistant's engine (Ollama), on 127.0.0.1 only |
+| `nexus-phone` | the user | if installed and on | KDE Connect, the link to a phone |
 | greeter | `_greetd` | until login | Login screen |
 | `gtklock` | the user | while locked | Lock screen, using the compositor's session-lock protocol |
 
@@ -162,6 +170,22 @@ that one package) and a chosen list from Flathub (`nexus.core.flathub`: into the
 once and without a network; more pictures are fetched from Debian's server when an application's page is opened.
 Installing and removing goes through PackageKit, which verifies Debian's signatures.
 
+## Optional parts
+
+`nexus.core.sets` holds fixed lists of packages: the developer pack, NVIDIA's driver and the phone link. `nexusd` (`ChangeSets`)
+accepts their names only and starts `nexus-sets.service`, which goes on when the window is closed and writes what it is doing to
+`/var/lib/nexus/sets/state.json`. It simulates every change first and refuses one that would take a part of Ashref OS away.
+
+- **NVIDIA**: Debian's `non-free` section is added in a file of its own, the driver is built by DKMS, and only when it was built for
+  the kernel is it put in charge (`modeset=1`, start-up files); otherwise everything is undone. With Secure Boot on, DKMS signs it with a
+  key made on this computer and `mokutil` registers that key; the firmware asks for a one-time code at the next start. The code
+  is in the state file until then. It is worth nothing without sitting at the computer during that start.
+- **Phone link**: twelve firewall rules open ports 1714 to 1764 to private addresses only.
+- **Docker without sudo** is a separate switch with a password, because it amounts to administrator rights.
+
+`nexus.core.rates` picks the fastest rate every display offers at the size it already has. The shell checks after three seconds that the
+display runs with it, goes back if not, and remembers that.
+
 ## The assistant's own language model
 
 `nexus.core.localai` runs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`/usr/lib/nexus/llama`) with a model that is downloaded once, when
@@ -236,13 +260,20 @@ apps and Settings pages, theme and accent, volume, brightness, night light, do n
 workspaces, reminders, searching and reading the user's own files, notes, calendar, system and security status,
 finding software in the Store. "What can you do?" lists them.
 
-Two optional back ends can be chosen in Settings > Assistant:
+A new system starts with these commands alone. Optional back ends are chosen in Settings > Assistant:
 
 - **Claude** (Anthropic API, model `claude-opus-5-6`) with the user's own API key, kept in the login keyring.
   Answers stream and are shown with light formatting. The model can call the same tools, and three more that only a
   model can use well: writing a new file, adding a calendar event, and looking at the screen. Web search by the
   service is a separate switch, off by default; answers that used it list their sources.
-- **Ollama** running on this computer.
+- **Offline assistant**: Ollama, set up by `nexus.core.ollama` for one user and without administrator rights. The engine is a fixed
+  version from its makers' release page, checked against a SHA-256 sum in the source; Ollama checks the models itself. It
+  runs in a container (`nexus-ollama`) that shows it the system read-only, its own folder and the graphics card, but not the
+  user's files, and it listens on 127.0.0.1 only. It has the network, because it fetches models. The model gets nine tools, among
+  them `run_command`: the shell shows the exact command, with invisible characters spelled out, and runs it after "Allow", as
+  the user, without a terminal, for two minutes at most.
+- **An Ollama server of one's own**, by address, with the same tools and the same questions.
+- **The small built-in model** (see above), which has no tools at all.
 
 What keeps it in bounds:
 

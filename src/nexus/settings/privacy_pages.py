@@ -298,7 +298,7 @@ class Privacy(Page):
             if rows != getattr(self, "was", None):
                 self.was = rows
                 out = []
-                for name, words, icon in rows or [("Nothing yet", "", "emblem-ok-symbolic")]:
+                for name, words, icon in rows or [("Nothing yet", "", "object-select-symbolic")]:
                     r = Adw.ActionRow(title=esc(name), subtitle=esc(words))
                     r.add_prefix(Gtk.Image(icon_name=icon))
                     out.append(r)

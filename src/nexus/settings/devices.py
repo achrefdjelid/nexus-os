@@ -540,6 +540,7 @@ class Mouse(Page):
         self.slider(g, "Scrolling speed", 0.2, 4.0, 0.1, s.get("input.touchpad_scroll_speed"), lambda v: s.set("input.touchpad_scroll_speed", round(v, 1)), marks={0.2: "Slow", 1.0: "Default", 4.0: "Fast"})
         self.switch(g, "input.tap_to_click", "Tap to click")
         self.switch(g, "input.natural_scroll", "Reverse scrolling", "The page follows your fingers, as on a phone")
+        self.switch(g, "input.gestures", "Three-finger gestures", "Swipe sideways to move between workspaces. On a touchscreen, up also shows all windows and down all workspaces")
         self.switch(g, "input.touchpad_while_typing", "Keep it on while typing", "Off avoids accidental touches")
         g = self.group("Try it")
         pad = Gtk.Label(label="Click, double-click or scroll here", css_classes=["card", "try-pad", "own-wheel"], height_request=96)
@@ -560,6 +561,11 @@ class Power(Page):
     def build(self):
         self.battery_group = self.group("Battery")
         self.battery = Rows(self.battery_group)
+        self.portable = system.portable()
+        self.battery_group.set_visible(self.portable)            # a desktop computer has nothing to show here
+        if self.portable:
+            self.combo(self.battery_group, "power.saver_at", "Save power when the battery is low", [(0, "Never"), (10, "From 10 %"), (20, "From 20 %"), (30, "From 30 %"), (50, "From 50 %")],
+                       "Switches to the power saver, and back when the charger is connected")
         g = self.group("Power mode")
         self.profile = choice_row("Mode", ["…"], "Trades speed against energy use and fan noise")
         self.profile.connect("notify::selected", self.set_profile)
@@ -579,9 +585,11 @@ class Power(Page):
         self.timer = 0
 
     def refresh(self):
+        if not self.portable:
+            return True
         b = system.battery()
         if b is None:
-            self.battery.set([Adw.ActionRow(title="No battery", subtitle="This computer runs on mains power only.")])
+            self.battery.set([Adw.ActionRow(title="The battery isn't answering", subtitle="It may have been taken out.")])
         else:
             left = b["to_full"] if b["charging"] else b["to_empty"]
             when = f" · about {left // 3600} h {left % 3600 // 60:02d} min {'until full' if b['charging'] else 'left'}" if left else ""

@@ -4,7 +4,7 @@
   computer (nexus.core.localai). With the user's agreement it looks facts up on Wikipedia.
 * Commands only: the parser alone. Sends nothing anywhere.
 * Claude: the official Anthropic SDK, used only after the user adds an API key in Settings.
-* Ollama: a model server the user runs, by default on this machine.
+* Ollama: models that run on this computer, set up in Settings (nexus.core.ollama), or a server the user runs elsewhere.
 
 Models may ask to use desktop tools. Each call is validated against its schema, and tools that change something or
 send personal data to the model run only after the user confirms them.
@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import datetime as dt
 import html
+import http.client
 import json
 import logging
 import re
@@ -24,6 +25,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
+
+import psutil
 
 from . import calc, paths
 from .looks import LOOKS
@@ -414,11 +417,18 @@ def run_tool(tools: dict[str, Tool], name: str, args, confirm) -> dict:
         return {"content": f"Failed: {e}", "is_error": True}
 
 
+# What a small model on this computer may ask for. The list is short, because every tool makes it slower to answer.
+FEW = ("run_command", "open_app", "open_settings", "search_files", "read_file", "list_folder", "create_note", "set_reminder", "system_status")
+
+
 class Ollama:
-    def __init__(self, url: str, model: str):
+    def __init__(self, url: str, model: str, tools: dict[str, Tool] | None = None):
         if not re.match(r"https?://", url):
             raise AIError("The model server address must start with http:// or https://.")
         self.url, self.model, self.messages = url.rstrip("/"), model, []
+        self.tools = {n: t for n, t in (tools or {}).items() if n in FEW}
+        self.offline = Offline({n: t for n, t in (tools or {}).items() if not t.model_only})
+        self.handy = True                        # until the model says that it can't use tools
 
     def reset(self) -> None:
         self.messages = []
@@ -430,30 +440,69 @@ class Ollama:
         except (OSError, ValueError, KeyError) as e:
             raise AIError(f"No Ollama server answered at {self.url}.") from e
 
+    def _round(self, model: str, history: list[dict], on_text, cancelled) -> dict:
+        """One answer of the model: {"content", "tool_calls"}."""
+        body = {"model": model, "stream": True, "think": False, "options": {"num_ctx": 8192 if psutil.virtual_memory().total > 7 * 1024 ** 3 else 4096}, "messages": [{"role": "system", "content": SYSTEM}, *history]}
+        if self.tools and self.handy:
+            body["tools"] = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.schema()}} for t in self.tools.values()]
+        while True:
+            request = urllib.request.Request(f"{self.url}/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
+            answer, calls = "", []
+            try:
+                with urllib.request.urlopen(request, timeout=300) as r:
+                    for line in r:
+                        if cancelled():
+                            raise AIError("Stopped.")
+                        part = json.loads(line)
+                        if "error" in part:
+                            raise AIError(part["error"])
+                        message = part.get("message", {})
+                        calls += message.get("tool_calls") or []
+                        if piece := message.get("content", ""):
+                            answer += piece
+                            on_text(piece)
+                return {"content": answer, "tool_calls": calls}
+            except urllib.error.HTTPError as e:
+                text = e.read(2000).decode("utf-8", "replace")
+                if "does not support tools" in text and "tools" in body:
+                    self.handy = False
+                    del body["tools"]
+                elif "think" in text and "think" in body:
+                    del body["think"]
+                elif e.code == 404:
+                    raise AIError(f"The model {model} isn't on this computer. Choose another one in Settings.") from e
+                elif "memory" in text or "terminated" in text or "signal: killed" in text:
+                    raise AIError("There isn't enough free memory for this model. Close some programs, or choose a smaller model in Settings.") from e
+                else:
+                    raise AIError(f"The model server returned an error ({e.code}).") from e
+            except (http.client.HTTPException, ConnectionResetError) as e:       # it was there, and is gone in the middle of the question
+                raise AIError("The model stopped, most likely because the computer ran out of memory. Close some programs, or choose a smaller model in Settings.") from e
+            except (OSError, ValueError) as e:
+                raise AIError(f"No answer from {self.url}. Is the offline assistant turned on in Settings?") from e
+
     def ask(self, text, on_text, confirm, cancelled) -> None:
+        # "run firefox" opens it; "run the command uname and tell me the result" is for the model.
+        meant = self.offline.parse(text)
+        if not (meant and meant[0] == "open_app" and (len(meant[1]["name"].split()) > 3 or "command" in meant[1]["name"].lower())) and self.offline.command(text, on_text):
+            return
         model = self.model or next(iter(self.models()), "")
         if not model:
-            raise AIError("The Ollama server has no models yet. Run “ollama pull” with a model name.")
+            raise AIError("There is no model yet. Settings > Assistant has some to choose from.")
         history = [*self.messages, {"role": "user", "content": text}]
-        body = json.dumps({"model": model, "stream": True, "messages": [{"role": "system", "content": SYSTEM}, *history]})
-        request = urllib.request.Request(f"{self.url}/api/chat", body.encode(), {"Content-Type": "application/json"})
-        answer = ""
-        try:
-            with urllib.request.urlopen(request, timeout=120) as r:
-                for line in r:
-                    if cancelled():
-                        raise AIError("Stopped.")
-                    part = json.loads(line)
-                    if "error" in part:
-                        raise AIError(part["error"])
-                    piece = part.get("message", {}).get("content", "")
-                    answer += piece
-                    on_text(piece)
-        except urllib.error.HTTPError as e:
-            raise AIError(f"The model server returned an error ({e.code}).") from e
-        except (OSError, ValueError) as e:
-            raise AIError(f"Lost the connection to {self.url}.") from e
-        self.messages = [*history, {"role": "assistant", "content": answer}]
+        for _ in range(MAX_ROUNDS):
+            said = self._round(model, history, on_text, cancelled)
+            history.append({"role": "assistant", "content": said["content"], **({"tool_calls": said["tool_calls"]} if said["tool_calls"] else {})})
+            if not said["tool_calls"]:
+                break
+            for call in said["tool_calls"]:
+                if cancelled():
+                    raise AIError("Stopped.")
+                f = call.get("function", {})
+                result = run_tool(self.tools, str(f.get("name", "")), f.get("arguments") or {}, confirm)      # asks the user first
+                history.append({"role": "tool", "tool_name": str(f.get("name", "")), "content": result["content"] if isinstance(result["content"], str) else "A picture, which this model can't see."})
+            if said["content"].strip():
+                on_text("\n\n")
+        self.messages = history[-40:]
 
 
 def user_path(raw: str, home: Path | None = None, must_exist: bool = True) -> Path:
@@ -574,7 +623,7 @@ def create(settings, tools: list[Tool], context: list[dict] | None = None):
         claude.messages = list(context or [])
         return claude
     if provider == "ollama":
-        ollama = Ollama(settings.get("ai.ollama_url"), settings.get("ai.ollama_model"))
+        ollama = Ollama(settings.get("ai.ollama_url"), settings.get("ai.ollama_model"), table)
         ollama.messages = list(context or [])
         return ollama
     if provider == "builtin":

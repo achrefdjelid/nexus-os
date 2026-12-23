@@ -1,4 +1,5 @@
 """Prepare a login session: detect the graphics driver, write the compositor configuration, print shell variables."""
+import json
 import os
 import re
 import sys
@@ -46,6 +47,23 @@ def web_defaults() -> None:
     mark.touch()
 
 
+def keep_model(s: Settings) -> None:
+    """Version 4.3.1: the assistant is without a language model until somebody turns one on. Who has fetched the built-in model
+    before that, when it was the default, goes on using it."""
+    mark = paths.STATE / "assistant-4.3.1"
+    if mark.exists():
+        return
+    try:
+        chosen = "ai.provider" in json.loads(s.path.read_text())
+    except (OSError, ValueError, TypeError):
+        chosen = False
+    from ..core import localai
+    if not chosen and any(m.ready() for m in localai.MODELS.values()):
+        s.set("ai.provider", "builtin")
+    paths.ensure(mark.parent)
+    mark.touch()
+
+
 def main() -> int:
     safe = safe_graphics()
     software = glprobe.is_software(glprobe.renderer())
@@ -73,6 +91,7 @@ def main() -> int:
     if not s.path.exists():
         layout, variant = system_keyboard()
         s.update({"input.kb_layout": layout, "input.kb_variant": variant})
+    keep_model(s)
     wfconfig.write(s, software or safe, testing=paths.testing())
     return 0
 

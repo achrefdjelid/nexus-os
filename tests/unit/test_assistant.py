@@ -127,6 +127,7 @@ class Commands(unittest.TestCase):
 
     def test_tools_for_models_only_are_not_offered_offline(self):
         settings = config.Settings(Path(tempfile.mkdtemp()) / "settings.json")
+        settings.set("ai.provider", "builtin")
         self.assertIsInstance(ai.create(settings, list(tools([]).values())), ai.BuiltIn)
         self.assertNotIn("write_file", ai.create(settings, list(tools([]).values())).offline.tools)
         settings.set("ai.provider", "local-commands")

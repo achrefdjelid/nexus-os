@@ -78,6 +78,23 @@ def battery() -> dict | None:
             "to_empty": p["TimeToEmpty"], "to_full": p["TimeToFull"]}
 
 
+PORTABLE = {8, 9, 10, 11, 14, 30, 31, 32}               # SMBIOS chassis types: laptop, notebook, sub-notebook, tablet, convertible, detachable
+
+
+def portable(root: Path = Path("/sys/class")) -> bool:
+    """Whether this is a laptop or a tablet: it has a battery of its own, or its maker says so. The battery of a mouse doesn't count."""
+    for supply in (root / "power_supply").glob("*"):
+        try:
+            if (supply / "type").read_text().strip() == "Battery" and not ((supply / "scope").exists() and (supply / "scope").read_text().strip() == "Device"):
+                return True
+        except OSError:
+            continue
+    try:
+        return int((root / "dmi/id/chassis_type").read_text()) in PORTABLE
+    except (OSError, ValueError):
+        return False
+
+
 # -- audio through the PulseAudio protocol served by PipeWire
 def _pactl(*args) -> str:
     p = subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=5, env={**os.environ, "LC_ALL": "C"})

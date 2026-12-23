@@ -35,9 +35,16 @@ def _probe() -> str:
 
 def renderer() -> str:
     try:
-        return subprocess.run([sys.executable, "-m", "nexus.core.glprobe"], capture_output=True, text=True, timeout=10).stdout.strip()
+        name = subprocess.run([sys.executable, "-m", "nexus.core.glprobe"], capture_output=True, text=True, timeout=10).stdout.strip()
+        return "NVIDIA" if any(s in name.lower() for s in SOFTWARE) and maker_driver() else name
     except (OSError, subprocess.TimeoutExpired):
         return ""
+
+
+def maker_driver(sys_dir: str = "/sys") -> bool:
+    """NVIDIA's own driver draws the desktop, but does not answer the question asked above; Mesa then answers with the processor."""
+    from pathlib import Path
+    return any(p.resolve().name == "nvidia" for p in Path(sys_dir).glob("class/drm/card[0-9]/device/driver"))
 
 
 def is_software(name: str) -> bool:

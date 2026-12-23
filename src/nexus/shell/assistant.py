@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import subprocess
 import tempfile
 import threading
@@ -133,6 +134,18 @@ def make_tools(shell) -> list[ai.Tool]:
         on_main(lambda: shell.settings_page(page))
         return f"Opened Settings › {PAGE_TITLES.get(page, page.capitalize())}."
 
+    def run_command(command: str) -> str:
+        """Runs only what the user has just read and allowed, with the user's own rights: sudo has nowhere to ask for a password."""
+        command = command.strip()
+        if not command or "\x00" in command or len(command) > 2000:
+            raise ValueError("there is no such command")
+        try:
+            p = subprocess.run(["setsid", "--wait", "bash", "-c", command], cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=120)
+        except subprocess.TimeoutExpired:
+            return "The command was stopped after two minutes."
+        out = p.stdout.strip()
+        return f"Exit status {p.returncode}.\n" + (out if len(out) <= 6000 else out[:3000] + "\n…\n" + out[-3000:])
+
     def find_software(name: str) -> str:
         on_main(lambda: shell.spawn(["nexus-app", "store", f"--search={name[:80]}"]))
         return f"The Store is looking for “{name}”. Install it from there."
@@ -252,10 +265,20 @@ def make_tools(shell) -> list[ai.Tool]:
         ai.Tool("add_event", "Add a calendar event. start is local time in ISO 8601, for example 2026-03-14T15:00. Call system_status first if you need today's date.",
                 {"title": text, "start": text, "minutes": number}, add_event, model_only=True),
         ai.Tool("list_events", "Read the user's calendar from today on, for a number of days (1 = today only).", {"days": number}, list_events),
+        ai.Tool("run_command", "Run one shell command as the user, in their home folder, and read what it prints. The user sees the exact command and must allow it. It can't ask questions and has no administrator rights.",
+                {"command": {"type": "string", "description": "The command line for bash"}}, run_command, model_only=True),
         ai.Tool("system_status", "Read the current time, OS version, processor, memory, disk and battery state.", {}, system_status),
         ai.Tool("security_status", "Read this computer's protection state: firewall, updates, disk encryption, screen lock, app confinement, sign-in protection.", {}, security_status),
         ai.Tool("look_at_screen", "See a picture of the user's screen as it is right now. Use it when they ask about something they are looking at.", {}, look_at_screen, model_only=True),
     ]
+
+
+RISKY = re.compile(r"\b(rm|rmdir|dd|mkfs\S*|shred|truncate|chmod|chown|mv|kill|pkill|killall|wipefs|git\s+(reset|clean|push))\b|>|\bcurl\b.*\||\bwget\b.*\|")
+
+
+def visible(command: str) -> str:
+    """The command with everything that would not show, or would show in another order, spelled out."""
+    return "".join(c if c.isprintable() or c == "\n" else f"\\u{ord(c):04x}" for c in command)
 
 
 DESCRIBE = {
@@ -274,6 +297,7 @@ DESCRIBE = {
     "write_file": lambda a: f"Create the file “{a['path']}” ({len(a['text'])} characters)",
     "create_note": lambda a: f"Save a note: “{a['text'][:200]}”", "find_notes": lambda a: f"Search your notes for “{a['query']}” and share what matches with the model",
     "add_event": lambda a: f"Add “{a['title']}” to your calendar at {a['start']}", "list_events": lambda a: f"Share your calendar for the next {a['days']} day(s) with the model",
+    "run_command": lambda a: f"Run this command: {a['command']}",
     "system_status": lambda _a: "Share this computer's hardware and usage summary with the model",
     "security_status": lambda _a: "Share this computer's protection state with the model",
     "look_at_screen": lambda _a: "Send a picture of everything on your screen right now to the model",
@@ -412,7 +436,7 @@ class Assistant(Overlay):
         self.where.set_label({"builtin": ("Runs on this computer" + (", looks facts up on Wikipedia" if s.get("ai.lookup") else ", nothing leaves it")) if self.model().ready() else "Commands. The AI isn't set up yet",
                               "local-commands": "Offline commands. Nothing leaves this computer.",
                               "anthropic": f"Claude ({s.get('ai.model')}). Messages are sent to Anthropic" + (", and it may search the web." if s.get("ai.web_search") else "."),
-                              "ollama": f"Ollama at {s.get('ai.ollama_url')}"}[s.get("ai.provider")])
+                              "ollama": f"{s.get('ai.ollama_model') or 'Ollama'}, on this computer. Nothing leaves it." if re.match(r"https?://(127\.0\.0\.1|localhost)[:/]", s.get("ai.ollama_url")) else f"Ollama at {s.get('ai.ollama_url')}"}[s.get("ai.provider")])
         if not s.get("ai.remember"):
             self.memory.clear()
 
@@ -499,7 +523,13 @@ class Assistant(Overlay):
         done, answer = threading.Event(), {"ok": False}
 
         def ask():
-            card = box(label(DESCRIBE[tool.name](args) + "?", wrap=True, max_width_chars=38, xalign=0), vertical=True, spacing=8, css=("bubble", "ask"))
+            if tool.name == "run_command":         # the whole command, exactly as it would run
+                risky = RISKY.search(args["command"])
+                card = box(label("Run this command?", "heading"), label(visible(args["command"]), ("mono", "command"), wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=38, selectable=True, xalign=0),
+                           label("It can delete or change files. Allow it only if you know what it does." if risky else "It runs with your rights, in your home folder.", ("error",) if risky else ("dim", "small"), wrap=True, max_width_chars=38, xalign=0),
+                           vertical=True, spacing=8, css=("bubble", "ask"))
+            else:
+                card = box(label(DESCRIBE[tool.name](args) + "?", wrap=True, max_width_chars=38, xalign=0), vertical=True, spacing=8, css=("bubble", "ask"))
 
             def reply(ok):
                 answer["ok"] = ok

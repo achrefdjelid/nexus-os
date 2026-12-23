@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Desktop tests on the live image, driven the way a person would: mouse, keyboard, and then a look at the result.
 
-    tests/vm/desktop.py [--keep] [windows] [shell] [apps] [files] [software] [displays] [session]
+    tests/vm/desktop.py [--keep] [windows] [shell] [apps] [files] [software] [displays] [extras] [session]
 
 Boots out/nexus-os-*.iso in a VM named "qa" (or uses it if it is already running) and runs the named sections, all of
 them when none is named. Each section takes about a minute. What a click or key press did is read back from the
@@ -18,6 +18,7 @@ Sections
     software  refresh the package lists, find, install, run and remove a package (skipped without internet)
     displays  a second display is plugged in: panel on both, windows move between them, unplugging brings them back
     icons     names, places and sizes of the icons on the desktop
+    extras    the optional parts, the title bar under the pointer, three fingers on a touchpad, a model that asks for a command
     topbar    the bar at the top: styles, switched off, no bubbles
     session   sign out, sign in at the login screen (wrong, then right password), settings kept across sessions
 """
@@ -34,12 +35,23 @@ import threading
 import time
 from pathlib import Path
 
+from PIL import Image, ImageChops, ImageStat
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from vm import VM, VMError, WORK  # noqa: E402
 
 SHOTS = WORK / "test-shots"
 USER = "nexus"
+ICONS = '''import pathlib, re, gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, Gtk
+Gtk.init()
+theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+names = {n for f in pathlib.Path("/usr/lib/nexus/nexus").rglob("*.py") for n in re.findall(r'"([a-z0-9]+(?:-[a-z0-9]+)*-symbolic)"', f.read_text())}
+print(sorted(n for n in names if not theme.has_icon(n)))
+'''
+ALLOW, DECLINE = (907, 605), (972, 605)   # the keys of the assistant's question, right above its field (Atelier, 1280 x 800)
 APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "notes", "images", "media", "monitor", "store", "archive", "backup",
         "clock", "reader", "screenshot", "welcome", "hub", "workspace", "settings"]
 
@@ -1178,6 +1190,98 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.check("the shell is still running", self.ush("systemctl --user is-active nexus-shell") == "active")
         self.close_all()
 
+    def extras(self) -> None:
+        """The optional parts as the live system shows them, the title bar under the pointer, the touchpad's gestures, and the assistant's question before a command."""
+        self.close_all()
+        put = "from nexus.core.config import Settings; s = Settings(); "
+        missing = self.vm.sh("cat > /tmp/icons.py; systemd-run -q --machine=nexus@ --user --pipe --wait python3 -W ignore /tmp/icons.py", stdin=ICONS)[1].strip()
+        self.check("every symbol the system uses has a picture", missing == "[]", missing[-300:])
+        self.check("the assistant starts without any AI", self.setting("ai.provider") == "local-commands", self.setting("ai.provider"))
+        self.check("windows do not bend by themselves", self.setting("appearance.elastic") is False)
+        # A window stays under the pointer, every time it is taken: from the second move on it used to jump back first.
+        self.launch("calculator")
+        time.sleep(2)
+        x, y, w, h = self.settle("calculator")
+        keys = (x + w - 120, y + 6, x + w - 8, y + 40)              # the window's own buttons, to find it in a picture
+        for n, (dx, dy) in enumerate(((-200, 40), (60, 30), (90, -30))):
+            self.vm.approach(x + 90, y + 16)
+            time.sleep(0.4)
+            before = Image.open(self.shot(f"grab-{n}")).convert("L").crop(keys)
+            self.vm.button(True)
+            time.sleep(0.3)
+            self.check("pressing the title bar does not move the window", self.geo("calculator") == (x, y, w, h), self.geo("calculator"))
+            for i in range(1, 9):
+                self.vm.move(x + 90 + dx * i // 8, y + 16 + dy * i // 8)
+            time.sleep(0.4)
+            now = Image.open(self.shot(f"grab-{n}-held")).convert("L")
+            off = {(ex, ey): sum(ImageStat.Stat(ImageChops.difference(before, now.crop((keys[0] + dx + ex, keys[1] + dy + ey, keys[2] + dx + ex, keys[3] + dy + ey)))).sum)
+                   for ex in range(-30, 31, 2) for ey in range(-30, 31, 2)}
+            self.check(f"the window is under the pointer while it is held (move {n + 1})", min(off, key=off.get) == (0, 0), min(off, key=off.get))
+            self.vm.button(False)
+            time.sleep(0.8)
+            got = self.geo("calculator")
+            self.check(f"and stays exactly where it is let go (move {n + 1})", got == (x + dx, y + dy, w, h), (got, (x + dx, y + dy, w, h)))
+            x, y, w, h = got
+            keys = (x + w - 120, y + 6, x + w - 8, y + 40)
+        # In the live system the optional parts are shown, but nothing can be added.
+        for page in ("developer", "driver", "phone", "assistant"):
+            self.launch("settings", "--page", page)
+            time.sleep(1.5)
+            self.shot(f"extras-{page}")
+        code, out = self.vm.ush("busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 ChangeSets asb 1 git true", user=USER)
+        self.check("a program that is not the person at the screen can't add programs", code != 0 and "authorized" in out, out)
+        code, out = self.vm.ush("busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 ChangeSets asb 1 vlc true", user=USER)
+        self.check("only the fixed sets are accepted", code != 0, out)
+        self.close_all()
+        # The tour: the tips can be tried and skipped.
+        self.launch("welcome")
+        time.sleep(2)
+        self.shot("welcome")
+        self.py(put + "s.set('session.welcomed', False)")
+        x, y, w, h = self.settle("welcome")
+        self.vm.click(x + 60, y + h - 34)
+        self.step("the tour can be skipped", self.wait_gone, "welcome", 8)
+        self.check("and does not come back by itself", self.setting("session.welcomed") is True)
+        # Three fingers on a touchpad.
+        self.vm.sh("cat > /tmp/touch.py", stdin=(ROOT / "tests/vm/touchpad.py").read_text())
+        self.vm.sh("modprobe uinput")
+        place = lambda: self.state()["workspace"]  # noqa: E731
+        first = place()
+        self.vm.sh("python3 /tmp/touch.py left 3", timeout=30)
+        time.sleep(1.5)
+        second = place()
+        self.vm.sh("python3 /tmp/touch.py right 3", timeout=30)
+        time.sleep(1.5)
+        self.check("three fingers to the side change the workspace, and back", second != first and place() == first, (first, second, place()))
+        self.py(put + "s.set('input.gestures', False)")
+        time.sleep(1.5)
+        self.vm.sh("python3 /tmp/touch.py left 3", timeout=30)
+        time.sleep(1.5)
+        self.check("the gestures can be switched off", place() == first, (first, place()))
+        self.py(put + "s.set('input.gestures', True)")
+        # A model asks for a command: it is shown, and runs only after a yes. The model is a stand-in that always wants the same.
+        self.vm.sh("cat > /tmp/model.py", stdin=(ROOT / "tests/vm/fake_ollama.py").read_text())
+        self.ush("setsid -f python3 /tmp/model.py > /tmp/model.log 2>&1 < /dev/null")
+        self.py(put + "s.update({'ai.ollama_url': 'http://127.0.0.1:11499', 'ai.ollama_model': 'stand-in', 'ai.provider': 'ollama'})")
+        ran = lambda: self.ush("test -e ~/made-by-the-assistant && echo yes || echo no")  # noqa: E731
+        self.vm.shell("assistant", user=USER)
+        time.sleep(1.5)
+        for want in (False, True):
+            self.vm.type("please make the file for me")
+            self.vm.key("enter")
+            time.sleep(3)
+            self.shot(f"command-{'allow' if want else 'decline'}")
+            self.check("a command is shown and does not run by itself", ran() == "no")
+            # The card is the last thing in the panel, right above the field: "Allow" at its left, "Decline" next to it.
+            self.vm.click(*(ALLOW if want else DECLINE))
+            time.sleep(2.5)
+            self.shot(f"command-{'allowed' if want else 'declined'}")
+            self.check("after Allow it runs" if want else "after Decline it does not run", ran() == ("yes" if want else "no"), ran())
+            self.vm.click(980, 678)                     # back into the field
+        self.vm.shell("assistant", user=USER)
+        self.ush("rm -f ~/made-by-the-assistant; pkill -f /tmp/model.py; true")
+        self.py(put + "s.update({'ai.provider': 'local-commands', 'ai.ollama_model': '', 'ai.ollama_url': 'http://127.0.0.1:11434'})")
+
     def session(self) -> None:
         self.close_all()
         self.py("from nexus.core.config import Settings\nSettings().choose('ashref')")
@@ -1224,7 +1328,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -1250,7 +1354,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

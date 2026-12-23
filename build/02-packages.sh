@@ -31,6 +31,7 @@ cp "$ROOT"/data/applications/*.desktop "$D/usr/share/applications/"
 mkdir -p "$D/usr/share/nexus/overrides/applications"; cp "$P"/overrides/*.desktop "$D/usr/share/nexus/overrides/applications/"   # come before the entries of the same name
 [ -x "$WORK/llama/llama-server" ] || "$ROOT/build/engine.sh"
 cp -a "$WORK/llama" "$D/usr/lib/nexus/"        # the engine of the built-in assistant
+"$ROOT/build/steady.sh"; install -Dm644 "$WORK/steady/libnexus-steady.so" "$D/usr/lib/x86_64-linux-gnu/wayfire/libnexus-steady.so"
 cp -r "$ROOT"/data/{css,looks,wallpapers,plugins,brand,store,styles} "$D/usr/share/nexus/"; cp -r "$ROOT"/data/icons/{hicolor,Ashref*} "$D/usr/share/icons/"
 mkdir -p "$D/usr/share/nexus/icons"; cp -r "$ROOT/data/icons/hicolor" "$D/usr/share/nexus/icons/"
 cp "$ROOT"/data/plymouth/* "$D/usr/share/plymouth/themes/nexus/"

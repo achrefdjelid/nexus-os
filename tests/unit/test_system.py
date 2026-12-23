@@ -403,7 +403,7 @@ class Compositor(Temp):
         self.assertEqual(wfconfig.effects("auto", software=False), "full")
         self.assertEqual(wfconfig.effects("reduced", software=True), "reduced")
         soft = self.parse(wfconfig.render(self.settings(), software=True))
-        full = self.parse(wfconfig.render(self.settings(), software=False))
+        full = self.parse(wfconfig.render(self.settings(appearance__elastic=True), software=False))
         self.assertNotIn("blur", soft["core"]["plugins"].split())
         self.assertIn("animate", soft["core"]["plugins"].split())      # short fades only; without them windows just jump
         self.assertIn("blur", full["core"]["plugins"].split())

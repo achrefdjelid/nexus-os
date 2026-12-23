@@ -12,7 +12,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango  # noqa: E402,F401
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango  # noqa: E402,F401
 
 from . import fonts, forms, looks, motion, paths, theme, wfconfig  # noqa: E402
 from .config import Settings  # noqa: E402
@@ -208,6 +208,30 @@ def fit(width: int, height: int) -> tuple[int, int]:
     return max(360, min(width, min(g.width for g in sizes) - 24)), max(300, min(height, min(g.height for g in sizes) - 84))
 
 
+CALM, QUICK = 8, 2           # pixels the pointer travels before a drag begins: for files and tabs, and for a window held by its title bar
+
+
+def is_grip(w: Gtk.Widget | None) -> bool:
+    """Whether pressing on this widget takes hold of the window, rather than of something in it."""
+    while w is not None:
+        if isinstance(w, Gtk.WindowHandle):
+            return True
+        if isinstance(w, (Gtk.Button, Gtk.Editable, Gtk.Range)) or any(isinstance(c, Gtk.DragSource) for c in w.observe_controllers()):
+            return False
+        w = w.get_parent()
+    return False
+
+
+def steady(w: Gtk.Window) -> None:
+    """GTK lets a window go only after the pointer has travelled eight pixels, and then the window jumps after it. Held by its
+    title bar it follows at once; two pixels are left, so that a hand that trembles can still double-click."""
+    def pressed(_g, _n, x, y):
+        w.get_settings().set_property("gtk-dnd-drag-threshold", QUICK if is_grip(w.pick(x, y, Gtk.PickFlags.DEFAULT)) else CALM)
+    press = Gtk.GestureClick(button=1, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+    press.connect("pressed", pressed)
+    w.add_controller(press)
+
+
 class NexusApp(Adw.Application):
     """Base class: application id, styling, standard shortcuts, error dialogs and toasts."""
     name = "App"
@@ -260,6 +284,7 @@ class NexusApp(Adw.Application):
                 (w.add_css_class if self.settings.get("bar.layout") == "studio" else w.remove_css_class)("studio")
         margins()
         self.settings.on_change(margins)
+        steady(w)
         return w
 
     def action(self, name: str, run: Callable, *accels: str, param: str | None = None) -> Gio.SimpleAction:

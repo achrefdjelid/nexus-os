@@ -7,6 +7,9 @@ from ..core import system
 from ..core.ui import Adw, GLib, Gtk, button, label, run_async
 
 
+WIDE = 100_000        # no limit: whatever the window has
+
+
 class Page(Adw.PreferencesPage):
     """One settings page. Subclasses fill it in `build` and may refresh it in `shown`."""
 
@@ -17,13 +20,13 @@ class Page(Adw.PreferencesPage):
         self.widen()
 
     def widen(self):
-        """libadwaita keeps its pages to 600 pixels and offers no property for more."""
+        """libadwaita keeps its pages to 600 pixels and offers no property for more. Here a page fills the window it is in."""
         queue = [self]
         while queue:
             w = queue.pop(0)
             if isinstance(w, Adw.Clamp):
-                w.set_maximum_size(860)
-                w.set_tightening_threshold(760)
+                w.set_maximum_size(WIDE)
+                w.set_tightening_threshold(WIDE)
                 return
             child = w.get_first_child()
             while child:
