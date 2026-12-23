@@ -68,4 +68,22 @@
     <icon_name>security-high-symbolic</icon_name>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>
+  <action id="org.nexusos.system.snapshots">
+    <description>Make, delete and go back to snapshots of the system</description>
+    <message>Authentication is required to manage snapshots of the system.</message>
+    <icon_name>document-revert-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.devices">
+    <description>Switch the camera or the microphone off for everything</description>
+    <message>Authentication is required to switch the camera or the microphone.</message>
+    <icon_name>camera-web-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.makers">
+    <description>Install a known program from its maker's own archive</description>
+    <message>Authentication is required to use the archive of this program's maker.</message>
+    <icon_name>package-x-generic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
 </policyconfig>

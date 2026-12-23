@@ -6,6 +6,8 @@ export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=NEXUS XDG_SESSION_DESKTOP=ne
 export QT_QPA_PLATFORM="wayland;xcb" MOZ_ENABLE_WAYLAND=1 ELECTRON_OZONE_PLATFORM_HINT=auto WLR_RENDERER_ALLOW_SOFTWARE=1
 # Menu entries in this folder replace those of the same name that a package brings (Brave, with options that suit this desktop).
 export XDG_DATA_DIRS="/usr/share/nexus/overrides:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+# Applications from Flathub live in the home folder.
+case ":$XDG_DATA_DIRS:" in *":$HOME/.local/share/flatpak/exports/share:"*) ;; *) XDG_DATA_DIRS="$XDG_DATA_DIRS:$HOME/.local/share/flatpak/exports/share";; esac
 xdg-user-dirs-update 2>/dev/null
 # The desktop draws through a display driver with mode setting (a card in /dev/dri). Give drivers a moment to load.
 n=0; while ! ls /dev/dri/card* >/dev/null 2>&1 && [ "$n" -lt 32 ]; do sleep 0.25; n=$((n + 1)); done

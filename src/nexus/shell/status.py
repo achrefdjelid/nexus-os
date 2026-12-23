@@ -17,7 +17,7 @@ PROFILES, PROFILES_AT = "org.freedesktop.UPower.PowerProfiles", "/org/freedeskto
 
 
 class Status(GObject.Object):
-    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ()), "recording": (GObject.SignalFlags.RUN_FIRST, None, ())}
 
     def __init__(self):
         super().__init__()
@@ -86,6 +86,8 @@ class Status(GObject.Object):
             if text is None:
                 GLib.timeout_add_seconds(5, self._watch_audio)  # the sound server restarted
                 return
+            if "source" in text:
+                self.emit("recording")                          # somebody may have begun or stopped to record
             if ("sink" in text or "source" in text or "server" in text) and not self._audio_timer:
                 self._audio_timer = GLib.timeout_add(60, self._audio_flush)
             s.read_line_async(0, None, line)

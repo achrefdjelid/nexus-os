@@ -275,16 +275,35 @@ class Backups(Temp):
 
 class Small(Temp):
     def test_clipboard(self):
-        h = clipboard.History(self.dir / "c.json", limit=2)
+        keep = self.dir / "keep"
+        h = clipboard.History(self.dir / "c/items.json", limit=2, keep=keep)
         for t in ("a", "b"):
             h.add(t)
-        h.toggle_pin("a")
-        for t in ("c", "d", "  "):
+        first = next(i for i in h.items if i["text"] == "a")["id"]
+        h.toggle_pin(first)
+        for t in ("c", "https://example.org/x", "  "):
             h.add(t)
-        self.assertEqual({i["text"] for i in h.items}, {"a", "c", "d"})
-        again = clipboard.History(self.dir / "c.json", limit=2); again.clear()
+        self.assertEqual({i["text"] for i in h.items}, {"a", "c", "https://example.org/x"})
+        self.assertEqual({i["text"]: i["kind"] for i in h.items}["https://example.org/x"], "link")
+        self.assertEqual(os.stat(self.dir / "c/items.json").st_mode & 0o777, 0o600)
+        self.assertEqual([i["text"] for i in h.search("exam")], ["https://example.org/x"])
+        # What is pinned outlives the session, the rest does not.
+        again = clipboard.History(self.dir / "other/items.json", limit=2, keep=keep)
         self.assertEqual([i["text"] for i in again.items], ["a"])
-        self.assertEqual(os.stat(self.dir / "c.json").st_mode & 0o777, 0o600)
+        again.clear()
+        self.assertEqual([i["text"] for i in again.items], ["a"])
+        again.remove(again.items[0]["id"])
+        self.assertEqual(clipboard.History(self.dir / "third/items.json", limit=2, keep=keep).items, [])
+
+    def test_clipboard_pictures_and_files(self):
+        h = clipboard.History(self.dir / "c/items.json", limit=5, keep=self.dir / "keep")
+        png = b"\x89PNG\r\n\x1a\n" + bytes(300)
+        self.assertEqual(clipboard.choose(["text/html", "image/png"]), "image/png")
+        h.take("image/png", png)
+        h.take("text/uri-list", b"file:///home/a/One%20file.txt\r\n")
+        kinds = {i["kind"]: i for i in h.items}
+        self.assertEqual(set(kinds), {"image", "files"})
+        self.assertEqual(h.content(kinds["image"])[1], png)
 
     def test_notes(self):
         n = notes.Notes(self.dir / "n.db"); self.addCleanup(n.db.close)

@@ -26,13 +26,16 @@ PAGES = [  # id, title, keywords, icon
     ("bluetooth", "Bluetooth", "headset pair wireless device", "bluetooth-symbolic"),
     ("apps", "Applications", "installed default startup autostart remove uninstall browser", "view-grid-symbolic"),
     ("assistant", "Assistant", "ai model claude ollama api key offline", "nexus-spark-symbolic"),
-    ("search", "Search and clipboard", "index files content copied text", "system-search-symbolic"),
+    ("notifications", "Notifications and focus", "do not disturb silence quiet alerts apps timetable study work mode distraction", "nexus-bell-symbolic"),
+    ("search", "Search and clipboard", "index files content copied text pictures history paste", "system-search-symbolic"),
     ("plugins", "Plugins", "extensions add-ons", "application-x-addon-symbolic"),
     ("accessibility", "Accessibility", "contrast large text screen reader magnifier zoom on-screen keyboard motion", "preferences-desktop-accessibility-symbolic"),
+    ("privacy", "Privacy", "camera microphone webcam files internet permissions rights access apps allow block", "nexus-privacy-symbolic"),
     ("security", "Security", "firewall ports audit log apparmor protection", "security-high-symbolic"),
     ("users", "Users", "accounts password administrator login automatic", "system-users-symbolic"),
     ("updates", "Updates and recovery", "upgrade update repair restore automatic version", "software-update-available-symbolic"),
-    ("backup", "Backup", "snapshot restore copy", "document-save-symbolic"),
+    ("snapshots", "Snapshots", "go back undo restore system rollback before update recovery", "document-revert-symbolic"),
+    ("backup", "Backup", "my files home folder copy restore", "document-save-symbolic"),
     ("services", "Background services", "systemd daemon startup running", "system-run-symbolic"),
     ("about", "About this computer", "version system hardware device name hostname memory processor graphics", "computer-symbolic"),
 ]
@@ -43,7 +46,7 @@ ACTIONS = [  # shell action, title, keywords, icon
     ("screenshot", "Take a screenshot", "screen capture print", "camera-photo-symbolic"),
     ("clipboard", "Clipboard history", "paste copy", "edit-paste-symbolic"),
     ("theme", "Switch between dark and light", "dark mode light mode theme", "weather-clear-night-symbolic"),
-    ("dnd", "Do not disturb", "notifications silence quiet", "notifications-disabled-symbolic"),
+    ("dnd", "Focus on or off", "do not disturb notifications silence quiet distraction", "notifications-disabled-symbolic"),
 ]
 
 

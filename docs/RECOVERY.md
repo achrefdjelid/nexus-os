@@ -115,6 +115,28 @@ On a BIOS computer skip the EFI partition. The last command reinstalls GRUB the 
 - A new kernel does not start: the boot menu keeps the previous kernel under *Advanced options*.
 - Automatic security updates can be switched off in Settings > Updates.
 
+## Going back to a snapshot
+
+If the system misbehaves since an update or a change of settings, go back to the snapshot that was made before it:
+
+- The desktop works: Settings, System, Snapshots, **Go back…**. The computer does it at its next start.
+- It does not: choose "Ashref OS recovery" in the boot menu, then "Go back to a snapshot of the system".
+
+Programs and system settings become those of that day; files in your home folder stay as they are. A snapshot of the state before is made
+first, so you can return. If the power fails meanwhile, the computer tries again at the next start. In a terminal: `sudo nexus-snapshot
+list` and `sudo nexus-snapshot restore ID`.
+
+If the computer can't start at all, start the installation medium, open a terminal, find the partitions with `lsblk -f` and mount the
+system and its `/boot` before going back:
+
+```bash
+sudo mount /dev/ROOT /mnt && sudo mount /dev/BOOT /mnt/boot && sudo nexus-snapshot --root /mnt list
+```
+
+```bash
+sudo nexus-snapshot --root /mnt restore ID
+```
+
 ## Backups and restoring files
 
 The **Backup** app keeps dated snapshots of your home folder on another drive. Each snapshot is a complete,

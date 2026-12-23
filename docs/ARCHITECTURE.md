@@ -53,7 +53,7 @@ ships it and kept updatable. Everything a person sees and operates is Ashref OS'
 | `wayfire` | the user | the session | Window management, input, drawing |
 | Ashref OS apps | the user | while open | One Python module each, sharing `nexus.core.ui` |
 | `nexus-indexer` | the user, lowest CPU and disk priority | the session | File-name and text index for search (SQLite FTS5) |
-| `nexus-clipboard` | the user | the session | Clipboard history, kept in memory-backed storage only |
+| `nexus-clipboard` | the user | the session | Tells the shell what was copied. The history is kept in memory-backed storage; pinned entries on the drive |
 | `nexusd` | root | on demand, exits when idle | The only Ashref OS code that runs as root |
 | greeter | `_greetd` | until login | Login screen |
 | `gtklock` | the user | while locked | Lock screen, using the compositor's session-lock protocol |
@@ -122,11 +122,43 @@ without anything from the network, with a content security policy that allows no
 scheme of its own (`ashref:`), which web sites can neither open, frame nor read; the commands on the page work only from that page and
 only after a click or key. `nexus.core.forms` says which of the ten arrangements of tabs and address bar a template has.
 
+## What an application may reach
+
+`nexus.core.guard` holds the rules (`privacy.apps` in the settings) and enforces them. For an application with a limit, the shell and
+every launcher find a copy of its menu entry in `~/.local/share/applications` that starts it through `/usr/lib/nexus/nexus-guard`. That
+builds a container with bubblewrap: its own process list, its own `/dev` without the blocked devices, a message bus filtered by
+`xdg-dbus-proxy`, no system bus, a home folder in which blocked folders are empty, and a network that leads nowhere if the internet is
+off. SSH and GnuPG keys and the desktop's own settings are never inside. With the microphone off, the program gets a second door of the
+sound server (`packaging/desktop/sound`): `play-only.lua`, a script of the session manager, hides the microphones from everybody who comes
+in there. If the container can't be built, the application does not start. Before that, the guard looks through the door itself; if a microphone can be seen there, the program gets no sound at
+all. Flatpak applications have a container of their own: `flatpak override` changes it, and with any limit it also takes away the right to start
+programs outside the container. The sound server knows their names for certain, so the script keeps the microphones from those on its list.
+
+Limits: a command typed in a terminal is not limited; an application without a limit has all the rights of its user; the container is no
+wall against a program written to break out (it shares the kernel and the display).
+
+`nexus.core.sensors` switches the camera and the microphones off for everybody with a rule for udev (through `nexusd`, method `SetSensor`)
+that takes all rights from the device files. A program that already had the device open keeps it until it closes it. `nexus.shell.privacy`
+notices who uses them: inotify on `/dev/video*`, the sound server's list of recordings.
+
+## Snapshots of the system
+
+`nexus.core.snapshots` keeps `/usr`, `/opt`, `/etc`, `/boot` and the package database in `/var/lib/nexus-snapshots`. The drive is ext4, so a
+snapshot is made of hard links where that is safe: package files are replaced by new ones, never changed in place. Files that belong to
+no package, or that dpkg may change in place, are copied. Before an update (`/etc/apt/apt.conf.d/60nexus-snapshots`), before weighty changes
+through `nexusd` (at most one an hour) and on request. Going back happens at the next start in systemd's `system-update.target`, before
+anything else runs, or from the recovery tool. A snapshot of the present state is made first. The result is told by the desktop.
+
+Limits: home folders, databases of services in `/var` and the drive's boot code are not part of it; a program that writes into its files in
+`/usr` changes the snapshot as well; it needs free space (at least 3 GB stay free) and does not replace a backup.
+
 ## The Store's catalogue
 
 `tools/make_store.py` reads Debian's signed AppStream data during the build and writes the names, descriptions, icons and
 some pictures of about 1,800 applications to `data/store/`, which is part of `nexus-desktop`. `words.tsv` beside them is written by hand: names
-and descriptions of the most wanted applications, in the order the Store shows them. The Store therefore opens at
+and descriptions of the most wanted applications, in the order the Store shows them. Three more sources exist besides Debian and Brave: VS Code
+and Google Chrome (`nexus.core.makers`: the maker's signed apt archive, added by `nexusd` for the time the program is installed, pinned to
+that one package) and a chosen list from Flathub (`nexus.core.flathub`: into the user's home, no administrator involved). The Store therefore opens at
 once and without a network; more pictures are fetched from Debian's server when an application's page is opened.
 Installing and removing goes through PackageKit, which verifies Debian's signatures.
 
@@ -232,7 +264,9 @@ What keeps it in bounds:
 | Compositor configuration | `~/.config/nexus/wayfire.ini` (generated; edits are overwritten) |
 | Notes, calendar, search index | `~/.local/share/nexus/` (SQLite; calendar as a standard `.ics` file) |
 | User plugins | `~/.local/share/nexus/plugins/` |
-| Clipboard history | `$XDG_RUNTIME_DIR` (memory; gone at logout) |
+| Clipboard history | `$XDG_RUNTIME_DIR` (memory; gone at logout). What is pinned: `~/.local/share/nexus/clipboard` |
+| Snapshots of the system | `/var/lib/nexus-snapshots` (root only) |
+| Who used the camera and the microphone | `~/.local/state/nexus/privacy.json` (two weeks, readable by its owner only) |
 | Assistant conversation, reminders | `~/.local/state/nexus/` (`assistant.json`, `reminders.json`; mode 0600) |
 | Count of wrong passwords | `/var/lib/faillock/` (one small file per account) |
 | Backups | dated folders on the drive the user chose (rsync, hard links) |

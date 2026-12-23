@@ -1,15 +1,25 @@
-# Status of Ashref OS 4.2.1
+# Status of Ashref OS 4.3.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 23 December 2026:
 
-    nexus-os-4.2.1-amd64.iso    1637398528 bytes
-    SHA-256  eaa25dbc887256fb36a7d2a24659c24288b98c82d2852615edcdea1311981729
+    nexus-os-4.3.0-amd64.iso    1644730368 bytes
+    SHA-256  d46bf762fbdd7eb78275be32423760a2403b1fea6558a87c872cabd16508d733
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.2.1: the unit tests; the desktop suite (288 of 289 checks; the remaining one was run again with the unmixed source and passed); security (58 of 58); updating (50 of 50); an installed 4.1.0 becoming 4.2.1 (19 of 19); installing with UEFI and Secure Boot (81 of 81) and with BIOS (75 of 75), each with recovery mode and safe graphics.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.3.0: the unit tests; the update of an installed 4.2.1, with a snapshot and going back to it (24 of 24 checks); the security suite (58 of 58) and the update suite (50 of 50); an installation with Secure Boot, with recovery mode going back to a snapshot. On the build just before, which differs only in how long a service may take to end at sign-out: an installation with BIOS, the Store suite (17 of 17) and the desktop suite (328 of 329; the one that failed read a settings file too early, a mistake in the test).
 
 **Not tested**: any physical computer, and with it Brave on a real graphics card, sleeping and waking, and two monitors of different sizes.
+
+## What is new since 4.2.1
+
+- **What applications may reach**: a program that tries to open the camera, record, read documents, keys and settings and reach the network is started
+  with each limit in turn, with a virtual camera and sound card; Brave and VS Code are opened with limits. Not tested: the camera of a real computer.
+- **Snapshots**: on an installed system one is made, a package is added, program files are deleted and settings changed; going back repairs it at the
+  next start, and once more from recovery mode. Not tested: a power cut in the middle of going back.
+- **Clipboard, notifications, focus**: copied, pasted, grouped, silenced and ended with real programs in the desktop suite.
+- **Store**: VS Code from Microsoft's archive and one application from Flathub are installed, opened, limited and removed. The other
+  applications on the list were not installed one by one.
 
 ## What is new since 4.1.0
 

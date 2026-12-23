@@ -150,8 +150,25 @@ SCHEMA: dict[str, Opt] = {
     "power.screen_off_after": Opt(900, lo=0, hi=18000),
     "power.suspend_after": Opt(0, lo=0, hi=18000),
     "notifications.dnd": Opt(False),
+    "notifications.known": Opt({}),          # applications that have sent something: key -> name
+    "notifications.rules": Opt({}),          # key -> "quiet" or "off" (core/focus.py)
+    "focus.mode": Opt("dnd", ("dnd", "work", "study", "play")),
+    "focus.modes": Opt({}),                  # mode -> {"allow": [keys], "pause": [desktop ids]}
+    "focus.until": Opt(0.0),                 # when it ends; 0 is when somebody ends it
+    "focus.length": Opt(60, lo=0, hi=1440),  # minutes, as last chosen
+    "focus.schedule": Opt([]),               # [{"mode", "from", "to", "days", "on"}]
+    "focus.fullscreen": Opt(True),           # nothing pops up over a window that fills the screen
+    "focus.summary": Opt(True),
     "clipboard.enabled": Opt(True),
+    "clipboard.pictures": Opt(True),
+    "clipboard.paste": Opt(True),            # paste what was chosen at once, not only copy it
+    "clipboard.told": Opt(False),
     "clipboard.limit": Opt(50, lo=5, hi=500),
+    "privacy.apps": Opt({}),                 # desktop id -> what is switched off for it (core/guard.py)
+    "privacy.sign": Opt(True),               # a sign in the bar while the camera or a microphone is in use
+    "privacy.muted": Opt([]),                # microphones that were muted because they are switched off for everybody
+    "privacy.diary": Opt(True),              # who used them, for two weeks
+    "snapshots.told": Opt(0.0),              # the last way back that was reported
     "search.index": Opt(True),
     "search.index_content": Opt(True),
     "ai.provider": Opt("builtin", ("builtin", "local-commands", "anthropic", "ollama")),

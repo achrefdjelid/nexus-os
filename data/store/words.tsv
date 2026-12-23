@@ -1,0 +1,228 @@
+# package	name	what it is good for (one short sentence). The order here is the order in the Store; everything else follows by number of users.
+brave-browser	Brave	Blocks ads and trackers by itself
+google-chrome-stable	Google Chrome	Google's browser, in step with your phone
+code	Visual Studio Code	The editor most programmers use, with countless extensions
+com.discordapp.Discord	Discord	Talk, call and share your screen with friends and classes
+org.telegram.desktop	Telegram	Fast messages, channels and large files
+com.rtosta.zapzap	ZapZap for WhatsApp	WhatsApp in a window of its own, made by volunteers
+org.signal.Signal	Signal	Private messages and calls
+us.zoom.Zoom	Zoom	Video meetings and online lessons
+com.github.IsmaelMartinez.teams_for_linux	Teams for Linux	Microsoft Teams in a window, made by volunteers
+com.slack.Slack	Slack	Channels and messages for teams
+com.spotify.Client	Spotify	Music and podcasts, with your Spotify account
+com.stremio.Stremio	Stremio	Films and series from your services in one place
+io.freetubeapp.FreeTube	FreeTube	Watch YouTube without ads and without an account
+com.valvesoftware.Steam	Steam	The largest shop for games, also plays many Windows games
+com.heroicgameslauncher.hgl	Heroic Games Launcher	Your games from Epic, GOG and Amazon
+org.prismlauncher.PrismLauncher	Prism Launcher	Minecraft with mods and several versions side by side
+com.mojang.Minecraft	Minecraft	The official Minecraft launcher
+org.vinegarhq.Sober	Sober	Play Roblox
+com.usebottles.bottles	Bottles	Run many Windows programs and games
+net.lutris.Lutris	Lutris	All your games in one library, wherever they come from
+com.modrinth.ModrinthApp	Modrinth App	Find and install Minecraft mods
+net.davidotek.pupgui2	ProtonUp-Qt	Newer Proton and Wine versions for your games
+com.moonlight_stream.Moonlight	Moonlight	Play games that run on another computer of yours
+org.onlyoffice.desktopeditors	ONLYOFFICE	Opens Word, Excel and PowerPoint files faithfully
+md.obsidian.Obsidian	Obsidian	Notes that link to each other
+com.wps.Office	WPS Office	Documents, sheets and slides, close to Microsoft Office
+net.ankiweb.Anki	Anki	Learn by heart with cards that come back at the right time
+dev.zed.Zed	Zed	A very fast code editor
+com.vscodium.codium	VSCodium	VS Code without Microsoft's telemetry
+com.jetbrains.PyCharm-Community	PyCharm	Write Python with an editor that knows the language
+com.jetbrains.IntelliJ-IDEA-Community	IntelliJ IDEA	Write Java and Kotlin
+com.google.AndroidStudio	Android Studio	Make applications for Android
+cc.arduino.IDE2	Arduino IDE 2	Program Arduino boards
+org.godotengine.Godot	Godot 4	Make your own games in 2D and 3D
+com.getpostman.Postman	Postman	Try out and test web APIs
+com.usebruno.Bruno	Bruno	Test web APIs, kept as files next to your code
+rest.insomnia.Insomnia	Insomnia	Try out REST and GraphQL APIs
+io.dbeaver.DBeaverCommunity	DBeaver	MySQL, PostgreSQL, SQLite and more in one window
+io.podman_desktop.PodmanDesktop	Podman Desktop	Containers, like Docker, with buttons
+com.axosoft.GitKraken	GitKraken	See and handle Git branches as a picture
+org.kicad.KiCad	KiCad	Draw circuits and design circuit boards
+ai.opencode.opencode	OpenCode	An assistant that writes code with you
+com.bitwarden.desktop	Bitwarden	Your passwords, on every device
+com.jeffser.Alpaca	Alpaca	Chat with AI models that run on this computer
+ai.lmstudio.lm-studio	LM Studio	Find and run AI models on this computer
+io.missioncenter.MissionCenter	Mission Center	See what the processor, memory and graphics card do
+com.github.tchx84.Flatseal	Flatseal	Fine control over what Flathub applications may do
+org.localsend.localsend_app	LocalSend	Send files to phones and computers nearby
+com.rustdesk.RustDesk	RustDesk	Help somebody on their computer from yours
+org.upscayl.Upscayl	Upscayl	Make small pictures larger and sharper with AI
+no.mifi.losslesscut	LosslessCut	Cut videos in seconds, without losing quality
+firefox-esr	Firefox	Independent browser with many add-ons
+chromium	Chromium	The open browser that Chrome is built on
+thunderbird	Thunderbird	E-mail, calendars and contacts in one place
+qbittorrent	qBittorrent	Download and share torrents, without advertising
+kdeconnect	KDE Connect	Links your phone with this computer
+filezilla	FileZilla	Move files to and from FTP and SFTP servers
+remmina	Remmina	Control other computers over RDP, VNC or SSH
+torbrowser-launcher	Tor Browser	Browse anonymously through the Tor network
+transmission-gtk	Transmission	Small, simple torrent downloads
+wasistlos	WasIstLos	WhatsApp in a window of its own
+nicotine	Nicotine+	Find and share music on Soulseek
+putty	PuTTY	Log in to servers over SSH, Telnet or serial
+wireshark	Wireshark	See and examine what travels over your network
+zenmap	Zenmap	Scan a network for devices and open ports
+evolution	Evolution	Mail, calendar and tasks, also for Exchange
+syncthing-gtk	Syncthing	Same folders on all devices, no cloud
+deluge-gtk	Deluge	Torrents with plug-ins and a web interface
+hexchat	HexChat	Chat on IRC networks
+mumble	Mumble	Voice chat with little delay, for games
+gajim	Gajim	Encrypted chat over XMPP
+epiphany-browser	GNOME Web	A light browser with nothing in the way
+libreoffice-writer	Writer	Letters and reports; opens Word files
+libreoffice-calc	Calc	Tables and charts; opens Excel files
+libreoffice-impress	Impress	Presentations; opens PowerPoint files
+libreoffice-base	Base	Build databases with forms and reports
+calibre	calibre	Manage, convert and read e-books
+xournalpp	Xournal++	Handwritten notes, and notes on top of PDFs
+pdfarranger	PDF Arranger	Join, split, turn and reorder PDF pages
+foliate	Foliate	A comfortable reader for e-books
+gnucash	GnuCash	Bookkeeping for yourself or a small business
+homebank	HomeBank	See where your money goes each month
+texstudio	TeXstudio	Write LaTeX with preview and completion
+texmaker	Texmaker	LaTeX editor with the PDF beside it
+lyx	LyX	LaTeX quality without typing LaTeX
+gnome-calendar	GNOME Calendar	Appointments by week and month
+apostrophe	Apostrophe	Write Markdown without distraction
+ghostwriter	ghostwriter	Markdown editor with a live preview
+jabref	JabRef	Collect and cite scientific sources
+rednotebook	RedNotebook	A diary with tags, pictures and search
+gramps	Gramps	Research and draw your family tree
+vym	VYM	Mind maps for ideas and plans
+pdfsam	PDFsam	Split and merge PDF files
+scribus	Scribus	Lay out magazines, flyers and books
+gimp	GIMP	Edit photos and pictures with layers and filters
+krita	Krita	Digital painting with natural brushes
+inkscape	Inkscape	Logos and drawings, sharp at any size
+blender	Blender	3D modelling, animation and film effects
+kdenlive	Kdenlive	Cut videos on several tracks, with effects
+obs-studio	OBS Studio	Record the screen and stream live
+audacity	Audacity	Record and edit sound
+shotcut	Shotcut	Easy video editing for almost every format
+darktable	darktable	Develop RAW photos like in a darkroom
+freecad	FreeCAD	Design parts and machines in 3D
+digikam	digiKam	Sort, tag and find thousands of photos
+rawtherapee	RawTherapee	Get the most out of RAW photos
+flameshot	Flameshot	Take a screenshot and draw on it at once
+openscad	OpenSCAD	Build 3D objects by describing them in code
+librecad	LibreCAD	Technical drawings in 2D
+dia	Dia	Flowcharts, networks and diagrams
+libreoffice-draw	Draw	Diagrams and simple drawings
+shotwell	Shotwell	Import, sort and touch up photos
+kolourpaint	KolourPaint	Simple drawing, like Paint
+simple-scan	Document Scanner	Scan pages straight to a PDF
+picard	Picard	Fills in artist and title of your music
+font-manager	Font Manager	Look at, install and compare typefaces
+simplescreenrecorder	SimpleScreenRecorder	Record the screen with little load
+pencil2d	Pencil2D	Hand-drawn animation for beginners
+vlc	VLC	Plays every video and music file
+mpv	mpv	Small, fast player controlled by keys
+kodi	Kodi	Turns the computer into a TV media centre
+rhythmbox	Rhythmbox	Music library, radio and podcasts
+strawberry	Strawberry	A player for large music collections
+elisa	Elisa	A tidy player for your albums
+audacious	Audacious	Light music player that starts at once
+handbrake	HandBrake	Convert videos so that they play everywhere
+lmms	LMMS	Make beats and songs with synthesizers
+ardour	Ardour	A recording studio with many tracks
+hydrogen	Hydrogen	A drum machine
+easyeffects	Easy Effects	Equaliser and effects for your sound
+pavucontrol	Volume Control	Volume for each application and device
+celluloid	Celluloid	A simple window around the mpv player
+smplayer	SMPlayer	Remembers where you stopped each film
+brasero	Brasero	Burn CDs and DVDs
+k3b	K3b	Burn and copy discs of all kinds
+mkvtoolnix-gui	MKVToolNix	Edit subtitles and sound in MKV files
+youtubedl-gui	Video Downloader	Save videos from web pages
+gnome-sound-recorder	Sound Recorder	Record a voice note
+musescore3	MuseScore	Write and play sheet music
+mixxx	Mixxx	Mix music like a DJ
+supertuxkart	SuperTuxKart	Kart racing for one or several players
+0ad	0 A.D.	Build an ancient empire and lead its armies
+luanti	Luanti	Dig, build and explore worlds of blocks
+supertux	SuperTux	Run and jump through an icy adventure
+wesnoth	Battle for Wesnoth	Turn-based battles in a fantasy world
+openttd	OpenTTD	Trains, ships and planes: your own company
+warzone2100	Warzone 2100	Strategy after the end of the world
+hedgewars	Hedgewars	Hedgehogs with rocket launchers, turn by turn
+extremetuxracer	Extreme Tux Racer	Race down snowy mountains
+frozen-bubble	Frozen Bubble	Shoot coloured bubbles until they fall
+gnome-chess	Chess	Play against the computer or a friend
+gnome-sudoku	Sudoku	Number puzzles from easy to very hard
+gnome-mines	Mines	Clear the field without hitting a mine
+aisleriot	Solitaire	More than eighty card games for one
+gnome-2048	2048	Slide the numbers together
+gnome-mahjongg	Mahjongg	Take away matching tiles
+quadrapassel	Quadrapassel	Falling blocks, the classic
+retroarch	RetroArch	One home for classic console games
+dolphin-emu	Dolphin Emulator	GameCube and Wii games on your computer
+scummvm	ScummVM	Plays classic point-and-click adventures
+dosbox	DOSBox	Runs old DOS games
+sgt-puzzles	Puzzle Collection	Forty small logic puzzles
+pingus	Pingus	Guide the penguins safely home
+neverball	Neverball	Tilt the floor and roll the ball
+flightgear	FlightGear	A serious flight simulator
+stellarium	Stellarium	The night sky above you, at any time
+geogebra	GeoGebra	Geometry and graphs that you can move
+octave	GNU Octave	Calculate and plot, much like MATLAB
+scilab	Scilab	Numerical computing for engineers
+gcompris-qt	GCompris	Over a hundred learning games for children
+tuxpaint	Tux Paint	Drawing for small children
+kalzium	Kalzium	The periodic table with facts on every element
+ktouch	KTouch	Learn to type with all ten fingers
+marble	Marble	A globe and maps, also without internet
+gnome-maps	Maps	Find places and routes
+goldendict-ng	GoldenDict	Look words up in many dictionaries at once
+qalculate-gtk	Qalculate!	Calculator that knows units and formulas
+kalgebra	KAlgebra	Calculate and draw functions
+kig	Kig	Geometry with ruler and compass
+kstars	KStars	Astronomy, and control of telescopes
+kgeography	KGeography	Learn countries, capitals and flags
+filius	Filius	Build a computer network and see how it works
+openboard	OpenBoard	A whiteboard for teaching
+wxmaxima	wxMaxima	Solve equations and integrals step by step
+paraview	ParaView	Turns large scientific data into pictures
+gnumeric	Gnumeric	A small, precise spreadsheet
+codeblocks	Code::Blocks	Write and run C and C++, ready at once
+thonny	Thonny	Python for beginners
+geany	Geany	A light editor that also compiles and runs
+arduino	Arduino IDE	Program Arduino boards
+qtcreator	Qt Creator	Build applications with C++ and Qt
+kdevelop	KDevelop	A full workshop for large C++ projects
+spyder	Spyder	Python for science, with plots beside the code
+jupyter-notebook	Jupyter Notebook	Code, results and notes on one page
+sqlitebrowser	DB Browser for SQLite	Open, change and query SQLite databases
+gnome-builder	Builder	Write applications for GNOME
+meld	Meld	Compare files and folders side by side
+git-cola	Git Cola	Git with buttons instead of commands
+gitg	gitg	Look through the history of a Git project
+vim-gtk3	Vim	The keyboard editor, in a window
+emacs	Emacs	The editor you can turn into anything
+kate	Kate	An editor for text and code with many windows
+bluefish	Bluefish	Editor for web pages
+fritzing	Fritzing	Draw circuits and breadboards
+gnome-boxes	Boxes	Try other systems in a virtual machine
+cura	Cura	Prepares 3D models for the printer
+poedit	Poedit	Translate software
+ghex	GHex	See and change the bytes of a file
+gparted	GParted	Create, resize and format partitions
+virt-manager	Virtual Machine Manager	Run and manage virtual machines
+timeshift	Timeshift	Take the system back to an earlier day
+keepassxc	KeePassXC	All your passwords in one encrypted file
+bleachbit	BleachBit	Frees space and removes traces
+wine	Wine	Runs many Windows programs
+nextcloud-desktop	Nextcloud	Syncs folders with your Nextcloud
+gnome-disk-utility	Disks	Format drives and write images
+baobab	Disk Usage	Shows what takes up the space
+deja-dup	Déjà Dup	Backups that run by themselves
+system-config-printer	Printers	Add and set up printers
+file-roller	File Roller	Open and make archives
+gnome-characters	Characters	Find symbols and emoji
+gufw	Firewall Settings	Rules for the firewall, with buttons
+psensor	Psensor	Temperatures and fans as graphs
+kde-spectacle	Spectacle	Screenshots with delay and marking
+grsync	Grsync	Copy and compare folders with rsync
+seahorse	Passwords and Keys	Manage stored passwords and keys
+gnome-clocks	GNOME Clocks	World clocks, alarms and timers

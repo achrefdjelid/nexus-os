@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import secrets
 import string
 import subprocess
@@ -318,6 +319,8 @@ class Run:
         conf = self.sh("cat /etc/nexus/bootloader.conf")
         self.check("boot loader location is recorded", ("MODE=efi" if self.uefi else "MODE=bios") in conf, conf)
         self.check("boot menu has the recovery entry", self.sh("grep -c \"menuentry 'Ashref OS recovery'\" /boot/grub/grub.cfg") == "1")
+        code, out = self.vm.sh("echo before > /etc/nexus-test-marker; nexus-snapshot create Made by the test && echo after > /etc/nexus-test-marker", timeout=300)
+        self.check("a snapshot of the system can be made", code == 0, out)
         code, out = self.vm.sh("/usr/lib/nexus/refresh-bootloader", timeout=120)
         self.check("the boot loader can be refreshed after an update", code == 0, out)
         if self.uefi:
@@ -516,7 +519,7 @@ class Run:
         self.check("an administrator's password opens the recovery tool", True)
         time.sleep(1)
         self.shot("recovery-menu")
-        for _ in range(5):                                 # to "Show disks…"
+        for _ in range(6):                                 # to "Show disks…"
             self.vm.key("down")
         self.vm.key("enter")
         time.sleep(1.5)
@@ -531,8 +534,21 @@ class Run:
         self.check("recovery can rebuild the boot files", "Finished with status 0" in self.console(), self.console()[-400:])
         self.vm.key("enter")
         time.sleep(0.8)
-        for _ in range(4):                                 # to "Restart the computer"
+        for _ in range(5):                                 # up to "Go back to a snapshot…"; verify() made one, and changed a file after it
+            self.vm.key("up")
+        self.vm.key("enter")
+        self.vm.until(lambda: "Made by the test" in self.console(), 20, 0.5, "the list of snapshots")
+        self.shot("recovery-snapshots")
+        rows = re.findall(r"20\d{6}-\d{6}", self.console())    # the system may have made others since, newest first
+        ident = self.sh("nexus-snapshot list | grep 'Made by the test' | cut -d' ' -f1")
+        for _ in range(rows.index(ident)):
             self.vm.key("down")
+        self.vm.key("enter")
+        self.vm.until(lambda: "Go back to this snapshot now" in self.console(), 10, 0.5, "the question")
+        self.vm.key("enter")
+        self.vm.until(lambda: "Press Enter" in self.console() and "Going back" in self.console(), 600, 2, "the snapshot to be put back")
+        self.shot("recovery-back")
+        self.check("recovery goes back to a snapshot", "Done. Press Enter to restart." in self.console() and self.sh("cat /etc/nexus-test-marker") == "before", self.console()[-400:])
         self.vm.key("enter")
         time.sleep(8)                                      # leave the guest alone while it goes down and comes back up
         if self.a.encrypt:

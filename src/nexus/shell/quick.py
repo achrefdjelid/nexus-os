@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from ..core import account, forms, system, ui
+from ..core import account, focus, forms, system, ui
 from ..core.ui import GLib, Gtk, Pango, box, button, label
 from .layer import Overlay
 
@@ -86,7 +86,7 @@ class Tile(Gtk.Button):
         if form == "devices":                         # a card for a device: what it does in bold, what it is under it, a small switch
             self.sub.remove_css_class("small")
             self.sub.set_max_width_chars(16)
-            knob.set_visible(title not in ("Screenshot", "Assistant"))      # nothing to switch there
+            knob.set_visible(title not in ("Screenshot", "Assistant", "Clipboard"))      # nothing to switch there
             self.set_child(box(box(sign, box(hexpand=True), knob), box(self.sub, self.title, vertical=True), vertical=True, spacing=6))
         elif form == "slabs":                         # one slab for each, with a pill at its end that says how it is
             self.title.set_hexpand(True)
@@ -141,11 +141,12 @@ class Quick(Overlay):
         self.bt = tile("bluetooth-symbolic", "Bluetooth", lambda: shell.status.set_bluetooth(not shell.status.bluetooth_on()), lambda: page("bluetooth"))
         self.dark = tile("weather-clear-night-symbolic", "Dark mode", lambda: shell.do("theme"), lambda: page("appearance"))
         self.night = tile("night-light-symbolic", "Night light", lambda: s.set("display.night_light", not s.get("display.night_light")), lambda: page("display"))
-        self.dnd = tile("notifications-disabled-symbolic", "Do not disturb", lambda: shell.do("dnd"))
+        self.dnd = tile("notifications-disabled-symbolic", "Focus", lambda: shell.do("dnd"), lambda: page("notifications"))
+        self.copies = tile("edit-paste-symbolic", "Clipboard", lambda: shell.do("clipboard"), lambda: page("search"))
         self.speed = tile("power-profile-balanced-symbolic", "Performance", self.next_profile, lambda: page("power"))
         self.shot = tile("camera-photo-symbolic", "Screenshot", lambda: (self.close_panel(), shell.spawn(["nexus-app", "screenshot"])))
         self.assist = tile("nexus-spark-symbolic", "Assistant", lambda: (self.close_panel(), shell.do("assistant")), lambda: page("assistant"))
-        self.tiles = [self.net, self.bt, self.dark, self.night, self.dnd, self.speed, self.shot, self.assist]
+        self.tiles = [self.net, self.bt, self.dark, self.night, self.dnd, self.speed, self.shot, self.copies, self.assist]
         # Sound
         self.volume = Slider("audio-volume-high-symbolic", "Volume", system.set_volume, lambda: shell.do("volume-mute"), upright=stands)
         self.mic = Slider("audio-input-microphone-symbolic", "Microphone", lambda v: system.set_volume(v, "source"), lambda: shell.do("mic-mute"), upright=stands)
@@ -279,7 +280,9 @@ class Quick(Overlay):
         dark = s.get("appearance.scheme") == "dark"
         self.dark.show_state(dark, "On" if dark else "Off")
         self.night.show_state(s.get("display.night_light"), f"{s.get('display.night_temperature')} K" if s.get("display.night_light") else "Off")
-        self.dnd.show_state(s.get("notifications.dnd"), "On" if s.get("notifications.dnd") else "Off")
+        now, on = focus.mode(s), s.get("notifications.dnd")
+        self.dnd.show_state(on, (focus.left(s) or now.name) if on else "Off", now.icon)
+        self.copies.show_state(False, "Super + V")
         self.speed.show_state(st.profile == "performance", {"performance": "Full speed", "balanced": "Balanced", "power-saver": "Saves power"}.get(st.profile, ""),
                               f"power-profile-{st.profile}-symbolic" if st.profile else None)
         self.shot.show_state(False, "Capture")

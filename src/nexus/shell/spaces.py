@@ -8,7 +8,7 @@ import json
 import time
 from pathlib import Path
 
-from ..core import paths, spaces, ui
+from ..core import focus, paths, spaces, ui
 from ..core.ui import Gio, GLib
 
 APP = "org.nexusos.Workspace"
@@ -41,11 +41,12 @@ class Keeper:
         quiet, s = bool(front and front.quiet), self.shell.settings
         if quiet and self.now["before"] is None:
             self.now["before"] = s.get("notifications.dnd")
-            s.set("notifications.dnd", True)
+            if not self.now["before"]:
+                focus.begin(s, "dnd")
         elif not quiet and self.now["before"] is not None:
             before, self.now["before"] = self.now["before"], None
             if not before:
-                s.set("notifications.dnd", False)
+                focus.end(s)
         self.now["current"] = front.id if front else ""
         self.tell()
 
@@ -182,7 +183,7 @@ class Keeper:
             return
         again = ("Focus again", lambda: self.do(f"space-focus {space.id}"))
         if t["kind"] == "focus":
-            self.shell.notifications.post("Time for a break", f"{t['minutes']} minutes of focus on {space.name} are done.", space.sign, 2,
+            self.shell.notifications.post("Time for a break", f"{t['minutes']} minutes of focus on {space.name} are done." if t["minutes"] != 1 else f"One minute of focus on {space.name} is done.", space.sign, 2,
                                           actions=((f"Rest {space.rest} min", lambda: self.do(f"space-rest {space.id}")), again))
         else:
             self.shell.notifications.post("The break is over", f"Back to {space.name}?", space.sign, 2, actions=(again,))

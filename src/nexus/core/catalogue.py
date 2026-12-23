@@ -154,7 +154,7 @@ def pictures(app: dict) -> list[list[str]]:
         fetch(app["shots"][0][0])
         return app["shots"]
     except (OSError, ValueError) as e:
-        if isinstance(e, urllib.error.HTTPError) and e.code in (404, 410) and "/screenshots/" in app["shots"][0][0]:
+        if isinstance(e, urllib.error.HTTPError) and e.code in (404, 410) and app["shots"][0][0].startswith("https://appstream.debian.org/"):
             app["shots"] = present(app["shots"])
             return app["shots"]
         raise

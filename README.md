@@ -17,19 +17,24 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 |---|---|
 | Kernel, drivers, firmware, package archive | Debian 13 (Linux 6.12), signed packages, security updates |
 | Compositor | Wayfire (Wayland), configured entirely by Ashref OS |
-| Desktop shell | Ashref OS: a top bar, side panel and dock (or one taskbar on any edge), applications menu and search, control center, notifications, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
+| Desktop shell | Ashref OS: a top bar, side panel and dock (or one taskbar on any edge), applications menu and search, control center, notifications with a focus mode, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
 | Applications | Ashref OS: System Hub, Workspace, Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome. The Brave browser is included and opens web pages |
 | System service | Ashref OS `nexusd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
 | Installer, boot, recovery | Calamares with Ashref OS configuration and steps; themed boot menu and splash; a recovery mode |
+| Privacy and safety | Per-application limits for camera, microphone, files and internet, enforced by a container; snapshots of the system before every update |
 | Updates | Debian's signed security updates daily; new Ashref OS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
 
 Until version 1.2 this system was called NEXUS OS. Version 2.0 gave it its own name, logo and look, a taskbar and
 applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
-displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, and kept the ten best designs. It is the same project and the same update channel:
+displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, kept the ten best designs, and version 4.3 added control over what applications may reach, snapshots of the system, a clipboard with a memory, a focus mode and many more applications. It is the same project and the same update channel:
 a computer with NEXUS OS 1.x becomes Ashref OS through its normal update. The address of this repository, the package
 names (`nexus-*`) and the file name of the image have stayed the same for that reason.
 
 ![Workspace in Atelier, the browser in Aurora, a study space in Onyx and the browser in Ember by night](docs/screenshots/overview.jpg)
+
+![The clipboard's history, what applications may reach, the Store, and notifications with a focus](docs/screenshots/new-4.3.jpg)
+
+New in 4.3: everything you copied (Super + V), what each application may reach, VS Code and many others in the Store, and a focus mode.
 
 **Ten templates**, each with its own icons, menus, windows and arrangement, by night and by day: Settings, Personal, Templates.
 
@@ -133,7 +138,7 @@ Two parts do not come from Debian. **Brave** (`brave-browser`, `brave-keyring`) 
 its signed repository, which also updates it; its source is at <https://github.com/brave/brave-browser>. **llama.cpp** (MIT
 licence, <https://github.com/ggml-org/llama.cpp>) runs the assistant's language model. The models, Qwen3.5 2B and 4B
 (Apache 2.0), are not in the image: they are downloaded when you ask for it. The names, descriptions, icons and pictures of
-applications in the Store come from Debian's AppStream data and belong to the projects they show.
+applications in the Store come from the AppStream data of Debian and Flathub and belong to the projects they show.
 
 Ashref OS is not affiliated with or endorsed by the Debian project, Brave Software or the authors of the language models.
 Program names and logos belong to their owners.

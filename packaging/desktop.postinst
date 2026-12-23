@@ -17,6 +17,7 @@ fi
 key=/usr/share/keyrings/brave-browser-archive-keyring.gpg
 [ -s "$key" ] || install -Dm644 /usr/share/nexus/brave-browser-archive-keyring.gpg "$key"
 systemctl enable nexus-extras.timer >/dev/null 2>&1 || true
+systemctl enable nexus-restore.service >/dev/null 2>&1 || true
 # Icons, file associations and boot splash
 # The set of a template that is no longer part of the system: the package took its pictures away, the cache was made here.
 for theme in /usr/share/icons/Ashref-*; do
@@ -43,6 +44,7 @@ if [ -d /run/systemd/system ]; then
   # On a running system (an update), put the kernel settings in force now; a fresh image gets them at start-up.
   sysctl -q -p /etc/sysctl.d/60-nexus.conf 2>/dev/null || true
   systemctl daemon-reload || true
+  systemctl reload 'user@*.service' 2>/dev/null || true      # who is signed in now, for the sign-out after this update
   systemctl reload dbus || true
   systemctl try-restart nexusd.service || true
   systemctl start --no-block nexus-extras.timer || true

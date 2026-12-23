@@ -506,11 +506,11 @@ class Desktop:
         self.ush("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.40")
         self.vm.key("super+a")
         time.sleep(1.5)
-        self.vm.drag(929, 592, 929, 530)
+        self.vm.drag(949, 598, 949, 536)
         self.step("a standing slider follows the pointer upwards", self.vm.until, lambda: float(volume().split()[1]) > 0.65, 5, 0.3, "the sound to get louder")
-        self.vm.click(929, 624)
+        self.vm.click(949, 630)
         self.step("the key at its foot mutes", self.vm.until, lambda: "MUTED" in volume(), 5, 0.3, "the sound to stop")
-        self.vm.click(929, 624)
+        self.vm.click(949, 630)
         self.step("and brings the sound back", self.vm.until, lambda: "MUTED" not in volume(), 5, 0.3, "the sound to come back")
         self.ush("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.40")
         self.vm.key("esc")
@@ -607,6 +607,7 @@ class Desktop:
         self.py(put + "s.set('bar.autohide', False); s.set('motion.bar_hide', True); s.set('motion.speed', 1.0)")
         # Every kind of movement, on and off, as the compositor sees it.
         ini = lambda: self.ush("cat ~/.config/nexus/wayfire.ini")  # noqa: E731
+        time.sleep(2)                                      # the speed set just now is written there as well
         for key, off, back in (("windows", "'none'", "'zoom'"), ("minimize", "False", "True"), ("snap", "False", "True"), ("workspaces", "False", "True"),
                                ("overview", "False", "True"), ("switcher", "False", "True"), ("on", "False", "True")):
             before = ini()
@@ -766,6 +767,184 @@ class Desktop:
         self.ush("rm -f ~/.local/share/nexus/spaces*.json")
         self.vm.shell("space-changed", user=USER)
         time.sleep(1)
+
+    def clipboard(self) -> None:
+        """Super+V: everything that was copied, by kind, pasted where one was writing; what is pinned outlives the session."""
+        self.close_all()
+        kinds = lambda: self.state()["copied"]  # noqa: E731
+        self.vm.shell("clear-clipboard", user=USER)
+        self.ush("mkdir -p ~/qa && cp /usr/share/nexus/wallpapers/$(ls /usr/share/nexus/wallpapers | grep -m1 jpg) ~/qa/pic.jpg 2>/dev/null; "
+                 "python3 -c \"import gi; gi.require_version('GdkPixbuf','2.0'); from gi.repository import GdkPixbuf as G; import os; p=G.Pixbuf.new(G.Colorspace.RGB,False,8,320,200); p.fill(0x3366ccff); p.savev(os.path.expanduser('~/qa/blue.png'),'png',[],[])\"")
+        def copy(args: str, want: list[str], what: str):
+            self.ush(f"setsid -f sh -c {json.dumps('wl-copy ' + args)} > /dev/null 2>&1 < /dev/null")
+            self.step(what, self.vm.until, lambda: kinds()[:len(want)] == want, 10, 0.4, "the entry")
+        copy("'first words'", ["text"], "a copied text is listed")
+        copy("https://www.debian.org/", ["link", "text"], "a copied address is listed as a link")
+        copy("--type image/png < ~/qa/blue.png", ["image", "link", "text"], "a copied picture is listed")
+        copy("--type text/uri-list file:///etc/hostname", ["files", "image", "link", "text"], "copied files are listed")
+        self.ush("setsid -f sh -c \"printf secret | wl-copy --type x-kde-passwordManagerHint\" > /dev/null 2>&1 < /dev/null")
+        time.sleep(1.5)
+        self.check("a password from a password manager is not", kinds()[:4] == ["files", "image", "link", "text"], kinds())
+        self.ush("printf '' > ~/qa/paste.txt; nexus-app editor ~/qa/paste.txt > /dev/null 2>&1 &")
+        self.wait_view("editor")
+        time.sleep(1.5)
+        self.vm.key("super+v")
+        self.step("Super+V opens it", self.vm.until, lambda: "clipboard" in self.state()["open"], 6, 0.3, "the clipboard")
+        time.sleep(0.8)
+        self.shot("clipboard-kinds")
+        self.vm.type("first")
+        time.sleep(0.8)
+        self.vm.key("enter")
+        self.step("choosing an entry closes the list", self.vm.until, lambda: "clipboard" not in self.state()["open"], 6, 0.3, "the list to close")
+        time.sleep(1.2)
+        self.vm.key("ctrl+s")
+        self.step("and pastes it where one was writing", self.vm.until, lambda: self.ush("cat ~/qa/paste.txt").strip() == "first words", 6, 0.5, "the pasted words")
+        self.close_all()
+        self.py("from nexus.core.clipboard import History\nh = History()\ni = next(i for i in h.items if i['kind'] == 'image')\nh.toggle_pin(i['id'])")
+        self.check("a pinned picture is kept on the drive", self.ush("ls ~/.local/share/nexus/clipboard | wc -l") == "2" and self.ush("stat -c %a ~/.local/share/nexus/clipboard") == "700", self.ush("ls -la ~/.local/share/nexus/clipboard"))
+        self.ush("rm -rf ~/.local/share/nexus/clipboard; systemctl --user restart nexus-shell")
+        self.vm.until(lambda: "windows" in self.state(), 20, 1, "the shell")
+        time.sleep(3)
+
+    def focus(self) -> None:
+        """Notifications in groups, a rule for each application, and a focus that keeps them away for a while."""
+        self.close_all()
+        def send(app: str, title: str, urgency: int = 1):
+            self.ush("busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Notify 'susssasa{sv}i' -- "
+                     f"{json.dumps(app)} 0 '' {json.dumps(title)} 'some words' 0 1 urgency y {urgency} 5000")
+        popups = lambda: self.state()["popups"]  # noqa: E731
+        for n in range(3):
+            send("Chat", f"Message {n}")
+        send("Mail", "A letter")
+        send("Mail", "A letter")
+        time.sleep(1)
+        groups = self.state()["groups"]
+        self.check("messages are grouped by application", sorted(groups.values())[-2:] == [1, 3] or {1, 3} <= set(groups.values()), groups)
+        self.vm.key("super+n")
+        self.step("Super+N opens the notification centre", self.vm.until, lambda: "center" in self.state()["open"], 6, 0.3, self.state()["open"])
+        time.sleep(0.8)
+        self.shot("center")
+        self.vm.key("escape")
+        time.sleep(6)
+        self.vm.shell("focus-study 1", user=USER)
+        self.step("a focus begins", self.vm.until, lambda: self.state()["focus"] == "study", 5, 0.3, "the focus")
+        send("Chat", "While studying")
+        send("Alarm", "It burns", 2)
+        time.sleep(1)
+        self.check("it keeps messages away, but not urgent ones", "While studying" not in popups() and "It burns" in popups(), popups())
+        self.check("they wait in the list", "While studying" in self.state()["notifications"])
+        self.shot("focus")
+        self.step("it ends by itself and says what was missed", self.vm.until, lambda: self.state()["focus"] == "" and "While studying" not in popups() and "while you were focused" in json.dumps(self.state()["notifications"]), 75, 1, "the end")
+        self.shot("focus-end")
+        self.py("from nexus.core.config import Settings\nfrom nexus.core import focus\nfocus.set_rule(Settings(), 'chat', 'off')")
+        time.sleep(1)
+        send("Chat", "Switched off")
+        time.sleep(0.8)
+        self.check("an application that is switched off is not heard", "Switched off" not in json.dumps(self.state()["notifications"]), self.state()["notifications"])
+        self.py("from nexus.core.config import Settings\nSettings().set('notifications.rules', {})")
+        self.py("from nexus.core.config import Settings\nimport time\nt = time.localtime(time.time() - 60)\nu = time.localtime(time.time() + 3600)\n"
+                "Settings().set('focus.schedule', [{'mode': 'work', 'from': time.strftime('%H:%M', t), 'to': time.strftime('%H:%M', u), 'days': [0,1,2,3,4,5,6], 'on': True}])")
+        self.step("the timetable starts a focus", self.vm.until, lambda: self.state()["focus"] == "work", 70, 1, "the focus of the timetable")
+        self.py("from nexus.core.config import Settings\nSettings().set('focus.schedule', [])")
+        self.vm.shell("dnd", user=USER)
+        self.step("and one can end it", self.vm.until, lambda: self.state()["focus"] == "", 6, 0.3, "the end")
+
+    def privacy(self) -> None:
+        """What an application may reach: a virtual camera and sound card, and a program that tries everything."""
+        self.close_all()
+        self.vm.sh("modprobe vivid n_devs=1; udevadm settle")
+        cam = self.ush("ls /dev/video* | head -1")
+        self.check("there is a camera to test with", cam.startswith("/dev/video"), cam)
+        probe = """import os, socket, subprocess, sys, json, time
+def can(f):
+    try:
+        f(); return True
+    except Exception as e:
+        return False
+def net():
+    s = socket.create_connection(('10.0.2.2', 22), 3) if False else socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('10.0.2.2', 53)); s.send(b'x')
+def mic():
+    p = subprocess.run(['timeout', '3', 'parecord', '--raw', '/tmp/rec.raw'], capture_output=True); assert os.path.getsize('/tmp/rec.raw') > 0
+def play():
+    p = subprocess.run(['timeout', '3', 'pactl', 'list', 'short', 'sinks'], capture_output=True, text=True); assert p.returncode == 0 and p.stdout.strip()
+out = {'camera': can(lambda: os.close(os.open('CAM', os.O_RDWR))), 'files': os.path.exists(os.path.expanduser('~/Documents/mine.txt')), 'downloads': os.path.exists(os.path.expanduser('~/Downloads/got.txt')),
+       'internet': can(net), 'microphone': can(mic), 'play': can(play), 'keys': os.path.exists(os.path.expanduser('~/.ssh/id_test')), 'settings': os.path.exists(os.path.expanduser('~/.config/probe.conf')),
+       'mics': [l.split('\\t')[1] for l in subprocess.run(['timeout', '5', 'pactl', 'list', 'short', 'sources'], capture_output=True, text=True).stdout.splitlines() if '.monitor' not in l]}
+open(os.path.expanduser('~/.config/probe.out'), 'w').write(json.dumps(out))
+time.sleep(float(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].replace('.', '').isdigit() else 0)
+""".replace("CAM", cam)
+        self.ush("mkdir -p ~/Documents ~/Downloads ~/.ssh ~/.config ~/.local/bin; echo x | tee ~/Documents/mine.txt ~/Downloads/got.txt ~/.ssh/id_test ~/.config/probe.conf > /dev/null")
+        self.vm.sh("cat > /usr/local/bin/qaprobe.py", stdin=probe)
+        self.vm.sh("mkdir -p /usr/local/share/applications; printf '[Desktop Entry]\\nType=Application\\nName=Probe\\nIcon=camera-web\\nExec=/usr/bin/python3 /usr/local/bin/qaprobe.py %%f\\n' > /usr/local/share/applications/qaprobe.desktop; "
+                   "update-desktop-database /usr/local/share/applications")
+        time.sleep(4)                                      # until the menu has noticed the new entry
+
+        def run(rules: dict) -> dict:
+            self.py("from nexus.core.config import Settings\nfrom nexus.core import guard\ns = Settings()\n"
+                    f"s.set('privacy.apps', {{'qaprobe.desktop': {rules!r}}} if {bool(rules)} else {{}})\nguard.apply(s, 'qaprobe.desktop')")
+            time.sleep(0.5)
+            self.ush("rm -f ~/.config/probe.out")
+            self.vm.shell("launch qaprobe.desktop", user=USER)
+            told = lambda: self.ush("cat ~/.config/probe.out 2>/dev/null").startswith("{")  # noqa: E731
+            try:
+                self.vm.until(told, 25, 0.5, "the probe")
+            except VMError:                                # say what it was waiting for
+                print(self.ush("ps -eo pid,etimes,wchan:20,args | grep -v grep | grep -E 'qaprobe|pactl|parecord|bwrap|dbus-proxy'; cat ~/.config/nexus/settings.json | grep -A8 privacy; "
+                               "ls -la ~/.local/share/applications; journalctl --user -q --no-pager -n 25 | cut -c1-220"), flush=True)
+                raise
+            return json.loads(self.ush("cat ~/.config/probe.out"))
+        free = run({})
+        self.check("without a limit it reaches everything", all(free[k] for k in ("camera", "files", "downloads", "internet", "play", "keys", "settings", "microphone")) and free["mics"], free)
+        r = run({"camera": False})
+        self.check("camera off: no camera, all else as before", not r["camera"] and r["files"] and r["internet"] and r["microphone"] and r["play"] and not r["keys"], r)
+        r = run({"microphone": False})
+        self.check("microphone off: it plays but can't record", not r["microphone"] and not r["mics"] and r["play"] and r["camera"] and r["files"], r)
+        r = run({"files": "none"})
+        self.check("files off: no documents, its own settings stay", not r["files"] and not r["downloads"] and r["settings"] and r["camera"] and r["internet"], r)
+        r = run({"files": "downloads"})
+        self.check("only Downloads: just those", not r["files"] and r["downloads"], r)
+        r = run({"internet": False})
+        self.check("internet off: no way out", not r["internet"] and r["files"] and r["play"], r)
+        r = run({"camera": False, "microphone": False, "files": "none", "internet": False})
+        self.check("everything off at once", not any(r[k] for k in ("camera", "microphone", "files", "downloads", "internet", "keys")) and r["play"], r)
+        run({})
+        self.check("allowing it again removes the container", self.ush("ls ~/.local/share/applications | grep -c qaprobe") == "0")
+        # who uses it now
+        self.ush(f"setsid -f python3 -c \"import os,time; os.open('{cam}', os.O_RDWR); time.sleep(6)\" > /dev/null 2>&1 < /dev/null")
+        self.step("the bar says that the camera is in use", self.vm.until, lambda: self.state()["in_use"].get("camera"), 6, 0.3, "the sign")
+        self.shot("privacy-sign")
+        self.step("and when it no longer is", self.vm.until, lambda: not self.state()["in_use"].get("camera"), 12, 0.5, "the sign to go")
+        self.ush("setsid -f timeout 5 parecord --raw /dev/null > /dev/null 2>&1 < /dev/null")
+        self.step("the same for the microphone", self.vm.until, lambda: self.state()["in_use"].get("microphone"), 6, 0.3, "the sign")
+        self.check("the diary remembers both", {e["what"] for e in json.loads(self.ush("cat ~/.local/state/nexus/privacy.json"))} == {"camera", "microphone"}, self.ush("cat ~/.local/state/nexus/privacy.json"))
+        # the whole computer
+        call = lambda name, on: self.ush(f"systemd-run --user --wait -q busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 SetSensor sb {name} {on}; echo $?")  # noqa: E731
+        opens = lambda: self.ush(f"python3 -c \"import os; os.open('{cam}', os.O_RDWR)\" 2>/dev/null; echo $?")  # noqa: E731
+        self.check("the camera can be switched off for the whole computer", call("camera", "false") == "0" and opens() == "1", self.vm.sh(f"ls -la {cam}; getfacl {cam}")[1])
+        self.vm.sh("rmmod vivid; modprobe vivid n_devs=1; udevadm settle")
+        self.check("also one that is plugged in later", opens() == "1", self.vm.sh(f"ls -la {cam}")[1])
+        self.check("and on again", call("camera", "true") == "0" and opens() == "0", self.vm.sh(f"ls -la {cam}; getfacl {cam}")[1])
+        self.check("the microphone too", call("microphone", "false") == "0" and self.vm.sh("stat -c %a /dev/snd/pcmC*c | sort -u")[1].strip() == "0", self.vm.sh("ls -la /dev/snd")[1])
+        call("microphone", "true")
+        time.sleep(2)
+        self.check("and back", self.vm.sh("stat -c %a /dev/snd/pcmC*c | sort -u")[1].strip() != "0" and "yes" not in self.ush("LC_ALL=C pactl get-source-mute @DEFAULT_SOURCE@"), self.ush("pactl list sources"))
+        self.ush("nexus-app settings --page privacy > /dev/null 2>&1 &")
+        self.wait_view("settings")
+        time.sleep(4)
+        self.shot("privacy-page")
+        self.close_all()
+        # A real program in the container: the browser, with a sandbox of its own inside.
+        self.py("from nexus.core.config import Settings\nfrom nexus.core import guard\ns = Settings()\ns.set('privacy.apps', {'brave-browser.desktop': {'camera': False, 'files': 'downloads'}})\nguard.apply(s, 'brave-browser.desktop')")
+        time.sleep(1)
+        self.vm.shell("launch brave-browser.desktop", user=USER)
+        self.step("Brave opens its window with limits", self.wait_view, "brave", 40)
+        time.sleep(4)
+        self.shot("privacy-brave")
+        self.check("inside the container", self.ush("pgrep -c bwrap") not in ("0", ""), self.ush("ps aux | grep -c bwrap"))
+        self.py("from nexus.core.config import Settings\nfrom nexus.core import guard\ns = Settings()\ns.set('privacy.apps', {})\nguard.apply(s, 'brave-browser.desktop')")
+        self.ush("pkill -f brave; true")
+        time.sleep(1)
+        self.vm.sh("rm -f /usr/local/share/applications/qaprobe.desktop /usr/local/bin/qaprobe.py; rmmod vivid")
 
     def browser(self) -> None:
         """The system's own browser: its first page belongs to it alone, and a new template rearranges it without losing a tab."""
@@ -1045,7 +1224,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "browser", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -1071,7 +1250,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "browser", "apps", "files", "software", "displays", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

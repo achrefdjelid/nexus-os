@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily updates of the applications from Flathub
+PartOf=graphical-session.target
+
+[Timer]
+OnActiveSec=25min
+OnUnitActiveSec=1d
+RandomizedDelaySec=10min

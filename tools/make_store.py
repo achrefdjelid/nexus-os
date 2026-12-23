@@ -6,6 +6,9 @@ pictures. Reading all of it takes many seconds and needs a connection, so it is 
 what the Store shows. The Store then opens at once, full, with or without a network. The best known applications also
 bring one picture of themselves (shots.zip); further pictures are fetched from Debian's server when a page is opened.
 
+What Debian does not have and people ask for comes from two more places: VS Code and Google Chrome from their makers' own
+archives, and the FLATHUB list from flathub.org, whose catalogue describes them all.
+
 A few applications Debian describes without an icon, and Brave, which is not in Debian, are added by hand (EXTRA). Their
 icons come from the Papirus theme (GPL-3, package papirus-icon-theme).
 
@@ -41,7 +44,22 @@ FILES = {"main.yml.xz": f"{MIRROR}/main/dep11/Components-amd64.yml.xz", "main-ic
          "contrib.yml.xz": f"{MIRROR}/contrib/dep11/Components-amd64.yml.xz", "contrib-icons.tar.gz": f"{MIRROR}/contrib/dep11/icons-128x128.tar.gz",
          "main-icons64.tar.gz": f"{MIRROR}/main/dep11/icons-64x64.tar.gz", "contrib-icons64.tar.gz": f"{MIRROR}/contrib/dep11/icons-64x64.tar.gz",
          "papirus.deb": "https://deb.debian.org/debian/pool/main/p/papirus-icon-theme/papirus-icon-theme_20250501-1_all.deb",
-         "popcon.gz": "https://popcon.debian.org/by_inst.gz"}
+         "popcon.gz": "https://popcon.debian.org/by_inst.gz", "flathub.xml.gz": "https://dl.flathub.org/repo/appstream/x86_64/appstream.xml.gz",
+         "flathub.json": "https://flathub.org/api/v2/collection/popular?page=1&per_page=250"}
+HUB = "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128"
+MAKERS = {"com.visualstudio.code": ("code", "vscode", "code"), "com.google.Chrome": ("google-chrome-stable", "chrome", "internet")}      # Flathub's description -> package, part, group
+FLATHUB = {
+    "internet": """com.discordapp.Discord org.telegram.desktop com.rtosta.zapzap org.signal.Signal us.zoom.Zoom com.github.IsmaelMartinez.teams_for_linux com.slack.Slack im.riot.Riot app.zen_browser.zen
+        com.microsoft.Edge com.opera.Opera org.localsend.localsend_app com.rustdesk.RustDesk com.anydesk.Anydesk com.protonvpn.www me.proton.Mail org.jdownloader.JDownloader""",
+    "work": """org.onlyoffice.desktopeditors md.obsidian.Obsidian com.wps.Office com.logseq.Logseq net.cozic.joplin_desktop com.notesnook.Notesnook com.jgraph.drawio.desktop com.todoist.Todoist org.zotero.Zotero""",
+    "create": "org.upscayl.Upscayl no.mifi.losslesscut com.bambulab.BambuStudio",
+    "media": "com.spotify.Client com.stremio.Stremio io.freetubeapp.FreeTube tv.plex.PlexDesktop org.jellyfin.JellyfinDesktop",
+    "games": """com.valvesoftware.Steam com.heroicgameslauncher.hgl org.prismlauncher.PrismLauncher com.mojang.Minecraft com.modrinth.ModrinthApp org.vinegarhq.Sober com.usebottles.bottles net.lutris.Lutris
+        net.davidotek.pupgui2 com.moonlight_stream.Moonlight""",
+    "learn": "net.ankiweb.Anki",
+    "code": """dev.zed.Zed com.vscodium.codium com.jetbrains.PyCharm-Community com.jetbrains.IntelliJ-IDEA-Community com.google.AndroidStudio cc.arduino.IDE2 org.godotengine.Godot com.getpostman.Postman
+        com.usebruno.Bruno rest.insomnia.Insomnia io.dbeaver.DBeaverCommunity io.podman_desktop.PodmanDesktop com.axosoft.GitKraken org.kicad.KiCad ai.opencode.opencode""",
+    "tools": "com.bitwarden.desktop com.jeffser.Alpaca ai.lmstudio.lm-studio io.missioncenter.MissionCenter com.github.tchx84.Flatseal me.proton.Pass"}
 # group -> the menu categories that lead there; the first match wins
 GROUPS = [("games", {"Game"}), ("code", {"Development", "IDE", "Debugger"}), ("create", {"Graphics", "AudioVideoEditing", "Photography", "Recorder", "Sequencer", "3DGraphics", "Music"}),
           ("learn", {"Education", "Science", "Math", "Languages"}), ("internet", {"Network", "WebBrowser", "Email", "Chat"}), ("work", {"Office", "WordProcessor", "Calendar", "Finance"}),
@@ -76,7 +94,7 @@ EXTRA = [  # package, name, group, Papirus icon, summary, homepage, licence
 KNOWN = """firefox-esr thunderbird chromium remmina transmission-gtk qbittorrent wireshark hexchat pidgin torbrowser-launcher kdeconnect syncthing-gtk mumble gajim filezilla libreoffice-writer
 libreoffice-calc libreoffice-impress evince calibre pdfarranger xournalpp gnucash texstudio foliate okular gimp inkscape krita blender kdenlive obs-studio audacity shotcut scribus freecad librecad openscad
 digikam rawtherapee shotwell flameshot simple-scan kolourpaint font-manager picard lmms vlc mpv rhythmbox kodi clementine celluloid handbrake easyeffects quodlibet audacious smplayer elisa shortwave
-steam-installer lutris supertuxkart supertux 0ad luanti openttd gnome-chess aisleriot gnome-mines gnome-sudoku gnome-2048 dosbox retroarch dolphin-emu scummvm quadrapassel stellarium gnome-maps geogebra
+supertuxkart supertux 0ad luanti openttd gnome-chess aisleriot gnome-mines gnome-sudoku gnome-2048 dosbox retroarch dolphin-emu scummvm quadrapassel stellarium gnome-maps geogebra
 marble kalzium qalculate-gtk ktouch kstars octave openboard kiwix gnumeric geany kate meld arduino thonny qtcreator sqlitebrowser gnome-boxes git-cola gitg bluefish notepadqq gnome-builder kdevelop poedit
 jupyter-notebook gparted virt-manager gnome-disk-utility baobab nextcloud-desktop wine deja-dup gnome-clocks virt-viewer gnome-weather homebank ghostwriter""".split()
 INSTEAD = {"emacs-common", "vim-common", "neovim-runtime", "keepassxc-full", "imagemagick-7.q16", "calf-plugins", "planner-data", "pim-data-exporter", "python3-opensnitch-ui", "alsa-tools-gui", "xpdf",
@@ -157,6 +175,50 @@ def picture(entry: dict) -> list[str] | None:
     return [whole(small[0]["url"] if small else full), whole(large)]
 
 
+def from_flathub(cache: Path, icons: dict[str, bytes]) -> dict[str, dict]:
+    """The FLATHUB list and what the MAKERS offer, described by Flathub's catalogue."""
+    import xml.etree.ElementTree as ET
+    popular = {h["app_id"]: h for h in json.loads((cache / "flathub.json").read_text())["hits"]}
+    group_of = {app: g for g, apps in FLATHUB.items() for app in apps.split()} | {app: v[2] for app, v in MAKERS.items()}
+    out = {}
+    with gzip.open(cache / "flathub.xml.gz") as f:
+        for _ev, c in ET.iterparse(f):
+            if c.tag != "component":
+                continue
+            ident = (c.findtext("id") or "").strip()
+            app = ident if ident in group_of else ident.removesuffix(".desktop")
+            if app in group_of and app not in out:
+                own = lambda tag: next((e for e in c.findall(tag) if not e.attrib), None)  # noqa: B023,E731  the untranslated one
+                text = own("description")
+                shots = []
+                for s in c.findall("screenshots/screenshot"):
+                    images = sorted(((int(i.get("width") or 0), i.text) for i in s.findall("image") if i.text and not i.get("{http://www.w3.org/XML/1998/namespace}lang")), key=lambda i: i[0])
+                    if fit := [u for w, u in images if w >= 500 and u.startswith("https://")]:
+                        shots.append([fit[0], fit[-1]])
+                pkg, part = MAKERS[app][:2] if app in MAKERS else (app, "flathub")
+                dev = c.find("developer/name")
+                known = popular.get(app, {})
+                out[app] = {"id": app if part == "flathub" else pkg, "pkg": pkg, "name": own("name").text.strip(), "summary": (own("summary").text or "").strip().rstrip("."),
+                            "text": plain("".join(ET.tostring(e, "unicode") for e in text)) if text is not None else "", "group": group_of[app], "icon": f"hub_{app}.png", "shots": shots[:6],
+                            "url": next((u.text for u in c.findall("url") if u.get("type") == "homepage"), "") or "", "licence": (c.findtext("project_license") or "").split("=")[0].replace("LicenseRef-proprietary", "Not free software"),
+                            "by": (dev.text if dev is not None else c.findtext("developer_name")) or "", "words": " ".join(k.text or "" for k in c.findall("keywords/keyword") if not k.attrib),
+                            "users": known.get("installs_last_month") or 0, "part": part, "checked": bool(known.get("verification_verified"))}
+            c.clear()
+    if missing := sorted(set(group_of) - set(out)):
+        print("not on Flathub:", *missing)
+
+    def icon(app):
+        return app, subprocess.run(["curl", "-fsSL", "--retry", "2", "--max-time", "30", f"{HUB}/{app}.png"], capture_output=True).stdout
+    with ThreadPoolExecutor(8) as pool:
+        for app, data in pool.map(icon, sorted(out)):
+            if data:
+                icons[f"hub_{app}.png"] = data
+            else:
+                print("no icon for", app)
+                out.pop(app)
+    return {e["pkg"]: e for e in out.values()}
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--cache", type=Path, default=ROOT / ".work/dep11")
@@ -204,10 +266,13 @@ def main() -> None:
                 continue
             apps[pkg] = {"id": pkg, "pkg": pkg, "name": name, "summary": summary, "text": text, "group": group, "icon": f"extra_{pkg}.png", "shots": [], "url": url, "licence": licence, "by": "",
                          "words": "", "users": rank.get(pkg, 0) or 1000, "part": "brave" if pkg == "brave-browser" else "main"}
-    known = [apps[k] for k in KNOWN if k in apps]
+    more = from_flathub(cache, icons)
+    apps.pop("steam-installer", None)                 # needs a second, 32-bit system; the one from Flathub brings its own
+    apps |= more
+    known = [apps[k] for k in KNOWN if k in apps] + [a for a in more.values()]
     if missing := [k for k in KNOWN if k not in apps]:
         print("not in the catalogue:", *missing)
-    settle(known)
+    settle([a for a in known if a["part"] in ("main", "contrib")])
     out = ROOT / "data/store"
     out.mkdir(parents=True, exist_ok=True)
     listed = sorted(apps.values(), key=lambda a: -a["users"])

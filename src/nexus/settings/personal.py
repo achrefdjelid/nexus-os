@@ -199,8 +199,11 @@ class Search(Page):
         self.switch(g, "search.index_content", "Also index the text inside documents", "Plain text, code and notes up to 1 MB each")
         self.state = info(g, "Index", "…", copyable=False)
         action(g, "Rebuild now", "Normally the index is refreshed every ten minutes in the background", "Rebuild", self.rebuild)
-        g = self.group("Clipboard history")
-        self.switch(g, "clipboard.enabled", "Remember copied text", "Open with Super + V. Kept in memory only and cleared at log-out.")
+        g = self.group("Clipboard history", "Super + V shows everything you copied. It is kept in memory and gone when you sign out, except what you pinned. "
+                       "What password managers copy is never kept.")
+        self.switch(g, "clipboard.enabled", "Remember what I copy", "Text, links and files")
+        self.switch(g, "clipboard.pictures", "Pictures too", "Up to 20 MB each")
+        self.switch(g, "clipboard.paste", "Paste at once", "Choosing an entry puts it into the window you came from. Off: it is only copied.")
         self.spin(g, "clipboard.limit", "Entries to keep", 5, 500, 5)
 
     def shown(self):

@@ -2,6 +2,38 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.3.0 (23 December 2026)
+
+See and decide what each application may reach, go back when an update goes wrong, a clipboard with a memory, notifications in groups with a focus mode, and VS Code, Discord, Steam and many others in the Store.
+
+### Privacy (Settings, Privacy)
+- One page shows which applications may use the camera, the microphone, your files and the internet, and which used the camera or the microphone in the last two weeks.
+- Each of the four can be switched off for each application. Files have a middle way: only the Downloads folder. The limit is real: the application then runs in a container that does not have the thing. It counts from the next start of the application, when it is started from the desktop.
+- The camera and the microphone can be switched off for the whole computer.
+- A red sign in the bar says when something uses the camera or a microphone, and what.
+
+### Snapshots (Settings, System, Snapshots)
+- Before every update and before important changes the system keeps a snapshot of its programs and settings, at most one an hour. You can make one yourself, see what going back would change, and go back: the computer does it at the next start.
+- It also works when the desktop does not start any more: "Ashref OS recovery" in the boot menu, "Go back to a snapshot".
+- Your own files are never touched. Those are what the Backup application is for.
+
+### Clipboard (Super + V)
+- Everything you copied is listed: text, links, pictures and files, with a search. Choosing one pastes it where you were writing.
+- What you pin stays, also after a restart. Everything else is forgotten when you sign out, and passwords marked as such by their program are never kept.
+
+### Notifications and focus (Super + N)
+- Messages are grouped by application; the same message twice is counted, not repeated.
+- Focus: Do not disturb, Work, Study and Play, each with the applications that may still interrupt and those that wait until you are done. For a while, until you end it, or by a timetable. Afterwards one message says what you missed.
+- For each application: normal, silent or off. Nothing pops up over a film or a game in full screen.
+
+### Store
+- **Visual Studio Code** and **Google Chrome**, straight from their makers' own signed archives. The archive is added when you install the program and goes when you remove it.
+- More than sixty applications from Flathub: Discord, Telegram, WhatsApp (ZapZap), Spotify, Steam, Heroic, Prism Launcher, ONLYOFFICE, Obsidian, Zoom, PyCharm, IntelliJ IDEA, Android Studio, Postman, DBeaver, Godot, Zed and others. Each page says whether its maker or volunteers packaged it. They are installed for you alone and updated daily.
+- New shelves "Popular in 2026" and "Programming".
+
+### Repaired
+- Signing in soon after signing out could show a black screen for up to a minute and a half, when a service of the last session did not end. It now gets 3 to 15 seconds.
+
 ## 4.2.1 (23 December 2026)
 
 - Things that appear in the bar, such as the key "Update", could be seen but not pressed for up to a minute, in templates whose bar is made of pieces or has no background (Atelier and others). They can be pressed at once now. Earlier versions had this fault too.

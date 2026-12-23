@@ -21,7 +21,7 @@ import gi
 gi.require_version("Polkit", "1.0")
 from gi.repository import Gio, GLib, Polkit  # noqa: E402
 
-from ..core import autologin, looks, security, updates, validate  # noqa: E402
+from ..core import autologin, looks, makers, security, sensors, snapshots, updates, validate  # noqa: E402
 from ..core.config import ACCENTS  # noqa: E402
 from ..core.log import setup  # noqa: E402
 
@@ -42,6 +42,7 @@ ACTIONS = {
     "own-password": "org.nexusos.system.own-password", "updates": "org.nexusos.system.updates",
     "check-updates": "org.nexusos.system.check-updates", "login-look": "org.nexusos.system.login-look", "install-update": "org.nexusos.system.install-update",
     "ask-more": "org.nexusos.system.ask-more", "ask-less": "org.nexusos.system.ask-less", "repair": "org.nexusos.system.repair", "audit": "org.nexusos.system.audit",
+    "snapshots": "org.nexusos.system.snapshots", "devices": "org.nexusos.system.devices", "makers": "org.nexusos.system.makers",
 }
 XML = f"""<node><interface name="{IFACE}">
   <method name="GetFirewall"><arg type="s" direction="out"/></method>
@@ -61,6 +62,15 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="SetAutomaticVersions"><arg type="b" direction="in"/></method>
   <method name="SetAskPassword"><arg type="b" direction="in"/></method>
   <method name="RepairPackages"><arg type="s" direction="out"/></method>
+  <method name="ListSnapshots"><arg type="s" direction="out"/></method>
+  <method name="SnapshotSize"><arg type="t" direction="out"/></method>
+  <method name="SnapshotChanges"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+  <method name="CreateSnapshot"><arg type="s" direction="in"/></method>
+  <method name="DeleteSnapshot"><arg type="s" direction="in"/></method>
+  <method name="RestoreSnapshot"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="CancelRestore"/>
+  <method name="SetMaker"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="SetSensor"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
   <method name="GetAuditLog"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>"""
 log = logging.getLogger("nexusd")
@@ -270,6 +280,53 @@ class Service:
         LOGIN_LOOK.parent.mkdir(parents=True, exist_ok=True)
         note(LOGIN_LOOK, json.dumps({"template": template, "accent": accent}))
 
+    # -- snapshots of the system
+    @staticmethod
+    def _installed():
+        if updates.live():
+            raise Failure("The live system keeps no snapshots. Install Ashref OS on a drive first.")
+        return snapshots.Snapshots()
+
+    def ListSnapshots(self, uid):
+        store = snapshots.Snapshots()
+        return json.dumps({"all": [] if updates.live() else store.all(), "planned": (store.planned() or {}).get("id", ""), "live": updates.live()})
+
+    def SnapshotSize(self, uid):
+        return Size(self._installed().size())
+
+    def SnapshotChanges(self, uid, ident):
+        return json.dumps(self._installed().changes(ident))
+
+    def CreateSnapshot(self, uid, title):
+        self._installed().create("manual", title)
+
+    def DeleteSnapshot(self, uid, ident):
+        self._installed().delete(ident)
+
+    def RestoreSnapshot(self, uid, ident, desktops):
+        """Get ready to go back; it is done while the computer starts the next time."""
+        self._installed().plan(ident, desktops)
+
+    def CancelRestore(self, uid):
+        self._installed().cancel()
+
+    # -- programs from their makers' own archives
+    def SetMaker(self, uid, name, on):
+        """Add the archive of VS Code or Chrome before the Store installs it; take it away after it was removed."""
+        try:
+            makers.switch(name, on)
+        except RuntimeError as e:
+            raise Failure(str(e)) from None
+
+    # -- camera and microphone
+    def SetSensor(self, uid, name, on):
+        """Let everybody use the camera or the microphones of this computer, or nobody."""
+        sensors.switch(name, on)
+        run(["udevadm", "control", "--reload"])
+        for args in sensors.triggers(name):
+            run(["udevadm", "trigger", "--settle", *args])
+        sensors.settle(name, on)
+
     def GetAuditLog(self, uid, limit):
         if not AUDIT.exists():
             return "[]"
@@ -277,9 +334,27 @@ class Service:
         return "[" + ",".join(l for l in lines if l.startswith("{")) + "]"
 
 
-OPEN = {"GetFirewall", "GetAutomaticUpdates"}  # read-only and free of personal data
-ALONGSIDE = {"CheckForUpdates"}                # waits for the network, so other calls do not wait for it
-ROUTINE = {"GetAuditLog", "CheckForUpdates", "SetLoginLook"}   # changes nothing worth a line in the audit log
+OPEN = {"GetFirewall", "GetAutomaticUpdates", "ListSnapshots"}  # read-only and free of personal data
+ALONGSIDE = {"CheckForUpdates", "SnapshotSize", "SnapshotChanges"}                # waits for the network, so other calls do not wait for it
+ROUTINE = {"GetAuditLog", "CheckForUpdates", "SetLoginLook", "SnapshotSize", "SnapshotChanges"}   # changes nothing worth a line in the audit log
+
+# Before these the system is put into a snapshot, at most one an hour.
+WEIGHTY = {"SetFirewallEnabled": "the firewall", "AddFirewallRule": "the firewall", "DeleteFirewallRule": "the firewall", "SetAutomaticLogin": "the automatic sign-in",
+           "SetAutomaticUpdates": "the updates", "SetAutomaticVersions": "the updates", "SetAskPassword": "when the password is asked for", "RepairPackages": "the packages (repair)"}
+
+
+class Size(int):
+    """A number of bytes, which can be larger than D-Bus's usual whole number."""
+
+
+def keep_a_way_back(method: str) -> None:
+    if method in WEIGHTY and not updates.live():
+        store = snapshots.Snapshots()
+        try:
+            if not store.recent():
+                store.create("settings", f"Before changing {WEIGHTY[method]}")
+        except (snapshots.Problem, OSError, subprocess.SubprocessError) as e:
+            log.warning("no snapshot before %s: %s", method, e)      # the change itself is still wanted
 
 
 def action_for(method: str, uid: int, args: tuple) -> str | None:
@@ -293,6 +368,12 @@ def action_for(method: str, uid: int, args: tuple) -> str | None:
         return ACTIONS["own-password" if own else "users"]
     if method == "SetAskPassword":                       # more protection is free, less of it is not
         return ACTIONS["ask-more" if args[0] else "ask-less"]
+    if "Snapshot" in method or method == "CancelRestore":
+        return ACTIONS["snapshots"]
+    if method == "SetSensor":
+        return ACTIONS["devices"]
+    if method == "SetMaker":
+        return ACTIONS["makers"]
     if "Firewall" in method:
         return ACTIONS["firewall"]
     if method == "GetAuditLog":
@@ -349,12 +430,13 @@ class Daemon:
                     audit(uid, method, redact(method, args), "denied")
                     return self.fail(invocation, "NotAuthorized", "This action wasn't authorized.")
             with self.checking if method in ALONGSIDE else self.lock:
+                keep_a_way_back(method)
                 value = getattr(self.service, method)(uid, *args)
             if changed:
                 audit(uid, method, redact(method, args), "ok")
-            kind = {str: "(s)", bool: "(b)"}.get(type(value))
+            kind = {str: "(s)", bool: "(b)", Size: "(t)"}.get(type(value))
             GLib.idle_add(invocation.return_value, GLib.Variant(kind, (value,)) if kind else None)
-        except (Failure, ValueError) as e:
+        except (Failure, snapshots.Problem, ValueError) as e:
             if changed:
                 audit(uid, method, redact(method, args), f"failed: {e}")
             self.fail(invocation, "Failed", str(e))

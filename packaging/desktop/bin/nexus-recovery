@@ -7,7 +7,8 @@ title="Ashref OS recovery"
 show() { clear; LESSSECURE=1 less -c -P"$1 - arrow keys and Page Up/Down scroll, Q returns to the menu" -- "$2"; }
 runlog() { local t; t=$(mktemp); clear; echo "$1"; shift; "$@" 2>&1 | tee "$t"; echo "Finished with status ${PIPESTATUS[0]}. Press Enter."; read -r; rm -f "$t"; }
 while :; do
-  choice=$(whiptail --title "$title" --cancel-button "Exit" --default-item "${choice:-packages}" --menu "Your files are not changed unless an item says so." 20 74 9 \
+  choice=$(whiptail --title "$title" --cancel-button "Exit" --default-item "${choice:-snapshot}" --menu "Your files are not changed unless an item says so." 21 74 10 \
+    snapshot "Go back to a snapshot of the system" \
     packages "Repair interrupted or broken package installs" \
     desktop "Reset one user's desktop settings (keeps a copy)" \
     password "Set a new password for a user" \
@@ -18,6 +19,14 @@ while :; do
     shell "Open a root shell" \
     reboot "Restart the computer" 3>&1 1>&2 2>&3) || exit 0
   case "$choice" in
+    snapshot)
+      mapfile -t snaps < <(nexus-snapshot list | while read -r id day hour version rest; do printf '%s\n%s\n' "$id" "$(printf '%s %s  %s  %s' "$day" "$hour" "$version" "$rest" | cut -c1-50)"; done)
+      [ ${#snaps[@]} -gt 0 ] || { whiptail --msgbox "There is no snapshot yet. They are made before updates, and in Settings > Snapshots." 9 60; continue; }
+      id=$(whiptail --title "$title" --menu "Programs, system settings and boot files go back to this moment. Your files stay as they are." 20 76 10 "${snaps[@]}" 3>&1 1>&2 2>&3) || continue
+      whiptail --title "$title" --yesno "Go back to this snapshot now? The computer restarts afterwards." 9 60 || continue
+      clear; echo "Going back. Do not switch the computer off."
+      if nexus-snapshot restore "$id"; then echo "Done. Press Enter to restart."; read -r; systemctl reboot; exit 0
+      else echo "That did not work. Press Enter."; read -r; fi;;
     packages) runlog "Repairing packages…" sh -c 'dpkg --configure -a && apt-get -y --fix-broken install';;
     desktop|password)
       mapfile -t users < <(awk -F: '$3>=1000 && $3<60000 {print $1; print $5}' /etc/passwd)

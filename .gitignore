@@ -1,6 +1,9 @@
 .work/
 out/
-data/store/
+# Built by tools/make_store.py; the two files that are not built stay in the repository.
+data/store/*
+!data/store/words.tsv
+!data/store/flathub.flatpakrepo
 __pycache__/
 *.pyc
 # Generated on first use by tests/vm/install.py: a throw-away account for test virtual machines.

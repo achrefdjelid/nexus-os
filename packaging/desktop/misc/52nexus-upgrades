@@ -2,4 +2,4 @@
 // (/etc/apt/sources.list.d/nexus.sources), are announced on the desktop and installed when the user says so. Settings >
 // Updates can hand them to the daily job as well: it then writes the channel's origin into 53nexus-automatic.
 // A browser needs its security updates as soon as they exist, so the daily job also takes those of Brave.
-Unattended-Upgrade::Origins-Pattern { "origin=Brave Software,label=Brave Browser"; };
+Unattended-Upgrade::Origins-Pattern { "origin=Brave Software,label=Brave Browser"; "origin=code stable,label=code stable"; "origin=Google LLC,label=Google"; };

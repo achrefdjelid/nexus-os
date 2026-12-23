@@ -208,6 +208,23 @@ window.nx-popups { padding: 0; }
 .nx-cal > grid > label.today { box-shadow: inset 0 -2px 0 0 var(--nx-accent-text); }
 .nx-cal > grid > label:selected { background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); border-radius: 9px; }
 
+.note-stack { padding: 0; }
+.note-group { padding: 4px 8px; min-height: 26px; border-radius: var(--nx-r-row); }
+.note-count { font-size: 0.82em; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--nx-fill-strong); }
+.note-under { min-height: 7px; margin: -6px 16px 0; border-radius: 0 0 12px 12px; background: var(--nx-fill-strong); opacity: 0.7; }
+.focus-key { border-radius: var(--nx-r-key); padding: 9px 4px 7px; background: var(--nx-fill); border: none; box-shadow: var(--nx-raise); font-weight: 600; }
+.focus-key:hover { background: var(--nx-fill-strong); }
+.focus-key.on, .focus-time.on { background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); box-shadow: var(--nx-press); }
+.focus-time { padding: 3px 9px; min-height: 24px; border-radius: 99px; }
+
+.in-use { color: #ffffff; background: #e5484d; border-radius: 99px; padding: 3px; }
+
+/* what was copied */
+.clip-tabs { padding: 0 16px 10px; }
+.clip-tab { border-radius: 99px; padding: 3px 13px; min-height: 26px; font-weight: 600; color: var(--nx-dim); }
+.clip-tab:checked { background: var(--nx-fill-strong); color: var(--nx-fg); box-shadow: var(--nx-raise); }
+.clip-picture { border-radius: 9px; }
+
 /* power, shortcuts, osd */
 .nx-power-btn { border-radius: var(--nx-r-card); min-width: 112px; padding: 24px 6px 18px; background: var(--nx-fill); border: none; box-shadow: var(--nx-raise); }
 .nx-power-btn:hover, .nx-power-btn:focus-visible { background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 8px 18px var(--nx-lift); transform: translateY(-3px); }

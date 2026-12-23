@@ -11,7 +11,7 @@ import time
 
 import cairo
 
-from ..core import motion, ui
+from ..core import focus, motion, ui
 from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, Pango, box, label
 from . import glass
 from .glass import Graphene, Gsk
@@ -764,8 +764,11 @@ class Taskbar(Gtk.Window):
         ui.clear(self.status)
         s = self.shell.status
         icons = []
+        for name, tip in self.shell.privacy.signs() if self.shell.privacy else ():
+            self.status.append(Gtk.Image(icon_name=name, tooltip_text=tip, css_classes=["in-use"]))
         if self.shell.settings.get("notifications.dnd"):
-            icons.append(("notifications-disabled-symbolic", "Do not disturb"))
+            mode, left = focus.mode(self.shell.settings), focus.left(self.shell.settings)
+            icons.append((mode.icon, mode.name + (f", {left}" if left else "")))
         if s.bluetooth_on():
             icons.append(("bluetooth-active-symbolic", "Bluetooth on"))
         net = s.network()

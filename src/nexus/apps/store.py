@@ -1,8 +1,10 @@
 """Store: discover, install, remove and update software.
 
-The catalogue (names, icons, pictures, descriptions) is part of the system; see nexus.core.catalogue. What is installed
-and every change goes through the PackageKit system service, after polkit has authorised it. This app never runs as root
-and only installs packages whose signatures apt has verified.
+The catalogue (names, icons, pictures, descriptions) is part of the system; see nexus.core.catalogue. Software comes from
+ Debian, Brave, Microsoft (VS Code), Google (Chrome)   as packages, through the PackageKit system service, after polkit has
+                                                       authorised it; apt has verified their signatures
+ Flathub                                               into the home folder of this user, each in a container; see nexus.core.flathub
+This app never runs as root.
 """
 from __future__ import annotations
 
@@ -15,20 +17,40 @@ gi.require_version("PackageKitGlib", "1.0")
 from gi.repository import GdkPixbuf  # noqa: E402
 from gi.repository import PackageKitGlib as Pk  # noqa: E402
 
-from ..core import fileops, forms  # noqa: E402
+from ..core import fileops, flathub, forms, makers, system  # noqa: E402
 from ..core.catalogue import GROUPS, Catalogue, fetch, pictures  # noqa: E402
 from ..core.frame import Frame  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, NexusApp, Pango, box, button, clear, label, run_async  # noqa: E402
 
 HERO = [  # package, headline
+    ("code", "Write your own software"), ("com.discordapp.Discord", "Your people, one call away"), ("com.valvesoftware.Steam", "Thousands of games"), ("com.spotify.Client", "All the music"),
     ("brave-browser", "Browse without the ads"), ("libreoffice-writer", "Write, calculate, present"), ("blender", "Make worlds in 3D"), ("supertuxkart", "On your marks"),
     ("kdenlive", "Cut your own film"), ("codeblocks", "Your first line of C"), ("stellarium", "The whole sky, tonight"), ("krita", "Paint without limits")]
 SHELVES = [  # title, subtitle, packages, the category behind it
-    ("Good to have", "What most people install first", ["brave-browser", "vlc", "libreoffice-writer", "gimp", "obs-studio", "thunderbird", "qbittorrent", "keepassxc", "flameshot", "libreoffice-calc", "calibre", "audacity"], ""),
-    ("For students", "Courses, notes and practice", ["codeblocks", "thonny", "libreoffice-impress", "xournalpp", "geogebra", "arduino", "sqlitebrowser", "octave", "geany", "texstudio", "kalzium", "ktouch"], "learn"),
-    ("Time to play", "Free games, no surprises", ["supertuxkart", "0ad", "luanti", "supertux", "warzone2100", "wesnoth", "gnome-chess", "extremetuxracer", "openttd", "hedgewars", "aisleriot", "frozen-bubble"], "games"),
+    ("Popular in 2026", "What most people install first", ["google-chrome-stable", "com.discordapp.Discord", "com.spotify.Client", "code", "org.telegram.desktop", "com.rtosta.zapzap", "com.valvesoftware.Steam", "vlc"], ""),
+    ("Programming", "Editors and tools for people who write software", ["code", "com.jetbrains.PyCharm-Community", "com.jetbrains.IntelliJ-IDEA-Community", "com.google.AndroidStudio", "dev.zed.Zed", "com.getpostman.Postman",
+                                                                        "io.dbeaver.DBeaverCommunity", "org.godotengine.Godot"], "code"),
+    ("Good to have", "Tools for every day", ["org.onlyoffice.desktopeditors", "obs-studio", "gimp", "us.zoom.Zoom", "md.obsidian.Obsidian", "org.localsend.localsend_app", "com.bitwarden.desktop", "qbittorrent",
+                                             "libreoffice-writer", "thunderbird", "flameshot", "audacity"], "tools"),
+    ("For students", "Courses, notes and practice", ["codeblocks", "thonny", "net.ankiweb.Anki", "cc.arduino.IDE2", "libreoffice-impress", "xournalpp", "geogebra", "sqlitebrowser", "octave", "geany", "texstudio", "kalzium", "ktouch"], "learn"),
+    ("Time to play", "Launchers for the big ones, and free games", ["org.prismlauncher.PrismLauncher", "com.heroicgameslauncher.hgl", "supertuxkart", "0ad", "luanti", "supertux", "warzone2100", "wesnoth", "gnome-chess", "extremetuxracer", "openttd", "hedgewars", "aisleriot", "frozen-bubble"], "games"),
     ("Make something", "Pictures, film, sound, 3D", ["krita", "inkscape", "blender", "kdenlive", "darktable", "shotcut", "freecad", "lmms", "ardour", "scribus", "digikam", "handbrake"], "create")]
 PROTECTED = ("nexus-", "linux-image", "systemd", "wayfire", "greetd", "libc6", "apt", "dpkg", "grub", "network-manager", "python3")
+
+
+ORIGINS = {"brave": "Brave's own signed repository", "vscode": "Microsoft's own signed archive, added when you install it", "chrome": "Google's own signed archive, added when you install it",
+           "flathub": "Flathub, into your home folder and its own container"}
+
+
+def origin(app: dict) -> str:
+    return ORIGINS.get(app["part"], "Debian 13, " + app["part"])
+
+
+def trust(app: dict) -> str:
+    """Who made what is installed, in a few words."""
+    if app["part"] == "flathub":
+        return "Published by its maker" if app.get("checked") else "Packaged by volunteers"
+    return {"brave": "Published by its maker", "vscode": "Published by its maker", "chrome": "Published by its maker"}.get(app["part"], "Built and checked by Debian")
 
 
 def texture(data: bytes | None) -> Gdk.Texture | None:
@@ -91,6 +113,7 @@ class Store(NexusApp):
         self.busy_with, self.busy_pkg = None, None
         self.trail: list[str] = []
         self.pending: list = []
+        self.hub_pending: list[str] = []
 
         self.search = Gtk.SearchEntry(placeholder_text="Search the Store", search_delay=220)
         self.search.connect("search-changed", lambda *_: self.find())
@@ -199,6 +222,10 @@ class Store(NexusApp):
 
     def launch(self, pkg: str):
         app = self.catalogue.by_pkg.get(pkg, {})
+        if app.get("part") == "flathub":
+            info = next((a for a in Gio.AppInfo.get_all() if a.get_id() in (f"{pkg}.desktop", pkg)), None)      # with the limits of Settings > Privacy, if there are any
+            command = ["gio", "launch", info.get_filename()] if info and info.get_filename() else ["flatpak", "run", "--user", pkg]
+            return subprocess.Popen(command, start_new_session=True)
         out = subprocess.run(["dpkg-query", "-L", pkg], capture_output=True, text=True).stdout.splitlines()
         ids = [p.rsplit("/", 1)[1] for p in out if p.startswith("/usr/share/applications/") and p.endswith(".desktop")]
         ids.sort(key=lambda i: i.removesuffix(".desktop") != app.get("id"))
@@ -431,7 +458,7 @@ class Store(NexusApp):
         if not t and app["shots"]:
             shots.append(box(Adw.Spinner(width_request=32, height_request=32, hexpand=True), height_request=300, width_request=460, css=("shot", "waiting")))
         facts = Adw.PreferencesGroup(title="Details")
-        known = {"Package": app["pkg"], "Licence": app["licence"], "Website": app["url"], "Comes from": "Brave's own signed repository" if app["part"] == "brave" else "Debian 13, " + app["part"]}
+        known = {"Package": app["pkg"], "Licence": app["licence"], "Website": app["url"], "Comes from": origin(app), "Made by": trust(app)}
         for title, value in known.items():
             if value:
                 facts.add(Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value), css_classes=["property"], subtitle_selectable=True))
@@ -471,6 +498,11 @@ class Store(NexusApp):
         run_async(work, done, failed)
 
     def load_facts(self, app, facts):
+        if app["part"] == "flathub":
+            def got(sizes):
+                facts.add(Adw.ActionRow(title="Size", subtitle=f"{fileops.human_size(sizes[0])} to download. The first applications from Flathub also bring the parts they share: up to about 1 GB to download, 2 GB on the drive.", subtitle_lines=0, css_classes=["property"]))
+            return run_async(lambda: flathub.size(app["pkg"]), got, lambda e: self.log.info("size of %s: %s", app["pkg"], e))
+
         def work():
             found = self.resolve(app["pkg"])
             if not found:
@@ -479,6 +511,8 @@ class Store(NexusApp):
 
         def done(result):
             pkg, detail = result
+            if pkg is None and app["part"] in makers.MAKERS:
+                return
             if pkg is None:
                 return facts.add(Adw.ActionRow(title="Not in the package lists of this computer", subtitle="Choose Updates › Check for updates while connected to the internet."))
             facts.add(Adw.ActionRow(title="Version", subtitle=pkg.get_version(), css_classes=["property"]))
@@ -490,7 +524,7 @@ class Store(NexusApp):
     def refresh_installed(self):
         def work():
             out = subprocess.run(["dpkg-query", "-W", "-f", "${Package}\t${db:Status-Status}\n"], capture_output=True, text=True).stdout
-            return {line.split("\t")[0] for line in out.splitlines() if line.endswith("\tinstalled")}
+            return {line.split("\t")[0] for line in out.splitlines() if line.endswith("\tinstalled")} | set(flathub.installed())
 
         def done(names):
             self.installed_names = names
@@ -518,17 +552,21 @@ class Store(NexusApp):
                 if path in files:
                     owners.setdefault(pkg.split(":")[0], []).append(files[path])
             sizes = subprocess.run(["dpkg-query", "-W", "-f", "${Package}\t${Version}\t${Installed-Size}\n", *owners], capture_output=True, text=True).stdout if owners else ""
-            return owners, {p: (v, int(s or 0) * 1024) for p, v, s in (line.split("\t") for line in sizes.splitlines())}
+            hub = flathub.installed()
+            for a in Gio.AppInfo.get_all():
+                if (name := (a.get_id() or "").removesuffix(".desktop")) in hub or (name := a.get_id()) in hub:
+                    owners.setdefault(name, []).append(a)
+            return owners, {p: (v, int(s or 0) * 1024) for p, v, s in (line.split("\t") for line in sizes.splitlines())}, hub
 
         def done(result):
-            owners, facts = result
+            owners, facts, hub = result
             mine, system_apps = Adw.PreferencesGroup(title="Your applications"), Adw.PreferencesGroup(title="Part of Ashref OS")
             counts = {True: 0, False: 0}
             for name in sorted(owners, key=lambda n: owners[n][0].get_display_name().casefold()):
                 own = name.startswith(PROTECTED)
                 for app in sorted(owners[name], key=lambda a: a.get_display_name().casefold()) if own else owners[name][:1]:
                     version, size = facts.get(name, ("", 0))
-                    row = Adw.ActionRow(title=GLib.markup_escape_text(app.get_display_name()), subtitle=GLib.markup_escape_text((app.get_description() or name) if own else f"{version} · {fileops.human_size(size)}"),
+                    row = Adw.ActionRow(title=GLib.markup_escape_text(app.get_display_name()), subtitle=GLib.markup_escape_text((app.get_description() or name) if own else f"{hub[name]} · from Flathub".lstrip(" ·") if name in hub else f"{version} · {fileops.human_size(size)}"),
                                         subtitle_lines=1, activatable=name in self.catalogue.by_pkg)
                     row.add_prefix(Gtk.Image(gicon=app.get_icon(), pixel_size=40) if app.get_icon() else Gtk.Image(icon_name="package-x-generic", pixel_size=40))
                     if name in self.catalogue.by_pkg:
@@ -561,11 +599,16 @@ class Store(NexusApp):
         def work():
             if refresh:
                 self.task.refresh_cache_sync(True, None, self.progress_cb, None)
+            try:
+                self.hub_pending = flathub.pending()
+            except GLib.Error as e:
+                self.log.info("updates from Flathub: %s", e)
             return self.task.get_updates(self.flt("none"), None, lambda *_: None, None).get_package_array()
 
         def done(pkgs):
             self.pending = pkgs
-            self.frame.badge("updates", str(len(pkgs)) if pkgs else "")
+            n = len(pkgs) + len(self.hub_pending)
+            self.frame.badge("updates", str(n) if n else "")
             if self.pages.get_child_by_name("updates"):
                 self.show_updates()
         if refresh:
@@ -579,7 +622,7 @@ class Store(NexusApp):
         for r in self.up_rows:
             self.up_group.remove(r)
         self.up_rows = []
-        n = len(self.pending)
+        n = len(self.pending) + len(self.hub_pending)
         safe = sum(p.get_info() == Pk.InfoEnum.SECURITY for p in self.pending)
         self.up_state.set_label(f"{n} update{'' if n == 1 else 's'} available" if n else "Everything is up to date")
         self.up_text.set_label((f"{safe} of them for security" if safe else "") if n else "Security updates are also installed by themselves, in the background.")
@@ -591,11 +634,23 @@ class Store(NexusApp):
             row.add_suffix(label(p.get_version(), ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=24))
             self.up_group.add(row)
             self.up_rows.append(row)
+        for name in self.hub_pending:
+            app = self.catalogue.by_pkg.get(name)
+            row = Adw.ActionRow(title=GLib.markup_escape_text(app["name"] if app else name), subtitle="From Flathub")
+            row.add_prefix(self.icon(app, 36) if app else Gtk.Image(icon_name="package-x-generic", pixel_size=28))
+            self.up_group.add(row)
+            self.up_rows.append(row)
 
     def update_all(self):
-        ids = [p.get_id() for p in self.pending]
-        if ids:
-            self.change("Installing updates", None, lambda: self.task.update_packages_sync(ids, None, self.progress_cb, None),
+        ids, hub = [p.get_id() for p in self.pending], bool(self.hub_pending)
+
+        def work():
+            if ids:
+                self.task.update_packages_sync(ids, None, self.progress_cb, None)
+            if hub:
+                flathub.update(self.hub_progress)
+        if ids or hub:
+            self.change("Installing updates", None, work,
                         lambda _r: (self.toast("Updates installed. Restart to finish updates of the system core."), self.load_updates()))
 
     # -- PackageKit --------------------------------------------------------------------------------------------
@@ -612,6 +667,10 @@ class Store(NexusApp):
         status = Pk.status_enum_to_string(progress.get_status()).replace("-", " ").capitalize()
         GLib.idle_add(lambda: (self.progress.set_fraction(pct / 100) if 0 <= pct <= 100 else self.progress.pulse(),
                                self.progress_text.set_label(f"{self.busy_with}: {status.lower()}" if self.busy_with else status)) and False)
+
+    def hub_progress(self, part: float, text: str):
+        """Called from the thread that installs."""
+        GLib.idle_add(lambda: (self.progress.set_fraction(part), self.progress_text.set_label(f"{self.busy_with}: {text}")) and False)
 
     def query(self, work, done, what="Couldn't reach the package service"):
         run_async(work, done, lambda e: self.error(what, e))
@@ -639,9 +698,14 @@ class Store(NexusApp):
         run_async(work, finish, finish)
 
     def install(self, pkg: str):
-        name = self.catalogue.by_pkg.get(pkg, {}).get("name", pkg)
+        app = self.catalogue.by_pkg.get(pkg, {})
+        name, part = app.get("name", pkg), app.get("part")
 
         def work():
+            if part == "flathub":
+                return flathub.install(pkg, self.hub_progress)
+            if part in makers.MAKERS:
+                system.nexusd("SetMaker", "sb", part, True)
             found = self.resolve(pkg)
             if found is None:           # the lists are missing or old: fetch them once, then look again
                 self.task.refresh_cache_sync(True, None, self.progress_cb, None)
@@ -652,8 +716,14 @@ class Store(NexusApp):
         self.change(f"Installing {name}", pkg, work, lambda _r: (self.toast(f"{name} is installed", "Open", lambda: self.launch(pkg)), self.after_change()))
 
     def remove(self, pkg: str, name: str):
+        part = self.catalogue.by_pkg.get(pkg, {}).get("part")
+
         def work():
-            return self.task.remove_packages_sync([self.resolve(pkg).get_id()], False, True, None, self.progress_cb, None)
+            if part == "flathub" or part is None and pkg in flathub.installed():
+                return flathub.remove(pkg, self.hub_progress)
+            self.task.remove_packages_sync([self.resolve(pkg).get_id()], False, True, None, self.progress_cb, None)
+            if part in makers.MAKERS:
+                system.nexusd("SetMaker", "sb", part, False)
         self.confirm(f"Remove {name}?", "The application is removed; your documents and its settings in your home folder stay.", "Remove",
                      lambda: self.change(f"Removing {name}", pkg, work, lambda _r: (self.toast(f"{name} was removed"), self.after_change())))
 

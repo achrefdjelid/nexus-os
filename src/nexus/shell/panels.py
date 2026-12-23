@@ -1,14 +1,13 @@
-"""Smaller overlays: power menu, clipboard history, on-screen display, shortcuts."""
+"""Smaller overlays: power menu, on-screen display, shortcuts."""
 from __future__ import annotations
 
 from ..core import system, ui
-from ..core.clipboard import History
-from ..core.ui import Gdk, GLib, Gtk, Pango, box, button, label
+from ..core.ui import GLib, Gtk, box, label
 from . import glass
 from .layer import EDGES, Layer, Overlay, attach
 
 SHORTCUTS = [("Super", "Applications menu"), ("Super + A", "Control Center"), ("Super + N", "Notifications and calendar"),
-             ("Super + V", "Clipboard history"), ("Super + Space", "Assistant"), ("Super + Return", "Terminal"),
+             ("Super + V", "Everything you copied, to paste again"), ("Super + Space", "Assistant"), ("Super + Return", "Terminal"),
              ("Super + E", "Files"), ("Super + L", "Lock the screen"), ("Super + Tab", "Show all windows"),
              ("Super + W", "Show all workspaces"), ("Super + D", "Show the desktop"), ("Alt + Tab", "Switch windows"),
              ("Super + 1 … 9", "Go to a workspace"), ("Super + Shift + 1 … 9", "Move the window to a workspace"),
@@ -46,55 +45,6 @@ class PowerMenu(Overlay):
     def refresh(self):
         self.place("middle")
         self.first.grab_focus()
-
-
-class Clipboard(Overlay):
-    kind = "clipboard"
-
-    def __init__(self, shell):
-        super().__init__(shell)
-        self.history = History(limit=shell.settings.get("clipboard.limit"))
-        self.entry = Gtk.Entry(placeholder_text="Search copied text", css_classes=["nx-search"], primary_icon_name="edit-paste-symbolic", hexpand=True)
-        self.entry.connect("changed", lambda *_: self.load())
-        self.entry.connect("activate", lambda *_: (r := self.list.get_selected_row()) and self.pick(r))
-        self.list = Gtk.ListBox(css_classes=["nx-results"], activate_on_single_click=True)
-        self.list.connect("row-activated", lambda _l, r: self.pick(r))
-        self.list.set_placeholder(label("Text you copy appears here until you log out.", "dim", xalign=0.5, margin_top=40, margin_bottom=40))
-        self.card.append(box(self.entry, css=("nx-searchbar",)))
-        self.card.append(Gtk.ScrolledWindow(child=self.list, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        self.card.append(box(label("Kept in memory only", ("dim", "small"), hexpand=True),
-                             button(label="Clear", tip="Remove everything that isn't pinned", click=lambda: (self.history.clear(), self.load()), css=("flat", "small")), css=("nx-foot",)))
-        self.card.set_size_request(460, 480)
-
-    def refresh(self):
-        self.place("middle")
-        self.entry.set_text("")
-        self.load()
-        self.entry.grab_focus()
-
-    def load(self):
-        self.list.remove_all()
-        for item in self.history.search(self.entry.get_text())[:100]:
-            text = " ".join(item["text"].split())
-            pin = button("view-pin-symbolic", tip="Unpin" if item["pinned"] else "Pin", click=lambda t=item["text"]: (self.history.toggle_pin(t), self.load()),
-                         css=("flat", "circular") + (("pinned",) if item["pinned"] else ()))
-            drop = button("window-close-symbolic", tip="Remove", click=lambda t=item["text"]: (self.history.remove(t), self.load()), css=("flat", "circular"))
-            row = Gtk.ListBoxRow(child=box(label(text[:300], lines=2, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, ellipsize=Pango.EllipsizeMode.END, hexpand=True), pin, drop, spacing=4))
-            row.text = item["text"]
-            self.list.append(row)
-        if first := self.list.get_row_at_index(0):
-            self.list.select_row(first)
-
-    def pick(self, row):
-        self.shell.copy(row.text)
-        self.close_panel()
-
-    def on_key(self, c, key, code, state):
-        if key in (Gdk.KEY_Down, Gdk.KEY_Up) and (row := self.list.get_selected_row()):
-            if nxt := self.list.get_row_at_index(row.get_index() + (1 if key == Gdk.KEY_Down else -1)):
-                self.list.select_row(nxt)
-            return True
-        return super().on_key(c, key, code, state)
 
 
 class Shortcuts(Overlay):

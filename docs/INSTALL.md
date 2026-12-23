@@ -139,7 +139,9 @@ next to another system was not tested; see [STATUS.md](STATUS.md).
 - **Updates**: when a new version of Ashref OS is out, the desktop says so: a notification, a button in the taskbar and an
   entry in the system menu. Settings > Updates and recovery shows what it brings and installs it. Debian's security
   updates install by themselves unless you switch that off; other software is updated in the Store.
-- **Software**: the Store installs from Debian's signed archive.
+- **Software**: the Store installs from Debian's signed archive, VS Code, Chrome and Brave from their makers' own, and a chosen list from Flathub.
+- **Privacy**: Settings, Privacy shows and limits what each application may reach.
+- **Snapshots**: made before every update; Settings, System, Snapshots goes back.
 - **Drivers**: the image carries the open drivers and the firmware Debian may distribute (Intel, AMD, Realtek,
   Atheros, Broadcom and MediaTek network and Bluetooth chips, sound firmware, processor microcode). Hardware that needs something else shows up as
   missing in Settings > About or in `sudo dmesg | grep -i firmware`.

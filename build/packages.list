@@ -21,13 +21,13 @@ pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils alsa-utils al
 gstreamer1.0-pipewire
 
 # --- graphics, compositor, session
-libgl1-mesa-dri libegl-mesa0 libgles2 mesa-va-drivers intel-media-va-driver xwayland wayfire cage gtklock swayidle
+libgl1-mesa-dri libegl-mesa0 libgles2 mesa-va-drivers intel-media-va-driver xwayland wayfire cage gtklock swayidle wtype
 wlr-randr wl-clipboard grim slurp wlsunset brightnessctl ddcutil greetd xdg-desktop-portal xdg-desktop-portal-wlr
 xdg-desktop-portal-gtk xdg-user-dirs xdg-utils shared-mime-info desktop-file-utils
 
 # --- system services
 upower udisks2 power-profiles-daemon rtkit libnss-systemd libnss-myhostname linux-sysctl-defaults systemd-cryptsetup brightness-udev libnotify-bin accountsservice packagekit appstream unattended-upgrades apparmor
-apparmor-profiles bubblewrap gnome-keyring libpam-gnome-keyring gvfs gvfs-daemons
+apparmor-profiles bubblewrap xdg-dbus-proxy flatpak gir1.2-flatpak-1.0 gnome-keyring libpam-gnome-keyring gvfs gvfs-daemons
 
 # --- python and GTK stack used by the Ashref OS shell and apps
 python3 python3-gi python3-gi-cairo python3-psutil python3-dateutil python3-icalendar python3-pampy python3-apt

@@ -1,4 +1,4 @@
-"""Settings: six areas on the left; the pages of the chosen area are tabs above the page.
+"""Settings: seven areas on the left; the pages of the chosen area are tabs above the page.
 
 Pages are built the first time they are opened, so the window appears quickly and a page that needs
 hardware this computer doesn't have costs nothing unless it is looked at.
@@ -16,10 +16,11 @@ GROUPS = [("Overview", "This computer at a glance", "go-home-symbolic", ["home"]
           ("Personal", "Look, animations, taskbar", "preferences-desktop-appearance-symbolic", ["templates", "appearance", "animations", "taskbar", "desktop", "account"]),
           ("Devices", "Displays, sound, keyboard", "preferences-system-devices-symbolic", ["display", "sound", "keyboard", "mouse", "power", "storage"]),
           ("Connections", "Network and Bluetooth", "network-wireless-symbolic", ["network", "bluetooth"]),
-          ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "assistant", "search", "plugins", "accessibility"]),
-          ("System", "Updates, security, backup", "preferences-system-symbolic", ["updates", "security", "users", "backup", "services", "about"])]
-ALIASES = {"themes": "templates", "input": "keyboard", "bar": "taskbar", "notifications": "home", "motion": "animations"}      # names that older shortcuts may still use
-TABS = {"desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "updates": "Updates", "services": "Services", "about": "About"}   # short names
+          ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "notifications", "assistant", "search", "plugins", "accessibility"]),
+          ("Privacy", "Permissions, security, users", "nexus-privacy-symbolic", ["privacy", "security", "users"]),
+          ("System", "Updates, snapshots, backup", "preferences-system-symbolic", ["updates", "snapshots", "backup", "services", "about"])]
+ALIASES = {"themes": "templates", "input": "keyboard", "bar": "taskbar", "focus": "notifications", "permissions": "privacy", "motion": "animations"}      # names that older shortcuts may still use
+TABS = {"desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "notifications": "Notifications", "updates": "Updates", "services": "Services", "about": "About"}   # short names
 
 
 WIDTH = 860          # how wide a page grows
@@ -30,8 +31,8 @@ def area_of(ident: str) -> int:
 
 
 def page_class(ident: str):
-    from . import desk, devices, displays, personal, system_pages
-    for module in (desk, displays, personal, devices, system_pages):
+    from . import desk, devices, displays, personal, privacy_pages, system_pages
+    for module in (desk, displays, personal, devices, privacy_pages, system_pages):
         if ident in module.PAGES:
             return module.PAGES[ident]
     raise KeyError(ident)

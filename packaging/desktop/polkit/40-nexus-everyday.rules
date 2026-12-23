@@ -8,7 +8,7 @@
 polkit.addRule(function(action, subject) {
     var everyday = [
         "org.nexusos.system.firewall", "org.nexusos.system.updates", "org.nexusos.system.install-update", "org.nexusos.system.repair",
-        "org.nexusos.system.audit",
+        "org.nexusos.system.audit", "org.nexusos.system.snapshots", "org.nexusos.system.devices", "org.nexusos.system.makers",
         "org.freedesktop.packagekit.package-install", "org.freedesktop.packagekit.package-reinstall", "org.freedesktop.packagekit.package-remove",
         "org.freedesktop.packagekit.package-eula-accept", "org.freedesktop.packagekit.system-update", "org.freedesktop.packagekit.upgrade-system",
         "org.freedesktop.packagekit.repair-system",

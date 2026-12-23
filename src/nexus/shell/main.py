@@ -12,7 +12,7 @@ import psutil
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, fonts, forms, glprobe, localai, looks, motion, paths, plugins, system, ui, usage, wfconfig
+from ..core import account, brightness, focus, fonts, forms, glprobe, guard, localai, looks, motion, paths, plugins, snapshots, system, ui, usage, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -23,7 +23,11 @@ from .hints import Hints
 from .launcher import Launcher
 from .notifications import Center, Notifications
 from .dimmer import Dimmer, Number
-from .panels import Clipboard, Osd, PowerMenu, Shortcuts
+from . import clipboard as copied
+from .clipboard import Clipboard
+from .focus import Focus
+from .privacy import Privacy
+from .panels import Osd, PowerMenu, Shortcuts
 from .polkit import Agent
 from .quick import Quick
 from .status import Status
@@ -54,6 +58,7 @@ class Shell(Adw.Application):
         self.log = setup("nexus-shell")
         self.settings = Settings()
         self.spaces: Keeper | None = None
+        self.privacy: Privacy | None = None
         self.panels: dict[str, layer.Overlay] = {}
         self.bars: dict = {}
         self.hints = Hints()
@@ -98,10 +103,30 @@ class Shell(Adw.Application):
             self.notifications.post("Settings restored", "The settings file was damaged, so the last good copy is in use.", "dialog-warning-symbolic")
         GLib.timeout_add(1200, self.first_steps)
         GLib.timeout_add_seconds(60, self.count_minute)
+        GLib.timeout_add(2500, self.went_back)
         self.spaces = Keeper(self)
         layer.give_back = self.windows.give_back
+        self.focus = Focus(self)
+        self.privacy = Privacy(self)
+        self.panel("clipboard")
         self.reminders, self.reminder_timer = Reminders(), 0
         self.arm_reminders()
+
+    def went_back(self) -> bool:
+        """The computer has gone back to a snapshot while it started: say how that went, once."""
+        try:
+            told = json.loads((Path("/") / snapshots.RESULT).read_text())
+            when, ok, title = float(told["time"]), bool(told["ok"]), time.strftime("%-d %B, %H:%M", time.localtime(told["of"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        if when > self.settings.get("snapshots.told"):
+            self.settings.set("snapshots.told", when)
+            show = (("Show the snapshots", lambda: self.settings_page("snapshots")),)
+            if ok:
+                self.notifications.post("The system went back", f"Programs and system settings are those of {title}. Your files were not touched.", "document-revert-symbolic", actions=show, sure=True)
+            else:
+                self.notifications.post("Going back did not work", str(told.get("problem", "")), "dialog-warning-symbolic", 2, actions=show)
+        return False
 
     def count_minute(self) -> bool:
         """Another minute of use, unless the screen is locked (see core/usage.py)."""
@@ -307,7 +332,9 @@ class Shell(Adw.Application):
             self.unit("restart", "nexus-idle.service")
         if key.startswith("search."):
             self.unit("restart", "nexus-indexer.service")
-        if key.startswith("clipboard."):
+        if key == "clipboard.limit":
+            self.panel("clipboard").history.limit = self.settings.get(key)
+        if key == "clipboard.enabled":
             self.unit("restart" if self.settings.get("clipboard.enabled") else "stop", "nexus-clipboard.service")
         if key.startswith(("bar.", "side.", "top.")) and key not in BAR_IN_PLACE or key == "display.primary":
             self.bar_timer = self.bar_timer or GLib.timeout_add(60, self.bars_changed)
@@ -389,6 +416,10 @@ class Shell(Adw.Application):
                 "main": (m.get_connector() if (m := self.main_monitor()) else None), "lights": self.lights(), "account": account.name(), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
+                "copied": [i["kind"] for i in self.panels["clipboard"].history.items[:5]] if "clipboard" in self.panels else [],
+                "focus": self.settings.get("focus.mode") if self.settings.get("notifications.dnd") else "", "popups": [n.title for n in self.notifications.shown()],
+                "in_use": self.privacy.now if self.privacy else {},
+                "groups": {k: len(v) for k, v in focus.groups(self.notifications.history)},
                 "workspace": self.windows.workspace(), "space": self.spaces.now, "version": self.updates.running,
                 "update": {"offer": self.updates.offer, "waiting": self.updates.waiting, "installing": self.updates.now["installing"]}}
 
@@ -421,6 +452,7 @@ class Shell(Adw.Application):
         def settled():
             self.apps_timer = 0
             ui.refresh_apps()
+            ui.run_async(lambda: guard.refresh(self.settings))
             for bars in self.bars.values():
                 bars[-1].load_tasks()
             if "launcher" in self.panels:
@@ -469,8 +501,17 @@ class Shell(Adw.Application):
         elif action == "identify":
             for n, m in enumerate(sorted(self.connected(), key=lambda m: m.get_connector() or ""), 1):
                 Number(self, m, n).present()
+        elif action.startswith("launch "):      # an application by its desktop id, with its limits and the focus's question
+            if info := ui.find_app(action.removeprefix("launch ").removesuffix(".desktop")):
+                self.launch(info)
+        elif action == "clear-clipboard":       # all that is not pinned
+            if "clipboard" in self.panels:
+                self.panels["clipboard"].history.clear()
         elif action == "dnd":
-            s.set("notifications.dnd", not s.get("notifications.dnd"))
+            self.focus.toggle()
+        elif action.startswith("focus-"):       # "focus-work", or "focus-work 25" for that many minutes
+            name, _, minutes = action.removeprefix("focus-").partition(" ")
+            focus.begin(s, name, int(minutes) if minutes.isdigit() else s.get("focus.length"))
         elif action in ("screenshot", "screenshot-area"):
             self.screenshot(action.endswith("area"))
         else:
@@ -525,19 +566,18 @@ class Shell(Adw.Application):
 
     def read_clipboard(self):
         if self.settings.get("clipboard.enabled"):
-            def work():
-                # Password managers mark what they copy; such content never enters the history.
-                kinds = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=5).stdout.split()
-                if "x-kde-passwordManagerHint" in kinds:
-                    hint = subprocess.run(["wl-paste", "--no-newline", "--type", "x-kde-passwordManagerHint"], capture_output=True, timeout=5).stdout
-                    if hint.strip() == b"secret":
-                        return ""
-                p = subprocess.run(["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"], capture_output=True, timeout=5)
-                return p.stdout.decode("utf-8", "replace") if p.returncode == 0 else ""
-            ui.run_async(work, lambda text: text and self.panel("clipboard").history.add(text), lambda e: self.log.info("clipboard: %s", e))
+            def done(found):
+                panel = self.panel("clipboard")
+                if found and (self.settings.get("clipboard.pictures") or not found[0].startswith("image/")) and panel.history.take(*found):
+                    if panel.is_open():
+                        panel.load()
+                    if not self.settings.get("clipboard.told"):          # once ever: nobody finds a key they have not heard of
+                        self.settings.set("clipboard.told", True)
+                        self.notifications.post("Copied, and kept", "Super + V shows everything you copied, to paste it again.", "edit-paste-symbolic", actions=(("Show it", lambda: self.toggle("clipboard")),))
+            ui.run_async(copied.read, done, lambda e: self.log.info("clipboard: %s", e))
 
     def copy(self, text: str):
-        subprocess.run(["wl-copy", "--type", "text/plain;charset=utf-8"], input=text.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        copied.write("text/plain;charset=utf-8", text.encode())
 
     def logout(self):
         subprocess.Popen(["nexus-session-end"])
@@ -552,7 +592,9 @@ class Shell(Adw.Application):
         except OSError as e:
             self.notifications.post("Couldn't start the app", str(e), "dialog-error-symbolic")
 
-    def launch(self, info):
+    def launch(self, info, sure: bool = False):
+        if not sure and self.focus.waits(info):
+            return
         line = info.get_commandline()
         if not line:
             return
@@ -562,6 +604,10 @@ class Shell(Adw.Application):
         except ValueError:
             argv = []
         argv = ui.started_our_way(argv)
+        # The menu learns of a new limit a moment after it was set; the limit counts at once.
+        ident = info.get_id() or ""
+        if argv and guard.STARTER not in argv and guard.rules_of(self.settings, ident) != guard.ALL and not (hasattr(info, "get_string") and info.get_string("X-Flatpak")):
+            argv = [guard.STARTER, ident, "--", *argv]
         if hasattr(info, "get_boolean") and info.get_boolean("Terminal"):
             argv = ["nexus-app", "terminal", "--", *argv]
         if argv:

@@ -16,3 +16,20 @@ Pin-Priority: 500
 Package: *
 Pin: release o=Brave Software
 Pin-Priority: -1
+
+Explanation: And for the archives of VS Code and Google Chrome, which are only there while the program is installed.
+Package: code
+Pin: release o=code stable
+Pin-Priority: 500
+
+Package: *
+Pin: release o=code stable
+Pin-Priority: -1
+
+Package: google-chrome-stable
+Pin: release o=Google LLC
+Pin-Priority: 500
+
+Package: *
+Pin: release o=Google LLC
+Pin-Priority: -1
