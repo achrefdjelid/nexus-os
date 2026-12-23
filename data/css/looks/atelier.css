@@ -1,0 +1,58 @@
+/* Atelier: plaster in the light of a window. Cards stand out of the wall, trays are sunk into it; figures are heavy and black. */
+.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 12px 26px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: none;
+  background-image: linear-gradient(118deg, var(--nx-sheen), rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 34%, var(--nx-sheen) 46%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0) 76%, var(--nx-sheen) 90%);
+  box-shadow: inset 1px 1px 0 0 var(--nx-lit), inset -1px -1px 0 0 var(--nx-edge-low); }
+.pane.side-pane > .glass { background-image: var(--nx-rail-fill); }
+.set-title, .hub-hello, .rooms-title, .clock-now, .meter-value, .hub-value, .w-clock { font-weight: 850; letter-spacing: -0.035em; }
+.task-face { border-radius: 14px; padding: 5px 7px; }
+.bar button.task.active .task-face { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.role-top .bar button.bar-button { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.nx-search, entry { border: none; border-radius: 16px; background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.nx-search:focus-within, entry:focus-within { box-shadow: var(--nx-sunk), 0 0 0 2px var(--nx-dim); outline: none; }
+.calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
+.rail-pane entry { background-color: var(--nx-fill); color: var(--nx-rail-fg); }
+switch { background-image: none; background-color: var(--nx-fill-strong); box-shadow: var(--nx-sunk); }
+switch > slider { background-color: #f6f6f4; }
+scale trough, progressbar trough { box-shadow: var(--nx-sunk); }
+.hub-stat, .hub-stat.hue-mint, .hub-stat.hue-ice, .hub-stat.hue-sky, .hub-stat.hue-lilac { color: var(--nx-fg); background-image: var(--nx-key-fill); background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.hub-stat .hub-under { color: var(--nx-dim); }
+.hub-sign { background-image: linear-gradient(135deg, #4a4a4c, #1c1c1d); color: #ffffff; border-radius: 99px; padding: 9px; box-shadow: 2px 3px 6px var(--nx-lift); }
+.badge, .number { border-radius: 99px; }
+.cal-day { box-shadow: var(--nx-sunk); }
+.cal-day.today { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+
+/* -- how it is built: trays in the wall, discs that lie over the end of a pill */
+.list-tray { margin: 4px 12px 12px; padding: 12px 8px 12px 20px; border-radius: 28px; background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.list-tray > row { margin: 4px 2px; padding: 0 12px 0 0; min-height: 40px; border-radius: 99px; }
+.list-tray > row .sign { min-width: 40px; min-height: 40px; margin-left: -14px; border-radius: 99px; background-image: linear-gradient(135deg, #58585b, #2a2a2b); box-shadow: 2px 3px 6px var(--nx-lift); }
+.list-tray > row .sign image { color: #ffffff; }
+.list-tray > row:selected .sign { background-image: linear-gradient(135deg, #2e2e30, #0c0c0d); }
+.list-tray > row:selected .sign image { color: #ffffff; }
+.menu-wall { background-image: var(--nx-rail-fill); border-radius: 27px 0 0 27px; }
+.menu-sunk { margin: 0; padding: 8px; border-radius: 26px; background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.menu-sunk flowboxchild:hover, .menu-sunk flowboxchild:selected { background-color: var(--nx-raised); background-image: none; box-shadow: var(--nx-key); }
+.discs button.strip-key { padding: 4px 14px 4px 4px; }
+.discs button.strip-key image { min-width: 34px; min-height: 34px; border-radius: 99px; background-color: var(--nx-raised); color: var(--nx-fg); box-shadow: var(--nx-key); -gtk-icon-size: 16px; }
+.discs button.strip-key:checked image { background-image: linear-gradient(135deg, #4a4a4c, #1c1c1d); color: #ffffff; }
+.pct-cell { color: #1c1c1d; }
+.nx-tile.tile-wells { border-radius: 99px; padding: 7px 14px 7px 7px; background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.tile-wells .tile-sign { min-width: 40px; min-height: 40px; border-radius: 99px; background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.nx-tile.tile-wells.on { background-image: var(--nx-tab-fill); color: var(--nx-tab-ink); }
+.nx-tile.tile-wells.on .ts { color: var(--nx-tab-ink); opacity: 0.88; }
+.tile-wells.on .tile-sign { background-color: color-mix(in srgb, currentColor 15%, transparent); box-shadow: inset 2px 3px 5px rgba(0, 0, 0, 0.34); }
+.cc-section { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.upright scale, .upright scale > trough { border-radius: 20px; }
+.upright scale > trough { background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.upright scale > trough > highlight { background-image: linear-gradient(to right, #77777a, #4c4c4f); border-radius: 0 0 20px 20px; }
+.w-discs { padding: 7px; border-radius: 99px; background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.disc { min-width: 34px; min-height: 34px; color: var(--nx-dim); }
+.disc.today { color: var(--nx-tab-ink); background-image: var(--nx-tab-fill); box-shadow: 2px 3px 7px var(--nx-lift); }
+.hub-tray { background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.hub-tray .hub-stat { border-radius: 99px; padding: 8px 22px 8px 8px; }
+.shelf-disc { background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
+.store-card.card-disc { border-radius: 99px 28px 28px 99px; }
+button.set-tab { border-radius: 14px; box-shadow: var(--nx-key); }
+.nx-side.rail button.side-place { background-color: var(--nx-raised); box-shadow: var(--nx-key); margin: 4px 2px; }
+.nx-side.rail button.side-place.on { background-image: var(--nx-tab-fill); }
+.nx-side.rail button.side-place.on image { color: var(--nx-tab-ink); }

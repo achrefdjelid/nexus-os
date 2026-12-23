@@ -1,0 +1,62 @@
+/* Denim: one pale sheet. Keys are pressed out of it, wells into it, and what is on is denim blue. */
+.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 12px 26px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: none; background-image: none; box-shadow: inset 2px 2px 2px 0 var(--nx-lit), inset -2px -2px 3px 0 var(--nx-edge-low); }
+.pane.side-pane > .glass { background-image: var(--nx-rail-fill); }
+.task-face { border-radius: 99px; padding: 6px 7px; }
+.bar button.task.active .task-face { background-color: transparent; box-shadow: var(--nx-sunk); }
+.role-top .bar button.bar-button, .bar button.bar-search { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.bar button.bar-search { box-shadow: var(--nx-sunk); }
+.nx-search, entry { border: none; border-radius: 99px; background-color: transparent; box-shadow: var(--nx-sunk); }
+.nx-search:focus-within, entry:focus-within { box-shadow: var(--nx-sunk), 0 0 0 2px var(--nx-accent-text); outline: none; }
+.calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
+.rail-pane entry { background-color: transparent; color: var(--nx-rail-fg); }
+switch { background-image: none; background-color: transparent; box-shadow: var(--nx-sunk); }
+switch:checked { box-shadow: inset 3px 3px 6px rgba(20, 40, 84, 0.46); }
+switch > slider { background-color: #f1f5fa; box-shadow: 2px 3px 6px rgba(20, 40, 84, 0.40); }
+scale trough, progressbar trough { min-height: 12px; background-color: transparent; box-shadow: var(--nx-sunk); }
+scale highlight, progressbar progress { min-height: 12px; }
+.hub-stat, .hub-stat.hue-mint, .hub-stat.hue-ice, .hub-stat.hue-sky, .hub-stat.hue-lilac { color: var(--nx-fg); background-image: none; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.hub-stat .hub-under { color: var(--nx-dim); }
+.hub-stat.hue-ice { color: #ffffff; background-image: linear-gradient(to bottom, #54719f, #4c6896); }
+.hub-stat.hue-ice .hub-under { color: #f7faff; }
+.hub-sign { padding: 12px; border-radius: 99px; background-color: transparent; box-shadow: var(--nx-sunk); }
+.hub-stat.hue-ice .hub-sign { box-shadow: inset 3px 3px 6px rgba(20, 40, 84, 0.50), inset -2px -2px 5px rgba(255, 255, 255, 0.20); }
+.cal-day { background-color: var(--nx-raised); box-shadow: var(--nx-key); border-radius: 18px; }
+.calc-key { border-radius: 99px; box-shadow: var(--nx-key); }
+.calc-key:active, button.text-button:active:not(.flat) { box-shadow: var(--nx-sunk); transform: none; }
+
+/* -- how it is built: round keys on a sheet, thick capsules, a blue tray in a pale frame */
+.pads button.strip-key { padding: 6px 2px; font-size: 0.80em; }
+.pads button.strip-key:hover { background-color: transparent; }
+.pads button.strip-key image { min-width: 24px; min-height: 24px; padding: 14px; margin-bottom: 3px; border-radius: 99px; background-color: var(--nx-raised); color: var(--nx-accent-text); box-shadow: var(--nx-key); }
+.pads button.strip-key:checked { color: var(--nx-fg); background-image: none; box-shadow: none; }
+.pads button.strip-key:checked image { color: #ffffff; background-image: linear-gradient(to bottom, #4c6896, #54719f); box-shadow: inset 4px 4px 8px rgba(16, 34, 74, 0.50), inset -3px -3px 6px rgba(255, 255, 255, 0.16); }
+.pad-plate { margin: 12px 2px 12px 12px; border-radius: 36px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.menu-plate { padding: 10px; border-radius: 32px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.menu-pads flowboxchild:hover { background-color: transparent; box-shadow: var(--nx-key); }
+.menu-pads flowboxchild:selected { background-color: transparent; background-image: none; box-shadow: var(--nx-sunk); }
+.menu-foot { border-radius: 99px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.cc-plate { padding: 12px; border-radius: 34px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.cc-section { background-color: var(--nx-raised); box-shadow: var(--nx-raise); border-radius: 32px; }
+.nx-tile.tile-pad, .nx-tile.tile-pad.on { background-color: transparent; background-image: none; box-shadow: none; color: var(--nx-fg); min-height: 80px; padding: 4px 0; }
+.tile-pad .tile-sign { min-width: 52px; min-height: 52px; border-radius: 99px; background-color: var(--nx-raised); color: var(--nx-accent-text); box-shadow: var(--nx-key); }
+.tile-pad.on .tile-sign { color: #ffffff; background-image: linear-gradient(to bottom, #4c6896, #54719f); box-shadow: inset 4px 4px 8px rgba(16, 34, 74, 0.50), inset -3px -3px 6px rgba(255, 255, 255, 0.16); }
+.nx-tile.tile-dial { background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.nx-tile.tile-dial.on { color: #ffffff; background-image: linear-gradient(to bottom, #54719f, #4c6896); }
+.nx-tile.tile-dial.on .ts { color: #f7faff; opacity: 1; }
+.tile-dial .tile-sign { box-shadow: var(--nx-sunk); }
+.tile-dial.on .tile-sign { box-shadow: inset 3px 3px 6px rgba(16, 34, 74, 0.50), inset -2px -2px 5px rgba(255, 255, 255, 0.20); }
+.upright scale > trough { background-color: transparent; box-shadow: var(--nx-sunk); }
+.upright scale > trough > highlight { background-image: linear-gradient(to bottom, #7f9bc8, #5a78a8); }
+.w-sunken { margin: -4px; border: 7px solid color-mix(in srgb, var(--nx-raised) 70%, white); color: #ffffff; background-image: linear-gradient(160deg, #4c6896, #54719f); box-shadow: inset 5px 5px 10px rgba(16, 34, 74, 0.50), var(--nx-raise); }
+.quick-capsules .w-sunken { margin: 0; padding: 12px 16px; }
+.quick-capsules .now-day { font-size: 1.15em; }
+.quick-capsules .now-time { font-size: 1.9em; }
+.hub-frame { background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.shelf-pill { padding: 9px; border-radius: 99px; box-shadow: var(--nx-sunk); }
+.store-card.card-pill { border-radius: 99px; }
+button.set-tab { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.nx-side.rail button.side-place { padding: 5px 2px; border-radius: 26px; }
+.nx-side.rail button.side-place image { min-width: 20px; min-height: 20px; padding: 8px; border-radius: 99px; background-color: var(--nx-raised); color: var(--nx-accent-text); box-shadow: var(--nx-key); }
+.nx-side.rail button.side-place.on { background-image: none; box-shadow: none; color: var(--nx-rail-fg); }
+.nx-side.rail button.side-place.on image { color: #ffffff; background-image: linear-gradient(to bottom, #4c6896, #54719f); box-shadow: inset 4px 4px 8px rgba(16, 34, 74, 0.50); }

@@ -1,15 +1,21 @@
-# Status of Ashref OS 4.0.0
+# Status of Ashref OS 4.1.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 23 December 2026:
 
-    nexus-os-4.0.0-amd64.iso    1635678208 bytes
-    SHA-256  37c936a5fc148558c584b28a6eccf656cfe3c299687b8c0ff4479501bb3976e2
+    nexus-os-4.1.0-amd64.iso    1639393280 bytes
+    SHA-256  8aec241fc0096e847c297e1efb1190b8c8e6046178cfc0143e9fdf02ee14365e
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.0.0: the unit tests (233, 13 of them skipped), the desktop suite (235 of 235 checks), the security suite (58 of 58), the update channel (50 of 50), the update of an installed 3.1.0 (20 of 20), and new installations on an empty drive with Secure Boot and with BIOS, including recovery and safe graphics. After most of these runs only four pictures of the installer were replaced; the installation with BIOS and the motion and application checks ran on the final image.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.1.0: the unit tests (234, 13 of them skipped), the desktop suite (274 of 274 checks), the security suite (58 of 58), the update channel (50 of 50), the update of an installed 4.0.0 (19 of 19), and the installation with Secure Boot and with BIOS, each with its recovery and safe graphics entries.
 
 **Not tested**: any physical computer, and with it Brave on a real graphics card, sleeping and waking, and two monitors of different sizes.
+
+## What is new since 4.0.0
+
+- **Five templates**: Atelier, Denim, Haven, Monolith and Onyx, thirteen in all. The desktop suite opens the applications menu and the
+  control center in every one of them. Live blur, which needs a 3D driver, was not looked at with the new ones.
+- **Brave** no longer asks to unlock the keyring when it is started from a copied icon or as an installed web application.
 
 ## What is new since 3.1.0
 

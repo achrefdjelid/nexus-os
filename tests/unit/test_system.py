@@ -308,7 +308,7 @@ class Templates(Temp):
                     self.readable(rule["color"], self.solid(rule.get("background-image", "") + rule.get("background-color", "")), 4.5, f"{f.name}: {selector.strip()}")
 
     def test_every_template_is_complete(self):
-        self.assertEqual(len(looks.LOOKS), 8)
+        self.assertEqual(len(looks.LOOKS), 13)
         self.assertEqual(looks.LOOKS["ashref"].defaults["appearance.accent"], "lagoon")
         for name, look in looks.LOOKS.items():
             for wall in look.walls:

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-monolith-light" name="Monolith light" parent-scheme="Adwaita" version="1.0">
+  <style name="text" foreground="#07071a" background="#f7f7fc"/>
+  <style name="selection" foreground="#ffffff" background="#2f35f0"/>
+  <style name="cursor" foreground="#2f35f0"/>
+  <style name="current-line" background="#e6e6ec"/>
+  <style name="current-line-number" foreground="#07071a" background="#e6e6ec" bold="true"/>
+  <style name="line-numbers" foreground="#676774" background="#f7f7fc"/>
+</style-scheme>

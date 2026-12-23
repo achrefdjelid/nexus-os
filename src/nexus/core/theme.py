@@ -35,7 +35,8 @@ HUES = {"mint": "#8fc6c1", "ice": "#d3e7f1", "sky": "#9dbbdb", "lilac": "#b0aed6
 # Slices and bars, told apart by lightness as well as by hue.
 SERIES = ("#4a8cc4", "#4aa3a2", "#8a7fc4", "#9ec4d8", "#7f93a6")
 GNOME_ACCENT = {"lagoon": "teal", "violet": "purple", "copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate", "rose": "pink",
-                "azure": "blue", "lilac": "purple", "sage": "green", "flame": "orange", "sky": "blue", "electric": "blue", "mauve": "purple"}
+                "azure": "blue", "lilac": "purple", "sage": "green", "flame": "orange", "sky": "blue", "electric": "blue", "mauve": "purple",
+                "graphite": "slate", "denim": "blue", "amber": "orange", "ultramarine": "blue", "periwinkle": "blue"}
 MATERIALS = ("blur", "mica", "solid")
 # (thin surfaces such as the taskbar, surfaces that carry text) for each material
 ALPHA = {"blur": {"dark": (0.56, 0.74), "light": (0.56, 0.78)}, "mica": {"dark": (0.60, 0.78), "light": (0.60, 0.82)},
@@ -141,6 +142,7 @@ def css_variables(scheme="dark", accent="lagoon", high_contrast=False, material=
     # what a template may put in the place of a plain colour: the material of cards, keys and of what is chosen
     parts = {"key": "var(--nx-raise)", "key-fill": f"linear-gradient(to bottom, {t['sheen']}, rgba(255,255,255,0) 90%)", "key-ground": t["fill-strong"], "key-deep": t["fill-strong"], "key-ink": t["fg"],
              "press": f"inset 0 1px 0 0 rgba(255,255,255,0.36), 0 3px 9px {t['lift']}", "window-fill": "none",
+             "sunk": f"inset 0 2px 5px {t['lift']}",                # the edge of a tray that is pressed into a surface
              "tab-fill": "var(--nx-accent-fill)", "tab-ink": t["accent-ink"], "tab-shadow": "var(--nx-press)",
              "pick-fill": "linear-gradient(to bottom, #d5e2ee, #b1c5d7)", "pick-ink": "#15273a", "pick-icon": "#35607c", "pick-dim": "#3a5066",
              "pick-shadow": "inset 0 1px 0 0 rgba(255,255,255,0.75), 0 3px 9px rgba(5,12,21,0.34)",

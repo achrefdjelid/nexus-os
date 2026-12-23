@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-denim-dark" name="Denim dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#eff4fb" background="#1d2636"/>
+  <style name="selection" foreground="#ffffff" background="#5672a0"/>
+  <style name="cursor" foreground="#8ba0c2"/>
+  <style name="current-line" background="#2c3444"/>
+  <style name="current-line-number" foreground="#eff4fb" background="#2c3444" bold="true"/>
+  <style name="line-numbers" foreground="#868d98" background="#1d2636"/>
+</style-scheme>

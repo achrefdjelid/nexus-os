@@ -54,3 +54,44 @@ button.strip-key:checked { color: var(--nx-pick-ink); background-image: var(--nx
 .shelf-ball { padding: 16px; border-radius: 99px; }
 .shelf-poster { padding: 20px 0; }
 .reel-end { min-width: 24px; min-height: 24px; padding: 4px; margin: 4px; border-radius: 99px; }
+
+/* sliders that stand: a thick column, filled from below; the picture sits on a key of its own, so it can be read over either part */
+.upright scale { padding: 0; margin: 0; min-width: 60px; border-radius: 30px; }
+.upright scale > trough { min-width: 60px; min-height: 0; border-radius: 30px; margin: 0; }
+.upright scale > trough > highlight { min-width: 60px; min-height: 0; border-radius: 0 0 30px 30px; box-shadow: none; }
+.upright scale > trough > slider, .upright scale > trough > slider:hover { min-width: 60px; min-height: 2px; margin: 0; border-radius: 0; background-color: transparent; background-image: none; box-shadow: none; transform: none; }
+.upright button { min-width: 38px; min-height: 38px; padding: 0; margin: 0 0 9px; border-radius: 99px; background-color: var(--nx-raised); background-image: none; color: var(--nx-fg); box-shadow: var(--nx-key); }
+.upright label { margin-top: 9px; padding: 1px 8px; border-radius: 99px; font-size: 0.80em; font-weight: 700; background-color: var(--nx-raised); color: var(--nx-fg); }
+.columns { padding: 6px 0 2px; }
+.nx-tile.tile-pad, .nx-tile.tile-lens { padding: 8px 2px; min-height: 76px; }
+.nx-tile.tile-pad .tt, .nx-tile.tile-lens .tt { font-size: 0.77em; }
+.tile-dial .tile-sign { min-width: 40px; min-height: 40px; border-radius: 99px; }
+.nx-tile.tile-dial { padding: 8px 8px 8px 20px; border-radius: 99px; }
+.cc-now { padding: 18px 20px; border-radius: var(--nx-r-card); }
+.now-word { font-weight: 500; }
+.now-day { font-size: 1.55em; font-weight: 800; letter-spacing: -0.02em; }
+.now-time { font-size: 2.3em; font-weight: 800; font-feature-settings: "tnum"; letter-spacing: -0.03em; }
+.slab { padding: 11px 16px; border-radius: var(--nx-r-item); }
+.slab-tab { min-width: 20px; padding: 11px 4px; border-radius: 0 10px 10px 0; }
+.slab-pill { padding: 3px 13px; border-radius: 99px; font-size: 0.86em; font-weight: 600; }
+.slab-name { font-weight: 650; }
+.rooms-title { font-size: 1.9em; font-weight: 750; letter-spacing: -0.02em; }
+.chip-row { padding: 0 14px 10px; }
+.pad-plate { padding: 14px 10px 10px; }
+.home-sky { color: #f0a024; }
+.home-date { font-weight: 600; font-size: 0.88em; letter-spacing: 0.04em; color: var(--nx-dim); }
+.clock-home { font-size: 46px; font-weight: 700; }
+.clock-sunken, .clock-slab, .clock-lens, .clock-roman { font-size: 42px; font-weight: 800; }
+.w-sunken { padding: 16px 20px; border-radius: 30px; }
+.sunken-date { font-size: 1.5em; font-weight: 800; }
+.w-slab-black, .w-slab { padding: 12px 18px; border-radius: 16px; }
+.disc { min-width: 40px; min-height: 40px; border-radius: 99px; font-weight: 700; }
+.shelf-lens { padding: 13px; border-radius: 99px; }
+.shelf-disc { padding: 9px; border-radius: 99px; }
+.menu-bar, .menu-foot { padding: 8px 12px; border-radius: var(--nx-r-card); }
+.menu-wall { padding: 20px 14px 14px; }
+.stack-who .menu-hello { font-size: 1.5em; }
+.lens-words .menu-hello { font-size: 1.7em; font-weight: 850; }
+.lens-plate { padding: 14px; border-radius: 38px; }
+.hub-tray { padding: 12px; border-radius: var(--nx-r-card); }
+.hub-frame { padding: 14px; border-radius: 44px; }

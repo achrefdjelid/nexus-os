@@ -7,7 +7,7 @@ import math
 
 TAU = math.tau
 FULL = (0.93, 0.34, 0.27)                 # a drive that is nearly full
-WIDE = ("tube", "bar", "line")            # these are lines; the others are round
+WIDE = ("tube", "bar", "line", "trough", "slide", "vial")            # these are lines; the others are round
 
 
 def rounded(cr, x, y, w, h, r):
@@ -183,7 +183,129 @@ def line(cr, w, h, at, fg, accent, other):
     cr.fill()
 
 
-KINDS = {"ring": ring, "tube": tube, "orb": orb, "ticks": ticks, "knob": knob, "bar": bar, "halo": halo, "line": line}
+def cell(cr, w, h, at, fg, accent, other):
+    """A disc in a metal frame that fills with grey from below."""
+    import cairo
+    r = min(w, h) / 2 - 4
+    cx, cy = w / 2, h / 2 - 1
+    for i in range(4):                                    # the soft shadow it throws
+        cr.set_source_rgba(0, 0, 0, 0.07)
+        cr.arc(cx + 1.5, cy + 2.5, r + 1.5 - i, 0, TAU)
+        cr.fill()
+    g = cairo.LinearGradient(cx - r, cy - r, cx + r, cy + r)
+    g.add_color_stop_rgb(0, 1, 1, 1)
+    g.add_color_stop_rgb(0.5, 0.74, 0.74, 0.74)
+    g.add_color_stop_rgb(1, 0.52, 0.52, 0.53)
+    cr.arc(cx, cy, r, 0, TAU)
+    cr.set_source(g)
+    cr.fill()
+    inner = r * 0.84
+    cr.save()
+    cr.arc(cx, cy, inner, 0, TAU)
+    cr.clip()
+    cr.set_source_rgb(0.93, 0.93, 0.925)
+    cr.paint()
+    top = cy + inner - 2 * inner * max(0.04, at)
+    cr.rectangle(cx - inner, top, 2 * inner, 2 * inner)
+    cr.set_source_rgb(*(FULL if accent == FULL else (0.62, 0.62, 0.625)))
+    cr.fill()
+    cr.rectangle(cx - inner, top, 2 * inner, 1.5)
+    cr.set_source_rgba(0, 0, 0, 0.30)
+    cr.fill()
+    cr.restore()
+    cr.set_source_rgba(0, 0, 0, 0.26)
+    cr.set_line_width(1.4)
+    cr.arc(cx, cy, inner, math.pi, math.pi * 1.6)
+    cr.stroke()
+
+
+def trough(cr, w, h, at, fg, accent, other):
+    """A thick capsule pressed into the sheet, filled up to a straight edge."""
+    import cairo
+    t = min(h - 2, 24)
+    y = (h - t) / 2
+    cr.save()
+    rounded(cr, 1, y, w - 2, t, t / 2)
+    cr.clip()
+    cr.set_source_rgba(*fg, 0.10)
+    cr.paint()
+    cr.rectangle(1, y, max(6, (w - 2) * at), t)
+    cr.set_source_rgb(*accent)
+    cr.fill()
+    g = cairo.LinearGradient(0, y, 0, y + t)              # the shadow of the edge above, the light on the edge below
+    g.add_color_stop_rgba(0, 0, 0, 0, 0.26)
+    g.add_color_stop_rgba(0.34, 0, 0, 0, 0)
+    g.add_color_stop_rgba(0.80, 1, 1, 1, 0)
+    g.add_color_stop_rgba(1, 1, 1, 1, 0.34)
+    cr.set_source(g)
+    cr.paint()
+    cr.restore()
+
+
+def slide(cr, w, h, at, fg, accent, other):
+    """The slider of a lamp: a line, its warm part, and a round knob."""
+    y, r = h / 2, min(h / 2 - 2, 8)
+    x = r + 2 + (w - 2 * r - 4) * at
+    for end, color, alpha in ((w - 3, fg, 0.16), (x, accent, 1)):
+        rounded(cr, 3, y - 2.5, end - 3, 5, 2.5)
+        cr.set_source_rgba(*color, alpha)
+        cr.fill()
+    for i in range(3):
+        cr.set_source_rgba(0, 0, 0, 0.10)
+        cr.arc(x, y + 1.5, r + 1 - i * 0.7, 0, TAU)
+        cr.fill()
+    cr.set_source_rgb(1, 1, 1)
+    cr.arc(x, y, r, 0, TAU)
+    cr.fill()
+
+
+def donut(cr, w, h, at, fg, accent, other):
+    """A thick ring; what is used is cut into three colours."""
+    r = min(w, h) / 2 - 8
+    cr.translate(w / 2, h / 2)
+    cr.set_line_width(12)
+    cr.set_source_rgba(*fg, 0.12)
+    cr.arc(0, 0, r, 0, TAU)
+    cr.stroke()
+    start, sweep = -math.pi / 2, TAU * max(0.02, at)
+    for i, color in enumerate((accent, (0.88, 0.13, 0.69), (0.07, 0.79, 0.53)) if accent != FULL else (FULL,) * 3):
+        cr.set_source_rgb(*color)
+        a = start + sweep * (0, 0.55, 0.82)[i]
+        cr.arc(0, 0, r, a, start + sweep * (0.55, 0.82, 1)[i])
+        cr.stroke()
+
+
+def vial(cr, w, h, at, fg, accent, other):
+    """A pill of glass: polished black as far as it is full, white frost behind."""
+    import cairo
+    t = min(h - 4, 22)
+    y = (h - t) / 2 - 1
+    rounded(cr, 2, y + 3, w - 4, t, t / 2)
+    cr.set_source_rgba(0.03, 0.05, 0.16, 0.22)
+    cr.fill()
+    cr.save()
+    rounded(cr, 1, y, w - 2, t, t / 2)
+    cr.clip()
+    cr.set_source_rgba(0.92, 0.95, 1, 0.80)
+    cr.paint()
+    cr.rectangle(1, y, max(8, (w - 2) * at), t)
+    cr.set_source_rgb(*(FULL if accent == FULL else (0.03, 0.04, 0.08)))
+    cr.fill()
+    g = cairo.LinearGradient(0, y, 0, y + t * 0.5)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.62)
+    g.add_color_stop_rgba(1, 1, 1, 1, 0.04)
+    rounded(cr, t * 0.35, y + 2, w - 2 - t * 0.7, t * 0.36, t * 0.18)
+    cr.set_source(g)
+    cr.fill()
+    cr.restore()
+    rounded(cr, 1.6, y + 0.6, w - 3.2, t - 1.2, t / 2)
+    cr.set_line_width(1.3)
+    cr.set_source_rgba(1, 1, 1, 0.85)
+    cr.stroke()
+
+
+KINDS = {"ring": ring, "tube": tube, "orb": orb, "ticks": ticks, "knob": knob, "bar": bar, "halo": halo, "line": line,
+         "cell": cell, "trough": trough, "slide": slide, "donut": donut, "vial": vial}
 
 
 def gauge(kind, cr, w, h, at, fg, accent, other):
@@ -194,6 +316,19 @@ def gauge(kind, cr, w, h, at, fg, accent, other):
 def graph(kind, cr, w, h, rows, fg):
     """`rows` are (values from 0 to 100, colour); the first one is drawn on top and gets the emphasis of the template."""
     main, color = rows[0]
+    if kind == "steps":                                   # narrow wells with a dark block in each
+        n = 16
+        some, slot = max(1, len(main) // n), w / n
+        for i in range(n):
+            part = list(main)[len(main) - (n - i) * some:len(main) - (n - i - 1) * some] or [0]
+            x, wide, tall = i * slot + slot * 0.18, slot * 0.64, max(4, (h - 4) * min(100, sum(part) / len(part)) / 100)
+            rounded(cr, x, 0, wide, h, 4)
+            cr.set_source_rgba(*fg, 0.10)
+            cr.fill()
+            rounded(cr, x + 1.5, h - tall - 1.5, wide - 3, tall, 3)
+            cr.set_source_rgba(*(color if i == n - 1 else fg), 1 if i == n - 1 else 0.44)
+            cr.fill()
+        return
     if kind in ("pills", "bars"):
         n = 15 if kind == "pills" else 12
         some = len(main) // n

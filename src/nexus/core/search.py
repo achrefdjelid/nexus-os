@@ -11,7 +11,7 @@ from . import calc
 PAGES = [  # id, title, keywords, icon
     ("home", "Overview", "settings home start summary", "user-home-symbolic"),
     ("account", "Account", "my name picture photo avatar password profile sign in online", "avatar-default-symbolic"),
-    ("templates", "Templates", "design theme look style whole glass aurora clay ember skyline orbit velvet skin", "preferences-desktop-theme-symbolic"),
+    ("templates", "Templates", "design theme look style whole glass aurora clay ember skyline orbit velvet atelier denim haven monolith onyx skin", "preferences-desktop-theme-symbolic"),
     ("appearance", "Appearance", "theme dark light accent colour color wallpaper background effects blur font text typeface letters bold", "applications-graphics-symbolic"),
     ("animations", "Animations", "motion movement effects minimise minimize slide zoom fire speed transition elastic wobbly cube taskbar hide", "media-playlist-shuffle-symbolic"),
     ("taskbar", "Dock and taskbar", "panel dock bar top side panel layout studio position left right top bottom hide size pinned clock workspaces", "view-dual-symbolic"),

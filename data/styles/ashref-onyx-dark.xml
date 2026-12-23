@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-onyx-dark" name="Onyx dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#f3f6ff" background="#131a34"/>
+  <style name="selection" foreground="#ffffff" background="#2b4fb8"/>
+  <style name="cursor" foreground="#879bd6"/>
+  <style name="current-line" background="#232942"/>
+  <style name="current-line-number" foreground="#f3f6ff" background="#232942" bold="true"/>
+  <style name="line-numbers" foreground="#83889a" background="#131a34"/>
+</style-scheme>

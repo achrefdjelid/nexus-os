@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-haven-dark" name="Haven dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#f5f6f8" background="#1d1f23"/>
+  <style name="selection" foreground="#10202f" background="#f0a024"/>
+  <style name="cursor" foreground="#f0a024"/>
+  <style name="current-line" background="#2c2e32"/>
+  <style name="current-line-number" foreground="#f5f6f8" background="#2c2e32" bold="true"/>
+  <style name="line-numbers" foreground="#898a8e" background="#1d1f23"/>
+</style-scheme>

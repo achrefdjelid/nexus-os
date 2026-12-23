@@ -1,0 +1,43 @@
+/* Haven: the panel of a quiet house. Soft white cards, thin black pictures, and one warm light for what is on. */
+.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 12px 28px var(--nx-shadow); }
+.pane > .glass, .floating .pane.bar-pane > .glass { border: none; background-image: none; box-shadow: inset 1px 1px 1px 0 var(--nx-lit), inset -1px -1px 1px 0 var(--nx-edge-low); }
+.task-face { padding: 5px 7px; border-radius: 14px; }
+.bar button.task.active .task-face { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.task.active .mark { background-color: #f0a024; }
+.bar button.space.on { background-color: #f0a024; }
+.nx-search, entry { border: none; border-radius: 16px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.nx-search:focus-within, entry:focus-within { box-shadow: var(--nx-raise), 0 0 0 2px #f0a024; outline: none; }
+.calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
+.rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
+switch { background-image: none; background-color: var(--nx-fill-strong); box-shadow: var(--nx-sunk); }
+switch:checked { background-image: linear-gradient(to bottom, #f0a024, #f6bd5a); }
+switch > slider { background-color: #ffffff; }
+scale trough, progressbar trough { min-height: 5px; background-color: color-mix(in srgb, var(--nx-fg) 14%, transparent); }
+scale highlight, progressbar progress { min-height: 5px; }
+.hub-stat, .hub-stat.hue-mint, .hub-stat.hue-ice, .hub-stat.hue-sky, .hub-stat.hue-lilac { color: var(--nx-fg); background-image: none; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.hub-stat .hub-under { color: var(--nx-dim); }
+.hub-stat .hub-name { font-weight: 500; color: var(--nx-dim); }
+.hub-sign { background-color: transparent; box-shadow: none; padding: 2px 0; }
+.hub-stat .hub-value { font-size: 1.45em; }
+.cal-day { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+
+/* -- how it is built: a large title, rooms as chips, a card for every device, a bar at the foot */
+.chips { padding: 6px; }
+.chips button.strip-key { padding: 10px 22px; border-radius: 15px; background-color: var(--nx-fill); }
+.chips button.strip-key:checked { font-weight: 700; }
+.menu-rooms .menu-hello { font-size: 2.1em; font-weight: 750; }
+.menu-rooms .menu-today { font-weight: 600; font-size: 0.92em; }
+.menu-rooms flowboxchild { margin: 5px; border-radius: 18px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.menu-rooms flowboxchild:selected { background-color: var(--nx-raised); background-image: none; box-shadow: var(--nx-raise), inset 0 0 0 2px #f0a024; }
+.tile-device { padding: 15px 14px 13px; }
+.menu-bar { border-radius: 20px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.nx-tile.tile-devices { padding: 11px 14px 10px; min-height: 70px; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.tile-devices .tt { font-weight: 450; font-size: 0.92em; color: var(--nx-dim); }
+.tile-devices .ts { font-weight: 700; font-size: 1.12em; color: var(--nx-fg); }
+.nx-tile.tile-devices.on { background-image: none; color: var(--nx-fg); box-shadow: var(--nx-raise); }
+.nx-tile.tile-devices.on .ts { color: var(--nx-fg); opacity: 1; }
+.tile-devices.on image { color: var(--nx-pick-icon); }
+.cc-section { background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
+.store-card { border-radius: 20px; }
+.section-card, .raised { border-radius: 20px; }
+button.set-tab { border-radius: 13px; background-color: var(--nx-fill); }

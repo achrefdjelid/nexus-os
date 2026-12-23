@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-atelier-light" name="Atelier light" parent-scheme="Adwaita" version="1.0">
+  <style name="text" foreground="#141415" background="#dededd"/>
+  <style name="selection" foreground="#ffffff" background="#3f4042"/>
+  <style name="cursor" foreground="#3f4042"/>
+  <style name="current-line" background="#d0d0cf"/>
+  <style name="current-line-number" foreground="#141415" background="#d0d0cf" bold="true"/>
+  <style name="line-numbers" foreground="#5b5b5b" background="#dededd"/>
+</style-scheme>

@@ -186,6 +186,18 @@ def find_app(app_id: str):
     return _apps.get(key) or next((a for k, a in _apps.items() if k.rsplit(".", 1)[-1] == key), None)
 
 
+OWN_START = {"/usr/lib/nexus/brave": ("brave-browser", "brave-browser-stable")}
+
+
+def started_our_way(argv: list[str]) -> list[str]:
+    """The same command through the starter this system has for the program. Copies of a menu entry on the desktop and the web
+    applications that Brave installs name the program itself; without its starter it asks for the password of the keyring."""
+    for starter, names in OWN_START.items():
+        if argv and argv[0].startswith("/") and argv[0].rsplit("/", 1)[1] in names and os.access(starter, os.X_OK):
+            return [starter, *argv[1:]]
+    return argv
+
+
 def fit(width: int, height: int) -> tuple[int, int]:
     """A start size for a window that fits on the smallest connected display and leaves the panel free."""
     display = Gdk.Display.get_default()

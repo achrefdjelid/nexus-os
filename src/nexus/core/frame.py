@@ -7,6 +7,11 @@ The template decides what the places look like and where they are (nexus.core.fo
     tabs                           search, words and the account in one row above the page
     rail                           pictures with their names under them, at the side
     foot                           a bar of round keys that floats at the foot of the window
+    tray                           a list in a sunken tray: a round key with a card behind it for every place
+    slabs                          a list of thick slabs, each with a tab that sticks out behind it
+    pads                           round keys side by side, with their names under them; the chosen one is pressed in
+    rooms                          a large title, and the places as chips under it
+    lens                           a row of glass lenses above the page; the chosen one opens and shows its name
 
 The parts of the application (page, header, search field, account) are handed in once. They are taken along when the template changes."""
 from __future__ import annotations
@@ -14,29 +19,34 @@ from __future__ import annotations
 from . import forms, ui
 from .ui import Adw, GLib, Gtk, Pango, box, label
 
-LISTS = ("side", "bubbles", "blocks", "fade")
+LISTS = ("side", "bubbles", "blocks", "fade", "tray", "slabs")
 
 
 class Strip(Gtk.Box):
-    """Keys of which one is chosen. `show` says what is on them: "text", "icon", "both", or "stack" (the name under the picture)."""
+    """Keys of which one is chosen. `show` says what is on them: "text", "icon", "both", or "stack" (the name under the picture).
+    `across` puts them in rows of that many."""
 
-    def __init__(self, picked, show: str = "text", vertical: bool = False, css=(), spacing: int = 4):
+    def __init__(self, picked, show: str = "text", vertical: bool = False, css=(), spacing: int = 4, across: int = 0):
         super().__init__(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=spacing, css_classes=["strip", f"strip-{show}", *css])
-        self.picked, self.show, self.keys, self.busy = picked, show, {}, False
+        self.picked, self.show, self.keys, self.busy, self.across = picked, show, {}, False, across
 
     def fill(self, items, extras=None):
         ui.clear(self)
         self.keys, first = {}, None
+        if self.across:
+            grid = Gtk.Grid(column_homogeneous=True, column_spacing=self.get_spacing(), row_spacing=self.get_spacing(), hexpand=True)
+            self.append(grid)
         for n, (ident, title, icon) in enumerate(items):
             image, name = Gtk.Image(icon_name=icon), label(title, "strip-name", ellipsize=Pango.EllipsizeMode.END if self.show == "stack" else Pango.EllipsizeMode.NONE)
             badge = label("", "badge", visible=False, valign=Gtk.Align.CENTER)
             if self.show == "stack":
                 name.set_xalign(0.5)
                 name.set_max_width_chars(10)
+                image.set_halign(Gtk.Align.CENTER)        # a round key stays round over a long name
                 face = box(image, name, vertical=True, spacing=4, halign=Gtk.Align.CENTER)
             else:
                 face = box(*([] if self.show == "text" else [image]), *([] if self.show == "icon" else [name]), badge, spacing=9, halign=Gtk.Align.START if self.get_orientation() == Gtk.Orientation.VERTICAL and self.show == "both" else Gtk.Align.CENTER)
-            if n and self.show == "text":
+            if n and self.show == "text" and not self.has_css_class("chips"):
                 self.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["strip-line"]))
             b = Gtk.ToggleButton(child=face, css_classes=["flat", "strip-key"], group=first, focus_on_click=False)
             b.badge, b.ident = badge, ident
@@ -46,9 +56,21 @@ class Strip(Gtk.Box):
             first = first or b
             b.connect("clicked", lambda b: self.press(b))
             self.keys[ident] = b
+            more = extras[ident]() if extras and ident in extras else None
+            if self.across:
+                cell = b
+                if self.has_css_class("lenses"):          # these stay round
+                    b.set_halign(Gtk.Align.CENTER)
+                if more:                                  # a small key at the corner of the large one
+                    cell = Gtk.Overlay(child=b)
+                    more.set_halign(Gtk.Align.END)
+                    more.set_valign(Gtk.Align.START)
+                    cell.add_overlay(more)
+                grid.attach(cell, n % self.across, n // self.across, 1, 1)
+                continue
             self.append(b)
-            if extras and ident in extras:
-                self.append(extras[ident]())
+            if more:
+                self.append(more)
 
     def press(self, b):
         b.set_active(True)
@@ -108,6 +130,13 @@ class Reel(Gtk.Box):
         return True
 
 
+def slab(face: Gtk.Widget) -> Gtk.Widget:
+    """A thick slab with the tab that sticks out behind it."""
+    face.add_css_class("slab")
+    face.set_hexpand(True)
+    return box(face, box(Gtk.Image(icon_name="go-next-symbolic", pixel_size=12), css=("slab-tab",), valign=Gtk.Align.CENTER))
+
+
 class List(Gtk.ListBox):
     """The same as a list, with an optional second line and headings."""
 
@@ -132,7 +161,8 @@ class List(Gtk.ListBox):
             badge = label("", "badge", visible=False, valign=Gtk.Align.CENTER)
             sign = box(Gtk.Image(icon_name=icon, pixel_size=18, halign=Gtk.Align.CENTER, hexpand=True), css=("sign",), valign=Gtk.Align.CENTER)
             sign.set_hexpand(False)
-            row = Gtk.ListBoxRow(child=box(sign, box(*words, vertical=True, valign=Gtk.Align.CENTER, hexpand=True), badge, *([extras[ident]()] if extras and ident in extras else []), spacing=12))
+            face = box(sign, box(*words, vertical=True, valign=Gtk.Align.CENTER, hexpand=True), badge, *([extras[ident]()] if extras and ident in extras else []), spacing=12)
+            row = Gtk.ListBoxRow(child=slab(face) if self.has_css_class("list-slabs") else face)
             row.ident, row.section, row.badge = ident, (sections or {}).get(ident, ""), badge
             row.update_property([Gtk.AccessibleProperty.LABEL], [title])
             self.rows[ident] = row
@@ -258,3 +288,22 @@ class Frame(Adw.Bin):
         row = box(self.slot("foot", css_classes=["nav-who"], hexpand=True), self.slot("search", css_classes=["nav-search"]), spacing=12, css=("nav-row",))
         bar = box(Reel(self.nav), halign=Gtk.Align.CENTER, css=("nav-dock",))
         return box(header, row, page, bar, vertical=True)
+
+    def as_pads(self, page, header):
+        self.nav = Strip(self.picked, "stack", css=("pads",), spacing=2, across=2)
+        side = box(self.slot("search", css_classes=["nav-search"]), Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.EXTERNAL, vexpand=True),
+                   self.slot("foot", css_classes=["nav-who"]), vertical=True, css=("pad-plate",))
+        side.set_size_request(216, -1)
+        side.set_hexpand(False)
+        return Gtk.WindowHandle(child=box(side, box(header, page, vertical=True, hexpand=True)))
+
+    def as_rooms(self, page, header):
+        self.nav = Strip(self.picked, "text", css=("chips",), spacing=8)
+        name = label(self.title, "rooms-title", valign=Gtk.Align.CENTER)
+        row = box(name, box(hexpand=True), self.slot("search", css_classes=["nav-search"], valign=Gtk.Align.CENTER), self.slot("foot", css_classes=["nav-who"], valign=Gtk.Align.CENTER), spacing=12, css=("nav-row",))
+        return box(header, row, box(Reel(self.nav), css=("chip-row",)), page, vertical=True)
+
+    def as_lens(self, page, header):
+        self.nav = Strip(self.picked, "both", css=("lenses",), spacing=10)
+        row = box(self.slot("foot", css_classes=["nav-who"], valign=Gtk.Align.CENTER), box(Reel(self.nav), halign=Gtk.Align.CENTER, hexpand=True), self.slot("search", css_classes=["nav-search"], valign=Gtk.Align.CENTER), spacing=12, css=("nav-row",))
+        return box(header, row, page, vertical=True)

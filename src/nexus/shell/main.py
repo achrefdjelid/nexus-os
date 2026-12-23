@@ -546,6 +546,7 @@ class Shell(Adw.Application):
             argv = [a.replace("%%", "%") for a in shlex.split(line) if a not in ("%f", "%F", "%u", "%U", "%i", "%c", "%k", "%d", "%D", "%n", "%N", "%v", "%m")]
         except ValueError:
             argv = []
+        argv = ui.started_our_way(argv)
         if hasattr(info, "get_boolean") and info.get_boolean("Terminal"):
             argv = ["nexus-app", "terminal", "--", *argv]
         if argv:

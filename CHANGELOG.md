@@ -2,6 +2,22 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.1.0 (23 December 2026)
+
+Five new templates, so there are thirteen now. Each is a system of its own like those of 4.0: its own icons, applications menu, control center, windows, System Hub, Store, side panel, clock, gauge, chart and wallpapers, by night and by day. The eight older ones have not changed.
+
+### Templates
+- **Atelier**: plaster in the light of a window, only greys and black. Raised cards and sunken trays, a clock with Roman figures, round signs that lie over the end of a pill, standing sliders in wells.
+- **Denim**: everything pressed out of one pale sheet, with a single denim blue. Round keys instead of lists, a blue tray with the date in a thick frame, thick capsules for sound and brightness.
+- **Haven**: the calm white panel of a house. A large title, rooms as chips, a card with a small switch for every device, one warm amber light, and a taskbar at the foot.
+- **Monolith**: thick white slabs before midnight blue, one of them black, with electric blue. The applications menu is a stack of slabs with tabs that stick out at its side.
+- **Onyx**: clear glass with bright rims before a blue haze, and round lenses of white frost and polished black.
+- Control centers can have standing sliders: thick columns for sound, every display and the microphone.
+- On a small screen the applications menu is never higher than the room there is for it.
+
+### Brave
+- The window that sometimes asked for a password or key when Brave opened ("Unlock Keyring") came from this system, not from you: after an automatic sign-in the keyring is still locked. 4.0.0 ended it for the menu, the dock and links; now it no longer comes either from a Brave icon copied to the desktop or from web sites that Brave installed as applications.
+
 ## 4.0.0 (23 December 2026)
 
 Every template is now a system of its own: other icons, another applications menu, another control center, other windows, clocks and cards, not only other colours. Desktop icons can be moved, renamed and sized, and everyday changes no longer ask for the password.

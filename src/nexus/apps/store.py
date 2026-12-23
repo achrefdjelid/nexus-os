@@ -223,18 +223,26 @@ class Store(NexusApp):
         name = label(app["name"], "heading", ellipsize=Pango.EllipsizeMode.END, max_width_chars=16)
         about = label(app["summary"], ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, lines=2, wrap=True, max_width_chars=20, yalign=0, valign=Gtk.Align.START)
         b = self.install_button(app["pkg"])
-        if form == "row":                         # a line with a small key at its end
+        if form in ("row", "disc", "pill", "slab"):       # a line with a small key at its end
             about.set_lines(1)
             about.set_wrap(False)
-            face = box(self.icon(app, 44), box(name, about, vertical=True, spacing=2, hexpand=True, valign=C), b, spacing=14, margin_top=12, margin_bottom=12, margin_start=14, margin_end=14)
-            return self.pressable(face, app, 300)
-        if form == "orb":                         # the picture in a bubble, all else under it
+            picture = self.icon(app, 44) if form == "row" else box(self.icon(app, 38), css=(f"shelf-{form}",), valign=C)
+            face = box(picture, box(name, about, vertical=True, spacing=2, hexpand=True, valign=C), b, spacing=14, margin_top=12, margin_bottom=12, margin_start=14, margin_end=14)
+            card = self.pressable(face, app, 300)
+            card.add_css_class(f"card-{form}")
+            return card
+        if form == "device":                      # like a device of the house: picture, name, what it does, and the key below
+            b.set_halign(Gtk.Align.START)
+            words = box(name, about, vertical=True, spacing=2)
+            words.set_size_request(-1, 60)
+            return self.pressable(box(box(self.icon(app, 46), halign=Gtk.Align.START), words, b, vertical=True, spacing=10, margin_top=16, margin_bottom=14, margin_start=18, margin_end=16), app, 204)
+        if form in ("orb", "lens"):               # the picture in a bubble, all else under it
             for w in (name, about):
                 w.set_xalign(0.5)
                 w.set_justify(Gtk.Justification.CENTER)
             about.set_size_request(-1, 38)
             b.set_halign(C)
-            ball = box(self.icon(app, 60), css=("shelf-ball",), halign=C)
+            ball = box(self.icon(app, 60), css=("shelf-ball" if form == "orb" else "shelf-lens",), halign=C)
             return self.pressable(box(ball, name, about, b, vertical=True, spacing=8, margin_top=16, margin_bottom=16, margin_start=12, margin_end=12), app, 190)
         if form == "poster":                      # a picture of the application above its name
             top = box(self.icon(app, 72), css=("shelf-poster",), halign=Gtk.Align.FILL)

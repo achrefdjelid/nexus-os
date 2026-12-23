@@ -23,6 +23,11 @@ FORMS = {
     "skyline": {"nav": "tabs", "menu": "poster", "quick": "round", "clock": "date", "gauge": "bar", "graph": "area", "hub": "hero", "shelf": "poster", "side": "panel"},
     "orbit": {"nav": "rail", "menu": "theatre", "quick": "stack", "clock": "halo", "gauge": "halo", "graph": "glow", "hub": "featured", "shelf": "poster", "side": "labels"},
     "velvet": {"nav": "fade", "menu": "list", "quick": "pills", "clock": "welcome", "gauge": "line", "graph": "marker", "hub": "welcome", "shelf": "row", "side": "text"},
+    "atelier": {"nav": "tray", "menu": "desk", "quick": "wells", "clock": "roman", "gauge": "cell", "graph": "steps", "hub": "gallery", "shelf": "disc", "side": "discs"},
+    "denim": {"nav": "pads", "menu": "pads", "quick": "capsules", "clock": "sunken", "gauge": "trough", "graph": "pills", "hub": "mosaic", "shelf": "pill", "side": "pads", "controls": LEFT},
+    "haven": {"nav": "rooms", "menu": "rooms", "quick": "devices", "clock": "home", "gauge": "slide", "graph": "line", "hub": "devices", "shelf": "device", "side": "panel"},
+    "monolith": {"nav": "slabs", "menu": "stack", "quick": "slabs", "clock": "slab", "gauge": "donut", "graph": "bars", "hub": "stack", "shelf": "slab", "side": "slabs"},
+    "onyx": {"nav": "lens", "menu": "lens", "quick": "lenses", "clock": "lens", "gauge": "vial", "graph": "glow", "hub": "lenses", "shelf": "lens", "side": "bubbles", "controls": LEFT},
 }
 
 

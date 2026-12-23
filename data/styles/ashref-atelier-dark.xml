@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-atelier-dark" name="Atelier dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#f4f4f3" background="#242425"/>
+  <style name="selection" foreground="#ffffff" background="#3f4042"/>
+  <style name="cursor" foreground="#a1a2a3"/>
+  <style name="current-line" background="#333333"/>
+  <style name="current-line-number" foreground="#f4f4f3" background="#333333" bold="true"/>
+  <style name="line-numbers" foreground="#8c8c8c" background="#242425"/>
+</style-scheme>

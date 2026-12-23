@@ -61,6 +61,96 @@ def hands(cr, w, h, fg, accent, _other):
     cr.fill()
 
 
+def roman(cr, w, h, fg, _accent, _other):
+    """A clock with Roman figures in a raised round frame."""
+    import cairo
+    now, r = dt.datetime.now(), min(w, h) / 2 - 6
+    cr.translate(w / 2, h / 2)
+    for i in range(6):
+        cr.set_source_rgba(0, 0, 0, 0.05)
+        cr.arc(2, 3, r + 3 - i, 0, math.tau)
+        cr.fill()
+    g = cairo.LinearGradient(-r, -r, r, r)
+    g.add_color_stop_rgb(0, 1, 1, 1)
+    g.add_color_stop_rgb(1, 0.72, 0.72, 0.72)
+    cr.set_source(g)
+    cr.arc(0, 0, r, 0, math.tau)
+    cr.fill()
+    face, ink = r * 0.84, (0.08, 0.08, 0.09)
+    cr.set_source_rgb(0.95, 0.95, 0.945)
+    cr.arc(0, 0, face, 0, math.tau)
+    cr.fill_preserve()
+    cr.set_source_rgb(*ink)
+    cr.set_line_width(1.8)
+    cr.stroke()
+    cr.select_font_face("serif", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    cr.set_font_size(face * 0.23)
+    for i, text in enumerate(("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")):
+        cr.save()
+        cr.rotate(math.tau * i / 12)
+        e = cr.text_extents(text)
+        cr.move_to(-e.width / 2 - e.x_bearing, -face * 0.70)
+        cr.show_text(text)
+        cr.restore()
+    cr.set_line_cap(1)
+    for turn, length, width in ((now.hour % 12 / 12 + now.minute / 720, 0.44, 3.6), (now.minute / 60, 0.70, 2.2)):
+        a = math.tau * turn
+        cr.set_line_width(width)
+        cr.move_to(-math.sin(a) * face * 0.12, math.cos(a) * face * 0.12)
+        cr.line_to(math.sin(a) * face * length, -math.cos(a) * face * length)
+        cr.stroke()
+    cr.arc(0, 0, 3.2, 0, math.tau)
+    cr.fill()
+
+
+def lens(cr, w, h, _fg, _accent, _other):
+    """A lens of black glass with white hands."""
+    import cairo
+    now, r = dt.datetime.now(), min(w, h) / 2 - 5
+    cr.translate(w / 2, h / 2)
+    for i in range(5):
+        cr.set_source_rgba(0.04, 0.07, 0.24, 0.07)
+        cr.arc(0, 3.5, r + 2.5 - i, 0, math.tau)
+        cr.fill()
+    cr.set_source_rgb(0.025, 0.03, 0.06)
+    cr.arc(0, 0, r, 0, math.tau)
+    cr.fill()
+    g = cairo.RadialGradient(0, r * 1.1, r * 0.1, 0, r * 0.7, r * 1.1)      # the blue light from below, and the sky above
+    g.add_color_stop_rgba(0, 0.36, 0.52, 1, 0.75)
+    g.add_color_stop_rgba(1, 0.36, 0.52, 1, 0)
+    cr.arc(0, 0, r, 0, math.tau)
+    cr.set_source(g)
+    cr.fill()
+    cr.save()
+    cr.scale(1, 0.62)
+    g = cairo.LinearGradient(0, -r * 1.5, 0, -r * 0.1)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.70)
+    g.add_color_stop_rgba(1, 1, 1, 1, 0.02)
+    cr.arc(0, -r * 0.62, r * 0.80, 0, math.tau)
+    cr.set_source(g)
+    cr.fill()
+    cr.restore()
+    cr.set_source_rgba(1, 1, 1, 0.80)
+    cr.set_line_width(1.4)
+    cr.arc(0, 0, r - 0.8, 0, math.tau)
+    cr.stroke()
+    cr.set_line_cap(1)
+    for i in range(12):
+        a = math.tau * i / 12
+        cr.set_source_rgba(1, 1, 1, 0.95 if i % 3 == 0 else 0.50)
+        cr.set_line_width(2.2 if i % 3 == 0 else 1.4)
+        cr.move_to(math.sin(a) * r * 0.76, -math.cos(a) * r * 0.76)
+        cr.line_to(math.sin(a) * r * 0.84, -math.cos(a) * r * 0.84)
+        cr.stroke()
+    cr.set_source_rgb(1, 1, 1)
+    for turn, length, width in ((now.hour % 12 / 12 + now.minute / 720, 0.42, 5), (now.minute / 60, 0.64, 3.4)):
+        a = math.tau * turn
+        cr.set_line_width(width)
+        cr.move_to(0, 0)
+        cr.line_to(math.sin(a) * r * length, -math.cos(a) * r * length)
+        cr.stroke()
+
+
 def the_time(desk) -> str:
     return time.strftime("%H:%M" if desk.shell.settings.get("panel.clock_24h") else "%-I:%M")
 
@@ -107,6 +197,42 @@ def clock(desk) -> Gtk.Widget:
         hello = label(css="w-hello", ellipsize=Pango.EllipsizeMode.END)
         redraw.append(lambda: hello.set_markup(f"Welcome, <span foreground='{theme.of(desk.shell.settings)['accent-text']}'>{ui.GLib.markup_escape_text(first)}</span>"))
         out = box(hello, box(now, box(day, date, vertical=True, valign=C), spacing=14), vertical=True, spacing=6)
+    elif form == "roman":                                # a clock on the wall, and five days as discs of which today stands out
+        dial = Drawing(desk.shell, 96, 96, roman)
+        discs = box(spacing=5, homogeneous=True, css=("w-discs",))
+        five = [label(css=("disc", "tnum"), xalign=0.5) for _ in range(5)]
+        for d in five:
+            discs.append(d)
+        five[2].add_css_class("today")
+        redraw.append(lambda: (dial.queue_draw(), *(d.set_label(str((dt.date.today() + dt.timedelta(days=i - 2)).day)) for i, d in enumerate(five))))
+        out = box(box(dial, box(now, day, date, vertical=True, valign=C), spacing=12), discs, vertical=True, spacing=12)
+    elif form == "sunken":                               # a blue tray in a thick pale frame
+        short = label(css="sunken-date")
+        redraw.append(lambda: short.set_label(time.strftime("%a\n%b %-d").upper()))
+        date.set_visible(False)
+        out = box(short, box(hexpand=True), box(now, day, vertical=True, valign=C), css=("w-sunken",))
+        for w in (now, day):
+            w.set_xalign(1)
+    elif form == "home":                                 # the greeting of the house, with the sun or the moon beside the date
+        sky, line = ui.Gtk.Image(pixel_size=18, css_classes=["home-sky"]), label(css="home-date")
+        hello = label(css="w-hello")
+
+        def look_out():
+            hour = dt.datetime.now().hour
+            sky.set_from_icon_name("weather-clear-symbolic" if 6 <= hour < 19 else "weather-clear-night-symbolic")
+            hello.set_label("Good night" if hour < 5 else "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening")
+            line.set_label(time.strftime("%a %-d %b").upper())
+        redraw.append(look_out)
+        out = box(hello, box(sky, line, spacing=8), now, vertical=True, spacing=4)
+    elif form == "slab":                                 # a black slab with the time on a white one with the date
+        day.set_hexpand(True)
+        out = box(box(now, box(hexpand=True), ui.Gtk.Image(icon_name="go-next-symbolic", pixel_size=14), css=("w-slab-black",)),
+                  box(day, box(date, css=("slab-pill",), valign=C), css=("w-slab",), spacing=8), vertical=True, spacing=10)
+        redraw.append(lambda: date.set_label(time.strftime("%-d %b")))
+    elif form == "lens":                                 # a lens of black glass beside heavy words
+        glass = Drawing(desk.shell, 92, 92, lens)
+        redraw.append(lambda: (glass.queue_draw(), day.set_label(time.strftime("%A").upper()), date.set_label(time.strftime("%-d %B"))))
+        out = box(glass, box(now, day, date, vertical=True, valign=C), spacing=14)
     elif form in ("digits", "thin"):                     # nothing but large figures
         out = box(day, now, date, vertical=True) if form == "digits" else box(now, box(day, date, spacing=8), vertical=True)
     else:

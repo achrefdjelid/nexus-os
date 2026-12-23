@@ -94,14 +94,14 @@ Movement does not depend on the material. Every kind of it is a setting (`motion
 applications and by `nexus.core.wfconfig` for the compositor; lengths are times, never numbers of frames. `nexus.shell.hints` tells the
 compositor where the taskbar icons are, so a minimised window can fly into its own. `nexus.core.fonts` holds the typefaces.
 
-**Templates.** `nexus.core.looks` holds the eight designs: for each a table of colours by night and by day, corner sizes, the
+**Templates.** `nexus.core.looks` holds the thirteen designs: for each a table of colours by night and by day, corner sizes, the
 material of keys and cards, icons, wallpapers and the arrangement it starts with. `data/css/looks/NAME.css` adds the rules a table
 cannot express. The settings a template decides (`looks.KEYS`) are starting values: `Settings.choose()` puts what the person changed
 aside with the old template and brings back what was changed in the new one. The login screen runs as another user, so the shell
 tells it through `nexusd` (`SetLoginLook`), which takes only names of designs and colours that come with the system.
 `nexus.core.forms` says how each design is built: which kind of navigation, menu, control center, clock, gauge and card it has.
 `nexus.core.frame` builds the windows with places to go to, `nexus.core.gauges` draws the gauges, `data/css/forms.css` holds what the
-forms share. `tools/looks_art.py` draws the wallpapers, `tools/materials.py` the icons of the seven designs and `tools/styles.py` writes the colours of the text
+forms share. `tools/looks_art.py` draws the wallpapers, `tools/materials.py` the icons of all designs but the first and `tools/styles.py` writes the colours of the text
 editor. The unit tests measure the contrast of every template with every accent colour.
 
 `tools/brand3d.py` renders the logo, `tools/clay.py` and `tools/terrace.py` the wallpaper of the first design (a small ray marcher in numpy), `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the

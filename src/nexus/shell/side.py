@@ -71,7 +71,7 @@ class SidePanel(Gtk.Window):
             image = Gtk.Image(icon_name=icon, pixel_size=20 if self.form == "labels" else 18)
             if self.form == "text" and wide:
                 face = label(name, "side-name", ellipsize=Pango.EllipsizeMode.END)
-            elif self.form == "labels" and not wide:       # the name in small letters under the picture
+            elif self.form in ("labels", "pads") and not wide:       # the name in small letters under the picture
                 face = box(image, label(name.split()[-1] if name == "System Hub" else name.split()[0], "side-tiny", xalign=0.5, ellipsize=Pango.EllipsizeMode.END, max_width_chars=8), vertical=True, spacing=3)
             else:
                 face = box(image, label(name, "side-name", ellipsize=Pango.EllipsizeMode.END), spacing=11) if wide else image
@@ -80,7 +80,11 @@ class SidePanel(Gtk.Window):
             if not wide:
                 b.set_tooltip_text(name)
             b.connect("clicked", lambda _b, argv=argv, ident=ident: self.go(argv, ident))
-            rows.append(b)
+            if self.form == "slabs" and wide:              # a tab sticks out behind every slab
+                rows.append(box(b, box(Gtk.Image(icon_name="go-next-symbolic", pixel_size=12), css=("slab-tab",), valign=Gtk.Align.CENTER)))
+                b.set_hexpand(True)
+            else:
+                rows.append(b)
             self.places.append((b, ident))
         scroller = Gtk.ScrolledWindow(child=rows, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
         self.pane.append(self.who)

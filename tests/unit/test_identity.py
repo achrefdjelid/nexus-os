@@ -296,6 +296,19 @@ class Brave(Temp):
         self.assertIn("--password-store=basic", self.options())
         self.assertTrue((self.dir / "state/nexus/brave-own-store").exists())
 
+    def test_copies_of_its_menu_entry_use_it_too(self):
+        """An icon copied to the desktop and the web applications Brave installs name the program itself."""
+        from unittest import mock
+
+        from nexus.core import ui
+        with mock.patch.object(ui.os, "access", return_value=True):
+            self.assertEqual(ui.started_our_way(["/usr/bin/brave-browser-stable", "--app-id=abc"]), ["/usr/lib/nexus/brave", "--app-id=abc"])
+            self.assertEqual(ui.started_our_way(["/opt/brave.com/brave/brave-browser", "https://a.b"]), ["/usr/lib/nexus/brave", "https://a.b"])
+            for other in (["/usr/bin/gimp", "brave-browser"], ["brave-browser"], []):
+                self.assertEqual(ui.started_our_way(other), other)
+        with mock.patch.object(ui.os, "access", return_value=False):       # without the starter nothing changes
+            self.assertEqual(ui.started_our_way(["/usr/bin/brave-browser"]), ["/usr/bin/brave-browser"])
+
     def test_the_menu_entries_use_it(self):
         found = list((ROOT / "packaging/desktop/overrides").glob("*.desktop"))
         self.assertTrue(found)

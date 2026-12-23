@@ -2,7 +2,7 @@
 """The wallpapers of the templates (nexus.core.looks), one for the day and one for the night each. Everything is computed or drawn
 here; no photograph and no other picture goes into them. Needs numpy, pycairo and Pillow.
 
-    looks_art.py [clear aurora clay ember skyline orbit velvet] [--quick]"""
+    looks_art.py [clear aurora clay ember skyline orbit velvet atelier denim haven monolith onyx] [--quick]"""
 import math
 import random
 import sys
@@ -343,9 +343,161 @@ def velvet():
         save(f"velvet-{'night' if night else 'day'}", img, 0.005)
 
 
+# -- 8 to 12: shapes that stand out of a sheet or are pressed into it. The light comes from the upper left.
+def boxed(cx, cy, w, h, r):
+    return lambda x, y: pill(x, y, cx, cy, w, h, r)[0]
+
+
+def disc(cx, cy, r):
+    return lambda x, y: np.hypot(x - cx, y - cy) - r
+
+
+def stand(img, x, y, shape, top, low, night, deep=0.020, dark="#000000"):
+    """A body on the sheet: a shadow to the lower right, light on the other side, a lit edge."""
+    d = shape(x, y)
+    out = smooth(-0.001, 0.001, d)
+    img = mix(img, rgb(dark), np.exp(-np.maximum(shape(x - deep, y - deep * 1.2), 0) / (deep * 1.1)) * out * (0.52 if night else 0.30))
+    img = mix(img, F([1, 1, 1]), np.exp(-np.maximum(shape(x + deep * 0.8, y + deep * 0.8), 0) / (deep * 0.8)) * out * (0.055 if night else 0.72))
+    size = max(0.05, float(np.ptp(x[0][d[H // 2] < 0])) if (d[H // 2] < 0).any() else 0.3)
+    body = ramp([(0, top), (1, low)], np.clip(0.5 + (x + y - (shape.at if hasattr(shape, "at") else 0)) / size * 0.5, 0, 1))
+    img = img + (body - img) * (1 - out)[..., None]
+    return mix(img, F([1, 1, 1]), bell(d + 0.0016, 0.0012) * np.clip(shape(x + 0.004, y + 0.004) < shape(x - 0.004, y - 0.004), 0, 1) * (0.20 if night else 0.85))
+
+
+def press(img, x, y, shape, color, night, deep=0.018, dark="#000000"):
+    """A hollow: its upper left edge throws a shadow into it."""
+    d = shape(x, y)
+    inside = 1 - smooth(-0.001, 0.001, d)
+    img = img + (rgb(color) - img) * inside[..., None]
+    img = mix(img, rgb(dark), inside * smooth(-deep * 1.5, deep * 0.9, shape(x - deep, y - deep * 1.1)) * (0.55 if night else 0.36))
+    return mix(img, F([1, 1, 1]), inside * smooth(-deep * 1.2, deep * 0.9, shape(x + deep * 0.8, y + deep * 0.8)) * (0.09 if night else 0.75))
+
+
+# -- 8: a plaster wall in the light of a window
+def atelier():
+    x, y = grid()
+    for night in (True, False):
+        img = ramp([(0, "#333334"), (1, "#1d1d1e")] if night else [(0, "#c9c9c8"), (1, "#a9a9a8")], np.clip(0.5 + x * 0.24 + y * 0.42, 0, 1))
+        for shape, hollow in ((disc(0.46, -0.10, 0.27), False), (disc(0.46, -0.10, 0.205), True), (boxed(-0.44, 0.60, 0.92, 0.30, 0.075), False), (boxed(0.05, -0.60, 0.50, 0.24, 0.070), False), (disc(-0.77, -0.42, 0.135), True), (boxed(0.86, 0.36, 0.17, 0.52, 0.060), True)):
+            img = press(img, x, y, shape, "#262627" if night else "#b4b4b3", night) if hollow else stand(img, x, y, shape, "#3a3a3b" if night else "#d2d2d1", "#262627" if night else "#adadac", night)
+        u, v = x + y * 0.62, y - x * 0.20                       # the window: panes of light, sheared by the sun
+        soft = 0.045 + 0.05 * np.clip(x + 0.4, 0, 1)
+        light = np.zeros_like(x)
+        for a, b in ((-0.92, -0.62), (-0.52, -0.22), (0.10, 0.34), (0.43, 0.67)):
+            for c, e in ((-0.66, -0.20), (-0.11, 0.35), (0.44, 0.90)):
+                light += (smooth(-1, 1, (u - a) / soft) * (1 - smooth(-1, 1, (u - b) / soft)) * smooth(-1, 1, (v - c) / soft) * (1 - smooth(-1, 1, (v - e) / soft)))
+        leaf = noise(31, 9, 1)
+        light *= 0.72 + 0.28 * smooth(0.35, 0.62, leaf)          # something moves in front of it
+        img = img * (1 + (0.75 if night else 0.30) * light[..., None]) + (0.018 if night else 0.040) * light[..., None]
+        save(f"atelier-{'night' if night else 'day'}", img, 0.007)
+
+
+# -- 9: one pale sheet with keys pressed out of it, and denim blue
+def denim():
+    x, y = grid()
+    for night in (True, False):
+        pale, low, blue, deep, ink = ("#2a364c", "#212b3e", "#5a78a8", "#43608f", "#050a16") if night else ("#e2e9f0", "#cfd8e3", "#7f9bc8", "#5f7fb2", "#2c4a80")
+        img = ramp([(0, pale), (1, low)], np.clip(0.5 + x * 0.22 + y * 0.45, 0, 1))
+        for kind, shape in (("up", boxed(0.50, -0.16, 0.86, 0.66, 0.17)), ("blue", boxed(0.29, -0.16, 0.34, 0.52, 0.12)), ("up", disc(0.66, -0.31, 0.105)), ("in", disc(0.66, -0.02, 0.105)),
+                            ("up", boxed(-0.62, 0.30, 0.30, 0.84, 0.15)), ("up", boxed(-0.24, 0.52, 0.30, 0.84, 0.15)), ("in", boxed(0.44, 0.44, 0.86, 0.26, 0.13)), ("knob", disc(0.75, 0.44, 0.112)),
+                            ("up", disc(-0.62, -0.38, 0.14)), ("in", disc(-0.24, -0.20, 0.115))):
+            if kind in ("up", "knob"):
+                img = stand(img, x, y, shape, blue if kind == "knob" else pale, deep if kind == "knob" else low, night, 0.022, ink)
+            else:
+                img = press(img, x, y, shape, deep if kind == "blue" else low, night, 0.020, ink)
+        for cx, cy, full in ((-0.62, 0.30, 0.42), (-0.24, 0.52, 0.10)):      # the columns are filled from below
+            d = boxed(cx, cy, 0.30, 0.84, 0.15)(x, y)
+            fill = (1 - smooth(-0.001, 0.001, d)) * smooth(full - 0.001, full + 0.001, y)
+            body = ramp([(0, blue), (1, deep)], np.clip((y - full) / 0.5, 0, 1))
+            img = img + (body - img) * fill[..., None]
+        save(f"denim-{'night' if night else 'day'}", img, 0.004)
+
+
+# -- 10: white arches in a quiet house, and one warm lamp
+def haven():
+    x, y = grid()
+    for night in (True, False):
+        img = ramp([(0, "#33363d"), (1, "#1f2126")] if night else [(0, "#f5f5f7"), (1, "#dddfe5")], np.clip(0.45 + x * 0.20 + y * 0.5, 0, 1))
+        dark = "#000000" if night else "#5b6178"
+        for i in range(4):                                     # an arch in an arch
+            w, top = 1.12 - i * 0.22, -0.40 + i * 0.105
+            shape = boxed(0.40, top + 0.9, w, 1.8, w / 2)
+            a, b = (("#363941", "#25282d"), ("#30333a", "#212328"))[i % 2] if night else (("#f4f4f7", "#e0e2e8"), ("#ebecf0", "#d5d8df"))[i % 2]
+            img = stand(img, x, y, shape, a, b, night, 0.024, dark) if i % 2 == 0 else press(img, x, y, shape, a, night, 0.026, dark)
+        lamp = disc(0.40, 0.10, 0.115)
+        d = lamp(x, y)
+        img = mix(img, rgb("#ffab2e"), np.exp(-np.maximum(d, 0) / (0.17 if night else 0.11)) * (0.62 if night else 0.42))
+        ball = ramp([(0, "#fff0cf"), (0.45, "#ffc55a"), (1, "#f09a18")], np.clip(np.hypot(x - 0.365, y - 0.055) / 0.17, 0, 1))
+        img = img + (ball - img) * (1 - smooth(-0.001, 0.001, d))[..., None]
+        for cx, cy, w, h in ((-0.62, 0.66, 0.62, 0.50), (-0.86, 0.50, 0.40, 0.50)):       # steps at the left
+            img = stand(img, x, y, boxed(cx, cy, w, h, 0.045), "#373a42" if night else "#f8f8fa", "#26292e" if night else "#dfe1e8", night, 0.022, dark)
+        img = mix(img, rgb("#ffb84a"), np.exp(-((x - 0.40) ** 2 / 0.9 + (y - 0.75) ** 2 / 0.05)) * (0.16 if night else 0.10))
+        save(f"haven-{'night' if night else 'day'}", img, 0.004)
+
+
+# -- 11: slabs that stand in the dark
+def monolith():
+    x, y = grid()
+    for night in (True, False):
+        img = ramp([(0, "#15153a"), (0.5, "#0b0b22"), (1, "#050512")] if night else [(0, "#20205a"), (0.5, "#101030"), (1, "#080819")], np.clip(np.hypot(x - 0.45, y + 0.05) / 1.15, 0, 1))
+        glow = np.exp(-((x - 0.50) ** 2 + (y - 0.05) ** 2) / 0.22)
+        img = mix(img, rgb("#2f35f0"), glow * (0.34 if night else 0.40))
+        u, v = x - 0.44, y + (x - 0.44) * 0.20                      # seen from the side: lines rise to the right
+        k = 1 + u * 0.30
+        u, v = u / k, v / k
+        white, black, blue = (("#2b2b56", "#1f1f42", "#0c0c1e") if night else ("#ffffff", "#e9e9f6", "#8f8fb4")), (("#ffffff", "#dcdcee", "#7d7da0") if night else ("#14142c", "#050510", "#4a4a68")), ("#4a50ff", "#2a30ea", "#14177c")
+        rows = [(-0.60, white, 0.00, 0.62), (-0.44, black, -0.035, 0.66), (-0.28, white, 0.00, 0.62), (-0.12, white, 0.02, 0.62), (0.04, blue, -0.045, 0.68), (0.20, white, 0.01, 0.62), (0.36, white, 0.0, 0.62), (0.52, white, 0.0, 0.62)]
+        for cy, (top, low, side), left, wide in rows:
+            for i in range(5):                                    # the tab behind it
+                d = pill(u, v, left + wide / 2 + 0.055 + i * 0.004, cy + i * 0.003, 0.14, 0.094, 0.030)[0]
+                c = rgb(side if i else ("#1a1a38" if night else "#c9c9dd"))
+                img = img + (c - img) * (1 - smooth(-0.001, 0.001, d))[..., None]
+        for cy, (top, low, side), left, wide in rows:
+            fall = pill(u, v, left + 0.040, cy + 0.060, wide, 0.125, 0.036)[0]
+            img = mix(img, rgb("#010108"), np.exp(-np.maximum(fall, 0) / 0.030) * 0.62)
+            for i in range(14, 0, -1):
+                d = pill(u, v, left + i * 0.0022, cy + i * 0.0022, wide, 0.125, 0.036)[0]
+                img = img + (rgb(side) - img) * (1 - smooth(-0.001, 0.001, d))[..., None]
+            d = pill(u, v, left, cy, wide, 0.125, 0.036)[0]
+            body = ramp([(0, top), (1, low)], np.clip((v - cy) / 0.125 + 0.5 - (u - left) * 0.2, 0, 1))
+            img = img + (body - img) * (1 - smooth(-0.001, 0.001, d))[..., None]
+            img = mix(img, F([1, 1, 1]), bell(d + 0.0018, 0.0012) * (0.25 if night else 0.6))
+        save(f"monolith-{'night' if night else 'day'}", img, 0.005)
+
+
+# -- 12: lenses of glass before a blue haze
+def onyx():
+    x, y = grid()
+    haze = noise(23, 3, 1)
+    for night in (True, False):
+        stops = [(0, "#070a1c"), (0.42, "#18244f"), (0.72, "#2f479a"), (1, "#5f80d8")] if night else [(0, "#2a3778"), (0.32, "#5a76c8"), (0.66, "#8ea9e8"), (1, "#c0d2f8")]
+        img = ramp(stops, np.clip(0.52 + (haze - 0.5) * 1.5 + x * 0.26 - y * 0.10 - 0.34 * np.exp(-((x + 0.80) ** 2 + (y + 0.42) ** 2) / 0.16), 0, 1))
+        for kind, shape, r in (("clear", boxed(0.36, -0.12, 0.60, 0.60, 0.15), 0.15), ("white", disc(0.23, -0.25, 0.108), 0.108), ("black", disc(0.49, -0.25, 0.108), 0.108), ("black", disc(0.23, 0.01, 0.108), 0.108), ("white", disc(0.49, 0.01, 0.108), 0.108),
+                               ("black", boxed(0.80, 0.06, 0.215, 0.66, 0.1075), 0.1075), ("clear", disc(0.20, 0.36, 0.125), 0.125), ("white", disc(0.50, 0.36, 0.125), 0.125), ("clear", disc(-0.52, 0.42, 0.20), 0.20), ("black", disc(-0.78, 0.12, 0.085), 0.085)):
+            d = shape(x, y)
+            inside, out = 1 - smooth(-0.0012, 0.0012, d), smooth(-0.0012, 0.0012, d)
+            up, down = shape(x, y - 0.006) - shape(x, y + 0.006), shape(x, y + 0.006) - shape(x, y - 0.006)       # which way the edge faces
+            up, down = np.clip(up / 0.012, 0, 1), np.clip(down / 0.012, 0, 1)
+            img = mix(img, rgb("#050a26"), np.exp(-np.maximum(shape(x, y - 0.022), 0) / 0.024) * out * (0.50 if night else 0.34))
+            img = mix(img, rgb("#a9c6ff"), np.exp(-np.maximum(shape(x, y - 0.010), 0) / 0.010) * out * down * 0.30)
+            if kind == "black":
+                img = img + (ramp([(0, "#1a2036"), (0.5, "#07090f"), (1, "#04050b")], np.clip(-d / r, 0, 1)) - img) * (inside * 0.985)[..., None]
+                img = mix(img, rgb("#5f86ff"), inside * np.exp(d / (r * 0.34)) * down * 0.75)
+            elif kind == "white":
+                img = mix(img, rgb("#dbe6ff"), inside * (0.80 if night else 0.86))
+                img = mix(img, rgb("#7f9cf0"), inside * np.exp(d / (r * 0.26)) * down * 0.40)
+            else:
+                img = mix(img, rgb("#c3d4ff"), inside * (0.10 if night else 0.17))
+                img = mix(img, rgb("#ffffff"), inside * np.exp(d / 0.020) * 0.30)
+            shine = np.exp(-((d + r * 0.16) / (r * 0.075)) ** 2) * up ** 3
+            img = mix(img, F([1, 1, 1]), inside * shine * (0.80 if kind != "clear" else 0.62))
+            img = mix(img, F([1, 1, 1]), bell(d + 0.0030, 0.0018) * (0.40 + 0.50 * (up + down * 0.6)))
+        save(f"onyx-{'night' if night else 'day'}", img, 0.005)
+
+
 if __name__ == "__main__":
     if "--quick" in sys.argv:
         W, H = 1280, 720
-    every = {f.__name__: f for f in (clear, aurora, clay, ember, skyline, orbit, velvet)}
+    every = {f.__name__: f for f in (clear, aurora, clay, ember, skyline, orbit, velvet, atelier, denim, haven, monolith, onyx)}
     for name in [a for a in sys.argv[1:] if a in every] or every:
         every[name]()

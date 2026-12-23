@@ -145,6 +145,24 @@ class Hub(NexusApp):
             for w in (left, right):
                 charts.remove(w)
             parts = [words, box(stats, left, spacing=16), box(right, look, spacing=16), files]
+        elif form == "gallery":                  # a card with a sunken tray of discs, a picture beside it
+            stats = box(self.stats(1), css=("hub-tray",))
+            card = box(words, stats, vertical=True, spacing=14, css=("raised", "hub-card"), hexpand=True)
+            parts = [box(card, self.poster(None, 300), spacing=16, homogeneous=True), charts, files]
+        elif form == "mosaic":                   # pieces of three sizes, the picture in a thick frame
+            stats = self.stats(2)
+            frame = box(self.poster(None, 250), css=("hub-frame",), hexpand=True, homogeneous=True)
+            parts = [box(frame, words, spacing=18, homogeneous=True), box(stats, files, spacing=18, homogeneous=True), charts]
+        elif form == "devices":                  # a large title and a card for every device
+            parts = [words, self.stats(4), charts, lower]
+        elif form == "stack":                    # slabs above each other
+            stats = self.stats(1)
+            parts = [words, box(stats, self.poster(None, 250), spacing=18, homogeneous=True), charts, files]
+        elif form == "lenses":                   # clear plates of the same size side by side
+            stats = self.stats(2)
+            words.set_hexpand(False)
+            words.set_size_request(290, -1)
+            parts = [box(words, stats, spacing=16), charts, box(self.poster(None, 150), files, spacing=16, homogeneous=True)]
         elif form == "capsule":
             parts = [words, charts, self.stats(4), lower]
         else:
@@ -189,22 +207,26 @@ class Hub(NexusApp):
         self.act = button(label="Check for updates", css=("suggested-action", "hub-act"))
         self.act.set_valign(Gtk.Align.CENTER)
         self.act.connect("clicked", lambda *_: self.do_update())
-        logo = Gtk.Image(icon_name=account.LOGO, pixel_size={"orbs": 104, "blocks": 72, "classic": 92}.get(self.form, 60), css_classes=["hub-logo"], valign=Gtk.Align.CENTER)
+        logo = Gtk.Image(icon_name=account.LOGO, pixel_size={"orbs": 104, "blocks": 72, "classic": 92, "mosaic": 72, "lenses": 84}.get(self.form, 60), css_classes=["hub-logo"], valign=Gtk.Align.CENTER)
         words = box(self.hello, self.news, vertical=True, spacing=4, hexpand=True, valign=Gtk.Align.CENTER)
         if self.form == "orbs":
             for w in (self.hello, self.news):
                 w.set_xalign(0.5)
             self.act.set_halign(Gtk.Align.CENTER)
             return box(logo, words, self.act, vertical=True, spacing=10, css=("hub-middle",))
-        if self.form == "blocks":
+        if self.form in ("blocks", "mosaic", "lenses"):
             self.act.set_halign(Gtk.Align.START)
             self.hello.set_wrap(True)
             words.set_vexpand(True)
             return box(logo_left(logo), words, self.act, vertical=True, spacing=12, css=("raised", "hub-banner", "hub-block"))
         if self.form == "welcome":
             self.hello.set_markup(f"Welcome, <span foreground='{theme.of(self.settings)['accent-text']}'>{GLib.markup_escape_text(first)}</span>")
-        if self.form in ("welcome", "rooms"):
+        if self.form in ("welcome", "rooms", "devices"):
             return box(words, self.act, spacing=24, css=("hub-plain",))
+        if self.form == "gallery":
+            self.hello.set_wrap(True)
+            self.act.set_halign(Gtk.Align.START)
+            return box(words, self.act, vertical=True, spacing=12)
         if self.form in ("hero", "featured"):
             return box(words, self.act, spacing=24, css=("hub-caption",))
         return box(words, logo, self.act, spacing=24, css=("raised", "hub-banner"))
@@ -234,7 +256,10 @@ class Hub(NexusApp):
                 value.set_valign(C)
                 ball.add_overlay(value)
                 face = box(ball, name, under, vertical=True, spacing=4)
-            elif self.form in ("welcome", "featured"):
+            elif self.form == "devices":              # what it does in bold, what it is under it
+                face = box(sign, value, name, under, *([meter] if meter is not None else [box(vexpand=True)]), vertical=True, spacing=4)
+                sign.set_halign(Gtk.Align.START)
+            elif self.form in ("welcome", "featured", "gallery", "stack"):
                 body = box(box(sign, box(name, under, vertical=True, hexpand=True, valign=C), value, spacing=12), vertical=True, spacing=6, valign=C)
                 if meter is not None and kind in gauges.WIDE:
                     body.append(meter)
