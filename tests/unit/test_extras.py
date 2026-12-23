@@ -11,13 +11,13 @@ import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import ai, config, ollama, rates, sets, wfconfig  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
+from ashref.core import ai, config, ollama, rates, sets, wfconfig  # noqa: E402
 
 try:
     import gi
     gi.require_version("Gtk", "4.0")
-    from nexus.core import system
+    from ashref.core import system
 except (ImportError, ValueError):
     system = None
 
@@ -224,7 +224,7 @@ class Laptop(unittest.TestCase):
     @unittest.skipIf(system is None, "needs PyGObject")
     def test_the_power_saver_comes_and_goes(self):
         try:
-            from nexus.shell.extras import saver
+            from ashref.shell.extras import saver
         except (ImportError, ValueError) as e:
             self.skipTest(str(e))
         every = ["power-saver", "balanced"]

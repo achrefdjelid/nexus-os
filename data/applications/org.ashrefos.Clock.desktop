@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+Comment=World time, alarms, timer and stopwatch
+Exec=ashref-app clock
+Icon=org.ashrefos.Clock
+Categories=Utility;
+Keywords=alarm;timer;stopwatch;time zone;world;
+StartupWMClass=org.ashrefos.Clock
+Terminal=false

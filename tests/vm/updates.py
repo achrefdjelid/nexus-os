@@ -34,8 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desktop import demo_password  # noqa: E402
 
 T = WORK / "update-test"
-NAMES = ("nexus-desktop", "nexus-branding", "nexus-installer")
-ONLY = ("-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/nexus.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0")
+NAMES = ("ashref-desktop", "ashref-branding", "ashref-installer")
+ONLY = ("-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ashref.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0")
 
 
 OFFER = (74, 260)       # the button in Settings > Updates, from the window's right and top edge
@@ -45,7 +45,7 @@ OFFER_IN_BAR = (840, 31)
 class Updates:
     def __init__(self):
         self.vm, self.failed, self.count, self.requests = VM("updates"), [], 0, []
-        self.iso = sorted((ROOT / "out").glob("nexus-os-*.iso"))[-1]
+        self.iso = sorted((ROOT / "out").glob("ashref-os-*.iso"))[-1]
         self.base = (ROOT / "VERSION").read_text().strip()
         self.site, self.key, self.other = T / "site", T / "key", T / "other-key"
 
@@ -70,8 +70,8 @@ class Updates:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
         self.url = f"http://10.0.2.2:{self.port}/repo"       # 10.0.2.2 is this computer as the virtual machine sees it
-        env = os.environ | {"NEXUS_OUT": str(T / "build"), "NEXUS_VERSION": self.v(1), "NEXUS_UPDATE_URL": self.url,
-                            "NEXUS_UPDATE_KEYRING": str(T / "keyring.gpg")}
+        env = os.environ | {"ASHREF_OUT": str(T / "build"), "ASHREF_VERSION": self.v(1), "ASHREF_UPDATE_URL": self.url,
+                            "ASHREF_UPDATE_KEYRING": str(T / "keyring.gpg")}
         (T / "build").mkdir()
         done = subprocess.run([str(ROOT / "build/02-packages.sh")], env=env, capture_output=True, text=True)
         if done.returncode:
@@ -102,8 +102,8 @@ class Updates:
         subprocess.run(["dpkg-deb", "-R", str(deb), str(tree)], check=True)
         control = tree / "DEBIAN/control"
         control.write_text(re.sub(r"^Version: .*$", f"Version: {version}", control.read_text(), flags=re.M))
-        if (tree / "usr/share/nexus/VERSION").exists():
-            (tree / "usr/share/nexus/VERSION").write_text(version + "\n")
+        if (tree / "usr/share/ashref/VERSION").exists():
+            (tree / "usr/share/ashref/VERSION").write_text(version + "\n")
         name = re.search(r"^Package: (.*)$", control.read_text(), re.M)[1]
         subprocess.run(["dpkg-deb", "--root-owner-group", "-Zzstd", "--build", str(tree), str(out / f"{name}_{version}.deb")], check=True, capture_output=True)
         shutil.rmtree(tree)
@@ -134,7 +134,7 @@ class Updates:
         return [self.sh(f"dpkg-query -W -f '${{Version}}' {n}")[1].strip() for n in NAMES]
 
     def candidate(self) -> str:
-        m = re.search(r"Candidate: (\S+)", self.sh("apt-cache policy nexus-desktop")[1])
+        m = re.search(r"Candidate: (\S+)", self.sh("apt-cache policy ashref-desktop")[1])
         return m[1] if m else ""
 
     def refresh(self) -> tuple[int, str]:
@@ -149,15 +149,15 @@ class Updates:
         return rc, out + self.sh("tail -n 25 /var/log/unattended-upgrades/unattended-upgrades.log 2>/dev/null")[1]
 
     def channel(self) -> str:
-        return self.vm.ush("python3 -c 'from nexus.core import updates; print(updates.channel())'")[1].strip()
+        return self.vm.ush("python3 -c 'from ashref.core import updates; print(updates.channel())'")[1].strip()
 
     @staticmethod
     def image_channel() -> tuple[str, str] | None:
         """Address and key fingerprint of the channel the packages in out/ (and so the image) were built for, if any."""
-        deb = sorted((ROOT / "out/packages").glob("nexus-desktop_*.deb"))[-1]
+        deb = sorted((ROOT / "out/packages").glob("ashref-desktop_*.deb"))[-1]
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run(["dpkg-deb", "-x", str(deb), tmp], check=True)
-            source, keyring = Path(tmp) / "etc/apt/sources.list.d/nexus.sources", Path(tmp) / "usr/share/keyrings/nexus-archive-keyring.gpg"
+            source, keyring = Path(tmp) / "etc/apt/sources.list.d/ashref.sources", Path(tmp) / "usr/share/keyrings/ashref-archive-keyring.gpg"
             if not source.is_file():
                 return None
             url = re.search(r"^URIs: (\S+)$", source.read_text(), re.M)[1]
@@ -178,11 +178,11 @@ class Updates:
         return self.vm.shell()["update"]
 
     def daemon(self, call: str) -> tuple[int, str]:
-        return self.sh(f"busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 {call}")
+        return self.sh(f"busctl call org.ashrefos.System1 /org/ashrefos/System1 org.ashrefos.System1 {call}")
 
     def settings(self) -> tuple[int, int, int, int] | None:
         """Where the Settings window is."""
-        out = self.vm.ush("python3 -c 'from nexus.core.wayfire import Wayfire; import json; print(json.dumps(Wayfire().views()))'")[1]
+        out = self.vm.ush("python3 -c 'from ashref.core.wayfire import Wayfire; import json; print(json.dumps(Wayfire().views()))'")[1]
         for v in json.loads(out.strip().splitlines()[-1]):
             if v.get("mapped") and v.get("role") == "toplevel" and "settings" in v["app-id"].lower():
                 g = v["geometry"]
@@ -206,7 +206,7 @@ class Updates:
         self.vm.start(self.iso, memory=2200)
         try:
             self.vm.wait(240)
-            self.vm.until(lambda: self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active", 120, 1, "the desktop")
+            self.vm.until(lambda: self.vm.ush("systemctl --user is-active ashref-shell")[1].strip() == "active", 120, 1, "the desktop")
             self.steps(fpr)
         except VMError as e:
             self.check("the test ran to its end", False, e)
@@ -221,7 +221,7 @@ class Updates:
     def steps(self, fpr: str) -> None:
         before = self.versions()
         print(f"      clock of the virtual machine against this computer: {int(self.sh('date +%s')[1]) - time.time():+.1f} s", flush=True)
-        had_module = self.sh("test -f /usr/lib/nexus/nexus/core/updates.py")[0] == 0
+        had_module = self.sh("test -f /usr/lib/ashref/ashref/core/updates.py")[0] == 0
         if had_module:
             own = self.image_channel()
             if own is None:
@@ -246,7 +246,7 @@ class Updates:
         conf = self.sh("apt-config dump | grep -i 'Origins-Pattern'")[1]
         self.check("the daily job installs Debian's security updates, and new Ashref OS versions only when it is told to",
                    "origin=Ashref OS" not in conf and "label=Debian-Security" in conf, conf)
-        self.sh("runuser -u nexus -- env XDG_RUNTIME_DIR=/run/user/$(id -u nexus) systemctl --user restart nexus-shell; sleep 6")   # as after signing in again
+        self.sh("runuser -u ashref -- env XDG_RUNTIME_DIR=/run/user/$(id -u ashref) systemctl --user restart ashref-shell; sleep 6")   # as after signing in again
         self.check("the desktop runs from the new packages", "bars" in self.vm.shell(), "")
         # 2. A release is published. The computer finds and installs it by itself.
         self.publish(2, extra=True)
@@ -261,10 +261,10 @@ class Updates:
         rc, out = self.daily_job()
         self.check("the daily update job leaves the new version for the user to install", rc == 0 and self.versions() == [self.v(1)] * 3, out)
         # The desktop asks the channel itself, from the user's session and without a password.
-        self.sh("rm -f /var/lib/nexus/update-checked")
+        self.sh("rm -f /var/lib/ashref/update-checked")
         self.requests.clear()
         self.vm.shell("check-updates")
-        self.wait_for("the desktop's own check reaches the channel", lambda: self.sh("test -f /var/lib/nexus/update-checked")[0] == 0, 40)
+        self.wait_for("the desktop's own check reaches the channel", lambda: self.sh("test -f /var/lib/ashref/update-checked")[0] == 0, 40)
         self.check("it asked the channel and nothing else", any("/repo/dists/stable/InRelease" in r for r in self.requests), self.requests)
         self.wait_for("the desktop announces the new version with a notification", lambda: self.notified(self.v(2), "available"), 20, lambda: self.vm.shell()["notifications"])
         self.check("the taskbar offers it", self.update()["offer"] == self.v(2) and not self.update()["waiting"], self.update())
@@ -272,14 +272,14 @@ class Updates:
         rc, out = self.daemon("InstallUpdate")
         self.check("a live system refuses to install it and says why", rc != 0 and "live system" in out, out)
         # From here on the system takes itself for an installed one, and asks for passwords as an installed one does.
-        self.sh("mount -t tmpfs none /run/live; rm -f /etc/polkit-1/rules.d/10-nexus-live.rules /etc/sudoers.d/nexus-live; sleep 2")
+        self.sh("mount -t tmpfs none /run/live; rm -f /etc/polkit-1/rules.d/10-ashref-live.rules /etc/sudoers.d/ashref-live; sleep 2")
         self.vm.click(*OFFER_IN_BAR)
         self.wait_for("a click on the button in the bar opens Settings", self.settings, 30)
         self.check("and takes the notification away", not self.notified(self.v(2), "available"), self.vm.shell()["notifications"])
         time.sleep(5)
         self.shot("settings")
         rc, out = self.daemon("SetAskPassword b true")       # Settings > Security: ask before changes
-        self.check("asking for the password can be switched on", rc == 0 and self.sh("test -s /etc/polkit-1/rules.d/39-nexus-ask.rules")[0] == 0, out)
+        self.check("asking for the password can be switched on", rc == 0 and self.sh("test -s /etc/polkit-1/rules.d/39-ashref-ask.rules")[0] == 0, out)
         time.sleep(2)
         self.press_offer()
         time.sleep(4)
@@ -288,20 +288,20 @@ class Updates:
         self.vm.type("not-the-password\n")
         time.sleep(5)
         self.check("a wrong password installs nothing", self.versions() == [self.v(1)] * 3 and not self.update()["installing"])
-        self.sh("systemd-run -q --unit=qa-progress sh -c 'while sleep 0.1; do cat /var/lib/nexus/update-progress 2>/dev/null && echo; done > /tmp/progress.log'")
+        self.sh("systemd-run -q --unit=qa-progress sh -c 'while sleep 0.1; do cat /var/lib/ashref/update-progress 2>/dev/null && echo; done > /tmp/progress.log'")
         self.vm.type(demo_password() + "\n")
         self.wait_for("the right password starts the installation", lambda: self.update()["installing"] or self.versions()[0] == self.v(2), 20)
         self.shot("installing")
         self.wait_for("the taskbar says that it is being installed", lambda: self.update()["installing"], 10)
         self.wait_for("all three packages are updated", lambda: self.versions() == [self.v(2)] * 3 and not self.update()["installing"], 180,
-                      lambda: self.sh("journalctl -u nexus-update --no-pager | tail -n 20")[1])
+                      lambda: self.sh("journalctl -u ashref-update --no-pager | tail -n 20")[1])
         self.sh("systemctl stop qa-progress")
         seen = [json.loads(line) for line in self.sh("cat /tmp/progress.log")[1].splitlines() if line.startswith("{") and line.endswith("}")]
         parts = [s["percent"] for s in seen]
         self.check("the progress bar was fed all the way, and never went back", len(set(parts)) > 5 and parts == sorted(parts) and parts[-1] > 90, parts[::10])
-        self.check("the update finished without an error", self.sh("systemctl show -p Result --value nexus-update")[1].strip() == "success"
-                   and self.sh("test -e /var/lib/nexus/update-install-error")[0] != 0)
-        self.check("the version on record is the new one", self.sh("cat /usr/share/nexus/VERSION")[1].strip() == self.v(2))
+        self.check("the update finished without an error", self.sh("systemctl show -p Result --value ashref-update")[1].strip() == "success"
+                   and self.sh("test -e /var/lib/ashref/update-install-error")[0] != 0)
+        self.check("the version on record is the new one", self.sh("cat /usr/share/ashref/VERSION")[1].strip() == self.v(2))
         self.wait_for("the desktop says that a new version was installed", lambda: self.notified(self.v(2), "installed"), 20, lambda: self.vm.shell()["notifications"])
         self.check("the taskbar asks for a restart", self.update() == {"offer": "", "waiting": True, "installing": False}, self.update())
         time.sleep(2)
@@ -310,30 +310,30 @@ class Updates:
         self.wait_for("the button now opens the menu for signing out or restarting", lambda: "power-menu" in self.vm.shell()["open"], 10, lambda: self.vm.shell()["open"])
         self.vm.key("esc")
         self.vm.quit_apps()
-        self.sh("runuser -u nexus -- env XDG_RUNTIME_DIR=/run/user/$(id -u nexus) systemctl --user restart nexus-shell; sleep 6")
-        self.check("the desktop starts again on the updated system", self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active" and "bars" in self.vm.shell())
+        self.sh("runuser -u ashref -- env XDG_RUNTIME_DIR=/run/user/$(id -u ashref) systemctl --user restart ashref-shell; sleep 6")
+        self.check("the desktop starts again on the updated system", self.vm.ush("systemctl --user is-active ashref-shell")[1].strip() == "active" and "bars" in self.vm.shell())
         self.check("nothing is offered any more", self.update() == {"offer": "", "waiting": False, "installing": False}, self.update())
         failed = self.sh("systemctl --failed --no-legend")[1].strip()
         self.check("no service failed during the update", failed == "", failed)
         rc, out = self.daemon("SetAutomaticVersions b true")
         conf = self.sh("apt-config dump | grep -i 'Origins-Pattern'")[1]
-        self.check("the switch in Settings hands new versions to the daily job", rc == 0 and "origin=NEXUS OS,label=NEXUS OS" in conf, out + conf)
+        self.check("the switch in Settings hands new versions to the daily job", rc == 0 and "origin=Ashref OS,label=Ashref OS" in conf, out + conf)
         # 3. A package file is changed on the server after it was signed.
         self.publish(3)
-        deb = next((self.site / "repo/pool").rglob("nexus-desktop_*.deb"))
+        deb = next((self.site / "repo/pool").rglob("ashref-desktop_*.deb"))
         data = bytearray(deb.read_bytes())
         data[len(data) // 2] ^= 0xff
         deb.write_bytes(bytes(data))
         self.refresh()
-        rc, out = self.sh(f"apt-get {ONLY} install -y --only-upgrade nexus-desktop")
+        rc, out = self.sh(f"apt-get {ONLY} install -y --only-upgrade ashref-desktop")
         self.check("a package changed after signing is refused when asked for by hand", rc != 0 and "Hash Sum mismatch" in out and self.versions()[0] == self.v(2), out)
         rc, out = self.daily_job()
         self.check("and the daily job does not install it either", self.versions()[0] == self.v(2), out)
         self.daemon("InstallUpdate")
-        self.wait_for("the update started from Settings refuses it and keeps the reason", lambda: self.sh("grep . /var/lib/nexus/update-install-error")[0] == 0, 90)
+        self.wait_for("the update started from Settings refuses it and keeps the reason", lambda: self.sh("grep . /var/lib/ashref/update-install-error")[0] == 0, 90)
         self.wait_for("the desktop reports it", lambda: any("wasn't installed" in t for t in self.vm.shell()["notifications"]), 15, lambda: self.vm.shell()["notifications"])
         self.check("the old version is still in place", self.versions() == [self.v(2)] * 3)
-        self.sh("systemctl reset-failed nexus-update")
+        self.sh("systemctl reset-failed ashref-update")
         # 4. The package list is changed without a new signature.
         self.publish(4)
         for f in (self.site / "repo/dists/stable/main/binary-amd64").iterdir():
@@ -346,7 +346,7 @@ class Updates:
         self.publish(5, key=self.other)
         rc, out = self.refresh()
         rc, said = self.daemon("CheckForUpdates")
-        self.check("the desktop's check fails on it too and says so", rc != 0 and self.sh("grep . /var/lib/nexus/update-check-error")[0] == 0, said)
+        self.check("the desktop's check fails on it too and says so", rc != 0 and self.sh("grep . /var/lib/ashref/update-check-error")[0] == 0, said)
         self.check("a repository signed with another key is refused", re.search(r"^[WE]:.*(NO_PUBKEY|not signed|Missing key|signature)", out, re.M | re.I)
                    and self.candidate() != self.v(5), out)
         rc, job = self.daily_job()

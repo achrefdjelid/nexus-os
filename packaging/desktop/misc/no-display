@@ -23,7 +23,7 @@ cat <<'TEXT'
     * Restart and choose "safe graphics" in the boot menu. It keeps the
       display driver but uses as little of the card's 3D part as it can.
     * Work in this text console. Your files are in your home folder.
-      "nmtui" sets up the network, "sudo nexus-recovery" opens the repair
+      "nmtui" sets up the network, "sudo ashref-recovery" opens the repair
       tool, "systemctl reboot" restarts and "exit" signs out.
 
 TEXT

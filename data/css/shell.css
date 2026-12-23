@@ -1,5 +1,5 @@
-/* Ashref OS shell: soft slate. Frosted panes, raised cards and keys, pills. Colours and the material's opacity come from nexus.core.theme; what shows through the glass
-   comes from the compositor (blur) or from nexus.shell.glass (mica). */
+/* Ashref OS shell: soft slate. Frosted panes, raised cards and keys, pills. Colours and the material's opacity come from ashref.core.theme; what shows through the glass
+   comes from the compositor (blur) or from ashref.shell.glass (mica). */
 window.nx-panel, window.nx-overlay, window.nx-popups, window.nx-desktop, window.nx-strut { background: transparent; color: var(--nx-fg); }
 window.nx-overlay.nx-shaded { background-color: transparent; }
 window.nx-overlay.nx-shaded.shown { background-color: var(--nx-shade); }
@@ -131,13 +131,9 @@ button.small { padding: 3px 11px; min-height: 26px; }
   box-shadow: var(--nx-press); }
 .nx-side button.side-go:hover { filter: brightness(1.08); }
 
-/* cards: they arrive from the edge they belong to and settle */
-.nx-card { opacity: 0; }          /* how it arrives and leaves: nexus.core.motion */
-.nx-card.from-bottom { transform: translateY(70px); }
-.nx-card.from-top { transform: translateY(-70px); }
-.nx-card.from-left { transform: translateX(-80px); }
-.nx-card.from-right { transform: translateX(80px); }
-.nx-card.shown { opacity: 1; transform: none; }
+/* messages; how long they take is in ashref.core.motion. Panels are opened by ashref.shell.layer.Stage */
+.popup { opacity: 0; transform: scale(0.7); }
+.popup.shown { opacity: 1; transform: none; }
 .pad { padding: 14px; }
 .pad-top { padding: 14px 14px 0; }
 .roomy { padding: 28px; }

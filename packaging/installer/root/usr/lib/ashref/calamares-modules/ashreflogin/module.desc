@@ -1,0 +1,6 @@
+---
+type:       "job"
+name:       "ashreflogin"
+interface:  "python"
+script:     "main.py"
+noconfig:   true

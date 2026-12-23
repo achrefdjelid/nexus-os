@@ -1,5 +1,5 @@
 #!/bin/sh
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
-  dpkg-divert --package nexus-installer --quiet --remove --rename /usr/share/applications/calamares.desktop || true
+  dpkg-divert --package ashref-installer --quiet --remove --rename /usr/share/applications/calamares.desktop || true
 fi

@@ -1,4 +1,4 @@
-"""Unit tests for nexus.core. Standard library only: python3 -m unittest discover -s tests/unit"""
+"""Unit tests for ashref.core. Standard library only: python3 -m unittest discover -s tests/unit"""
 import datetime as dt
 import io
 import json
@@ -11,12 +11,12 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-# NEXUS_CODE=/usr/lib/nexus runs the tests against an installed system's copy and not the source tree.
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(Path(__file__).resolve().parents[2] / "src"))
-from nexus.core import archive, backup, calc, clipboard, config, fileops, index, notes, validate  # noqa: E402
+# ASHREF_CODE=/usr/lib/ashref runs the tests against an installed system's copy and not the source tree.
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(Path(__file__).resolve().parents[2] / "src"))
+from ashref.core import archive, backup, calc, clipboard, config, fileops, index, notes, validate  # noqa: E402
 
 try:
-    from nexus.core import calendar
+    from ashref.core import calendar
 except ImportError:
     calendar = None
 
@@ -209,7 +209,7 @@ class Archives(Temp):
                 pass
             self.assertFalse(list(self.dir.rglob("pwned")))
             self.assertFalse([p for p in out.rglob("*") if p.is_symlink()])
-            self.assertFalse(list(out.glob(".nexus-extract-*")))
+            self.assertFalse(list(out.glob(".ashref-extract-*")))
 
     def test_damaged(self):
         with self.assertRaises(archive.ArchiveError):

@@ -372,7 +372,7 @@ def hub():
 def tile():
     """The mark of Ashref OS on a slate tile: the button that opens the applications."""
     import re
-    mark = re.search(r' d="([^"]+)"', (DATA / "hicolor/symbolic/apps/nexus-mark-symbolic.svg").read_text()).group(1)
+    mark = re.search(r' d="([^"]+)"', (DATA / "hicolor/symbolic/apps/ashref-mark-symbolic.svg").read_text()).group(1)
     a = Art().ground()
     a.block(5, 5, 54, 54, 14, "#6a88a8", "#2d4763")
     a.add('<g transform="translate(11.200 11) scale(2.600)">').path(mark, "#0b1b2c", 'fill-rule="evenodd" fill-opacity="0.35" transform="translate(0 0.450)"')
@@ -511,7 +511,7 @@ ALIASES = {        # the same picture under the other names that file types go b
 
 def main():
     import shutil
-    for folder_, icons in ((DATA / "hicolor/scalable/apps", {f"org.nexusos.{k}": v for k, v in APPS.items()} | {"nexus-logo": tile}), (DATA / "Ashref/scalable/places", PLACES),
+    for folder_, icons in ((DATA / "hicolor/scalable/apps", {f"org.ashrefos.{k}": v for k, v in APPS.items()} | {"ashref-logo": tile}), (DATA / "Ashref/scalable/places", PLACES),
                            (DATA / "Ashref/scalable/devices", DEVICES), (DATA / "Ashref/scalable/mimetypes", MIMES)):
         shutil.rmtree(folder_, ignore_errors=True)
         folder_.mkdir(parents=True)

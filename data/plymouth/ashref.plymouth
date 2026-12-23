@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Ashref OS
+Description=Ashref OS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ashref
+ScriptFile=/usr/share/plymouth/themes/ashref/ashref.script

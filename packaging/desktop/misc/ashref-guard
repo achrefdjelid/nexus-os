@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts an application inside the limits that Settings > Privacy has for it: ashref-guard ID.desktop -- COMMAND (ashref.core.guard).
+PYTHONPATH="/usr/lib/ashref${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 exec python3 -m ashref.core.guard "$@"

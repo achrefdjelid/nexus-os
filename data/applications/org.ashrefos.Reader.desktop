@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Reader
+Comment=Read PDF documents
+Exec=ashref-app reader %f
+Icon=org.ashrefos.Reader
+Categories=Office;Viewer;
+Keywords=pdf;document;book;evince;
+MimeType=application/pdf;
+StartupWMClass=org.ashrefos.Reader
+Terminal=false

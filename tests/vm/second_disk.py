@@ -75,14 +75,14 @@ class SecondDisk(Run):
         self.check("the login screen appears", True)
         self.check("no failed services", self.sh("systemctl --failed --no-legend | wc -l") == "0", self.sh("systemctl --failed --no-legend"))
         self.check("nothing of the internal drive is mounted", self.sh("findmnt -rno SOURCE | grep -c nvme") == "0", self.sh("findmnt -rn | grep nvme"))
-        version = self.sh("cat /usr/share/nexus/VERSION")
+        version = self.sh("cat /usr/share/ashref/VERSION")
         self.off()
         self.untouched("after using the new system")
         firmware = self.vm.dir / "efivars.fd"
         own = firmware.rename(self.vm.dir / "efivars-own.fd")      # this computer's settings; the next one is another computer
         self.start(None, internal=False)
         self.vm.wait(180)
-        self.check("the USB drive also starts a computer that has never seen it", self.root() == "sda" and self.sh("cat /usr/share/nexus/VERSION") == version)
+        self.check("the USB drive also starts a computer that has never seen it", self.root() == "sda" and self.sh("cat /usr/share/ashref/VERSION") == version)
         self.off()
         own.replace(firmware)
         self.start(None, usb=False)

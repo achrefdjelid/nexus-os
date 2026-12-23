@@ -2,6 +2,6 @@
 set -e
 if [ "$1" = remove ]; then
   rm -f /usr/lib/os-release
-  rm -rf /boot/grub/themes/nexus
-  dpkg-divert --package nexus-branding --remove --rename --divert /usr/lib/os-release.debian /usr/lib/os-release >/dev/null
+  rm -rf /boot/grub/themes/ashref
+  dpkg-divert --package ashref-branding --remove --rename --divert /usr/lib/os-release.debian /usr/lib/os-release >/dev/null
 fi

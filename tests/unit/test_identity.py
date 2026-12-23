@@ -15,10 +15,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import config, fileops, fonts, forms, gauges, looks, places, scroll, updates  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
+from ashref.core import config, fileops, fonts, forms, gauges, looks, places, scroll, updates  # noqa: E402
 
-SOURCE = (ROOT / "src/nexus").is_dir()
+SOURCE = (ROOT / "src/ashref").is_dir()
 HERE = "needs the source tree"
 
 
@@ -40,7 +40,7 @@ class Forms(unittest.TestCase):
             self.assertEqual(len(set(used)), len(used), part)
 
     def test_the_colours_of_charts_and_spaces_can_be_seen(self):
-        from nexus.core import theme
+        from ashref.core import theme
         for name, look in looks.LOOKS.items():
             for scheme, least in (("light", 1.6), ("dark", 2.0)):
                 got = theme.series({"appearance.template": name, "appearance.scheme": scheme, "appearance.accent": look.accent})
@@ -81,7 +81,7 @@ class Forms(unittest.TestCase):
         self.assertGreater(len(first), 40)
         for name, have in sets.items():
             self.assertEqual(have, first, name)
-        files = [f"apps/org.nexusos.{a}.svg" for a in ("Files", "Store", "Settings")]
+        files = [f"apps/org.ashrefos.{a}.svg" for a in ("Files", "Store", "Settings")]
         for f in files:
             drawn = {(ROOT / "data/icons" / look.icons / "scalable" / f).read_bytes() for n, look in looks.LOOKS.items() if n != "ashref"}
             self.assertEqual(len(drawn), len(sets), f)
@@ -159,7 +159,7 @@ class Room(unittest.TestCase):
     NEW = {"x": 212, "y": 60, "width": 1060, "height": 660}
 
     def beside(self, *g):
-        from nexus.shell.windows import beside
+        from ashref.shell.windows import beside
         return beside(dict(zip(("x", "y", "width", "height"), g)), self.OLD, self.NEW)
 
     def test_a_window_moves_from_under_a_wider_panel(self):
@@ -220,7 +220,7 @@ class Scrolling(unittest.TestCase):
 class Progress(Temp):
     def test_apt_reports_become_one_bar(self):
         self.assertEqual(updates.measure("dlstatus:1:50.0:Retrieving"), {"stage": "download", "part": 50.0, "percent": 30.0})
-        self.assertEqual(updates.measure("pmstatus:nexus-desktop:50.0:Installing: x"), {"stage": "install", "part": 50.0, "percent": 80.0})
+        self.assertEqual(updates.measure("pmstatus:ashref-desktop:50.0:Installing: x"), {"stage": "install", "part": 50.0, "percent": 80.0})
         self.assertEqual(updates.measure("pmstatus:x:100:done")["percent"], 100.0)
         for other in ("", "pmerror:x:50:broken", "pmconffile:/etc/x:1:a", "dlstatus:1:abc:x", "dlstatus:1"):
             self.assertIsNone(updates.measure(other), other)
@@ -252,7 +252,7 @@ class Quiet(unittest.TestCase):
 
 @unittest.skipUnless(SOURCE, HERE)
 class Everyday(Temp):
-    RULE = ROOT / "packaging/desktop/polkit/40-nexus-everyday.rules"
+    RULE = ROOT / "packaging/desktop/polkit/40-ashref-everyday.rules"
 
     def ask(self, action, **who):
         """What the rule answers, asked in a JavaScript engine."""
@@ -264,24 +264,24 @@ class Everyday(Temp):
         f.write_text(script)
         return subprocess.run(["gjs", str(f)], capture_output=True, text=True, timeout=20).stdout.strip()
 
-    if shutil.which("gjs") or not os.environ.get("NEXUS_IN_IMAGE"):      # the image has no JavaScript engine of its own
+    if shutil.which("gjs") or not os.environ.get("ASHREF_IN_IMAGE"):      # the image has no JavaScript engine of its own
         test_everyday_things_need_no_password_and_the_rest_does = unittest.skipUnless(shutil.which("gjs"), "needs gjs")(lambda self: self.everyday())
         test_only_for_an_administrator_who_sits_at_the_computer = unittest.skipUnless(shutil.which("gjs"), "needs gjs")(lambda self: self.administrator())
 
     def everyday(self):
-        self.assertEqual(self.ask("org.nexusos.system.install-update"), "yes")
+        self.assertEqual(self.ask("org.ashrefos.system.install-update"), "yes")
         self.assertEqual(self.ask("org.freedesktop.packagekit.package-install"), "yes")
-        for action in ("org.nexusos.system.users", "org.freedesktop.policykit.exec", "org.freedesktop.packagekit.package-install-untrusted",
-                       "org.freedesktop.udisks2.modify-device-system", "org.freedesktop.systemd1.manage-units", "org.nexusos.system.ask-less"):
+        for action in ("org.ashrefos.system.users", "org.freedesktop.policykit.exec", "org.freedesktop.packagekit.package-install-untrusted",
+                       "org.freedesktop.udisks2.modify-device-system", "org.freedesktop.systemd1.manage-units", "org.ashrefos.system.ask-less"):
             self.assertEqual(self.ask(action), "undefined", action)
 
     def administrator(self):
         for who in ({"local": False}, {"active": False}, {"sudo": False}):
-            self.assertEqual(self.ask("org.nexusos.system.install-update", **who), "undefined", who)
+            self.assertEqual(self.ask("org.ashrefos.system.install-update", **who), "undefined", who)
 
     def test_the_actions_exist(self):
-        policy = (ROOT / "packaging/desktop/polkit/org.nexusos.system.policy").read_text()
-        for action in re.findall(r'"(org\.nexusos\.system\.[a-z-]+)"', self.RULE.read_text()):
+        policy = (ROOT / "packaging/desktop/polkit/org.ashrefos.system.policy").read_text()
+        for action in re.findall(r'"(org\.ashrefos\.system\.[a-z-]+)"', self.RULE.read_text()):
             self.assertIn(f'<action id="{action}">', policy)
 
 
@@ -294,14 +294,14 @@ class Brave(Temp):
             (sys_ / "drivers" / driver).mkdir(parents=True)
             (sys_ / "class/drm/card0/device").mkdir(parents=True)
             (sys_ / "class/drm/card0/device/driver").symlink_to(sys_ / "drivers" / driver)
-        clean = {"PATH": "/usr/bin:/bin", "HOME": str(self.dir), "XDG_STATE_HOME": str(self.dir / "state"), "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent", "NEXUS_SHOW": "1", "NEXUS_SYS": str(sys_)}
+        clean = {"PATH": "/usr/bin:/bin", "HOME": str(self.dir), "XDG_STATE_HOME": str(self.dir / "state"), "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent", "ASHREF_SHOW": "1", "ASHREF_SYS": str(sys_)}
         return subprocess.run(["sh", str(ROOT / "packaging/desktop/misc/brave"), "https://example.org"], env=clean | env, capture_output=True, text=True, timeout=20).stdout
 
     def test_it_draws_on_the_card_only_with_a_known_driver(self):
         self.assertIn("--enable-gpu-rasterization", self.options("amdgpu"))
         self.assertNotIn("--enable-gpu-rasterization", self.options("nouveau"))
         self.assertNotIn("--enable-gpu-rasterization", self.options())
-        self.assertNotIn("--enable-gpu-rasterization", self.options("i915", NEXUS_SAFE_GRAPHICS="1"))
+        self.assertNotIn("--enable-gpu-rasterization", self.options("i915", ASHREF_SAFE_GRAPHICS="1"))
 
     def test_the_address_stays_last_and_the_display_is_used_directly(self):
         out = self.options(WAYLAND_DISPLAY="wayland-1")
@@ -311,16 +311,16 @@ class Brave(Temp):
     def test_no_password_for_a_locked_keyring_and_it_stays_so(self):
         self.assertIn("--password-store=basic", self.options())
         self.assertIn("--password-store=basic", self.options())
-        self.assertTrue((self.dir / "state/nexus/brave-own-store").exists())
+        self.assertTrue((self.dir / "state/ashref/brave-own-store").exists())
 
     def test_copies_of_its_menu_entry_use_it_too(self):
         """An icon copied to the desktop and the web applications Brave installs name the program itself."""
         from unittest import mock
 
-        from nexus.core import ui
+        from ashref.core import ui
         with mock.patch.object(ui.os, "access", return_value=True):
-            self.assertEqual(ui.started_our_way(["/usr/bin/brave-browser-stable", "--app-id=abc"]), ["/usr/lib/nexus/brave", "--app-id=abc"])
-            self.assertEqual(ui.started_our_way(["/opt/brave.com/brave/brave-browser", "https://a.b"]), ["/usr/lib/nexus/brave", "https://a.b"])
+            self.assertEqual(ui.started_our_way(["/usr/bin/brave-browser-stable", "--app-id=abc"]), ["/usr/lib/ashref/brave", "--app-id=abc"])
+            self.assertEqual(ui.started_our_way(["/opt/brave.com/brave/brave-browser", "https://a.b"]), ["/usr/lib/ashref/brave", "https://a.b"])
             for other in (["/usr/bin/gimp", "brave-browser"], ["brave-browser"], []):
                 self.assertEqual(ui.started_our_way(other), other)
         with mock.patch.object(ui.os, "access", return_value=False):       # without the starter nothing changes
@@ -333,7 +333,7 @@ class Brave(Temp):
             c = configparser.ConfigParser(interpolation=None, strict=False)
             c.optionxform = str
             c.read(f)
-            self.assertTrue(c["Desktop Entry"]["Exec"].startswith("/usr/lib/nexus/brave"), f.name)
+            self.assertTrue(c["Desktop Entry"]["Exec"].startswith("/usr/lib/ashref/brave"), f.name)
 
 
 if __name__ == "__main__":

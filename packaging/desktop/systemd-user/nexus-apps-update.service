@@ -1,9 +1,0 @@
-[Unit]
-Description=Update the applications from Flathub
-
-[Service]
-Type=oneshot
-Environment=PYTHONPATH=/usr/lib/nexus
-ExecStart=/usr/bin/python3 -m nexus.core.flathub
-Nice=15
-IOSchedulingClass=idle

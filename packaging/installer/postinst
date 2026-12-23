@@ -2,5 +2,5 @@
 set -e
 [ "$1" = configure ] || exit 0
 # Calamares ships its own menu entry, which starts it without the settings the desktop passes. Ours replaces it.
-dpkg-divert --package nexus-installer --quiet --add --rename --divert /usr/share/calamares/calamares.desktop.distrib /usr/share/applications/calamares.desktop
+dpkg-divert --package ashref-installer --quiet --add --rename --divert /usr/share/calamares/calamares.desktop.distrib /usr/share/applications/calamares.desktop
 update-desktop-database -q 2>/dev/null || true

@@ -1,0 +1,9 @@
+[Unit]
+Description=Update the applications from Flathub
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecStart=/usr/bin/python3 -m ashref.core.flathub
+Nice=15
+IOSchedulingClass=idle

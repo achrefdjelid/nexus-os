@@ -1,0 +1,24 @@
+[Unit]
+Description=Ashref OS system service
+Documentation=file:/usr/share/doc/ashref-desktop/ARCHITECTURE.md
+
+[Service]
+Type=dbus
+BusName=org.ashrefos.System1
+Environment=PYTHONPATH=/usr/lib/ashref PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m ashref.daemon.ashrefd
+LogsDirectory=ashref
+LogsDirectoryMode=0750
+StateDirectory=ashref
+StateDirectoryMode=0755
+NoNewPrivileges=no
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectHostname=yes
+PrivateDevices=no
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryHigh=200M

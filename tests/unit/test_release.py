@@ -8,11 +8,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import release  # noqa: E402
-from nexus.core import updates  # noqa: E402
+from ashref.core import updates  # noqa: E402
 
 TOOLS = all(shutil.which(t) for t in ("gpg", "gpgv", "dpkg-deb"))
 
@@ -39,8 +39,8 @@ class Repository(unittest.TestCase):
         cls.key, cls.other = cls.dir / "k", cls.dir / "o"
         cls.fpr = release.make_key(cls.key)
         release.make_key(cls.other)
-        package(cls.dir, "nexus-desktop", "9.0.1", "amd64")
-        cls.packages = package(cls.dir, "nexus-branding", "9.0.1")
+        package(cls.dir, "ashref-desktop", "9.0.1", "amd64")
+        cls.packages = package(cls.dir, "ashref-branding", "9.0.1")
 
     @classmethod
     def tearDownClass(cls):
@@ -69,14 +69,14 @@ class Repository(unittest.TestCase):
     def test_repository_layout_and_self_check(self):
         out = self.repo()
         text = (out / "dists/stable/Release").read_text()
-        for line in ("Origin: NEXUS OS", "Label: NEXUS OS", "Suite: stable", "Architectures: amd64", "Components: main"):
+        for line in ("Origin: Ashref OS", "Label: Ashref OS", "Suite: stable", "Architectures: amd64", "Components: main"):
             self.assertIn(line, text)
         self.assertNotIn("Valid-Until", text)
         index = (out / "dists/stable/main/binary-amd64/Packages").read_text()
-        self.assertIn("Package: nexus-desktop\nVersion: 9.0.1", index)
-        self.assertIn("Filename: pool/main/n/nexus-branding/nexus-branding_9.0.1_all.deb", index)
+        self.assertIn("Package: ashref-desktop\nVersion: 9.0.1", index)
+        self.assertIn("Filename: pool/main/a/ashref-branding/ashref-branding_9.0.1_all.deb", index)
         self.assertIn(" made for the unit tests", index)      # multi-line fields survive
-        self.assertTrue((out / "pool/main/n/nexus-desktop/nexus-desktop_9.0.1_amd64.deb").is_file())
+        self.assertTrue((out / "pool/main/a/ashref-desktop/ashref-desktop_9.0.1_amd64.deb").is_file())
         self.assertEqual(release.verify(out, out / release.KEYRING_NAME), [])
         self.assertIn(self.fpr[-4:], (out / "index.html").read_text())
 
@@ -88,13 +88,13 @@ class Repository(unittest.TestCase):
 
     def test_changed_package_is_noticed(self):
         out = self.repo("tampered")
-        deb = out / "pool/main/n/nexus-desktop/nexus-desktop_9.0.1_amd64.deb"
+        deb = out / "pool/main/a/ashref-desktop/ashref-desktop_9.0.1_amd64.deb"
         data = bytearray(deb.read_bytes())
         data[-20] ^= 0xff
         deb.write_bytes(bytes(data))
         problems = release.verify(out, out / release.KEYRING_NAME)
         self.assertEqual(len(problems), 1)
-        self.assertIn("nexus-desktop_9.0.1_amd64.deb does not match", problems[0])
+        self.assertIn("ashref-desktop_9.0.1_amd64.deb does not match", problems[0])
 
     def test_changed_index_is_noticed(self):
         out = self.repo("index")
@@ -117,7 +117,7 @@ class Repository(unittest.TestCase):
         self.assertTrue(release.verify(out, out / release.KEYRING_NAME))
 
     def test_foreign_architecture_is_refused(self):
-        packages = package(self.dir / "arm", "nexus-desktop", "9.0.1", "arm64") if (self.dir / "arm").mkdir() is None else None
+        packages = package(self.dir / "arm", "ashref-desktop", "9.0.1", "arm64") if (self.dir / "arm").mkdir() is None else None
         with self.assertRaises(release.Problem):
             release.build_repo(self.key, packages, self.dir / "armrepo")
 
@@ -139,15 +139,15 @@ class Channel(unittest.TestCase):
     def test_no_channel(self):
         self.assertIsNone(updates.channel(self.root))
         self.assertEqual(updates.installed_version(self.root), "")
-        self.write("Types: deb\nURIs: https://example.invalid/nexus\nEnabled: no\n")
+        self.write("Types: deb\nURIs: https://example.invalid/ashref\nEnabled: no\n")
         self.assertIsNone(updates.channel(self.root))
 
     def test_channel_without_a_usable_key_says_so(self):
-        self.write("Types: deb\nURIs: https://example.invalid/nexus\nSuites: stable\nComponents: main\n")
+        self.write("Types: deb\nURIs: https://example.invalid/ashref\nSuites: stable\nComponents: main\n")
         self.assertIn("no signing key", updates.channel(self.root)["problem"])
-        self.write("Types: deb\nURIs: https://example.invalid/nexus\nSigned-By: /usr/share/keyrings/missing.gpg\n")
+        self.write("Types: deb\nURIs: https://example.invalid/ashref\nSigned-By: /usr/share/keyrings/missing.gpg\n")
         found = updates.channel(self.root)
-        self.assertEqual(found["url"], "https://example.invalid/nexus")
+        self.assertEqual(found["url"], "https://example.invalid/ashref")
         self.assertIn("can't be read", found["problem"])
         (self.root / "usr/share/keyrings").mkdir(parents=True)
         (self.root / "usr/share/keyrings/missing.gpg").write_bytes(b"-----BEGIN PGP PUBLIC KEY BLOCK-----\n")
@@ -159,7 +159,7 @@ class Channel(unittest.TestCase):
                 updates.fingerprint(junk)
 
     def test_what_apt_offers(self):
-        policy = "nexus-desktop:\n  Installed: {}\n  Candidate: {}\n  Version table:\n *** 1.2.0 500\n"
+        policy = "ashref-desktop:\n  Installed: {}\n  Candidate: {}\n  Version table:\n *** 1.2.0 500\n"
         self.assertEqual(updates.candidate(policy.format("1.2.0", "1.3.0")), "1.3.0")
         self.assertEqual(updates.candidate(policy.format("1.2.0", "1.2.0")), "")
         self.assertEqual(updates.candidate(policy.format("(none)", "1.3.0")), "")
@@ -167,18 +167,18 @@ class Channel(unittest.TestCase):
         self.assertEqual(updates.candidate(""), "")
 
     def test_news(self):
-        self.assertEqual(updates.news("Package: nexus-desktop\nNexus-News: Faster,\n  and quieter.\nVersion: 2\n"), "Faster, and quieter.")
-        self.assertEqual(updates.news("Package: nexus-desktop\nVersion: 2\n"), "")
+        self.assertEqual(updates.news("Package: ashref-desktop\nAshref-News: Faster,\n  and quieter.\nVersion: 2\n"), "Faster, and quieter.")
+        self.assertEqual(updates.news("Package: ashref-desktop\nVersion: 2\n"), "")
 
     def test_version_file(self):
-        (self.root / "usr/share/nexus").mkdir(parents=True)
+        (self.root / "usr/share/ashref").mkdir(parents=True)
         (self.root / updates.VERSION).write_text("1.1.0\n")
         self.assertEqual(updates.installed_version(self.root), "1.1.0")
 
 
 # The repository is made on the publisher's computer. Inside the image, which has no GnuPG, those tests have nothing to
 # run against and are left out; what the image does with a repository is tested by tests/vm/updates.py.
-if (os.environ.get("NEXUS_CODE") or os.environ.get("NEXUS_IN_IMAGE")) and not TOOLS:
+if (os.environ.get("ASHREF_CODE") or os.environ.get("ASHREF_IN_IMAGE")) and not TOOLS:
     del Repository
 
 

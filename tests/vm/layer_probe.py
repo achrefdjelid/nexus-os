@@ -4,7 +4,7 @@ CDLL("libgtk4-layer-shell.so.0")
 gi.require_version("Gtk", "4.0"); gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gtk, Gtk4LayerShell as L, GLib, Gdk
 layer, bg, kb = sys.argv[1], sys.argv[2], sys.argv[3]
-app = Gtk.Application(application_id="org.nexusos.Exp" + layer.capitalize())
+app = Gtk.Application(application_id="org.ashrefos.Exp" + layer.capitalize())
 def act(app):
     w = Gtk.Window(application=app, css_classes=["exp"])
     L.init_for_window(w); L.set_layer(w, {"top": L.Layer.TOP, "overlay": L.Layer.OVERLAY}[layer]); L.set_namespace(w, "exp")

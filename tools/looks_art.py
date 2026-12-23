@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The wallpapers of the templates (nexus.core.looks), one for the day and one for the night each. Everything is computed or drawn
+"""The wallpapers of the templates (ashref.core.looks), one for the day and one for the night each. Everything is computed or drawn
 here; no photograph and no other picture goes into them. Needs numpy, pycairo and Pillow.
 
     looks_art.py [clear aurora clay ember atelier denim haven monolith onyx] [--quick]"""

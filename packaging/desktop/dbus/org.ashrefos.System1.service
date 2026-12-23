@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.ashrefos.System1
+Exec=/bin/false
+User=root
+SystemdService=ashrefd.service

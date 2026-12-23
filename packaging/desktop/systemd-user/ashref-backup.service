@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the home folder
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecStart=/usr/bin/python3 -m ashref.core.backup
+Nice=10
+IOSchedulingClass=idle

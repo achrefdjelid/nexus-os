@@ -33,7 +33,7 @@ ROWS = {"safe": 1, "toram": 2, "check": 3, "damaged": 3}       # rows below "Try
 class Medium:
     def __init__(self, firmware: str):
         self.vm, self.uefi, self.failed, self.count = VM("medium"), firmware == "uefi", [], 0
-        self.iso = sorted((ROOT / "out").glob("nexus-os-*.iso"))[-1]
+        self.iso = sorted((ROOT / "out").glob("ashref-os-*.iso"))[-1]
         SHOTS.mkdir(parents=True, exist_ok=True)
 
     def check(self, what: str, ok: bool, detail: object = "") -> bool:
@@ -65,7 +65,7 @@ class Medium:
     def desktop(self) -> bool:
         try:
             self.vm.wait(150)
-            self.vm.until(lambda: self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active", 90, 1, "the desktop")
+            self.vm.until(lambda: self.vm.ush("systemctl --user is-active ashref-shell")[1].strip() == "active", 90, 1, "the desktop")
             return True
         except VMError as e:
             print(f"      {e}", flush=True)
@@ -83,12 +83,12 @@ class Medium:
 
     # -- entries
     def safe(self) -> None:
-        effects = "grep '^plugins' ~/.config/nexus/wayfire.ini | tr ' ' '\\n' | grep -cx 'animate\\|blur'"
-        app_gl = "PYTHONPATH=/usr/lib/nexus python3 -c 'from nexus.core import glprobe; print(glprobe.renderer())'"
+        effects = "grep '^plugins' ~/.config/ashref/wayfire.ini | tr ' ' '\\n' | grep -cx 'animate\\|blur'"
+        app_gl = "PYTHONPATH=/usr/lib/ashref python3 -c 'from ashref.core import glprobe; print(glprobe.renderer())'"
         self.boot(self.iso, ROWS["safe"])
         if not self.check("safe graphics: the desktop comes up", self.desktop()):
             return
-        self.check("safe graphics: the option reached the system", "nexus.safe" in self.cmdline().split(), self.cmdline())
+        self.check("safe graphics: the option reached the system", "ashref.safe" in self.cmdline().split(), self.cmdline())
         self.check("safe graphics: apps are told to draw with the processor", "LIBGL_ALWAYS_SOFTWARE=1" in self.vm.ush("systemctl --user show-environment")[1])
         self.check("safe graphics: desktop effects are off", self.vm.ush(effects)[1].strip() == "0")
         time.sleep(3)
@@ -97,7 +97,7 @@ class Medium:
         self.vm.stop(force=True)
         # The same option on a machine with a working 3D driver (virtio-gpu with host acceleration). A normal start
         # uses that driver for apps and effects; with the option apps draw with the processor and effects are off.
-        for option, safe in (("", False), ("nexus.safe", True)):
+        for option, safe in (("", False), ("ashref.safe", True)):
             how = "safe graphics" if safe else "a normal start"
             self.vm.start(self.iso, dev=True, gl=True, append=option)
             if not self.check(f"3D driver present, {how}: the desktop comes up", self.desktop()):
@@ -139,7 +139,7 @@ class Medium:
         if ok:
             from desktop import demo_password
             time.sleep(1)
-            self.vm.type("nexus")
+            self.vm.type("ashref")
             self.vm.key("enter")
             time.sleep(1.5)
             self.vm.type(demo_password())
@@ -160,7 +160,7 @@ class Medium:
             return
         console = lambda: self.vm.sh("ps -o comm= -t tty7 | tr '\\n' ' '")[1].strip()   # noqa: E731
         screen = lambda: " ".join(self.vm.sh("cat /dev/vcs7 2>/dev/null | tr -c '[:print:]' ' '")[1].split())   # noqa: E731
-        greeter = lambda: self.vm.sh("pgrep -fc 'nexus[.]greeter[.]main'")[1].strip() != "0"   # noqa: E731
+        greeter = lambda: self.vm.sh("pgrep -fc 'ashref[.]greeter[.]main'")[1].strip() != "0"   # noqa: E731
 
         def reached(what, probe, timeout=30) -> bool:
             try:
@@ -169,7 +169,7 @@ class Medium:
             except VMError:
                 return False
         # From here on the compositor exits with an error the moment it is started. The running one is not affected.
-        self.vm.sh("mount --bind /bin/false /usr/bin/wayfire && loginctl terminate-user nexus")
+        self.vm.sh("mount --bind /bin/false /usr/bin/wayfire && loginctl terminate-user ashref")
         if not self.check("failing compositor: the login screen is still shown after signing out", reached("the login screen", greeter)):
             return
         time.sleep(3)
@@ -196,7 +196,7 @@ class Medium:
             time.sleep(3)
             self.vm.type(demo_password())
             self.vm.key("enter")
-            back = reached("the desktop", lambda: self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active", 60)
+            back = reached("the desktop", lambda: self.vm.ush("systemctl --user is-active ashref-shell")[1].strip() == "active", 60)
             self.check("after the repair a login reaches the desktop", back, console())
         self.check("nothing is left failed", self.vm.sh("systemctl --failed --no-legend | wc -l")[1].strip() == "0", self.vm.sh("systemctl --failed --no-legend")[1])
 
@@ -211,7 +211,7 @@ class Medium:
         time.sleep(1)
         self.check("to memory: the medium is out of the drive", "No medium" in self.vm.sh("blockdev --getsize64 /dev/sr0 2>&1")[1] or self.vm.sh("blockdev --getsize64 /dev/sr0 2>&1")[1].strip() in ("0", ""),
                    self.vm.sh("blockdev --getsize64 /dev/sr0 2>&1")[1].strip())
-        ok = self.vm.ush("python3 -c 'import nexus.apps.calculator, nexus.apps.files; print(1)' 2>&1 | tail -1; ls /usr/share/nexus/wallpapers | wc -l")[1].split()
+        ok = self.vm.ush("python3 -c 'import ashref.apps.calculator, ashref.apps.files; print(1)' 2>&1 | tail -1; ls /usr/share/ashref/wallpapers | wc -l")[1].split()
         self.check("to memory: programs still load with the medium ejected", ok[:1] == ["1"] and int(ok[-1]) > 0, ok)
 
     def verify(self) -> None:

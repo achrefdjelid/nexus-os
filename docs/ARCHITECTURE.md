@@ -13,7 +13,7 @@ recovery tools written for it. This document describes how the parts fit togethe
 │                         notifications · clipboard · widgets · assistant ·   │
 │                         administrator prompts          lock + login screens │
 ├───────────────────────────────┬──────────────────────────────────────────────┤
-│ nexusd (root, on demand)      │ Wayfire compositor (configuration generated │
+│ ashrefd (root, on demand)      │ Wayfire compositor (configuration generated │
 │ firewall · users · updates ·  │ from the user's settings)                   │
 │ repair · audit log            │                                              │
 ├───────────────────────────────┴──────────────────────────────────────────────┤
@@ -35,13 +35,13 @@ ships it and kept updatable. Everything a person sees and operates is Ashref OS'
 2. **GRUB** shows the Ashref OS menu: the system, advanced options (older kernels) and *Ashref OS recovery*.
 3. **Kernel and initramfs**. Plymouth draws the splash; on an encrypted computer it asks for the passphrase here
    and the kernel unlocks the system partition.
-4. **systemd** starts services. Network, Bluetooth, the firewall and AppArmor come up; `nexusd` and PackageKit do
+4. **systemd** starts services. Network, Bluetooth, the firewall and AppArmor come up; `ashrefd` and PackageKit do
    not start until something asks for them.
 5. **greetd** runs the Ashref OS login screen as an unprivileged user inside a kiosk compositor (cage). The login
    screen never sees a password hash: it hands what was typed to greetd, and PAM decides.
-6. **`nexus-session`** starts for the user: it probes the graphics driver, writes the compositor configuration
+6. **`ashref-session`** starts for the user: it probes the graphics driver, writes the compositor configuration
    from the user's settings, and starts Wayfire.
-7. **Wayfire** starts `nexus-session.target` in the user's systemd instance, which brings up the shell, the idle
+7. **Wayfire** starts `ashref-session.target` in the user's systemd instance, which brings up the shell, the idle
    and lock handler, the clipboard service and the file indexer. Applications run in their own systemd scopes, so
    one misbehaving app can be stopped without touching the rest.
 
@@ -54,43 +54,43 @@ Debian's compiler in a throw-away copy of the base system.
 
 | Process | Runs as | Lifetime | Job |
 |---|---|---|---|
-| `nexus-shell` | the user | the session | The whole desktop interface. Restarted on a crash; reset to defaults if it keeps crashing |
+| `ashref-shell` | the user | the session | The whole desktop interface. Restarted on a crash; reset to defaults if it keeps crashing |
 | `wayfire` | the user | the session | Window management, input, drawing |
-| Ashref OS apps | the user | while open | One Python module each, sharing `nexus.core.ui` |
-| `nexus-indexer` | the user, lowest CPU and disk priority | the session | File-name and text index for search (SQLite FTS5) |
-| `nexus-clipboard` | the user | the session | Tells the shell what was copied. The history is kept in memory-backed storage; pinned entries on the drive |
-| `nexusd` | root | on demand, exits when idle | The only Ashref OS code that runs as root |
-| `nexus-sets` | root | while it works | Installs or removes an optional part whose packages are fixed in `nexus.core.sets`; started by `nexusd` |
-| `nexus-ollama` | the user, in a container | if turned on | The offline assistant's engine (Ollama), on 127.0.0.1 only |
-| `nexus-phone` | the user | if installed and on | KDE Connect, the link to a phone |
+| Ashref OS apps | the user | while open | One Python module each, sharing `ashref.core.ui` |
+| `ashref-indexer` | the user, lowest CPU and disk priority | the session | File-name and text index for search (SQLite FTS5) |
+| `ashref-clipboard` | the user | the session | Tells the shell what was copied. The history is kept in memory-backed storage; pinned entries on the drive |
+| `ashrefd` | root | on demand, exits when idle | The only Ashref OS code that runs as root |
+| `ashref-sets` | root | while it works | Installs or removes an optional part whose packages are fixed in `ashref.core.sets`; started by `ashrefd` |
+| `ashref-ollama` | the user, in a container | if turned on | The offline assistant's engine (Ollama), on 127.0.0.1 only |
+| `ashref-phone` | the user | if installed and on | KDE Connect, the link to a phone |
 | greeter | `_greetd` | until login | Login screen |
 | `gtklock` | the user | while locked | Lock screen, using the compositor's session-lock protocol |
 
-### nexusd
+### ashrefd
 
-Settings never runs as root. When a change needs administrator rights it calls `nexusd` over the system D-Bus
-(`org.nexusos.System1`). For every call the service:
+Settings never runs as root. When a change needs administrator rights it calls `ashrefd` over the system D-Bus
+(`org.ashrefos.System1`). For every call the service:
 
 1. identifies the caller from the bus, not from anything the caller says;
-2. asks polkit, which shows the shell's password prompt when the action requires it. `40-nexus-everyday.rules` answers yes for
+2. asks polkit, which shows the shell's password prompt when the action requires it. `40-ashref-everyday.rules` answers yes for
    everyday actions of an administrator who sits at the computer; `SetAskPassword` puts a copy before it that asks;
-3. validates every argument again (`nexus.core.validate`, shared with the interface so both agree);
+3. validates every argument again (`ashref.core.validate`, shared with the interface so both agree);
 4. runs the standard Debian tool (`ufw`, `useradd`, `chpasswd`, `apt-get` …) with an argument list, never a shell;
-5. appends who, what and the result to `/var/log/nexus/audit.log`. Passwords are never written.
+5. appends who, what and the result to `/var/log/ashref/audit.log`. Passwords are never written.
 
 Methods: firewall on/off and rules, create/delete users, administrator rights, passwords, automatic login,
 automatic updates, checking for and installing a new Ashref OS version, package repair, reading the audit log. Polkit actions are in
-`packaging/desktop/polkit/org.nexusos.system.policy`.
+`packaging/desktop/polkit/org.ashrefos.system.policy`.
 
 ## The look
 
 The desktop has two arrangements (`bar.layout`): *studio*, with a bar at the top, a side panel and a dock, and *taskbar*, with one bar.
 `shell/taskbar.py` builds the bars of both, `shell/side.py` the panel. The minutes that System Hub draws as a chart are counted by
-`core/usage.py` in `~/.local/share/nexus/usage.json` and never leave the computer.
+`core/usage.py` in `~/.local/share/ashref/usage.json` and never leave the computer.
 
 Every surface of the shell (bars, side panel, applications menu, control center, notifications, assistant, widgets) and every card
 and button of the applications has the same outline: one plain rounded corner and a light edge. How the surfaces are filled depends on what the computer can do, decided
-once per session by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`:
+once per session by `ashref-session` and written to `$XDG_RUNTIME_DIR/ashref-look`:
 
 | Material | When | What is drawn |
 |---|---|---|
@@ -98,42 +98,42 @@ once per session by `nexus-session` and written to `$XDG_RUNTIME_DIR/nexus-look`
 | **mica** | drawn by the processor (most virtual machines) | No live blur: surfaces are tinted with a softened copy of the wallpaper |
 | **solid** | high contrast is switched on | Opaque surfaces with strong borders |
 
-Movement does not depend on the material. Every kind of it is a setting (`motion.*`), read by `nexus.core.motion` for the shell and the
-applications and by `nexus.core.wfconfig` for the compositor; lengths are times, never numbers of frames. `nexus.shell.hints` tells the
-compositor where the taskbar icons are, so a minimised window can fly into its own. `nexus.core.fonts` holds the typefaces.
+Movement does not depend on the material. Every kind of it is a setting (`motion.*`), read by `ashref.core.motion` for the shell and the
+applications and by `ashref.core.wfconfig` for the compositor; lengths are times, never numbers of frames. `ashref.shell.hints` tells the
+compositor where the taskbar icons are, so a minimised window can fly into its own. `ashref.core.fonts` holds the typefaces.
 
-**Templates.** `nexus.core.looks` holds the ten designs: for each a table of colours by night and by day, corner sizes, the
+**Templates.** `ashref.core.looks` holds the ten designs: for each a table of colours by night and by day, corner sizes, the
 material of keys and cards, icons, wallpapers and the arrangement it starts with. `data/css/looks/NAME.css` adds the rules a table
 cannot express. The settings a template decides (`looks.KEYS`) are starting values: `Settings.choose()` puts what the person changed
 aside with the old template and brings back what was changed in the new one. The login screen runs as another user, so the shell
-tells it through `nexusd` (`SetLoginLook`), which takes only names of designs and colours that come with the system.
-`nexus.core.forms` says how each design is built: which kind of navigation, menu, control center, clock, gauge and card it has.
-`nexus.core.frame` builds the windows with places to go to, `nexus.core.gauges` draws the gauges, `data/css/forms.css` holds what the
+tells it through `ashrefd` (`SetLoginLook`), which takes only names of designs and colours that come with the system.
+`ashref.core.forms` says how each design is built: which kind of navigation, menu, control center, clock, gauge and card it has.
+`ashref.core.frame` builds the windows with places to go to, `ashref.core.gauges` draws the gauges, `data/css/forms.css` holds what the
 forms share. `tools/looks_art.py` draws the wallpapers, `tools/materials.py` the icons of all designs but the first and `tools/styles.py` writes the colours of the text
 editor. The unit tests measure the contrast of every template with every accent colour.
 
 `tools/brand3d.py` renders the logo, `tools/clay.py` and `tools/terrace.py` the wallpaper of the first design (a small ray marcher in numpy), `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the
 wallpapers and `tools/make_art.py` makes the rest. The style sheets are in `data/css/`;
-`nexus.core.theme` turns the user's settings into the variables they use.
+`ashref.core.theme` turns the user's settings into the variables they use.
 
 ## Workspaces
 
-`nexus.core.spaces` is the model: a space has a name, a desktop, applications, files, web addresses, tasks and notes, kept in
-`~/.local/share/nexus/spaces.json`; the minutes of each day are in `spaces-time.json`. It reads a damaged file as an empty one. The shell's
-`nexus.shell.spaces` does what needs the desktop: it opens and closes a space, notices which one the person is in, counts the time,
-runs the focus timer and keeps notifications quiet. `nexus.apps.workspace` is the window; it asks the shell through D-Bus.
+`ashref.core.spaces` is the model: a space has a name, a desktop, applications, files, web addresses, tasks and notes, kept in
+`~/.local/share/ashref/spaces.json`; the minutes of each day are in `spaces-time.json`. It reads a damaged file as an empty one. The shell's
+`ashref.shell.spaces` does what needs the desktop: it opens and closes a space, notices which one the person is in, counts the time,
+runs the focus timer and keeps notifications quiet. `ashref.apps.workspace` is the window; it asks the shell through D-Bus.
 
 ## The browser's first page
 
-`nexus.apps.browser` is the system's own browser (WebKitGTK). `nexus.core.startpage` writes its first page as one document
+`ashref.apps.browser` is the system's own browser (WebKitGTK). `ashref.core.startpage` writes its first page as one document
 without anything from the network, with a content security policy that allows nothing but its own style and script. It has an address
 scheme of its own (`ashref:`), which web sites can neither open, frame nor read; the commands on the page work only from that page and
-only after a click or key. `nexus.core.forms` says which of the ten arrangements of tabs and address bar a template has.
+only after a click or key. `ashref.core.forms` says which of the ten arrangements of tabs and address bar a template has.
 
 ## What an application may reach
 
-`nexus.core.guard` holds the rules (`privacy.apps` in the settings) and enforces them. For an application with a limit, the shell and
-every launcher find a copy of its menu entry in `~/.local/share/applications` that starts it through `/usr/lib/nexus/nexus-guard`. That
+`ashref.core.guard` holds the rules (`privacy.apps` in the settings) and enforces them. For an application with a limit, the shell and
+every launcher find a copy of its menu entry in `~/.local/share/applications` that starts it through `/usr/lib/ashref/ashref-guard`. That
 builds a container with bubblewrap: its own process list, its own `/dev` without the blocked devices, a message bus filtered by
 `xdg-dbus-proxy`, no system bus, a home folder in which blocked folders are empty, and a network that leads nowhere if the internet is
 off. SSH and GnuPG keys and the desktop's own settings are never inside. With the microphone off, the program gets a second door of the
@@ -145,16 +145,16 @@ programs outside the container. The sound server knows their names for certain, 
 Limits: a command typed in a terminal is not limited; an application without a limit has all the rights of its user; the container is no
 wall against a program written to break out (it shares the kernel and the display).
 
-`nexus.core.sensors` switches the camera and the microphones off for everybody with a rule for udev (through `nexusd`, method `SetSensor`)
-that takes all rights from the device files. A program that already had the device open keeps it until it closes it. `nexus.shell.privacy`
+`ashref.core.sensors` switches the camera and the microphones off for everybody with a rule for udev (through `ashrefd`, method `SetSensor`)
+that takes all rights from the device files. A program that already had the device open keeps it until it closes it. `ashref.shell.privacy`
 notices who uses them: inotify on `/dev/video*`, the sound server's list of recordings.
 
 ## Snapshots of the system
 
-`nexus.core.snapshots` keeps `/usr`, `/opt`, `/etc`, `/boot` and the package database in `/var/lib/nexus-snapshots`. The drive is ext4, so a
+`ashref.core.snapshots` keeps `/usr`, `/opt`, `/etc`, `/boot` and the package database in `/var/lib/ashref-snapshots`. The drive is ext4, so a
 snapshot is made of hard links where that is safe: package files are replaced by new ones, never changed in place. Files that belong to
-no package, or that dpkg may change in place, are copied. Before an update (`/etc/apt/apt.conf.d/60nexus-snapshots`), before weighty changes
-through `nexusd` (at most one an hour) and on request. Going back happens at the next start in systemd's `system-update.target`, before
+no package, or that dpkg may change in place, are copied. Before an update (`/etc/apt/apt.conf.d/60ashref-snapshots`), before weighty changes
+through `ashrefd` (at most one an hour) and on request. Going back happens at the next start in systemd's `system-update.target`, before
 anything else runs, or from the recovery tool. A snapshot of the present state is made first. The result is told by the desktop.
 
 Limits: home folders, databases of services in `/var` and the drive's boot code are not part of it; a program that writes into its files in
@@ -163,18 +163,18 @@ Limits: home folders, databases of services in `/var` and the drive's boot code 
 ## The Store's catalogue
 
 `tools/make_store.py` reads Debian's signed AppStream data during the build and writes the names, descriptions, icons and
-some pictures of about 1,800 applications to `data/store/`, which is part of `nexus-desktop`. `words.tsv` beside them is written by hand: names
+some pictures of about 1,800 applications to `data/store/`, which is part of `ashref-desktop`. `words.tsv` beside them is written by hand: names
 and descriptions of the most wanted applications, in the order the Store shows them. Three more sources exist besides Debian and Brave: VS Code
-and Google Chrome (`nexus.core.makers`: the maker's signed apt archive, added by `nexusd` for the time the program is installed, pinned to
-that one package) and a chosen list from Flathub (`nexus.core.flathub`: into the user's home, no administrator involved). The Store therefore opens at
+and Google Chrome (`ashref.core.makers`: the maker's signed apt archive, added by `ashrefd` for the time the program is installed, pinned to
+that one package) and a chosen list from Flathub (`ashref.core.flathub`: into the user's home, no administrator involved). The Store therefore opens at
 once and without a network; more pictures are fetched from Debian's server when an application's page is opened.
 Installing and removing goes through PackageKit, which verifies Debian's signatures.
 
 ## Optional parts
 
-`nexus.core.sets` holds fixed lists of packages: the developer pack, NVIDIA's driver and the phone link. `nexusd` (`ChangeSets`)
-accepts their names only and starts `nexus-sets.service`, which goes on when the window is closed and writes what it is doing to
-`/var/lib/nexus/sets/state.json`. It simulates every change first and refuses one that would take a part of Ashref OS away.
+`ashref.core.sets` holds fixed lists of packages: the developer pack, NVIDIA's driver and the phone link. `ashrefd` (`ChangeSets`)
+accepts their names only and starts `ashref-sets.service`, which goes on when the window is closed and writes what it is doing to
+`/var/lib/ashref/sets/state.json`. It simulates every change first and refuses one that would take a part of Ashref OS away.
 
 - **NVIDIA**: Debian's `non-free` section is added in a file of its own, the driver is built by DKMS, and only when it was built for
   the kernel is it put in charge (`modeset=1`, start-up files); otherwise everything is undone. With Secure Boot on, DKMS signs it with a
@@ -183,12 +183,12 @@ accepts their names only and starts `nexus-sets.service`, which goes on when the
 - **Phone link**: twelve firewall rules open ports 1714 to 1764 to private addresses only.
 - **Docker without sudo** is a separate switch with a password, because it amounts to administrator rights.
 
-`nexus.core.rates` picks the fastest rate every display offers at the size it already has. The shell checks after three seconds that the
+`ashref.core.rates` picks the fastest rate every display offers at the size it already has. The shell checks after three seconds that the
 display runs with it, goes back if not, and remembers that.
 
 ## The assistant's own language model
 
-`nexus.core.localai` runs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`/usr/lib/nexus/llama`) with a model that is downloaded once, when
+`ashref.core.localai` runs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`/usr/lib/ashref/llama`) with a model that is downloaded once, when
 the user asks for it, and checked against a SHA-256 sum in the source. The engine runs in a sandbox (`bwrap`) without
 network and without the user's files, answers over a socket only the user can open, and ends after five minutes
 without a question. Commands are recognised before the model is asked, by rules, so the model never acts on the
@@ -197,9 +197,9 @@ articles is given to the model; the answer names them.
 
 ## Brave
 
-New images contain it. A computer updated from 1.x gets it from `nexus-extras.timer`, which installs it once from Brave's
-signed repository (`/etc/apt/sources.list.d/brave-browser-release.sources`); `/etc/apt/preferences.d/nexus` allows only Brave's own
-packages from there. It cannot be a dependency of `nexus-desktop`: Debian does not have it, and an update must not fail
+New images contain it. A computer updated from 1.x gets it from `ashref-extras.timer`, which installs it once from Brave's
+signed repository (`/etc/apt/sources.list.d/brave-browser-release.sources`); `/etc/apt/preferences.d/ashref` allows only Brave's own
+packages from there. It cannot be a dependency of `ashref-desktop`: Debian does not have it, and an update must not fail
 because another publisher's server is away.
 
 ## Security model
@@ -210,7 +210,7 @@ What protects the system, and what does not:
   unless made administrators. Home folders are private (mode 0700, umask 077).
 - **Authentication**: PAM for login, lock screen, `sudo` and polkit. One place decides.
 - **Password guessing**: after 6 wrong passwords within 15 minutes an account refuses every sign-in for 5 minutes,
-  the right password included (`pam_faillock`, settings in `/etc/security/nexus-faillock.conf`). It covers the
+  the right password included (`pam_faillock`, settings in `/etc/security/ashref-faillock.conf`). It covers the
   login screen, the lock screen and administrator prompts; the count is kept on the drive, so a restart does not
   clear it, and an administrator can release an account at once. The login screen says how long is left.
 - **Lock screen**: a session-lock client. If it crashes the compositor keeps the screen blank instead of
@@ -219,8 +219,8 @@ What protects the system, and what does not:
   Argon2id, which needs a large amount of memory for every guess. `/boot` stays unencrypted so the kernel can
   start; Secure Boot protects the boot loader and kernel, but the initramfs on `/boot` is not signed, which is the
   usual limit of this layout. The boot loader cannot open such a partition, so the installer stops a manual layout
-  that puts `/boot` inside it (the `nexuscheck` step, right after partitioning and before anything is copied).
-- **Kernel settings** (`/etc/sysctl.d/60-nexus.conf`, generated from one table in `nexus.core.security`): a program
+  that puts `/boot` inside it (the `ashrefcheck` step, right after partitioning and before anything is copied).
+- **Kernel settings** (`/etc/sysctl.d/60-ashref.conf`, generated from one table in `ashref.core.security`): a program
   may not read or debug another program's memory unless it started it; the kernel log and kernel addresses are
   closed to ordinary users; loading programs into the kernel (eBPF) and replacing the running kernel (kexec) need
   privilege or are off; redirects and source-routed packets are ignored, reverse-path filtering is on, and IPv6
@@ -231,19 +231,19 @@ What protects the system, and what does not:
   install automatically by default.
 - **Ashref OS updates**: an image built with an update channel carries the publisher's public key. apt accepts Ashref OS
   packages only when the channel's index is signed with that key, and a pin keeps the channel from replacing
-  anything but `nexus-*` packages. The shell (`shell/updates.py`) asks `nexusd` to check the channel, which any person
+  anything but `ashref-*` packages. The shell (`shell/updates.py`) asks `ashrefd` to check the channel, which any person
   at the computer may do; installing needs an administrator who sits at the computer, and runs in a unit of its own
-  (`nexus-update.service`), because the new packages restart `nexusd` halfway. See [RELEASING.md](RELEASING.md).
+  (`ashref-update.service`), because the new packages restart `ashrefd` halfway. See [RELEASING.md](RELEASING.md).
 - **Web content** runs in WebKit's sandbox (bubblewrap), apart from the browser's own process.
 - **AppArmor** is enabled with Debian's profiles.
-- **Untrusted programs** can be started with `nexus-sandbox PROGRAM`: read-only system, a private home, no D-Bus,
+- **Untrusted programs** can be started with `ashref-sandbox PROGRAM`: read-only system, a private home, no D-Bus,
   no network unless asked for.
 - **Secrets** (the assistant's API key) are stored in the login keyring through libsecret, not in settings files.
 - **Input validation**: user names, host names, ports and similar values are checked against strict patterns
   before they reach a tool, in the interface and again in the service; archives are extracted so that a hostile
   one cannot write outside the chosen folder.
 - **Security check**: Settings > Security reads the state of all of the above from the running system each time it
-  opens (`nexus.core.security.checks`) and marks what is missing. The assistant's "security status" gives the same
+  opens (`ashref.core.security.checks`) and marks what is missing. The assistant's "security status" gives the same
   readings. Nothing on that page is a fixed label.
 
 Not provided, and not claimed: ordinary applications are **not** isolated from your files. A program you run can
@@ -266,9 +266,9 @@ A new system starts with these commands alone. Optional back ends are chosen in 
   Answers stream and are shown with light formatting. The model can call the same tools, and three more that only a
   model can use well: writing a new file, adding a calendar event, and looking at the screen. Web search by the
   service is a separate switch, off by default; answers that used it list their sources.
-- **Offline assistant**: Ollama, set up by `nexus.core.ollama` for one user and without administrator rights. The engine is a fixed
+- **Offline assistant**: Ollama, set up by `ashref.core.ollama` for one user and without administrator rights. The engine is a fixed
   version from its makers' release page, checked against a SHA-256 sum in the source; Ollama checks the models itself. It
-  runs in a container (`nexus-ollama`) that shows it the system read-only, its own folder and the graphics card, but not the
+  runs in a container (`ashref-ollama`) that shows it the system read-only, its own folder and the graphics card, but not the
   user's files, and it listens on 127.0.0.1 only. It has the network, because it fetches models. The model gets nine tools, among
   them `run_command`: the shell shows the exact command, with invisible characters spelled out, and runs it after "Allow", as
   the user, without a terminal, for two minutes at most.
@@ -284,39 +284,50 @@ What keeps it in bounds:
 - File tools stay inside the user's home folder, refuse hidden files and folders (keys, configuration), follow
   symbolic links before deciding, read text only, and never replace an existing file.
 - Tool arguments are checked against each tool's schema; a truncated or malformed call is not run.
-- The conversation is kept in `~/.local/state/nexus/assistant.json`, readable by the user only; "New conversation"
+- The conversation is kept in `~/.local/state/ashref/assistant.json`, readable by the user only; "New conversation"
   erases it, and "Remember the conversation" can be switched off.
+
+## Icons, drives and radios
+
+- **Icons**: `Ashref-apps` holds the standard icons of the applications, folders and the Trash; `Ashref-apps-NAME` are the same on top of
+  a template's own set, so whatever the standard set does not have, the logo above all, comes from the template. `tools/appicons.py` draws
+  them, `tools/icon_sizes.py` adds the usual sizes as finished pictures while the package is built (an SVG with shadows takes 25 ms to
+  open, a picture under 1 ms). Icons chosen for single applications become a small theme in the home folder (`ashref.core.iconset`).
+- **Drives**: `ashref.shell.drives` listens to GVfs, mounts what is plugged in, announces it, and withdraws the message when it is gone.
+- **Radios**: `ashref.core.radios` keeps what a switch was asked for until the adapter has followed, for up to twelve seconds.
+- **Straight edges**: GTK's shader draws a shadow in slices whose seams show as thin lines on some graphics drivers.
+  `ashref.core.shaders` hands GTK a corrected copy of that one program, and only if it recognises the original.
 
 ## Data
 
 | What | Where |
 |---|---|
-| Desktop settings | `~/.config/nexus/settings.json` (typed, validated, written atomically, previous version kept as `.bak`) |
-| Compositor configuration | `~/.config/nexus/wayfire.ini` (generated; edits are overwritten) |
-| Notes, calendar, search index | `~/.local/share/nexus/` (SQLite; calendar as a standard `.ics` file) |
-| User plugins | `~/.local/share/nexus/plugins/` |
-| Clipboard history | `$XDG_RUNTIME_DIR` (memory; gone at logout). What is pinned: `~/.local/share/nexus/clipboard` |
-| Snapshots of the system | `/var/lib/nexus-snapshots` (root only) |
-| Who used the camera and the microphone | `~/.local/state/nexus/privacy.json` (two weeks, readable by its owner only) |
-| Assistant conversation, reminders | `~/.local/state/nexus/` (`assistant.json`, `reminders.json`; mode 0600) |
+| Desktop settings | `~/.config/ashref/settings.json` (typed, validated, written atomically, previous version kept as `.bak`) |
+| Compositor configuration | `~/.config/ashref/wayfire.ini` (generated; edits are overwritten) |
+| Notes, calendar, search index | `~/.local/share/ashref/` (SQLite; calendar as a standard `.ics` file) |
+| User plugins | `~/.local/share/ashref/plugins/` |
+| Clipboard history | `$XDG_RUNTIME_DIR` (memory; gone at logout). What is pinned: `~/.local/share/ashref/clipboard` |
+| Snapshots of the system | `/var/lib/ashref-snapshots` (root only) |
+| Who used the camera and the microphone | `~/.local/state/ashref/privacy.json` (two weeks, readable by its owner only) |
+| Assistant conversation, reminders | `~/.local/state/ashref/` (`assistant.json`, `reminders.json`; mode 0600) |
 | Count of wrong passwords | `/var/lib/faillock/` (one small file per account) |
 | Backups | dated folders on the drive the user chose (rsync, hard links) |
-| Audit log | `/var/log/nexus/audit.log` |
+| Audit log | `/var/log/ashref/audit.log` |
 
 ## Performance choices
 
 - The shell is one process; the taskbar, the menu and the overlays are windows of it, not separate programs.
-- Privileged and heavy services start on demand and stop when idle (`nexusd`, PackageKit).
+- Privileged and heavy services start on demand and stop when idle (`ashrefd`, PackageKit).
 - The indexer is incremental (by modification time), runs at idle priority and has a memory ceiling.
 - No GPU: the session detects software rendering, uses the mica material instead of live blur, switches the 3D
   effects off and shortens animations, so the desktop stays responsive in a plain virtual machine.
-- The boot option `nexus.safe` ("safe graphics") forces the same reduced mode on a computer that does have a 3D
+- The boot option `ashref.safe` ("safe graphics") forces the same reduced mode on a computer that does have a 3D
   driver, and makes applications draw with the processor. The compositor itself still hands finished windows to
   that driver: wlroots 0.18 has no switch to make it draw in software while a hardware driver answers, and Mesa's
   own switches crash it, so this is a reduced mode and not a driver-free one.
 - No display driver at all (`/dev/dri` stays empty; Debian's kernel is built without the generic `simpledrm`
   driver, so `nomodeset` leads here): the session and the login screen wait eight seconds for one and then fall
-  back to a text console with an explanation (`/usr/lib/nexus/no-display`, `agreety`). A compositor that dies
+  back to a text console with an explanation (`/usr/lib/ashref/no-display`, `agreety`). A compositor that dies
   before the session is up leads to the same console instead of a restart loop.
 - Memory is compressed in RAM (zram) instead of swapping to disk.
 
@@ -325,7 +336,7 @@ Measured figures are in [STATUS.md](STATUS.md).
 ## Source layout
 
 ```
-src/nexus/
+src/ashref/
   core/       logic without windows: settings, search, index, file operations, archives, calculator,
               calendar, notes, backup, plugins, assistant back ends, reminders, security readings, update
               channel, compositor client, validation, theme
@@ -335,12 +346,12 @@ src/nexus/
   settings/   the Settings application and its pages
   greeter/    login screen
   session/    session start-up helpers
-  daemon/     nexusd
+  daemon/     ashrefd
 data/         style sheets, icons, wallpapers, boot menu theme, boot splash, .desktop files, example plugins
 packaging/    what turns the above into three Debian packages
-  desktop/    nexus-desktop: programs, systemd units, D-Bus and polkit files, recovery tool
-  branding/   nexus-branding: OS identity, boot menu theme and recovery entry
-  installer/  nexus-installer: Calamares configuration, own installer steps, live-session setup
+  desktop/    ashref-desktop: programs, systemd units, D-Bus and polkit files, recovery tool
+  branding/   ashref-branding: OS identity, boot menu theme and recovery entry
+  installer/  ashref-installer: Calamares configuration, own installer steps, live-session setup
               (present on the live medium only; removed from an installed system)
 build/        the four build stages
 tools/        vm.py (drive a QEMU virtual machine: keys, pointer, screenshots, commands), make_art.py

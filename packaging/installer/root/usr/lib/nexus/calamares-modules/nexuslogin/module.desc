@@ -1,6 +1,0 @@
----
-type:       "job"
-name:       "nexuslogin"
-interface:  "python"
-script:     "main.py"
-noconfig:   true

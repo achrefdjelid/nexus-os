@@ -5,11 +5,11 @@ What to do when Ashref OS does not start or behave as it should, from the mildes
 ## The desktop looks broken or will not appear after login
 
 The desktop shell is restarted automatically when it crashes. If it crashes repeatedly, your desktop settings are
-set aside (`~/.config/nexus/settings.json.broken`) and it starts once more with defaults; if that fails too, you
+set aside (`~/.config/ashref/settings.json.broken`) and it starts once more with defaults; if that fails too, you
 are returned to the login screen.
 
 To reset the desktop yourself: Settings > Updates > *Reset desktop settings*, or from a terminal
-`mv ~/.config/nexus ~/.config/nexus.old` and sign in again. Your files are not involved.
+`mv ~/.config/ashref ~/.config/ashref.old` and sign in again. Your files are not involved.
 
 A text console is available with Ctrl+Alt+F2; Ctrl+Alt+F7 returns to the desktop.
 
@@ -26,7 +26,7 @@ or the kernel option `nomodeset`), Ashref OS does not leave you with a black scr
 
 - at login it asks for your name and password in text mode;
 - after login it explains the situation on a text console and gives you a shell there. `nmtui` sets up the
-  network, `sudo nexus-recovery` opens the repair tool, `exit` signs out.
+  network, `sudo ashref-recovery` opens the repair tool, `exit` signs out.
 
 The same text explanation appears if the program that draws the desktop stops the moment it starts;
 `journalctl -b -t wayfire` then shows what it reported.
@@ -35,7 +35,7 @@ The same text explanation appears if the program that draws the desktop stops th
 
 If the lock screen program dies, the desktop is not revealed: the screen stays covered and takes no input, and the
 lock screen is started again within a couple of seconds. Should it keep failing, switch to a text console
-(Ctrl+Alt+F2), log in and run `nexus-lock`. As a last resort `loginctl terminate-user "$USER"` ends the session;
+(Ctrl+Alt+F2), log in and run `ashref-lock`. As a last resort `loginctl terminate-user "$USER"` ends the session;
 unsaved work is lost.
 
 ## Recovery mode
@@ -49,7 +49,7 @@ administrator account, so the boot menu is not a way around the login password. 
 | Item | What it does |
 |---|---|
 | Repair packages | Finishes interrupted installs and fixes broken dependencies (`dpkg --configure -a`, `apt --fix-broken`) |
-| Reset desktop settings | Moves one user's `~/.config/nexus` aside (a dated copy is kept) |
+| Reset desktop settings | Moves one user's `~/.config/ashref` aside (a dated copy is kept) |
 | Set a password | Sets a new password for a user |
 | Restore the login screen | Reconfigures and restarts the login manager |
 | Rebuild boot files | Regenerates the start-up image and the boot menu |
@@ -70,20 +70,20 @@ recovery mode asks. The login screen says how long is left; the count survives a
 - **Another administrator** can release the account at once, in a terminal:
 
   ```
-  sudo faillock --conf /etc/security/nexus-faillock.conf --user yourname --reset
+  sudo faillock --conf /etc/security/ashref-faillock.conf --user yourname --reset
   ```
 
   The same command without `--reset` lists the recorded attempts with their times. Setting a new password for the
   account in Settings > Users or in recovery mode ends the pause too.
-- The numbers are in `/etc/security/nexus-faillock.conf`.
+- The numbers are in `/etc/security/ashref-faillock.conf`.
 
 ## A forgotten password
 
 - **Another administrator exists**: they change it in Settings > Users, or in recovery mode.
 - **You are the only administrator**: recovery mode cannot be entered without a password. Start the computer from
   the Ashref OS USB stick, open a terminal and run the following, with your system partition in place of `sdXN`
-  (`lsblk` lists them; on an encrypted drive first `sudo cryptsetup open /dev/sdXN nexus` and use
-  `/dev/mapper/nexus`):
+  (`lsblk` lists them; on an encrypted drive first `sudo cryptsetup open /dev/sdXN ashref` and use
+  `/dev/mapper/ashref`):
 
   ```
   sudo mount /dev/sdXN /mnt
@@ -103,11 +103,11 @@ Start from the USB stick and reinstall the boot loader (UEFI example; `sdX2` is 
 ```
 sudo mount /dev/sdX3 /mnt && sudo mount /dev/sdX2 /mnt/boot && sudo mount /dev/sdX1 /mnt/boot/efi
 for d in dev proc sys run; do sudo mount --rbind /$d /mnt/$d; done
-sudo chroot /mnt /usr/lib/nexus/refresh-bootloader
+sudo chroot /mnt /usr/lib/ashref/refresh-bootloader
 ```
 
 On a BIOS computer skip the EFI partition. The last command reinstalls GRUB the way the installer set it up
-(recorded in `/etc/nexus/bootloader.conf`) and rebuilds the menu.
+(recorded in `/etc/ashref/bootloader.conf`) and rebuilds the menu.
 
 ## Updates went wrong
 
@@ -123,18 +123,18 @@ If the system misbehaves since an update or a change of settings, go back to the
 - It does not: choose "Ashref OS recovery" in the boot menu, then "Go back to a snapshot of the system".
 
 Programs and system settings become those of that day; files in your home folder stay as they are. A snapshot of the state before is made
-first, so you can return. If the power fails meanwhile, the computer tries again at the next start. In a terminal: `sudo nexus-snapshot
-list` and `sudo nexus-snapshot restore ID`.
+first, so you can return. If the power fails meanwhile, the computer tries again at the next start. In a terminal: `sudo ashref-snapshot
+list` and `sudo ashref-snapshot restore ID`.
 
 If the computer can't start at all, start the installation medium, open a terminal, find the partitions with `lsblk -f` and mount the
 system and its `/boot` before going back:
 
 ```bash
-sudo mount /dev/ROOT /mnt && sudo mount /dev/BOOT /mnt/boot && sudo nexus-snapshot --root /mnt list
+sudo mount /dev/ROOT /mnt && sudo mount /dev/BOOT /mnt/boot && sudo ashref-snapshot --root /mnt list
 ```
 
 ```bash
-sudo nexus-snapshot --root /mnt restore ID
+sudo ashref-snapshot --root /mnt restore ID
 ```
 
 ## Backups and restoring files
@@ -154,12 +154,12 @@ previous snapshots intact and is not counted.
 | What | Where |
 |---|---|
 | Everything since start | `journalctl -b` (add `-p err` for errors only) |
-| The desktop shell | `journalctl --user -u nexus-shell` |
-| Administrative changes made through Settings | Settings > Security > *Recent entries*, or `/var/log/nexus/audit.log` |
-| The installation | `/var/log/nexus/install.log` |
+| The desktop shell | `journalctl --user -u ashref-shell` |
+| Administrative changes made through Settings | Settings > Security > *Recent entries*, or `/var/log/ashref/audit.log` |
+| The installation | `/var/log/ashref/install.log` |
 
 ## Starting over
 
 Reinstalling from the USB stick with *Erase disk* gives a clean system. Copy your home folder to another drive
 first, or restore it from a Backup snapshot afterwards. Removing Ashref OS altogether is described in
-[INSTALL.md](INSTALL.md#6-removing-nexus-os).
+[INSTALL.md](INSTALL.md#6-removing-ashref-os).

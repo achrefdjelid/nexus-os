@@ -1,0 +1,5 @@
+type:       "job"
+name:       "ashrefcheck"
+interface:  "python"
+script:     "main.py"
+noconfig:   true

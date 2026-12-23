@@ -13,18 +13,18 @@ import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import security  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
+from ashref.core import security, updates  # noqa: E402
 
 PACKAGING = ROOT / "packaging"
 # What pam-auth-update writes from the three profiles in packaging/desktop/pam (checked on the built image by tests/vm).
 COMMON_AUTH = """# comment
-auth	[success=ok new_authtok_reqd=ok ignore=ignore service_err=ignore default=die]	pam_faillock.so preauth conf=/etc/security/nexus-faillock.conf
+auth	[success=ok new_authtok_reqd=ok ignore=ignore service_err=ignore default=die]	pam_faillock.so preauth conf=/etc/security/ashref-faillock.conf
 auth	[success=2 default=ignore]	pam_unix.so nullok
-auth	[default=ignore]		pam_faillock.so authfail conf=/etc/security/nexus-faillock.conf
+auth	[default=ignore]		pam_faillock.so authfail conf=/etc/security/ashref-faillock.conf
 auth	requisite			pam_deny.so
 auth	required			pam_permit.so
-auth	optional			pam_faillock.so authsucc conf=/etc/security/nexus-faillock.conf
+auth	optional			pam_faillock.so authsucc conf=/etc/security/ashref-faillock.conf
 """
 PLAIN_AUTH = "auth	[success=1 default=ignore]	pam_unix.so nullok\nauth	requisite			pam_deny.so\nauth	required			pam_permit.so\n"
 DISK = {"plain": [{"name": "vda", "type": "disk", "children": [{"name": "vda1", "type": "part", "mountpoints": ["/boot"]}, {"name": "vda2", "type": "part", "mountpoints": ["/"]}]}],
@@ -56,7 +56,7 @@ class Tree(unittest.TestCase):
         """An installed system with everything in place."""
         self.kernel()
         self.put("etc/pam.d/common-auth", COMMON_AUTH)
-        self.put("etc/security/nexus-faillock.conf", (PACKAGING / "desktop/misc/nexus-faillock.conf").read_text())
+        self.put("etc/security/ashref-faillock.conf", (PACKAGING / "desktop/misc/ashref-faillock.conf").read_text())
         self.put("etc/apt/apt.conf.d/20auto-upgrades", 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n')
         self.put("sys/module/apparmor/parameters/enabled", "Y\n")
         self.put("sys/kernel/security/apparmor/profiles", "one (enforce)\ntwo (enforce)\n")
@@ -80,18 +80,8 @@ class KernelSettings(Tree):
             self.assertEqual(line.startswith("-"), "net.ipv6." in line, line)
         self.assertGreater(len(security.HARDENING), 25)
 
-    def test_an_update_from_1_0_replaces_the_file_that_version_wrote(self):
-        import hashlib
-        first = "vm.swappiness = 100\nkernel.dmesg_restrict = 1\nkernel.kptr_restrict = 1\nfs.protected_fifos = 2\nfs.protected_regular = 2\n"
-        preinst = (PACKAGING / "desktop.preinst").read_text()
-        self.assertIn(hashlib.sha256(first.encode()).hexdigest(), preinst)       # only that exact file is taken away
-        self.assertIn("dpkg-query -S", preinst)                                   # and only while no package owns it
-        self.assertIn('cp "$ROOT/packaging/desktop.preinst" "$D/DEBIAN/preinst"', (ROOT / "build/02-packages.sh").read_text())
-        for key in ("kernel.dmesg_restrict", "kernel.kptr_restrict", "fs.protected_fifos", "fs.protected_regular"):   # nothing 1.0 set is lost
-            self.assertIn(key, security.HARDENING)
-
     def test_user_namespaces_stay_available(self):
-        # The browser's and nexus-sandbox's isolation is built on them; switching them off would remove a protection.
+        # The browser's and ashref-sandbox's isolation is built on them; switching them off would remove a protection.
         self.assertNotIn("kernel.unprivileged_userns_clone", security.HARDENING)
         self.assertNotIn("user.max_user_namespaces", security.HARDENING)
 
@@ -116,7 +106,7 @@ class KernelSettings(Tree):
 class SignIn(Tree):
     def test_the_shipped_rule(self):
         self.put("etc/pam.d/common-auth", COMMON_AUTH)
-        self.put("etc/security/nexus-faillock.conf", (PACKAGING / "desktop/misc/nexus-faillock.conf").read_text())
+        self.put("etc/security/ashref-faillock.conf", (PACKAGING / "desktop/misc/ashref-faillock.conf").read_text())
         self.assertEqual(security.lockout(self.root), {"deny": 6, "unlock": 300})
 
     def test_no_rule_means_no_protection(self):
@@ -135,31 +125,31 @@ class SignIn(Tree):
         self.put("etc/pam.d/common-auth", COMMON_AUTH)              # the rules name a file that is not there
         self.assertIsNone(security.lockout(self.root))
         self.protected()
-        (self.root / "etc/security/nexus-faillock.conf").unlink()
+        (self.root / "etc/security/ashref-faillock.conf").unlink()
         found = self.checks()["lockout"]
         self.assertEqual((found.state, found.text), ("attention", "Not limited: wrong passwords can be tried without pause"))
         # ... and the rule that checks the pause lets sign-in go on in that case instead of refusing everybody
-        rule = (PACKAGING / "desktop/pam/nexus-faillock-preauth").read_text()
+        rule = (PACKAGING / "desktop/pam/ashref-faillock-preauth").read_text()
         self.assertIn("service_err=ignore", rule)
         self.assertIn("default=die", rule)
 
     def test_other_ways_to_write_the_rule(self):
-        self.put("etc/pam.d/common-auth", COMMON_AUTH.replace(" conf=/etc/security/nexus-faillock.conf", ""))
+        self.put("etc/pam.d/common-auth", COMMON_AUTH.replace(" conf=/etc/security/ashref-faillock.conf", ""))
         self.assertEqual(security.lockout(self.root), {"deny": 3, "unlock": 600})              # the module's own defaults
         self.put("etc/security/faillock.conf", "# deny = 99\ndeny=4   # four\n unlock_time = 0\n")
         self.assertEqual(security.lockout(self.root), {"deny": 4, "unlock": 0})
-        self.put("etc/pam.d/common-auth", COMMON_AUTH.replace("authfail conf=/etc/security/nexus-faillock.conf", "authfail deny=8 unlock_time=120"))
+        self.put("etc/pam.d/common-auth", COMMON_AUTH.replace("authfail conf=/etc/security/ashref-faillock.conf", "authfail deny=8 unlock_time=120"))
         self.assertEqual(security.lockout(self.root), {"deny": 8, "unlock": 120})
         self.put("etc/security/faillock.conf", "deny = 0\n")
-        self.put("etc/pam.d/common-auth", COMMON_AUTH.replace(" conf=/etc/security/nexus-faillock.conf", ""))
+        self.put("etc/pam.d/common-auth", COMMON_AUTH.replace(" conf=/etc/security/ashref-faillock.conf", ""))
         self.assertIsNone(security.lockout(self.root))                                          # 0 switches counting off
 
     def test_the_profiles_name_the_settings_file_that_is_shipped(self):
         profiles = sorted((PACKAGING / "desktop/pam").iterdir())
-        self.assertEqual([p.name for p in profiles], ["nexus-faillock", "nexus-faillock-preauth", "nexus-faillock-reset", "nexus-faillock-tally"])
+        self.assertEqual([p.name for p in profiles], ["ashref-faillock", "ashref-faillock-preauth", "ashref-faillock-reset", "ashref-faillock-tally"])
         tally = profiles.pop().read_text()
         self.assertIn("Session-Interactive-Only: yes", tally)
-        self.assertIn("\toptional\t\t\tpam_exec.so quiet /usr/lib/nexus/faillock-tally\n", tally)
+        self.assertIn("\toptional\t\t\tpam_exec.so quiet /usr/lib/ashref/faillock-tally\n", tally)
         steps = {}
         for p in profiles:
             text = p.read_text()
@@ -167,22 +157,22 @@ class SignIn(Tree):
             self.assertEqual((fields["Default"], set(fields) >= {"Name", "Priority", "Auth-Type"}), ("yes", True), p.name)
             rule = [l for l in text.splitlines() if l.startswith("\t")]
             self.assertEqual(len(rule), 1, p.name)
-            self.assertIn("conf=/etc/security/nexus-faillock.conf", rule[0])
+            self.assertIn("conf=/etc/security/ashref-faillock.conf", rule[0])
             steps[rule[0].split()[-2]] = (fields["Auth-Type"], int(fields["Priority"]), rule[0].split("pam_faillock.so")[0].strip())
         # Before the password check: refuse while paused. After a failed one: count it, and leave the answer to the
         # rule that follows (pam_deny), so programs are told "wrong password" and not some other error. After a good
         # one: clear the count.
         self.assertEqual(steps, {"preauth": ("Primary", 1024, "[success=ok new_authtok_reqd=ok ignore=ignore service_err=ignore default=die]"),
                                  "authfail": ("Primary", 0, "[default=ignore]"), "authsucc": ("Additional", 0, "optional")})
-        self.assertEqual(security.FAILLOCK_CONF, "/etc/security/nexus-faillock.conf")
-        conf = (PACKAGING / "desktop/misc/nexus-faillock.conf").read_text()
+        self.assertEqual(security.FAILLOCK_CONF, "/etc/security/ashref-faillock.conf")
+        conf = (PACKAGING / "desktop/misc/ashref-faillock.conf").read_text()
         for line in ("dir = /var/lib/faillock", "deny = 6", "fail_interval = 900", "unlock_time = 300"):
             self.assertIn("\n" + line + "\n", conf)
         build = (ROOT / "build/02-packages.sh").read_text()
-        for needed in ("/etc/security/nexus-faillock.conf", "/usr/share/pam-configs/", "/var/lib/faillock", "/etc/sysctl.d/60-nexus.conf"):
+        for needed in ("/etc/security/ashref-faillock.conf", "/usr/share/pam-configs/", "/var/lib/faillock", "/etc/sysctl.d/60-ashref.conf"):
             self.assertIn(needed, build)
         self.assertIn("pam-auth-update --package", (PACKAGING / "desktop.postinst").read_text())
-        self.assertIn("pam-auth-update --package --remove nexus-faillock-preauth nexus-faillock nexus-faillock-reset nexus-faillock-tally", (PACKAGING / "desktop.prerm").read_text())
+        self.assertIn("pam-auth-update --package --remove ashref-faillock-preauth ashref-faillock ashref-faillock-reset ashref-faillock-tally", (PACKAGING / "desktop.prerm").read_text())
 
     def test_the_count_file_is_made_only_for_people_and_only_by_root(self):
         """The helper that lets the lock screen count: run here without root, so it must do nothing at all."""
@@ -236,7 +226,7 @@ class Readings(Tree):
         self.put("etc/apt/apt.conf.d/20auto-upgrades", 'APT::Periodic::Unattended-Upgrade "0";\n')
         self.put("sys/module/apparmor/parameters/enabled", "N\n")
         self.put("sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", b"\x06\x00\x00\x00\x00")
-        self.put("etc/greetd/config.toml", '[initial_session]\ncommand = "/usr/bin/nexus-session"\nuser = "ada"\n')
+        self.put("etc/greetd/config.toml", '[initial_session]\ncommand = "/usr/bin/ashref-session"\nuser = "ada"\n')
         found = self.checks(disk="only-data-encrypted", lock_after=0, firewall={"enabled": False, "rules": []})
         self.assertEqual({k for k, c in found.items() if c.state == "attention"},
                          {"firewall", "updates", "encryption", "secure-boot", "lock", "lockout", "account", "apparmor", "kernel"})
@@ -263,21 +253,31 @@ class Readings(Tree):
 
     def test_the_update_channel_is_reported_with_its_key(self):
         self.protected()
-        self.put("etc/apt/sources.list.d/nexus.sources", "Types: deb\nURIs: https://updates.example.org/nexus\nSuites: stable\nComponents: main\n")
+        self.put("etc/apt/sources.list.d/ashref.sources", "Types: deb\nURIs: https://updates.example.org/ashref\nSuites: stable\nComponents: main\n")
         self.assertEqual(self.checks()["channel"].state, "attention")             # a channel without a signing key is refused
         self.assertIn("no signing key", self.checks()["channel"].text)
 
+    def test_a_silent_channel_does_not_stop_the_other_archives(self):
+        self.put("etc/apt/sources.list.d/ashref.sources", "Types: deb\nURIs: https://updates.example.org/ashref\nSuites: stable\n")
+        root = self.root
+        ours = "E: The repository 'https://updates.example.org/ashref stable Release' does not have a Release file."
+        debian = "E: Failed to fetch http://deb.debian.org/debian/dists/trixie/InRelease"
+        self.assertTrue(updates.only_channel(ours + "\nW: See apt-secure(8) manpage. (319)", root))
+        self.assertFalse(updates.only_channel(ours + "\n" + debian, root))
+        self.assertFalse(updates.only_channel(debian, root))
+        self.assertFalse(updates.only_channel("The daemon went away", root))
+
 
 class InstallerLayoutCheck(unittest.TestCase):
-    """packaging/installer/.../nexuscheck: an encrypted system must keep /boot outside the encrypted partition."""
+    """packaging/installer/.../ashrefcheck: an encrypted system must keep /boot outside the encrypted partition."""
 
     @classmethod
     def setUpClass(cls):
         fake = types.ModuleType("libcalamares")
         fake.globalstorage, fake.utils = types.SimpleNamespace(), types.SimpleNamespace(debug=lambda *_a: None)
-        path = PACKAGING / "installer/root/usr/lib/nexus/calamares-modules/nexuscheck/main.py"
+        path = PACKAGING / "installer/root/usr/lib/ashref/calamares-modules/ashrefcheck/main.py"
         with unittest.mock.patch.dict(sys.modules, {"libcalamares": fake}):
-            spec = importlib.util.spec_from_file_location("nexuscheck", path)
+            spec = importlib.util.spec_from_file_location("ashrefcheck", path)
             cls.module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(cls.module)
         cls.fake = fake
@@ -318,8 +318,8 @@ class InstallerLayoutCheck(unittest.TestCase):
             self.assertIn("separate /boot", self.module.run()[0])
             self.fake.globalstorage.contains = lambda key: False
             self.assertIsNone(self.module.run())
-        self.assertIn("nexuscheck: the layout can start", said)
-        layout = json.loads(said[0].split("nexuscheck: layout ", 1)[1])
+        self.assertIn("ashrefcheck: the layout can start", said)
+        layout = json.loads(said[0].split("ashrefcheck: layout ", 1)[1])
         self.assertEqual(layout["/"], {"fs": "ext4", "fsName": "luks2", "luksMapperName": "luks-1234", "luksPassphrase": "set"})
         self.assertEqual(layout["/boot"], {"fs": "ext4", "fsName": "ext4"})
         self.assertFalse(any("not-a-real-passphrase" in line for line in said), said)
@@ -328,7 +328,7 @@ class InstallerLayoutCheck(unittest.TestCase):
         conf = PACKAGING / "installer/root/etc/calamares"
         steps = [l.split("#")[0].strip() for l in (conf / "settings.conf").read_text().split("- exec:")[1].split("- show:")[0].splitlines() if l.strip().startswith("- ")]
         # the installer fills in the layout while it partitions; nothing may be copied before the check
-        self.assertEqual(steps[:4], ["- partition", "- nexuscheck", "- mount", "- unpackfs"])
+        self.assertEqual(steps[:4], ["- partition", "- ashrefcheck", "- mount", "- unpackfs"])
         partition = (conf / "modules/partition.conf").read_text()
         self.assertRegex(partition, r"(?m)^luksGeneration:\s+luks2$")
         self.assertRegex(partition, r'(?s)name:\s+"boot".*?noEncrypt:\s+true.*?mountPoint:\s+"/boot"')

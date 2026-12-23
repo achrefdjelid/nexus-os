@@ -12,11 +12,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CODE = Path(os.environ.get("NEXUS_CODE") or ROOT / "src")
+CODE = Path(os.environ.get("ASHREF_CODE") or ROOT / "src")
 sys.path.insert(0, str(CODE))
-from nexus.core import catalogue, config, fonts, motion, wfconfig  # noqa: E402
+from ashref.core import catalogue, config, fonts, motion, wfconfig  # noqa: E402
 
-KINDS = [k.split(".")[1] for k in config.SCHEMA if k.startswith("motion.") and k not in ("motion.on", "motion.speed")]
+KINDS = [k.split(".")[1] for k in config.SCHEMA if k.startswith("motion.") and k not in ("motion.on", "motion.speed", "motion.minimize_length")]
+OFF = {"windows": "none", "minimize": "none"}
 
 
 class Temp(unittest.TestCase):
@@ -48,12 +49,12 @@ class Motion(Temp):
         for kind in KINDS:
             with self.subTest(kind=kind):
                 s = self.settings(**{f"motion__{k}": config.SCHEMA[f"motion.{k}"].default for k in KINDS} |
-                                  {f"motion__{kind}": "none" if kind == "windows" else False})
+                                  {f"motion__{kind}": OFF.get(kind, False)})
                 self.assertFalse(motion.on(s, kind))
                 self.assertEqual([k for k in KINDS if not motion.on(s, k)], [kind])
 
     def test_the_compositor_follows(self):
-        s = self.settings(motion__windows="fade", motion__minimize=False)
+        s = self.settings(motion__windows="fade", motion__minimize="none")
         c = self.compositor(s)
         self.assertIn("toplevel", c["animate"]["fade_enabled_for"])
         self.assertEqual(c["animate"]["zoom_enabled_for"], "none")
@@ -131,8 +132,8 @@ class Icons(unittest.TestCase):
 
     def test_every_application_has_its_icon(self):
         have = {f.stem for f in (ROOT / "data/icons/hicolor").rglob("*.*")}
-        for f in (ROOT / "packaging").rglob("org.nexusos.*.desktop"):
-            if m := re.search(r"^Icon=(org\.nexusos\.\S+)", f.read_text(), re.M):
+        for f in (ROOT / "packaging").rglob("org.ashrefos.*.desktop"):
+            if m := re.search(r"^Icon=(org\.ashrefos\.\S+)", f.read_text(), re.M):
                 self.assertIn(m[1], have, f.name)
 
     def test_the_theme_lists_its_folders(self):

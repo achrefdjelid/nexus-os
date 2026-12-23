@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from nexus.core import looks, theme  # noqa: E402
+from ashref.core import looks, theme  # noqa: E402
 
 for name, look in looks.LOOKS.items():
     if name == "ashref":

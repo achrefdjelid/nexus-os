@@ -1,8 +1,10 @@
 #!/bin/sh
 set -e
 [ "$1" = configure ] || exit 0
-dpkg-divert --package nexus-branding --add --rename --divert /usr/lib/os-release.debian /usr/lib/os-release >/dev/null
-cp /usr/lib/nexus-branding/os-release /usr/lib/os-release
+dpkg-divert --package ashref-branding --add --rename --divert /usr/lib/os-release.debian /usr/lib/os-release >/dev/null
+cp /usr/lib/ashref-branding/os-release /usr/lib/os-release
 echo "Ashref OS \n \l" > /etc/issue
-/usr/lib/nexus-branding/install-boot-theme || true
+/usr/lib/ashref-branding/install-boot-theme || true
+# Settings of the earlier package stay behind until it is purged; the boot menu must not be made from them.
+rm -f /etc/grub.d/25_nexus_recovery /etc/default/grub.d/nexus.cfg
 if [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null; then update-grub || true; fi

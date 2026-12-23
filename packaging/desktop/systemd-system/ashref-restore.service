@@ -1,0 +1,22 @@
+# Goes back to a snapshot before the services and the desktop start (Settings > Snapshots). systemd starts it instead of the
+# usual system while /system-update exists, see systemd.offline-updates(7).
+[Unit]
+Description=Go back to a snapshot of the system
+DefaultDependencies=no
+Requires=sysinit.target
+Wants=system-update-pre.target
+After=sysinit.target system-update-pre.target plymouth-start.service
+Before=system-update.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/var/lib/ashref-snapshots/restore.json
+SuccessAction=reboot
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ashref-snapshot at-start
+TimeoutStartSec=45min
+StandardOutput=journal+console
+
+[Install]
+WantedBy=system-update.target

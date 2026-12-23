@@ -1,16 +1,26 @@
-# Status of Ashref OS 4.3.1
+# Status of Ashref OS 4.4.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 23 December 2026:
 
-    nexus-os-4.3.1-amd64.iso    1644849152 bytes
-    SHA-256  99e167f94332436be8e608189d515c4c6d2cf0005603ac0e065483cb9344a4ba
+    ashref-os-4.4.0-amd64.iso    1654351872 bytes
+    SHA-256  8cecdeb6f394a4f63b84abc8901eec48aa16c9c9575f87df22d67c16712e3b36
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.3.1: the unit tests (297), the whole desktop suite (354 of 354 checks), the security suite (58 of 58) and the update suite (50 of 50) on a build that differs from this one in one package setting (whoever comes second waits for the package lock); with this very image the checks of the new features (23 of 23) and the update of an installed 4.3.0, with a snapshot and the way back (36 of 36). The result of the installation test is on the release page.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.4.0: 310 unit tests (13 of them need the installed system and were skipped); the desktop suite, 350 of 355 checks, where the five failures came from the update address that does not exist yet, were corrected, and passed on this image; the update of an installed 4.3.1, 19 of 19; going back to 4.3.1, 6 of 6. The complete desktop suite ran on the build before that correction.
 
-**Not tested**: any physical computer, and with it Brave on a real graphics card, a battery, a real touchpad and phone, and two monitors of
-different sizes.
+**Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
+real phone, and two monitors of different sizes.
+
+## What is new since 4.3.1
+
+- **The name**: an installed 4.3.1 was updated through a copy of its channel with its own updater. After signing out the packages were
+  replaced; files, settings, the scheduled backup and snapshots were there afterwards. Going back to a snapshot of 4.3.1 worked as well.
+  Not tested: a power cut in the minute while the packages are replaced.
+- **Icons**: standard set, sets of the templates, single choices.
+- **USB**: a virtual stick was plugged in, opened, removed safely and pulled out.
+- **Wi-Fi and Bluetooth**: switched on and off quickly several times with simulated adapters.
+- **Crossing lines**: 96 shapes were drawn with 3D acceleration and measured. 95 had a visible line before, none has one now.
 
 ## What is new since 4.3.0
 
@@ -153,7 +163,7 @@ What the suites cover, in the words of their checks:
   read back with `cryptsetup luksDump`), the installer's layout check in its log without the passphrase, no installer
   or live leftovers, root locked, password hashes, firewall on, kernel protections in force, wrong passwords
   limited, compressed swap, no failed services.
-- **System service** (`nexusd`): firewall on and off needs authentication, rules added and removed, invalid ports
+- **System service** (`ashrefd`): firewall on and off needs authentication, rules added and removed, invalid ports
   refused; accounts created, made administrator, demoted, password changed, deleted; the only administrator cannot
   be demoted; system accounts cannot be deleted; automatic updates switched; package repair; every action and every
   refusal in the audit log, no password in any log.
@@ -226,7 +236,7 @@ The by-hand checks of 1.0.0 and 1.1.0 were not repeated.
 - "1 item copied" stays on screen longer than other confirmations.
 - The boot menu's first row reads "Ashref OS GNU/Linux".
 - After the update from 1.x the old desktop keeps running, with its old name, until you sign out.
-- Names inside the system that programs rely on still say `nexus`: packages, commands, folders, and the live account.
+- Names inside the system that programs rely on still say `ashref`: packages, commands, folders, and the live account.
 - The compositor logs harmless "compound-option" warnings at start.
 - Applications that are open while an update installs keep the old look until they are opened again; the shell
   itself changes at the next sign-in.

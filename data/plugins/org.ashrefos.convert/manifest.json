@@ -1,0 +1,8 @@
+{
+  "id": "org.ashrefos.convert",
+  "name": "Unit converter",
+  "description": "Type something like “12 km to mi” or “72 f in c” in the launcher. Enter copies the result.",
+  "version": "1.0",
+  "module": "plugin.py",
+  "provides": ["search"]
+}

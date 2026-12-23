@@ -1,6 +1,0 @@
-Name: Ashref OS: a correct password clears the count of wrong ones
-Default: yes
-Priority: 0
-Auth-Type: Additional
-Auth:
-	optional			pam_faillock.so authsucc conf=/etc/security/nexus-faillock.conf

@@ -1,0 +1,12 @@
+[Unit]
+Description=Install or remove an optional part of Ashref OS
+Documentation=file:/usr/share/doc/ashref-desktop/ARCHITECTURE.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=ashref
+StateDirectoryMode=0755
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecStart=/usr/bin/systemd-inhibit --what=shutdown:sleep:idle --mode=block --who="Ashref OS" --why="Programs are being installed" /usr/bin/python3 -m ashref.core.sets
+TimeoutStartSec=infinity

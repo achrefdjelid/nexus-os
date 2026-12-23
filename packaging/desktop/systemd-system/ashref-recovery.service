@@ -1,0 +1,14 @@
+[Unit]
+Description=Ashref OS recovery
+After=multi-user.target systemd-user-sessions.service plymouth-quit.service
+Conflicts=getty@tty1.service greetd.service
+Before=getty@tty1.service
+
+[Service]
+ExecStartPre=-/usr/bin/plymouth quit
+ExecStart=/usr/lib/ashref/recovery-gate
+StandardInput=tty-force
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+Restart=always

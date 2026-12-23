@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Web Browser
+Comment=Browse the web
+Exec=ashref-app browser %U
+Icon=org.ashrefos.Browser
+Categories=Network;WebBrowser;
+Keywords=internet;web;www;
+StartupWMClass=org.ashrefos.Browser
+Terminal=false
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;

@@ -1,6 +1,6 @@
 # Ashref OS: build and test entry points. `make help` lists them.
 VERSION := $(shell cat VERSION)
-ISO     := out/nexus-os-$(VERSION)-amd64.iso
+ISO     := out/ashref-os-$(VERSION)-amd64.iso
 WORK    := .work
 
 .PHONY: help iso iso-fast packages base toolchain run run-uefi run-gl repo test-security test-updates test test-unit test-desktop test-medium test-install test-install-all test-release clean distclean

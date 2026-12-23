@@ -1,0 +1,30 @@
+#!/bin/sh
+# Entry point of an Ashref OS login session. Started by greetd after authentication.
+[ -r /etc/profile ] && . /etc/profile
+[ -r "$HOME/.profile" ] && . "$HOME/.profile"
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ASHREF XDG_SESSION_DESKTOP=ashref DESKTOP_SESSION=ashref
+export QT_QPA_PLATFORM="wayland;xcb" MOZ_ENABLE_WAYLAND=1 ELECTRON_OZONE_PLATFORM_HINT=auto WLR_RENDERER_ALLOW_SOFTWARE=1
+# Menu entries in this folder replace those of the same name that a package brings (Brave, with options that suit this desktop).
+export XDG_DATA_DIRS="/usr/share/ashref/overrides:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+# Applications from Flathub live in the home folder.
+case ":$XDG_DATA_DIRS:" in *":$HOME/.local/share/flatpak/exports/share:"*) ;; *) XDG_DATA_DIRS="$XDG_DATA_DIRS:$HOME/.local/share/flatpak/exports/share";; esac
+xdg-user-dirs-update 2>/dev/null
+# The desktop draws through a display driver with mode setting (a card in /dev/dri). Give drivers a moment to load.
+n=0; while ! ls /dev/dri/card* >/dev/null 2>&1 && [ "$n" -lt 32 ]; do sleep 0.25; n=$((n + 1)); done
+ls /dev/dri/card* >/dev/null 2>&1 || exec /usr/lib/ashref/no-display
+# A user manager left over from an earlier login may have closed its bus socket; make sure it listens again.
+systemctl --user start dbus.socket 2>/dev/null
+# Writes ~/.config/ashref/wayfire.ini and prints extra variables for machines without 3D acceleration.
+eval "$(PYTHONPATH=/usr/lib/ashref python3 -m ashref.session.prepare)"
+up="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ashref-desktop-up"; rm -f "$up"    # written by ashref-session-start
+# ASHREF_COMPOSITOR_ENV is empty on accelerated graphics; ashref/session/prepare.py explains the software case.
+# shellcheck disable=SC2086
+systemd-cat -t wayfire env $ASHREF_COMPOSITOR_ENV wayfire -c "$HOME/.config/ashref/wayfire.ini"
+status=$?
+systemctl --user stop 'app-ashref-*.scope' ashref-session.target 2>/dev/null
+systemctl --user unset-environment XDG_DATA_DIRS WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET GSK_RENDERER LIBGL_ALWAYS_SOFTWARE ASHREF_SAFE_GRAPHICS
+# A compositor that failed before it showed anything would leave a black screen, and the login screen after it would
+# most likely fail the same way. Explain on a text console instead.
+if [ "$status" -ne 0 ] && [ ! -e "$up" ]; then exec /usr/lib/ashref/no-display crashed; fi
+rm -f "$up"
+exit $status

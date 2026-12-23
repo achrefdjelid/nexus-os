@@ -1,4 +1,4 @@
-# The Brave browser, from the people who make it. /etc/apt/preferences.d/nexus lets only the browser itself come from here.
+# The Brave browser, from the people who make it. /etc/apt/preferences.d/ashref lets only the browser itself come from here.
 Types: deb
 URIs: https://brave-browser-apt-release.s3.brave.com
 Suites: stable

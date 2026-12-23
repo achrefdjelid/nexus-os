@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Change how Ashref OS works
+Exec=ashref-app settings
+Icon=org.ashrefos.Settings
+Categories=Settings;System;
+Keywords=preferences;options;control panel;
+StartupWMClass=org.ashrefos.Settings
+Terminal=false

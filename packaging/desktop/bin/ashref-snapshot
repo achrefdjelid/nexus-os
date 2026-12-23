@@ -1,0 +1,3 @@
+#!/bin/sh
+# Snapshots of the system from a terminal: ashref-snapshot list | create [title] | delete ID | restore ID (recovery system only).
+PYTHONPATH=/usr/lib/ashref exec python3 -m ashref.core.snapshots "$@"

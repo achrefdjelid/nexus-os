@@ -1,0 +1,6 @@
+---
+type:       "job"
+name:       "ashrefboot"
+interface:  "python"
+script:     "main.py"
+noconfig:   true

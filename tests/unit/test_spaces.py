@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import forms, search, spaces, startpage, theme  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
+from ashref.core import forms, search, spaces, startpage, theme  # noqa: E402
 
 
 class Temp(unittest.TestCase):
@@ -129,7 +129,7 @@ class StartPage(unittest.TestCase):
 
     def test_text_can_be_read_whatever_picture_is_behind_it(self):
         """A sheet lets a tenth of the wallpaper through, the glass one a sixth: with the worst picture there is, black or white."""
-        from nexus.core import looks
+        from ashref.core import looks
         for name in looks.LOOKS:
             for scheme in ("light", "dark"):
                 t = theme.tokens(scheme, looks.LOOKS[name].accent, look=name)

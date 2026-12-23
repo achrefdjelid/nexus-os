@@ -10,9 +10,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from nexus.core import flathub, focus, guard, makers, sensors  # noqa: E402
-from nexus.core.catalogue import Catalogue  # noqa: E402
-from nexus.core.config import Settings  # noqa: E402
+from ashref.core import flathub, focus, guard, makers, sensors  # noqa: E402
+from ashref.core.catalogue import Catalogue  # noqa: E402
+from ashref.core.config import Settings  # noqa: E402
 
 ENTRY = "[Desktop Entry]\nName=Cam\nExec=/usr/bin/cam --x %U\nDBusActivatable=true\nActions=new;\nType=Application\n\n[Desktop Action new]\nName=New\nExec=cam --new\n"
 
@@ -124,7 +124,7 @@ class Silence(Temp):
     def test_the_list_the_sound_server_reads(self):
         for app, on in (("org.a.B", True), ("org.c.D", True), ("org.a.B", True), ("org.a.B", False)):
             guard.silence(app, on, self.dir)
-        self.assertEqual((self.dir / "nexus-play-only").read_text(), "[nexus-play-only]\norg.c.D=true\n")
+        self.assertEqual((self.dir / "ashref-play-only").read_text(), "[ashref-play-only]\norg.c.D=true\n")
 
 
 class Sensors(Temp):
@@ -187,8 +187,8 @@ class Focus(Temp):
 class Makers(Temp):
     def test_archive_comes_and_goes(self):
         for name, (_pkg, _maker, address, file, key) in makers.MAKERS.items():
-            (self.dir / "usr/share/nexus/keys").mkdir(parents=True, exist_ok=True)
-            (self.dir / "usr/share/nexus/keys" / key).write_bytes((ROOT / "packaging/desktop/keys" / key).read_bytes())
+            (self.dir / "usr/share/ashref/keys").mkdir(parents=True, exist_ok=True)
+            (self.dir / "usr/share/ashref/keys" / key).write_bytes((ROOT / "packaging/desktop/keys" / key).read_bytes())
             makers.switch(name, True, self.dir, refresh=False)
             text = (self.dir / "etc/apt/sources.list.d" / file).read_text()
             self.assertIn(address, text)
@@ -206,13 +206,13 @@ class Makers(Temp):
             if a["part"] == "flathub":
                 self.assertRegex(a["pkg"], r"^[\w-]+(\.[\w-]+){2,}$")
                 self.assertTrue(c.icon(a), a["pkg"])
-        from nexus.core.catalogue import GROUPS
+        from ashref.core.catalogue import GROUPS
         self.assertLessEqual({a["group"] for a in c.apps}, {g for g, _t, _i in GROUPS})
 
     def test_store_page_names_exist(self):
         c = Catalogue(ROOT / "data/store")
         import ast
-        tree = ast.parse((ROOT / "src/nexus/apps/store.py").read_text())
+        tree = ast.parse((ROOT / "src/ashref/apps/store.py").read_text())
         values = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("HERO", "SHELVES")}
         names = [p for p, _l in values["HERO"]] + [p for _t, _s, pkgs, _g in values["SHELVES"] for p in pkgs]
         self.assertEqual([n for n in names if n not in c.by_pkg], [])

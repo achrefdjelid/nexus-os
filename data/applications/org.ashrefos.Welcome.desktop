@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Comment=Get to know Ashref OS
+Exec=ashref-app welcome
+Icon=org.ashrefos.Welcome
+Categories=System;
+Keywords=tour;help;start;
+StartupWMClass=org.ashrefos.Welcome
+Terminal=false

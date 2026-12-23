@@ -1,3 +1,0 @@
-#!/bin/sh
-# Snapshots of the system from a terminal: nexus-snapshot list | create [title] | delete ID | restore ID (recovery system only).
-PYTHONPATH=/usr/lib/nexus exec python3 -m nexus.core.snapshots "$@"

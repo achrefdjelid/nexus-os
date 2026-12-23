@@ -4,7 +4,7 @@ Name=Brave
 GenericName=Web Browser
 Comment=Browse the web
 TryExec=/usr/bin/brave-browser-stable
-Exec=/usr/lib/nexus/brave %U
+Exec=/usr/lib/ashref/brave %U
 Icon=brave-browser
 StartupNotify=true
 StartupWMClass=brave-browser
@@ -14,8 +14,8 @@ Actions=new-window;new-private-window;
 
 [Desktop Action new-window]
 Name=New window
-Exec=/usr/lib/nexus/brave
+Exec=/usr/lib/ashref/brave
 
 [Desktop Action new-private-window]
 Name=New private window
-Exec=/usr/lib/nexus/brave --incognito
+Exec=/usr/lib/ashref/brave --incognito

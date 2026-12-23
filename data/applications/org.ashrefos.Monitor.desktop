@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Comment=See what the computer is doing
+Exec=ashref-app monitor
+Icon=org.ashrefos.Monitor
+Categories=System;Monitor;
+Keywords=task manager;process;cpu;memory;kill;
+StartupWMClass=org.ashrefos.Monitor
+Terminal=false

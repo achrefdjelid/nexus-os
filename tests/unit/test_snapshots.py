@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from nexus.core import snapshots  # noqa: E402
+from ashref.core import snapshots  # noqa: E402
 
-STATUS = "Package: nexus-desktop\nStatus: install ok installed\nVersion: 4.2.1\n\nPackage: tool\nStatus: install ok installed\nVersion: 1\n\nPackage: old\nStatus: deinstall ok config-files\nVersion: 3\n"
+STATUS = "Package: ashref-desktop\nStatus: install ok installed\nVersion: 4.2.1\n\nPackage: tool\nStatus: install ok installed\nVersion: 1\n\nPackage: old\nStatus: deinstall ok config-files\nVersion: 3\n"
 
 
 @unittest.skipUnless(shutil.which("rsync"), "needs rsync")

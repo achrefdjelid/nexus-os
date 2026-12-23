@@ -1,0 +1,6 @@
+[Unit]
+Description=Ashref OS recovery mode
+Requires=multi-user.target ashref-recovery.service
+Conflicts=graphical.target
+After=multi-user.target
+AllowIsolate=yes

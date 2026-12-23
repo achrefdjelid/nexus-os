@@ -1,0 +1,13 @@
+[Unit]
+Description=Replace the packages of the earlier version by those of Ashref OS 4.4
+After=network.target dbus.service plymouth-start.service
+Before=greetd.service
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nexus/to-ashref
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

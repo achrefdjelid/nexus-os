@@ -26,8 +26,8 @@ from desktop import USER, demo_password  # noqa: E402
 from vm import VM, VMError, WORK  # noqa: E402
 
 SHOTS = WORK / "test-shots"
-T = "/run/nexus-test"                     # in the guest: root only
-CONF = "/etc/security/nexus-faillock.conf"
+T = "/run/ashref-test"                     # in the guest: root only
+CONF = "/etc/security/ashref-faillock.conf"
 PROBE = "probe"
 AUTH_ERR, SUCCESS = 7, 0
 
@@ -145,8 +145,8 @@ class Security:
         return self.vm.screenshot(SHOTS / f"security-{tag}.png")
 
     def facts(self, code: str, user: bool = False) -> dict:
-        code = "import json\nfrom nexus.core import security\n" + code + "\n"
-        text = self.ush("python3 - <<'PYEOF'\n" + code + "PYEOF") if user else self.vm.sh("PYTHONPATH=/usr/lib/nexus python3 -", stdin=code)[1].strip()
+        code = "import json\nfrom ashref.core import security\n" + code + "\n"
+        text = self.ush("python3 - <<'PYEOF'\n" + code + "PYEOF") if user else self.vm.sh("PYTHONPATH=/usr/lib/ashref python3 -", stdin=code)[1].strip()
         try:
             return json.loads(text.splitlines()[-1])
         except (ValueError, IndexError):
@@ -174,7 +174,7 @@ class Security:
         print("-- what is in force", flush=True)
         k = self.facts("g, r, d = security.kernel()\nprint(json.dumps(dict(good=g, read=r, total=len(security.HARDENING), differ=d, lockout=security.lockout())))")
         self.check(f"every kernel protection is in force ({k.get('good')} of {k.get('total')})", k.get("total", 0) > 25 and k.get("good") == k.get("read") == k.get("total"), k)
-        self.check("the settings file comes with the nexus-desktop package", self.sh("dpkg -S /etc/sysctl.d/60-nexus.conf").startswith("nexus-desktop:"), self.sh("dpkg -S /etc/sysctl.d/60-nexus.conf"))
+        self.check("the settings file comes with the ashref-desktop package", self.sh("dpkg -S /etc/sysctl.d/60-ashref.conf").startswith("ashref-desktop:"), self.sh("dpkg -S /etc/sysctl.d/60-ashref.conf"))
         complaints = self.sh("journalctl -b -u systemd-sysctl -p warning --no-pager -q")
         self.check("applying the settings at start-up raised no complaint", complaints == "", complaints)
         self.check("the sign-in rule reads as 6 tries, then 5 minutes", k.get("lockout") == {"deny": 6, "unlock": 300}, k)
@@ -184,14 +184,14 @@ class Security:
                    order[:5] == ["preauth", "pam_unix", "authfail", "pam_deny", "pam_permit"] and "authsucc" in order[5:], rules)
         skip = self.sh("grep pam_unix /etc/pam.d/common-auth")
         self.check("a correct password skips the failure count and nothing else", "success=2" in skip, skip)
-        session = self.sh("grep -c 'pam_exec.so quiet /usr/lib/nexus/faillock-tally' /etc/pam.d/common-session /etc/pam.d/common-session-noninteractive")
+        session = self.sh("grep -c 'pam_exec.so quiet /usr/lib/ashref/faillock-tally' /etc/pam.d/common-session /etc/pam.d/common-session-noninteractive")
         self.check("sessions people open prepare the count for the lock screen", session.splitlines() == ["/etc/pam.d/common-session:1", "/etc/pam.d/common-session-noninteractive:0"], session)
         self.check("the folder of counts belongs to root", self.sh("stat -c '%U:%G %a' /var/lib/faillock") == "root:root 755", self.sh("stat -c '%U:%G %a' /var/lib/faillock"))
         mine = self.sh(f"stat -c '%U %a' /var/lib/faillock/{USER}")
         self.check("the desktop account's count exists, owned by the account and closed to others", mine.split()[:1] == [USER] and mine.endswith("0"), mine)
-        dump = self.sh("sysctl -n kernel.core_pattern fs.suid_dumpable | tr '\\n' ' '; systemctl show -p DefaultLimitCORE --value; grep 'Max core' /proc/$(pgrep -u " + USER + " -f '[n]exus[.]shell[.]main' | head -1)/limits")
+        dump = self.sh("sysctl -n kernel.core_pattern fs.suid_dumpable | tr '\\n' ' '; systemctl show -p DefaultLimitCORE --value; grep 'Max core' /proc/$(pgrep -u " + USER + " -f '[a]shref[.]shell[.]main' | head -1)/limits")
         self.check("memory dumps are off for the system, its services and the desktop", dump.split()[:3] == ["|/bin/false", "0", "0"] and dump.split()[-3:-1] == ["0", "0"], dump)
-        seen = self.facts("from nexus.core.config import Settings\nfound = security.checks(Settings().get('power.lock_after'), None)\n"
+        seen = self.facts("from ashref.core.config import Settings\nfound = security.checks(Settings().get('power.lock_after'), None)\n"
                           "print(json.dumps({c.key: [c.state, c.text] for c in found}))", user=True)
         self.check("the desktop user's security check reports the same", seen.get("lockout", [""])[0] == "good" and "After 6 wrong passwords" in seen.get("lockout", ["", ""])[1]
                    and seen.get("kernel", [""])[0] == "good" and seen.get("apparmor", [""])[0] == "good", seen)
@@ -273,7 +273,7 @@ class Security:
             self.attempt(PROBE, False)
         paused = self.attempt(PROBE, True)["rc"]
         self.sh(f"(umask 077; head -c 18 /dev/urandom | base64 > {T}/secret-{PROBE})")
-        set_it = self.sh("busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 SetPassword ss " + PROBE + f" \"$(cat {T}/secret-{PROBE})\"; echo exit=$?")
+        set_it = self.sh("busctl call org.ashrefos.System1 /org/ashrefos/System1 org.ashrefos.System1 SetPassword ss " + PROBE + f" \"$(cat {T}/secret-{PROBE})\"; echo exit=$?")
         after = self.attempt(PROBE, True)
         self.check("a new password set by an administrator works at once, even during a pause", paused == AUTH_ERR and set_it.endswith("exit=0") and after["rc"] == SUCCESS, (paused, set_it[-200:], after))
         unknown = [self.attempt("no-such-person", False)["rc"] for _ in range(2)]
@@ -326,14 +326,14 @@ class Security:
         self.vm.app("settings", "--page", "security")
         time.sleep(6)
         log = self.ush("cat /tmp/app-settings.log 2>/dev/null")
-        self.check("the Security page opens without errors", "Traceback" not in log and self.ush("pgrep -fc '[n]exus[.]settings[.]main'") != "0", log[-400:])
+        self.check("the Security page opens without errors", "Traceback" not in log and self.ush("pgrep -fc '[a]shref[.]settings[.]main'") != "0", log[-400:])
         self.shot("settings")
-        self.ush("pkill -f '[n]exus[.]settings[.]main'; true")
+        self.ush("pkill -f '[a]shref[.]settings[.]main'; true")
         time.sleep(1)
 
     def login_screen(self) -> None:
         print("-- guessing at the login screen", flush=True)
-        greeter = lambda: self.sh("pgrep -fc 'nexus[.]greeter[.]main'") != "0"  # noqa: E731
+        greeter = lambda: self.sh("pgrep -fc 'ashref[.]greeter[.]main'") != "0"  # noqa: E731
         sessions = lambda: self.sh(f"loginctl list-sessions --no-legend | grep -c ' {USER} .* user '")  # noqa: E731
         refusals = lambda: int(self.sh("journalctl -b -u greetd --no-pager | grep -c 'authentication error'") or 0)  # noqa: E731
         self.release(USER)
@@ -372,7 +372,7 @@ class Security:
         self.release(USER)
         self.vm.type(demo_password())
         self.vm.key("enter")
-        self.step("once released, the right password starts the desktop", self.vm.until, lambda: self.ush("systemctl --user is-active nexus-shell") == "active", 40, 1, "the desktop")
+        self.step("once released, the right password starts the desktop", self.vm.until, lambda: self.ush("systemctl --user is-active ashref-shell") == "active", 40, 1, "the desktop")
         self.check("signing in clears the count", self.tally(USER) == 0, self.tally(USER))
         failed = self.sh("systemctl --failed --no-legend")
         self.check("no failed services after all of this", failed == "", failed)
@@ -392,7 +392,7 @@ def main() -> int:
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="security")
     a = p.parse_args()
-    isos = sorted((ROOT / "out").glob("nexus-os-*.iso"))
+    isos = sorted((ROOT / "out").glob("ashref-os-*.iso"))
     if not isos:
         print("no ISO in out/: run the build first", file=sys.stderr)
         return 2
@@ -402,7 +402,7 @@ def main() -> int:
     vm.start(isos[-1])
     try:
         vm.wait(240)
-        vm.until(lambda: vm.ush("systemctl --user is-active nexus-shell", user=USER)[1].strip() == "active", 120, 1, "the desktop")
+        vm.until(lambda: vm.ush("systemctl --user is-active ashref-shell", user=USER)[1].strip() == "active", 120, 1, "the desktop")
         time.sleep(4)
         return Security(vm).run()
     except VMError as e:

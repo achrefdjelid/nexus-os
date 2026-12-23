@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Comment=Write things down
+Exec=ashref-app notes
+Icon=org.ashrefos.Notes
+Categories=Utility;
+Keywords=write;memo;remember;
+StartupWMClass=org.ashrefos.Notes
+Terminal=false

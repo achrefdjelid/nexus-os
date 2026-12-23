@@ -1,24 +1,30 @@
 #!/bin/sh
 set -e
 # A new GRUB or Secure Boot shim was unpacked: put it on the drive too.
-if [ "$1" = triggered ]; then /usr/lib/nexus/refresh-bootloader || echo "nexus-desktop: the boot loader on the drive was not updated" >&2; exit 0; fi
+if [ "$1" = triggered ]; then /usr/lib/ashref/refresh-bootloader || echo "ashref-desktop: the boot loader on the drive was not updated" >&2; exit 0; fi
 [ "$1" = configure ] || exit 0
-python3 -m compileall -q /usr/lib/nexus || true
-mkdir -p /var/lib/nexus-greeter && chown _greetd:_greetd /var/lib/nexus-greeter && chmod 700 /var/lib/nexus-greeter
+python3 -m compileall -q /usr/lib/ashref || true
+# What a version before 4.4 has stored under the system's earlier name.
+earlier=""
+if [ -d /var/lib/nexus ]; then
+  PYTHONPATH=/usr/lib/ashref python3 -m ashref.core.oldname || echo "ashref-desktop: not everything of the earlier version was taken over" >&2
+  earlier=yes
+fi
+mkdir -p /var/lib/ashref-greeter && chown _greetd:_greetd /var/lib/ashref-greeter && chmod 700 /var/lib/ashref-greeter
 # The login manager's configuration. An update must not undo the choice of automatic login that was made in the
 # installer or in Settings, so the account named there is read first and written back.
-who=$(PYTHONPATH=/usr/lib/nexus python3 -c 'from nexus.core import autologin; print(autologin.current())' 2>/dev/null || true)
-install -Dm644 /usr/share/nexus/greetd.toml /etc/greetd/config.toml
+who=$(PYTHONPATH=/usr/lib/ashref python3 -c 'from ashref.core import autologin; print(autologin.current())' 2>/dev/null || true)
+install -Dm644 /usr/share/ashref/greetd.toml /etc/greetd/config.toml
 if [ -n "$who" ] && id "$who" >/dev/null 2>&1; then
-  PYTHONPATH=/usr/lib/nexus python3 -c 'import sys; from nexus.core import autologin; autologin.set_user(sys.argv[1])' "$who" \
-    || echo "nexus-desktop: automatic login for $who was not kept" >&2
+  PYTHONPATH=/usr/lib/ashref python3 -c 'import sys; from ashref.core import autologin; autologin.set_user(sys.argv[1])' "$who" \
+    || echo "ashref-desktop: automatic login for $who was not kept" >&2
 fi
 # The Brave browser: its key, unless Brave's own package has brought it, and the job that installs the browser once.
 key=/usr/share/keyrings/brave-browser-archive-keyring.gpg
-[ -s "$key" ] || install -Dm644 /usr/share/nexus/brave-browser-archive-keyring.gpg "$key"
-systemctl enable nexus-extras.timer >/dev/null 2>&1 || true
-systemctl enable nexus-restore.service >/dev/null 2>&1 || true
-install -d -m755 /var/lib/nexus /var/lib/nexus/sets        # nexus-sets writes here, the desktop watches it
+[ -s "$key" ] || install -Dm644 /usr/share/ashref/brave-browser-archive-keyring.gpg "$key"
+systemctl enable ashref-extras.timer >/dev/null 2>&1 || true
+systemctl enable ashref-restore.service >/dev/null 2>&1 || true
+install -d -m755 /var/lib/ashref /var/lib/ashref/sets        # ashref-sets writes here, the desktop watches it
 # Icons, file associations and boot splash
 # The set of a template that is no longer part of the system: the package took its pictures away, the cache was made here.
 for theme in /usr/share/icons/Ashref-*; do
@@ -26,27 +32,25 @@ for theme in /usr/share/icons/Ashref-*; do
 done
 for theme in /usr/share/icons/hicolor /usr/share/icons/Ashref*; do gtk-update-icon-cache -qf "$theme" 2>/dev/null || true; done
 update-desktop-database -q 2>/dev/null || true
-if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme nexus || true; fi
+if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme ashref || true; fi
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
-# Version 2.0.0 changed the system's name; the firmware's list of systems should show it too.
-if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 2.0.0; then
-  /usr/lib/nexus/refresh-bootloader --label || echo "nexus-desktop: the firmware's boot entry keeps its old name" >&2
+if [ -n "$earlier" ] && command -v update-initramfs >/dev/null; then
   # The start-up picture is read from the initramfs. Called from here, Debian does this once, at the end of the update.
-  if command -v update-initramfs >/dev/null; then update-initramfs -u || echo "nexus-desktop: the start-up picture was not renewed" >&2; fi
+  update-initramfs -u || echo "ashref-desktop: the start-up picture was not renewed" >&2
 fi
-# Sign-in rules: count wrong passwords and pause the account after too many (/etc/security/nexus-faillock.conf).
+# Sign-in rules: count wrong passwords and pause the account after too many (/etc/security/ashref-faillock.conf).
 chmod 755 /var/lib/faillock 2>/dev/null || true
-if command -v pam-auth-update >/dev/null; then pam-auth-update --package || echo "nexus-desktop: the sign-in rules were not updated" >&2; fi
+if command -v pam-auth-update >/dev/null; then pam-auth-update --package || echo "ashref-desktop: the sign-in rules were not updated" >&2; fi
 # Accounts that exist already (an update): let the lock screen count for them from now on, not only after their next sign-in.
 for user in $(awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' /etc/passwd); do
-  PAM_TYPE=open_session PAM_USER="$user" /usr/lib/nexus/faillock-tally || true
+  PAM_TYPE=open_session PAM_USER="$user" /usr/lib/ashref/faillock-tally || true
 done
 if [ -d /run/systemd/system ]; then
   # On a running system (an update), put the kernel settings in force now; a fresh image gets them at start-up.
-  sysctl -q -p /etc/sysctl.d/60-nexus.conf 2>/dev/null || true
+  sysctl -q -p /etc/sysctl.d/60-ashref.conf 2>/dev/null || true
   systemctl daemon-reload || true
   systemctl reload 'user@*.service' 2>/dev/null || true      # who is signed in now, for the sign-out after this update
   systemctl reload dbus || true
-  systemctl try-restart nexusd.service || true
-  systemctl start --no-block nexus-extras.timer || true
+  systemctl try-restart ashrefd.service || true
+  systemctl start --no-block ashref-extras.timer || true
 fi

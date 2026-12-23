@@ -1,0 +1,12 @@
+#!/bin/sh
+# Version 2.0 comes with the Brave browser. A new installation has it from the start; a computer that was updated from an
+# earlier version gets it here, once, from Brave's own signed repository. Whoever removes it afterwards keeps it removed.
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+umask 022
+done=/var/lib/ashref/extras-2.0
+[ ! -e "$done" ] || exit 0
+if dpkg-query -W -f '${db:Status-Status}' brave-browser 2>/dev/null | grep -qx installed; then touch "$done"; exit 0; fi
+if [ "$(df --output=avail -k / | tail -n 1)" -lt 2000000 ]; then echo "less than 2 GB is free: Brave is not installed now"; exit 0; fi
+apt-get update -q || true
+apt-cache policy brave-browser | grep -q 'Candidate: [0-9]' || { echo "Brave's repository can't be reached; trying again later"; exit 0; }
+apt-get install --yes -q --no-install-recommends --no-remove -o DPkg::Lock::Timeout=900 brave-browser && touch "$done"

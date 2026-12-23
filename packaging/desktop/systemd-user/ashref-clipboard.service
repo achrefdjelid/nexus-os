@@ -1,0 +1,13 @@
+[Unit]
+Description=Clipboard history
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+After=ashref-shell.service
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecCondition=/usr/bin/ashref-session-alive
+ExecStart=/usr/bin/wl-paste --watch busctl --user call org.ashrefos.Shell /org/ashrefos/Shell org.ashrefos.Shell ClipboardChanged
+Slice=session.slice
+Restart=on-failure
+RestartSec=3

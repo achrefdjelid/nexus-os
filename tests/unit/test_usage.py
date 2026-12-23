@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(Path(__file__).resolve().parents[2] / "src"))
-from nexus.core import usage  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(Path(__file__).resolve().parents[2] / "src"))
+from ashref.core import usage  # noqa: E402
 
 
 class Usage(unittest.TestCase):

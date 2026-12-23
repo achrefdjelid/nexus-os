@@ -1,4 +1,4 @@
-/* The start page of the browser (nexus.core.startpage): one page, arranged and shaped anew in each template. The colours are the template's own. */
+/* The start page of the browser (ashref.core.startpage): one page, arranged and shaped anew in each template. The colours are the template's own. */
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
 body { font: 500 15px/1.4 var(--font), Quicksand, sans-serif; color: var(--nx-fg); background: var(--nx-window); overflow: auto; }

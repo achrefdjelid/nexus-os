@@ -18,14 +18,14 @@ import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import ai, autologin, config, glprobe, looks, plugins, search, theme, wfconfig  # noqa: E402
-from nexus.greeter import greetd  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
+from ashref.core import ai, autologin, config, glprobe, looks, plugins, search, theme, wfconfig  # noqa: E402
+from ashref.greeter import greetd  # noqa: E402
 
 try:
-    from nexus.daemon import nexusd
+    from ashref.daemon import ashrefd
 except (ImportError, ValueError):  # needs PyGObject
-    nexusd = None
+    ashrefd = None
 
 
 class Temp(unittest.TestCase):
@@ -154,10 +154,10 @@ class Plugins(Temp):
 
     def test_bundled_plugins_are_valid(self):
         found = plugins.discover([(ROOT / "data/plugins", True)])
-        self.assertEqual(sorted(p.id for p in found), ["org.nexusos.convert", "org.nexusos.uptime"])
+        self.assertEqual(sorted(p.id for p in found), ["org.ashrefos.convert", "org.ashrefos.uptime"])
 
     def test_bundled_converter(self):
-        spec = importlib.util.spec_from_file_location("convert", ROOT / "data/plugins/org.nexusos.convert/plugin.py")
+        spec = importlib.util.spec_from_file_location("convert", ROOT / "data/plugins/org.ashrefos.convert/plugin.py")
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         cases = {"12 km to mi": "7.4565 mi", "100 c to k": "373.15 K", "32 f in c": "0 °C", "2 hours in min": "120 min", "1 gib to mib": "1,024 mib",
@@ -312,13 +312,13 @@ class Templates(Temp):
         self.assertEqual(looks.LOOKS["ashref"].defaults["appearance.accent"], "lagoon")
         for name, look in looks.LOOKS.items():
             for wall in look.walls:
-                self.assertTrue((Path("/usr/share/nexus/wallpapers" if os.environ.get("NEXUS_IN_IMAGE") else ROOT / "data/wallpapers") / wall).is_file(), wall)
+                self.assertTrue((Path("/usr/share/ashref/wallpapers" if os.environ.get("ASHREF_IN_IMAGE") else ROOT / "data/wallpapers") / wall).is_file(), wall)
             self.assertTrue((ROOT / "data/icons" / look.icons / "index.theme").is_file(), look.icons)
             self.assertIn(look.accent, config.ACCENTS)
             self.assertLessEqual(set(look.defaults), set(looks.KEYS))
             self.assertEqual(set(look.corners), set(looks.CORNERS))
             for scheme in ("night", "day"):
-                self.assertTrue(((Path("/usr/share/nexus/looks") if os.environ.get("NEXUS_IN_IMAGE") else ROOT / "data/looks") / f"{name}-{scheme}.jpg").is_file(), f"the picture of {name}, {scheme}")
+                self.assertTrue(((Path("/usr/share/ashref/looks") if os.environ.get("ASHREF_IN_IMAGE") else ROOT / "data/looks") / f"{name}-{scheme}.jpg").is_file(), f"the picture of {name}, {scheme}")
             if name != "ashref":
                 css = (ROOT / "data/css/looks" / f"{name}.css").read_text()
                 self.assertEqual(css.count("{"), css.count("}"), name)
@@ -373,17 +373,17 @@ class Templates(Temp):
                 self.assertNotRegex(css, r"@[a-z-]+@", f"{sheet}, {name}")
         self.assertEqual(theme.cover("@ink@", "ashref", "no such colour"), theme.cover("@ink@"))
 
-    @unittest.skipUnless(nexusd, "needs PyGObject")
+    @unittest.skipUnless(ashrefd, "needs PyGObject")
     def test_only_designs_of_the_system_reach_the_login_screen(self):
         f = self.dir / "state" / "login-look.json"
-        with unittest.mock.patch.object(nexusd, "LOGIN_LOOK", f):
-            nexusd.Service().SetLoginLook(1000, "onyx", "electric")
+        with unittest.mock.patch.object(ashrefd, "LOGIN_LOOK", f):
+            ashrefd.Service().SetLoginLook(1000, "onyx", "electric")
             self.assertEqual(json.loads(f.read_text()), {"template": "onyx", "accent": "electric"})
             self.assertEqual(f.stat().st_mode & 0o777, 0o644)
             for template, accent in (("../../etc/passwd", "electric"), ("onyx", "x; }"), ("", "")):
-                with self.assertRaises(nexusd.Failure):
-                    nexusd.Service().SetLoginLook(1000, template, accent)
-        self.assertEqual(nexusd.action_for("SetLoginLook", 1000, ("onyx", "sky")), "org.nexusos.system.login-look")
+                with self.assertRaises(ashrefd.Failure):
+                    ashrefd.Service().SetLoginLook(1000, template, accent)
+        self.assertEqual(ashrefd.action_for("SetLoginLook", 1000, ("onyx", "sky")), "org.ashrefos.system.login-look")
 
 
 class Compositor(Temp):
@@ -509,11 +509,11 @@ class Login(Temp):
 
     def test_password_login(self):
         g, server = self.session([{"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password:"}, {"type": "success"}, {"type": "success"}])
-        g.login("ada", "correct horse", ["/usr/bin/nexus-session"])
+        g.login("ada", "correct horse", ["/usr/bin/ashref-session"])
         self.assertEqual([m["type"] for m in server.seen], ["create_session", "post_auth_message_response", "start_session"])
         self.assertEqual(server.seen[0]["username"], "ada")
         self.assertEqual(server.seen[1]["response"], "correct horse")
-        self.assertEqual(server.seen[2]["cmd"], ["/usr/bin/nexus-session"])
+        self.assertEqual(server.seen[2]["cmd"], ["/usr/bin/ashref-session"])
 
     def test_wrong_password(self):
         g, server = self.session([{"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password:"},
@@ -572,25 +572,25 @@ class Login(Temp):
         self.assertEqual(str(e.exception), "no such command")
 
 
-@unittest.skipUnless(nexusd, "needs PyGObject")
+@unittest.skipUnless(ashrefd, "needs PyGObject")
 class SystemService(Temp):
     def test_firewall_listing(self):
         text = "Added user rules (see 'ufw status' for running firewall):\nufw allow 22/tcp\nufw deny 8080/udp\nufw allow from 10.0.0.0/8\nufw limit 22/tcp\n"
-        self.assertEqual(nexusd.parse_ufw(text), [{"action": "allow", "port": 22, "proto": "tcp"}, {"action": "deny", "port": 8080, "proto": "udp"}])
-        self.assertEqual(nexusd.parse_ufw("(None)\n"), [])
+        self.assertEqual(ashrefd.parse_ufw(text), [{"action": "allow", "port": 22, "proto": "tcp"}, {"action": "deny", "port": 8080, "proto": "udp"}])
+        self.assertEqual(ashrefd.parse_ufw("(None)\n"), [])
 
     def test_passwords_never_reach_the_audit_log(self):
         secret = "s3cret-Passw0rd"
-        self.assertNotIn(secret, json.dumps(nexusd.redact("SetPassword", ("ada", secret))))
-        self.assertNotIn(secret, json.dumps(nexusd.redact("CreateUser", ("ada", "Ada L", secret, True))))
-        self.assertEqual(nexusd.redact("CreateUser", ("ada", "Ada L", secret, True)), {"user": "ada", "administrator": True})
-        self.assertEqual(nexusd.redact("AddFirewallRule", (22, "tcp", "allow")), {"args": [22, "tcp", "allow"]})
+        self.assertNotIn(secret, json.dumps(ashrefd.redact("SetPassword", ("ada", secret))))
+        self.assertNotIn(secret, json.dumps(ashrefd.redact("CreateUser", ("ada", "Ada L", secret, True))))
+        self.assertEqual(ashrefd.redact("CreateUser", ("ada", "Ada L", secret, True)), {"user": "ada", "administrator": True})
+        self.assertEqual(ashrefd.redact("AddFirewallRule", (22, "tcp", "allow")), {"args": [22, "tcp", "allow"]})
 
     def test_audit_entries(self):
         log = self.dir / "audit" / "audit.log"
-        with unittest.mock.patch.object(nexusd, "AUDIT", log), unittest.mock.patch.object(nexusd.log, "info"):
-            nexusd.audit(os.getuid(), "SetFirewallEnabled", {"args": [True]}, "ok")
-            nexusd.audit(4_000_000_000, "DeleteUser", {"args": ["x", True]}, "denied")
+        with unittest.mock.patch.object(ashrefd, "AUDIT", log), unittest.mock.patch.object(ashrefd.log, "info"):
+            ashrefd.audit(os.getuid(), "SetFirewallEnabled", {"args": [True]}, "ok")
+            ashrefd.audit(4_000_000_000, "DeleteUser", {"args": ["x", True]}, "denied")
         first, second = (json.loads(line) for line in log.read_text().splitlines())
         self.assertEqual((first["action"], first["result"], first["detail"]), ("SetFirewallEnabled", "ok", {"args": [True]}))
         self.assertEqual((second["user"], second["result"]), ("4000000000", "denied"))
@@ -600,77 +600,77 @@ class SystemService(Temp):
         me = __import__("pwd").getpwuid(os.getuid()).pw_name
         for method in ("SetFirewallEnabled", "AddFirewallRule", "DeleteFirewallRule", "CreateUser", "DeleteUser", "SetAdministrator",
                        "SetAutomaticUpdates", "SetAutomaticVersions", "CheckForUpdates", "InstallUpdate", "RepairPackages", "GetAuditLog"):
-            self.assertTrue(nexusd.action_for(method, os.getuid(), (me, "x")), method)
-        self.assertIsNone(nexusd.action_for("GetFirewall", os.getuid(), ()))
-        own = nexusd.action_for("SetPassword", os.getuid(), (me, "x"))
-        other = nexusd.action_for("SetPassword", os.getuid(), ("root", "x"))
-        missing = nexusd.action_for("SetPassword", os.getuid(), ("no-such-user-here", "x"))
+            self.assertTrue(ashrefd.action_for(method, os.getuid(), (me, "x")), method)
+        self.assertIsNone(ashrefd.action_for("GetFirewall", os.getuid(), ()))
+        own = ashrefd.action_for("SetPassword", os.getuid(), (me, "x"))
+        other = ashrefd.action_for("SetPassword", os.getuid(), ("root", "x"))
+        missing = ashrefd.action_for("SetPassword", os.getuid(), ("no-such-user-here", "x"))
         self.assertNotEqual(own, other)
         self.assertEqual(other, missing)
-        self.assertEqual(other, nexusd.ACTIONS["users"])
+        self.assertEqual(other, ashrefd.ACTIONS["users"])
 
     def test_new_versions(self):
-        self.assertNotEqual(nexusd.action_for("CheckForUpdates", 1000, ()), nexusd.action_for("InstallUpdate", 1000, ()))
-        service, calls = nexusd.Service(), []
-        state, auto = self.dir / "state", self.dir / "53nexus-automatic"
+        self.assertNotEqual(ashrefd.action_for("CheckForUpdates", 1000, ()), ashrefd.action_for("InstallUpdate", 1000, ()))
+        service, calls = ashrefd.Service(), []
+        state, auto = self.dir / "state", self.dir / "53ashref-automatic"
 
         def fake(argv, stdin=None, timeout=60):
             calls.append(argv)
             if answers and isinstance(answer := answers.pop(0), Exception):
                 raise answer
             return ""
-        with unittest.mock.patch.multiple(nexusd, UPDATE_STATE=state, AUTO_VERSIONS=auto, run=fake), unittest.mock.patch.object(nexusd.time, "sleep"), \
-                unittest.mock.patch.object(nexusd.updates, "channel", return_value={"url": "x"}), unittest.mock.patch.object(nexusd.updates, "live", return_value=False):
-            answers = [nexusd.Failure("Could not get lock /var/lib/apt/lists/lock"), ""]
+        with unittest.mock.patch.multiple(ashrefd, UPDATE_STATE=state, AUTO_VERSIONS=auto, run=fake), unittest.mock.patch.object(ashrefd.time, "sleep"), \
+                unittest.mock.patch.object(ashrefd.updates, "channel", return_value={"url": "x"}), unittest.mock.patch.object(ashrefd.updates, "live", return_value=False):
+            answers = [ashrefd.Failure("Could not get lock /var/lib/apt/lists/lock"), ""]
             service.CheckForUpdates(1000)                                       # waits while another program holds the lists
             self.assertEqual(len(calls), 2)
             self.assertIn("Dir::Etc::sourceparts=-", calls[0])                  # asks the Ashref OS channel and nothing else
             self.assertEqual((state / "update-checked").stat().st_mode & 0o777, 0o644)
-            answers = [nexusd.Failure("no signature")]
-            with self.assertRaises(nexusd.Failure):
+            answers = [ashrefd.Failure("no signature")]
+            with self.assertRaises(ashrefd.Failure):
                 service.CheckForUpdates(1000)
             self.assertEqual((state / "update-check-error").read_text(), "no signature")
             answers = []
             service.CheckForUpdates(1000)
             self.assertFalse((state / "update-check-error").exists())
             service.InstallUpdate(1000)
-            self.assertEqual(calls[-1], ["systemctl", "start", "--no-block", "nexus-update.service"])
+            self.assertEqual(calls[-1], ["systemctl", "start", "--no-block", "ashref-update.service"])
             service.SetAutomaticVersions(1000, True)
-            self.assertIn('"origin=NEXUS OS,label=NEXUS OS"', auto.read_text())
+            self.assertIn('"origin=Ashref OS,label=Ashref OS"', auto.read_text())
             service.SetAutomaticVersions(1000, False)
             service.SetAutomaticVersions(1000, False)
             self.assertFalse(auto.exists())
-        with unittest.mock.patch.object(nexusd.updates, "live", return_value=True), self.assertRaises(nexusd.Failure):
+        with unittest.mock.patch.object(ashrefd.updates, "live", return_value=True), self.assertRaises(ashrefd.Failure):
             service.InstallUpdate(1000)
 
     def test_commands_report_failures(self):
-        self.assertEqual(nexusd.run(["printf", "ok"]), "ok")
+        self.assertEqual(ashrefd.run(["printf", "ok"]), "ok")
         # A new password set by an administrator also ends a pause after wrong passwords; if that fails, the password stays set.
         calls = []
 
         def fake(argv, stdin=None, timeout=60):
             calls.append(argv)
             if argv[0] == "faillock":
-                raise nexusd.Failure("no such file")
+                raise ashrefd.Failure("no such file")
             return ""
         me = pwd.getpwuid(os.getuid()).pw_name
-        with unittest.mock.patch.object(nexusd, "run", fake), unittest.mock.patch.object(nexusd.Service, "_regular", staticmethod(lambda name: None)):
-            nexusd.Service().SetPassword(0, me, "a-Long-enough-passphrase-71")
-        self.assertEqual(calls, [["chpasswd"], ["faillock", "--conf", "/etc/security/nexus-faillock.conf", "--user", me, "--reset"]])
-        with self.assertRaises(nexusd.Failure) as e:
-            nexusd.run(["sh", "-c", "echo first >&2; echo the reason >&2; exit 3"])
+        with unittest.mock.patch.object(ashrefd, "run", fake), unittest.mock.patch.object(ashrefd.Service, "_regular", staticmethod(lambda name: None)):
+            ashrefd.Service().SetPassword(0, me, "a-Long-enough-passphrase-71")
+        self.assertEqual(calls, [["chpasswd"], ["faillock", "--conf", "/etc/security/ashref-faillock.conf", "--user", me, "--reset"]])
+        with self.assertRaises(ashrefd.Failure) as e:
+            ashrefd.run(["sh", "-c", "echo first >&2; echo the reason >&2; exit 3"])
         self.assertEqual(str(e.exception), "the reason")
 
     def test_interface_matches_the_methods(self):
         import re
-        declared = set(re.findall(r'<method name="(\w+)"', nexusd.XML))
-        implemented = {n for n in vars(nexusd.Service) if n[0].isupper()}
+        declared = set(re.findall(r'<method name="(\w+)"', ashrefd.XML))
+        implemented = {n for n in vars(ashrefd.Service) if n[0].isupper()}
         self.assertEqual(declared, implemented)
 
 
 class Taskbar(unittest.TestCase):
     def test_dialogs_count_as_part_of_their_window(self):
-        from nexus.shell.windows import Windows
+        from ashref.shell.windows import Windows
         v = lambda i, parent=-1, active=False: {"id": i, "app-id": f"app{i}", "parent": parent, "activated": active}  # noqa: E731
         # 1 has a dialog (2) that has a dialog of its own (3, focused); 4 stands alone; 5's parent is not a listed window.
         got = Windows.without_dialogs({i: d for i, d in ((1, v(1)), (2, v(2, 1)), (3, v(3, 2, True)), (4, v(4)), (5, v(5, 99)))})
@@ -683,7 +683,7 @@ class Taskbar(unittest.TestCase):
 
 class Session(Temp):
     def test_keyboard_from_installer(self):
-        from nexus.session import prepare
+        from ashref.session import prepare
         for text, expected in (('XKBMODEL="pc105"\nXKBLAYOUT="fr"\nXKBVARIANT="azerty"\n', ("fr", "azerty")), ('XKBLAYOUT=de\n', ("de", "")),
                                ('XKBLAYOUT="us,ara"\nXKBVARIANT=","\n', ("us,ara", ",")), ('# nothing\n', ("us", "")),
                                ('XKBLAYOUT="$(reboot)"\n', ("us", ""))):
@@ -696,11 +696,11 @@ class Session(Temp):
     def test_safe_graphics_option(self):
         import contextlib
         import io
-        from nexus.session import prepare
+        from ashref.session import prepare
         f = self.dir / "cmdline"
         real = prepare.Path
-        for text, expected in (("BOOT_IMAGE=/vmlinuz root=/dev/vda2 quiet nexus.safe nouveau.noaccel=1\n", True), ("quiet splash\n", False),
-                               ("quiet nexus.safety=1 xnexus.safe\n", False)):
+        for text, expected in (("BOOT_IMAGE=/vmlinuz root=/dev/vda2 quiet ashref.safe nouveau.noaccel=1\n", True), ("quiet splash\n", False),
+                               ("quiet ashref.safety=1 xashref.safe\n", False)):
             f.write_text(text)
             with unittest.mock.patch.object(prepare, "Path", lambda p: f if p == "/proc/cmdline" else real(p)):
                 self.assertEqual(prepare.safe_graphics(), expected, text)
@@ -713,8 +713,8 @@ class Session(Temp):
             return out.getvalue().splitlines()
         self.assertEqual(exports(False, "Mesa Intel(R) UHD Graphics 620 (KBL GT2)"), [])
         # A 3D driver is present, but safe graphics was asked for: apps draw with the processor, the compositor is left alone.
-        self.assertEqual(exports(True, "Mesa Intel(R) UHD Graphics 620 (KBL GT2)"), ["export GSK_RENDERER=cairo", "export NEXUS_SAFE_GRAPHICS=1"])
-        self.assertEqual(exports(False, "llvmpipe (LLVM 19.1.7, 256 bits)"), ["export GSK_RENDERER=cairo", "export NEXUS_COMPOSITOR_ENV=LP_NUM_THREADS=0"])
+        self.assertEqual(exports(True, "Mesa Intel(R) UHD Graphics 620 (KBL GT2)"), ["export GSK_RENDERER=cairo", "export ASHREF_SAFE_GRAPHICS=1"])
+        self.assertEqual(exports(False, "llvmpipe (LLVM 19.1.7, 256 bits)"), ["export GSK_RENDERER=cairo", "export ASHREF_COMPOSITOR_ENV=LP_NUM_THREADS=0"])
         # Nothing here may reach the compositor as a Mesa or wlroots switch that forces software drawing: those crash it.
         for line in exports(True, "llvmpipe (LLVM 19.1.7, 256 bits)") + exports(True, "virgl"):
             self.assertNotRegex(line, "LIBGL_ALWAYS_SOFTWARE|MESA_LOADER_DRIVER_OVERRIDE")
@@ -770,7 +770,7 @@ class BootSplash(unittest.TestCase):
 
     def test_script_avoids_what_plymouth_cannot_parse(self):
         import re
-        text = (ROOT / "data/plymouth/nexus.script").read_text()
+        text = (ROOT / "data/plymouth/ashref.script").read_text()
         code = "\n".join(re.sub(r'"[^"]*"', '""', line.split("#")[0]) for line in text.splitlines())
         self.assertNotIn("?", code, "Plymouth's script language has no conditional operator")
         self.assertEqual(code.count("{"), code.count("}"))
@@ -779,16 +779,16 @@ class BootSplash(unittest.TestCase):
             self.assertTrue((ROOT / "data/plymouth" / image).is_file(), image)
 
     def test_boot_menu_theme_is_read_from_boot(self):
-        cfg = (ROOT / "packaging/branding/nexus.cfg").read_text()
-        self.assertIn("GRUB_THEME=/boot/grub/themes/nexus/theme.txt", cfg)   # /usr is unreadable to GRUB on an encrypted drive
+        cfg = (ROOT / "packaging/branding/ashref.cfg").read_text()
+        self.assertIn("GRUB_THEME=/boot/grub/themes/ashref/theme.txt", cfg)   # /usr is unreadable to GRUB on an encrypted drive
 
 
 class Scripts(unittest.TestCase):
     """Shell scripts that run as root: they must at least parse, and refuse to act without their inputs."""
-    FILES = ["packaging/desktop/misc/refresh-bootloader", "packaging/installer/root/usr/lib/nexus/installer-target",
-             "packaging/installer/root/usr/lib/nexus/live-setup", "packaging/installer/root/usr/lib/nexus/start-installer",
-             "packaging/desktop/misc/greeter-session", "packaging/desktop/misc/nexus-update", "packaging/desktop/misc/no-display", "packaging/desktop.postinst", "packaging/desktop.prerm", "packaging/installer/postinst",
-             "packaging/installer/postrm", "packaging/branding/postinst", "packaging/branding/postrm", "packaging/branding/25_nexus_recovery",
+    FILES = ["packaging/desktop/misc/refresh-bootloader", "packaging/installer/root/usr/lib/ashref/installer-target",
+             "packaging/installer/root/usr/lib/ashref/live-setup", "packaging/installer/root/usr/lib/ashref/start-installer",
+             "packaging/desktop/misc/greeter-session", "packaging/desktop/misc/ashref-update", "packaging/desktop/misc/no-display", "packaging/desktop.postinst", "packaging/desktop.prerm", "packaging/installer/postinst",
+             "packaging/installer/postrm", "packaging/branding/postinst", "packaging/branding/postrm", "packaging/branding/25_ashref_recovery",
              "packaging/branding/install-boot-theme"]
 
     def test_syntax(self):
@@ -816,28 +816,28 @@ class Scripts(unittest.TestCase):
         # /etc/crypttab only names the key file if it exists when fstab runs; without it the start-up image cannot open the drive.
         self.assertLess(order.index("luksbootkeyfile"), order.index("fstab"))
         self.assertLess(order.index("initramfscfg"), order.index("initramfs"))
-        self.assertLess(order.index("grubcfg"), order.index("nexusboot"))
+        self.assertLess(order.index("grubcfg"), order.index("ashrefboot"))
         layout = (etc / "modules/partition.conf").read_text()
         boot = layout.split('mountPoint: "/boot"')[0].rsplit("- name:", 1)[1]
         self.assertIn("noEncrypt:  true", boot)             # the boot loader reads the kernel without a passphrase
         # LUKS2 (Argon2id) is opened by the kernel, not by GRUB: a layout that would need GRUB to open it is stopped
         # before the system is copied (tests/unit/test_security.py covers the check itself).
         self.assertIn("luksGeneration:                 luks2", layout)
-        self.assertEqual(order.index("nexuscheck"), order.index("partition", order.index("summary")) + 1)
+        self.assertEqual(order.index("ashrefcheck"), order.index("partition", order.index("summary")) + 1)
 
     def test_programs_are_called_where_the_package_puts_them(self):
-        """A path such as /usr/bin/nexus-recovery in a unit or script must be the directory the build installs that program into."""
+        """A path such as /usr/bin/ashref-recovery in a unit or script must be the directory the build installs that program into."""
         import re
         build = (ROOT / "build/02-packages.sh").read_text()
         names = {p.name for p in (ROOT / "packaging/desktop/bin").iterdir()}
         home = {n: ("sbin" if f'mv "$D/usr/bin/{n}" "$D/usr/sbin/"' in build else "bin") for n in names}
-        self.assertEqual(home["nexus-recovery"], "sbin")
+        self.assertEqual(home["ashref-recovery"], "sbin")
         seen = 0
         for base in ("packaging", "src", "data"):
             for f in (ROOT / base).rglob("*"):
                 if not f.is_file() or f.suffix in (".png", ".svg", ".otf", ".pf2", ".jpg"):
                     continue
-                for where, name in re.findall(r"/usr/(s?bin)/(nexus-[a-z-]+)", f.read_text(errors="replace")):
+                for where, name in re.findall(r"/usr/(s?bin)/(ashref-[a-z-]+)", f.read_text(errors="replace")):
                     if name in home:
                         seen += 1
                         self.assertEqual(where, home[name], f"{f.relative_to(ROOT)} calls /usr/{where}/{name}")
@@ -852,12 +852,12 @@ class Scripts(unittest.TestCase):
             line = line.split("#")[0].strip()
             if line.startswith("- ") and not line.startswith(("- show", "- exec")):
                 steps.add(line[2:].strip())
-        self.assertLessEqual({"nexusboot", "nexuslogin"}, steps)
-        ours = {p.name for p in (ROOT / "packaging/installer/root/usr/lib/nexus/calamares-modules").iterdir()}
+        self.assertLessEqual({"ashrefboot", "ashreflogin"}, steps)
+        ours = {p.name for p in (ROOT / "packaging/installer/root/usr/lib/ashref/calamares-modules").iterdir()}
         configured = {p.stem for p in (etc / "modules").glob("*.conf")}
-        self.assertLessEqual({"nexusboot", "nexuslogin"}, ours)
+        self.assertLessEqual({"ashrefboot", "ashreflogin"}, ours)
         for module in ours:
-            self.assertTrue((ROOT / "packaging/installer/root/usr/lib/nexus/calamares-modules" / module / "main.py").is_file(), module)
+            self.assertTrue((ROOT / "packaging/installer/root/usr/lib/ashref/calamares-modules" / module / "main.py").is_file(), module)
         no_settings_needed = {"summary", "localecfg", "networkcfg", "hwclock", "initramfscfg"} | ours
         for step in steps:
             name = step.split("@")[0]
@@ -867,9 +867,9 @@ class Scripts(unittest.TestCase):
             elif name not in no_settings_needed:
                 self.assertIn(name, configured, f"no modules/{name}.conf")
         self.assertLessEqual(ours, steps)
-        branding = (etc / "branding/nexus/branding.desc").read_text()
+        branding = (etc / "branding/ashref/branding.desc").read_text()
         for image in ("logo.png", "welcome.png", "slide1.png", "slide4.png", "stylesheet.qss", "check.svg"):
-            self.assertTrue((etc / "branding/nexus" / image).is_file(), image)
+            self.assertTrue((etc / "branding/ashref" / image).is_file(), image)
         self.assertIn("@VERSION@", branding)
 
 

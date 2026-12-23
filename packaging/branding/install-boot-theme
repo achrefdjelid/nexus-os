@@ -2,8 +2,8 @@
 # Copies the boot menu theme to /boot/grub. GRUB can always read /boot; it cannot read /usr when the system
 # partition is encrypted, and would then fall back to its plain text menu.
 set -e
-src=/usr/share/grub/themes/nexus
-dst=/boot/grub/themes/nexus
+src=/usr/share/grub/themes/ashref
+dst=/boot/grub/themes/ashref
 [ -d "$src" ] || exit 0
 mkdir -p "$dst"
 cp -f "$src"/* "$dst"/

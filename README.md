@@ -19,22 +19,25 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 | Compositor | Wayfire (Wayland), configured entirely by Ashref OS |
 | Desktop shell | Ashref OS: a top bar, side panel and dock (or one taskbar on any edge), applications menu and search, control center, notifications with a focus mode, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
 | Applications | Ashref OS: System Hub, Workspace, Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome. The Brave browser is included and opens web pages |
-| System service | Ashref OS `nexusd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
+| System service | Ashref OS `ashrefd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
 | Installer, boot, recovery | Calamares with Ashref OS configuration and steps; themed boot menu and splash; a recovery mode |
 | Privacy and safety | Per-application limits for camera, microphone, files and internet, enforced by a container; snapshots of the system before every update |
 | Updates | Debian's signed security updates daily; new Ashref OS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
 
-Until version 1.2 this system was called NEXUS OS. Version 2.0 gave it its own name, logo and look, a taskbar and
+Version 2.0 gave the system its own logo and look, a taskbar and
 applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
-displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, kept the ten best designs, and version 4.3 added control over what applications may reach, snapshots of the system, a clipboard with a memory, a focus mode and many more applications; 4.3.1 added an optional offline assistant (Ollama), NVIDIA's driver with one press, a developer pack and a link to the phone. It is the same project and the same update channel:
-a computer with NEXUS OS 1.x becomes Ashref OS through its normal update. The address of this repository, the package
-names (`nexus-*`) and the file name of the image have stayed the same for that reason.
+displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, kept the ten best designs, and version 4.3 added control over what applications may reach, snapshots of the system, a clipboard with a memory, a focus mode and many more applications; 4.3.1 added an optional offline assistant (Ollama), NVIDIA's driver with one press, a developer pack and a link to the phone. With 4.4 the name Ashref OS is used everywhere: the project's address, the packages, the commands
+and the image. A computer with an earlier version takes the new names over with its normal update and keeps its files and settings.
 
 ![Workspace in Atelier, the browser in Aurora, a study space in Onyx and the browser in Ember by night](docs/screenshots/overview.jpg)
 
 ![The clipboard's history, what applications may reach, the Store, and notifications with a focus](docs/screenshots/new-4.3.jpg)
 
 New in 4.3: everything you copied (Super + V), what each application may reach, VS Code and many others in the Store, and a focus mode.
+
+![The new icons in Atelier and in Onyx, the apps menu, and the Store](docs/screenshots/new-4.4.jpg)
+
+New in 4.4: one set of icons for every template, which you can change as a whole or one by one, USB sticks that announce themselves and open, Wi-Fi and Bluetooth pages that search by themselves, and calmer movements. [Everything that changed](CHANGELOG.md).
 
 ![The offline assistant asking before it runs a command, developer tools, the first questions, and the phone link](docs/screenshots/new-4.3.1.jpg)
 
@@ -48,12 +51,12 @@ Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg))
 
 ## Try it
 
-Download `nexus-os-4.3.1-amd64.iso` (1.64 GB) and `nexus-os-4.3.1-amd64.iso.sha256` from the
-[4.3.1 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.3.1), or [build the image yourself](#build-it-yourself). Check the download
+Download `ashref-os-4.4.0-amd64.iso` (1.65 GB) and `ashref-os-4.4.0-amd64.iso.sha256` from the
+[4.4.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.4.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c nexus-os-4.3.1-amd64.iso.sha256
+sha256sum -c ashref-os-4.4.0-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -62,11 +65,11 @@ Run the commands in the folder that holds the image. On a host with less than 8 
 memory use `-m 2200`, which is what the tests ran with:
 
 ```bash
-qemu-img create -f qcow2 nexus.qcow2 24G
+qemu-img create -f qcow2 ashref.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.3.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.4.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -74,10 +77,10 @@ surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with 
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.3.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.4.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
-The live session logs in by itself as **Live user**. Its account is `nexus` and its password is `live` (asked for by
+The live session logs in by itself as **Live user**. Its account is `ashref` and its password is `live` (asked for by
 the lock screen, by administrator prompts and after signing out; six wrong tries pause the account for five
 minutes). Nothing is written to a disk until you run
 **Install Ashref OS** from the desktop or the Welcome window.

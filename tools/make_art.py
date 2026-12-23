@@ -24,18 +24,18 @@ def icons():
     k = 16 / 256
     d = "".join("M" + "L".join(f"{x * k:.2f} {y * k:.2f}" for x, y in line[::2]) + "z" for line in lines if len(line) > 8)
     sym = ROOT / "icons/hicolor/symbolic/apps"
-    (sym / "nexus-mark-symbolic.svg").write_text(
+    (sym / "ashref-mark-symbolic.svg").write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path fill="#2e3436" fill-rule="evenodd" d="{d}"/></svg>')
     (sym / "night-light-symbolic.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M8 1a5 5 0 0 0-3 9v2h6v-2a5 5 0 0 0-3-9zM5.500 13h5v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1z"/></svg>')
-    (sym / "nexus-spark-symbolic.svg").write_text(  # the assistant: a large and a small four-pointed spark
+    (sym / "ashref-spark-symbolic.svg").write_text(  # the assistant: a large and a small four-pointed spark
         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M6.500 2l1.300 3.700L11.500 7 7.800 8.300 6.500 12 5.200 8.300 1.500 7l3.700-1.300zM12.500 9l.700 1.800L15 11.500l-1.800.700L12.500 14l-.700-1.800L10 11.500l1.800-.700z"/></svg>')
 
 
 def brand():
     """The logo as a picture, for the places that cannot show SVG: from the tile that icons.py draws."""
     import subprocess
-    svg = ROOT / "icons/hicolor/scalable/apps/nexus-logo.svg"
+    svg = ROOT / "icons/hicolor/scalable/apps/ashref-logo.svg"
     code = ("import gi, sys; gi.require_version('GdkPixbuf', '2.0'); from gi.repository import GdkPixbuf as G; "
             "G.Pixbuf.new_from_file_at_size(sys.argv[1], 800, 800).savev(sys.argv[2], 'png', [], [])")
     subprocess.run(["/usr/bin/python3", "-c", code, str(svg), str(ROOT / "brand/logo.png")], check=True)
@@ -200,7 +200,7 @@ def splash():
 # ---- installer: logo, welcome picture and the slides shown while files are copied
 def installer():
     from PIL import ImageDraw, ImageFilter, ImageFont
-    out = ROOT.parent / "packaging/installer/root/etc/calamares/branding/nexus"
+    out = ROOT.parent / "packaging/installer/root/etc/calamares/branding/ashref"
     out.mkdir(parents=True, exist_ok=True)
     fonts = [ROOT.parent / ".work/fonts", Path("/usr/share/fonts/truetype/quicksand")]
 

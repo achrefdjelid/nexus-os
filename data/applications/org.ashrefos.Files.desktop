@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Browse and organise files
+Exec=ashref-app files %U
+Icon=org.ashrefos.Files
+Categories=System;FileTools;FileManager;
+Keywords=folder;explorer;copy;move;trash;
+StartupWMClass=org.ashrefos.Files
+Terminal=false
+MimeType=inode/directory;

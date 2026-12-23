@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Ashref-dark
+Comment=Dark look for GTK 3 programs on Ashref OS
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Ashref-dark
+IconTheme=Adwaita
+CursorTheme=Adwaita

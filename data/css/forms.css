@@ -1,4 +1,4 @@
-/* What the forms of the templates share (nexus.core.forms, nexus.core.frame). The sheets in looks/ give each its material. */
+/* What the forms of the templates share (ashref.core.forms, ashref.core.frame). The sheets in looks/ give each its material. */
 button.strip-key { padding: 8px 16px; min-height: 0; border-radius: 99px; font-weight: 600; color: var(--nx-dim); background: none; box-shadow: none; transition: background-color 150ms ease, color 150ms ease; }
 button.strip-key:hover { color: var(--nx-fg); background-color: var(--nx-fill); }
 button.strip-key:checked { color: var(--nx-pick-ink); background-image: var(--nx-pick-fill); box-shadow: var(--nx-pick-shadow); }

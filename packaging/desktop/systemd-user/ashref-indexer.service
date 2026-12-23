@@ -1,0 +1,16 @@
+[Unit]
+Description=File index for search
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecStart=/usr/bin/python3 -m ashref.core.index
+Slice=session.slice
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=300M
+Restart=on-failure
+RestartSec=30

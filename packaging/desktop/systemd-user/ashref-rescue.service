@@ -1,0 +1,9 @@
+[Unit]
+Description=Recover a desktop shell that keeps failing
+
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecStart=/usr/bin/ashref-rescue
+Slice=session.slice
+Type=oneshot

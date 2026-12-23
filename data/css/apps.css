@@ -1,4 +1,4 @@
-/* Ashref OS apps: soft slate on top of libadwaita: raised cards and keys, pills, a deep blue rail in Settings, Files and the Store. Colours and the window's opacity come from nexus.core.theme; with a 3D driver
+/* Ashref OS apps: soft slate on top of libadwaita: raised cards and keys, pills, a deep blue rail in Settings, Files and the Store. Colours and the window's opacity come from ashref.core.theme; with a 3D driver
    the compositor blurs what is behind a window, and without one the same rules give an opaque window. */
 window.csd { background-image: var(--nx-window-fill); outline: 1px solid var(--nx-edge-soft); outline-offset: -1px; }
 window.maximized, window.maximized > widget { border-radius: 0; }
@@ -50,7 +50,8 @@ popover > contents { border-radius: var(--nx-r-tile); padding: 7px; border: 1px 
 popover modelbutton { border-radius: var(--nx-r-key); min-height: 32px; }
 tooltip { border-radius: 10px; padding: 6px 11px; }
 toast { background-color: var(--nx-toast); color: var(--nx-toast-ink); border-radius: 99px; padding: 6px 12px; border: 1px solid var(--nx-edge-soft); box-shadow: inset 0 1px 0 var(--nx-edge-soft), 0 12px 30px rgba(0, 0, 0, 0.35); }
-dialog.background > sheet, window.dialog { border-radius: var(--nx-r-pane); }
+floating-sheet > sheet, bottom-sheet > sheet { background-color: var(--dialog-bg-color); background-image: none; }
+floating-sheet > sheet, window.dialog { border-radius: var(--nx-r-pane); }
 .mono { font-family: "JetBrains Mono", monospace; }
 .dim { color: var(--nx-dim); }
 .small { font-size: 0.86em; }
@@ -100,6 +101,9 @@ gridview.files > child:selected { background: color-mix(in srgb, var(--nx-accent
 .wall { border-radius: var(--nx-r-tile); padding: 0; border: 2px solid transparent; }
 .wall:hover { transform: scale(1.03); }
 .wall:checked { border-color: var(--nx-accent-text); box-shadow: 0 0 0 4px var(--nx-glow); }
+.icon-set { background-color: var(--card-bg-color); font-weight: 400; }
+.icon-choice { padding: 10px; border-radius: var(--nx-r-tile); }
+.icon-choice.on { background-color: var(--nx-fill-strong); box-shadow: inset 0 0 0 2px var(--nx-accent-text); }
 .wall picture { border-radius: var(--nx-r-item); }
 
 /* Settings > Security: the mark in front of each reading */
@@ -146,10 +150,11 @@ preferencesgroup > box > box.header .heading { font-size: 1.06em; font-weight: 6
 /* store */
 .badge { background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); border-radius: 99px; padding: 2px 9px; font-size: 0.8em; font-weight: 700; }
 .store-card { transition: background-color 140ms ease, border-color 140ms ease, transform 160ms ease-out; background-color: var(--card-bg-color); border: none; border-radius: var(--nx-r-card); box-shadow: var(--nx-raise); }
-.store-card:hover { background-color: color-mix(in srgb, var(--card-bg-color) 82%, white); transform: translateY(-3px); }
+.store-card:hover { background-color: color-mix(in srgb, var(--card-bg-color) 82%, white); }
 .store-card:focus-visible { outline: 2px solid var(--nx-accent-text); outline-offset: -2px; }
 .store-card button { min-height: 30px; padding: 2px 12px; }
 .store-hero, .app-head { padding: 22px 28px; border-radius: var(--nx-r-pane); }
+.store-hero { box-shadow: none; }            /* the row of banners ends at their edge: a shadow would be cut off square */
 .store-hero .hero-line { font-size: 2em; font-weight: 800; letter-spacing: -0.03em; }
 .store-hero .hero-sub { opacity: 0.86; }
 .shot { border-radius: var(--nx-r-tile); background-color: var(--nx-well); }
@@ -231,7 +236,7 @@ button.look-card.on { outline: 3px solid var(--nx-accent-text); outline-offset: 
 .update-bar > trough { min-height: 10px; border-radius: 99px; background-color: var(--nx-well); }
 .update-bar > trough > progress { min-height: 10px; border-radius: 99px; background-image: var(--nx-accent-fill); }
 
-/* the browser: the page is a sheet with round corners; tabs are keys of the template (nexus.apps.browser) */
+/* the browser: the page is a sheet with round corners; tabs are keys of the template (ashref.apps.browser) */
 .web-sheet { margin: 0 9px 9px; border-radius: var(--nx-r-card); background-color: var(--nx-window); box-shadow: 0 0 0 1px var(--nx-line), 0 5px 16px var(--nx-lift); }
 .web-sheet.bare { margin: 0; border-radius: 0; box-shadow: none; }
 window.maximized .web-sheet:not(.bare) { margin-bottom: 9px; }

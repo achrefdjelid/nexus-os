@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs as root each time someone's session opens (see /usr/share/pam-configs/nexus-faillock-tally).
+# Runs as root each time someone's session opens (see /usr/share/pam-configs/ashref-faillock-tally).
 #
 # The count of wrong passwords is a small file per account in /var/lib/faillock. The login screen can create it, but
 # the lock screen runs as the user and may not write in that folder. With automatic login nobody passes the login

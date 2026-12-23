@@ -1,0 +1,19 @@
+[Icon Theme]
+Name=Ashref-monolith with the icons of Ashref OS
+Comment=The applications as Ashref OS draws them, the rest as in Ashref-monolith
+Inherits=Ashref-monolith,Ashref,Adwaita,hicolor
+Directories=scalable/apps,scalable/places
+
+[scalable/apps]
+Context=Applications
+Size=64
+Type=Scalable
+MinSize=8
+MaxSize=512
+
+[scalable/places]
+Context=Places
+Size=64
+Type=Scalable
+MinSize=8
+MaxSize=512

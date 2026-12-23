@@ -1,0 +1,11 @@
+# After going back to a snapshot of this version from an older one: the older version kept its state under its own name.
+[Unit]
+Description=Take over what a version before 4.4 has stored
+ConditionPathExists=/var/lib/nexus
+Before=greetd.service ashrefd.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecStart=/usr/bin/python3 -m ashref.core.oldname

@@ -1,3 +1,0 @@
-#!/bin/sh
-# Starts an application inside the limits that Settings > Privacy has for it: nexus-guard ID.desktop -- COMMAND (nexus.core.guard).
-PYTHONPATH="/usr/lib/nexus${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 exec python3 -m nexus.core.guard "$@"

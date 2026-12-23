@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+Comment=Back up and restore your files
+Exec=ashref-app backup
+Icon=org.ashrefos.Backup
+Categories=System;Archiving;
+Keywords=snapshot;restore;copy;
+StartupWMClass=org.ashrefos.Backup
+Terminal=false

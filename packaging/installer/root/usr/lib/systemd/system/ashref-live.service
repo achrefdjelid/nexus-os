@@ -1,0 +1,13 @@
+[Unit]
+Description=Prepare the Ashref OS live session
+ConditionKernelCommandLine=boot=live
+Before=greetd.service systemd-user-sessions.service
+After=systemd-sysusers.service local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/ashref/live-setup
+
+[Install]
+WantedBy=multi-user.target

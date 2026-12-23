@@ -1,0 +1,7 @@
+[Unit]
+Description=Ashref OS desktop session
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target ashref-shell.service ashref-idle.service ashref-clipboard.service ashref-indexer.service ashref-apps-update.timer xdg-desktop-autostart.target
+After=graphical-session-pre.target
+Before=xdg-desktop-autostart.target

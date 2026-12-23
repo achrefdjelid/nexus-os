@@ -36,7 +36,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from nexus.core.catalogue import present  # noqa: E402
+from ashref.core.catalogue import present  # noqa: E402
 
 MIRROR = "https://deb.debian.org/debian/dists/trixie"
 MEDIA = "https://appstream.debian.org/media/trixie"
@@ -99,7 +99,7 @@ marble kalzium qalculate-gtk ktouch kstars octave openboard kiwix gnumeric geany
 jupyter-notebook gparted virt-manager gnome-disk-utility baobab nextcloud-desktop wine deja-dup gnome-clocks virt-viewer gnome-weather homebank ghostwriter""".split()
 INSTEAD = {"emacs-common", "vim-common", "neovim-runtime", "keepassxc-full", "imagemagick-7.q16", "calf-plugins", "planner-data", "pim-data-exporter", "python3-opensnitch-ui", "alsa-tools-gui", "xpdf",
            "xwaylandvideobridge", "krb5-auth-dialog"}     # helpers that are not what somebody looks for
-HIDDEN = re.compile(r"^(nexus-|gnome-shell|plasma-|kde-config|xfce4-(panel|settings|session)|mate-(panel|control)|cinnamon|lxqt-|budgie|gnome-control|gnome-software|plasma|discover|synaptic|"
+HIDDEN = re.compile(r"^(ashref-|gnome-shell|plasma-|kde-config|xfce4-(panel|settings|session)|mate-(panel|control)|cinnamon|lxqt-|budgie|gnome-control|gnome-software|plasma|discover|synaptic|"
                     r"muon|gnome-initial|gnome-tour|systemsettings|libreoffice-(gtk|kf|qt|plasma)|activity-aware)")
 
 

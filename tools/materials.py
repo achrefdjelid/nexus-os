@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import icons  # noqa: E402
 
 DATA = icons.DATA
-MARK = (DATA / "hicolor/symbolic/apps/nexus-mark-symbolic.svg").read_text()
+MARK = (DATA / "hicolor/symbolic/apps/ashref-mark-symbolic.svg").read_text()
 
 
 def gear(r=8.6, inner=6.7, teeth=8):
@@ -468,8 +468,8 @@ def draw(name: str) -> None:
         for old in out.glob("*.svg"):
             old.unlink()
     for app in icons.APPS:
-        put("apps", f"org.nexusos.{app}", m.app(app))
-    put("apps", "nexus-logo", m.logo())
+        put("apps", f"org.ashrefos.{app}", m.app(app))
+    put("apps", "ashref-logo", m.logo())
     for ident, sign in PLACES.items():
         put("places", ident, m.place(sign))
     for ident, sign in BINS.items():

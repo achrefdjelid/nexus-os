@@ -1,17 +1,17 @@
--- Ashref OS: programs that may play sound but not record. They reach the sound server through the door "nexus-play" of
--- pipewire-pulse (nexus.core.guard). A Flatpak application keeps the usual door, because the sound server knows its name for
--- certain; the names are in the state file "nexus-play-only". A microphone is neither shown to them nor ever connected to what they record.
+-- Ashref OS: programs that may play sound but not record. They reach the sound server through the door "ashref-play" of
+-- pipewire-pulse (ashref.core.guard). A Flatpak application keeps the usual door, because the sound server knows its name for
+-- certain; the names are in the state file "ashref-play-only". A microphone is neither shown to them nor ever connected to what they record.
 lutils = require ("linking-utils")
-log = Log.open_topic ("s-nexus")
+log = Log.open_topic ("s-ashref")
 
 clients = ObjectManager { Interest { type = "client" } }
 sources = ObjectManager { Interest { type = "node", Constraint { "media.class", "matches", "Audio/Source*" } } }
 
 function limited (client)
   local p = client ["properties"]
-  if p ["pipewire.client.access"] == "nexus-play" or p ["access"] == "nexus-play" then return true end
+  if p ["pipewire.client.access"] == "ashref-play" or p ["access"] == "ashref-play" then return true end
   local app = p ["pipewire.access.portal.app_id"]
-  return app ~= nil and State ("nexus-play-only"):load () [app] ~= nil
+  return app ~= nil and State ("ashref-play-only"):load () [app] ~= nil
 end
 
 function hide (client, node)
@@ -32,7 +32,7 @@ clients:activate ()
 sources:activate ()
 
 SimpleEventHook {
-  name = "linking/nexus-play-only",
+  name = "linking/ashref-play-only",
   after = { "linking/find-defined-target", "linking/find-default-target", "linking/find-best-target", "linking/get-filter-from-target" },
   before = "linking/prepare-link",
   interests = { EventInterest { Constraint { "event.type", "=", "select-target" } } },

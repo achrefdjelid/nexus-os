@@ -1,0 +1,28 @@
+#!/bin/bash
+# Run a program isolated from your files, other programs and, unless --network is given, the network.
+# usage: ashref-sandbox [--network] [--name NAME] PROGRAM [ARGUMENTS]
+# It gets a read-only system, a private home that is kept between runs, and the display. It gets no D-Bus access.
+set -euo pipefail
+net=() name=""
+while [ $# -gt 0 ]; do case "$1" in
+  --network) net=(--share-net --ro-bind-try /etc/resolv.conf /etc/resolv.conf); shift;;
+  --name) name="$2"; shift 2;;
+  --) shift; break;; -*) echo "unknown option $1" >&2; exit 2;; *) break;; esac; done
+[ $# -gt 0 ] || { echo "usage: ashref-sandbox [--network] [--name NAME] PROGRAM [ARGUMENTS]" >&2; exit 2; }
+prog="$(command -v -- "$1")" || { echo "$1: not found" >&2; exit 127; }
+prog="$(readlink -f -- "$prog")"; shift
+name="${name:-$(basename "$prog")}"; name="${name//[^A-Za-z0-9._-]/_}"
+[[ "$name" == .* ]] && name="_$name"
+private="${XDG_DATA_HOME:-$HOME/.local/share}/ashref/sandbox/$name"; mkdir -p "$private"
+run="/run/user/$(id -u)"
+args=(--unshare-all "${net[@]}" --die-with-parent --new-session --proc /proc --dev /dev --tmpfs /tmp
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64
+  --ro-bind-try /etc/fonts /etc/fonts --ro-bind-try /etc/ssl /etc/ssl --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache
+  --ro-bind-try /etc/alternatives /etc/alternatives --ro-bind-try /etc/passwd /etc/passwd --ro-bind-try /etc/group /etc/group
+  --ro-bind-try /etc/localtime /etc/localtime --dev-bind-try /dev/dri /dev/dri --ro-bind-try /sys/dev/char /sys/dev/char
+  --ro-bind-try /sys/devices /sys/devices --dir "$run" --bind "$private" "$HOME" --chdir "$HOME" --clearenv
+  --setenv HOME "$HOME" --setenv PATH /usr/bin:/bin --setenv LANG "${LANG:-C.UTF-8}" --setenv XDG_RUNTIME_DIR "$run" --setenv TERM "${TERM:-dumb}")
+[ -n "${WAYLAND_DISPLAY:-}" ] && args+=(--ro-bind "$run/$WAYLAND_DISPLAY" "$run/$WAYLAND_DISPLAY" --setenv WAYLAND_DISPLAY "$WAYLAND_DISPLAY")
+[ -n "${GSK_RENDERER:-}" ] && args+=(--setenv GSK_RENDERER "$GSK_RENDERER")
+case "$prog" in /usr/*) ;; *) args+=(--ro-bind "$prog" "/run/program/$(basename "$prog")"); prog="/run/program/$(basename "$prog")";; esac
+exec bwrap "${args[@]}" -- "$prog" "$@"

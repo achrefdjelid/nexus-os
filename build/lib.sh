@@ -1,9 +1,9 @@
 # Shared helpers for the Ashref OS build scripts. Source this file; do not execute it.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK="$ROOT/.work"; OUT="${NEXUS_OUT:-$ROOT/out}"; TC="$WORK/toolchain"
-SUITE=trixie; MIRROR="${NEXUS_MIRROR:-http://deb.debian.org/debian}"
-VERSION="${NEXUS_VERSION:-$(cat "$ROOT/VERSION")}"
+WORK="$ROOT/.work"; OUT="${ASHREF_OUT:-$ROOT/out}"; TC="$WORK/toolchain"
+SUITE=trixie; MIRROR="${ASHREF_MIRROR:-http://deb.debian.org/debian}"
+VERSION="${ASHREF_VERSION:-$(cat "$ROOT/VERSION")}"
 export PATH="$TC/usr/bin:$PATH:/usr/sbin:/sbin"
 export LD_LIBRARY_PATH="$TC/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 mkdir -p "$WORK/tmp" "$OUT"

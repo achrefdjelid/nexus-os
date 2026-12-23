@@ -1,7 +1,0 @@
-/* Rules that lean things in three dimensions. Loaded only where GTK draws with a GPU renderer: the CPU renderer cannot
-   draw a perspective transform. */
-.nx-card.from-bottom { transform: perspective(1100px) translateY(34px) rotateX(-9deg); }
-.nx-card.from-top { transform: perspective(1100px) translateY(-34px) rotateX(9deg); }
-.nx-card.from-left { transform: perspective(1200px) translateX(-40px) rotateY(10deg); }
-.nx-card.from-right { transform: perspective(1200px) translateX(40px) rotateY(-10deg); }
-.nx-card.shown { transform: none; }

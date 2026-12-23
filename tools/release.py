@@ -11,7 +11,7 @@ holds; the matching public key is built into the image, and APT refuses anything
                                                              build the repository from the packages and sign it
     release.py verify   --repo DIR --keyring FILE            check a repository the way a computer will
 
-The signing key lives in DIR (default: $NEXUS_RELEASE_KEY, or ~/.config/nexus-release). Whoever has a copy of that
+The signing key lives in DIR (default: $ASHREF_RELEASE_KEY, or ~/.config/ashref-release). Whoever has a copy of that
 folder can publish updates that every installed Ashref OS accepts, so it must never be uploaded or shared, and losing
 it means no update can be published for the images built with it. Keep a copy somewhere offline.
 """
@@ -31,9 +31,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME = "NEXUS OS updates <updates@nexus-os.invalid>"
-ORIGIN, SUITE, COMPONENT, ARCH = "NEXUS OS", "stable", "main", "amd64"
-KEYRING_NAME = "nexus-archive-keyring.gpg"
+NAME = "Ashref OS updates <updates@ashref-os.invalid>"
+ORIGIN, SUITE, COMPONENT, ARCH = "Ashref OS", "stable", "main", "amd64"
+KEYRING_NAME = "ashref-archive-keyring.gpg"
 
 
 class Problem(Exception):
@@ -41,7 +41,7 @@ class Problem(Exception):
 
 
 def default_key() -> Path:
-    return Path(os.environ.get("NEXUS_RELEASE_KEY") or Path.home() / ".config/nexus-release")
+    return Path(os.environ.get("ASHREF_RELEASE_KEY") or Path.home() / ".config/ashref-release")
 
 
 def gpg(home: Path, *args: str, data: bytes | None = None) -> bytes:
@@ -102,7 +102,7 @@ def control_of(deb: Path) -> dict[str, str]:
     return fields
 
 
-def build_repo(home: Path, packages: Path, out: Path, iso: Path | None = None, valid_days: int = 0) -> dict:
+def build_repo(home: Path, packages: Path, out: Path, iso: Path | None = None, valid_days: int = 0, origin: str = ORIGIN) -> dict:
     """Write the repository into `out`, replacing what a previous run left there. Returns what was published."""
     debs = sorted(packages.glob("*.deb"))
     if not debs:
@@ -134,7 +134,7 @@ def build_repo(home: Path, packages: Path, out: Path, iso: Path | None = None, v
     (index_dir / "Packages.xz").write_bytes(lzma.compress(text))
     suite_dir = out / "dists" / SUITE
     now = email.utils.formatdate(usegmt=True)
-    release = [f"Origin: {ORIGIN}", f"Label: {ORIGIN}", f"Suite: {SUITE}", f"Codename: {SUITE}", f"Date: {now}"]
+    release = [f"Origin: {origin}", f"Label: {origin}", f"Suite: {SUITE}", f"Codename: {SUITE}", f"Date: {now}"]
     if valid_days:
         release.append("Valid-Until: " + email.utils.formatdate(email.utils.mktime_tz(email.utils.parsedate_tz(now)) + valid_days * 86400, usegmt=True))
     release += [f"Architectures: {ARCH}", f"Components: {COMPONENT}", "Description: Updates for Ashref OS", "SHA256:"]
@@ -224,6 +224,7 @@ def main() -> int:
             p.add_argument("--packages", type=Path, default=ROOT / "out/packages")
             p.add_argument("--out", type=Path, default=ROOT / "out/repo")
             p.add_argument("--iso", type=Path)
+            p.add_argument("--origin", default=ORIGIN, help="the name computers know the repository by; for a copy at an earlier address")
             p.add_argument("--valid-days", type=int, default=0,
                            help="make computers refuse this copy of the repository after N days (protects against an old copy "
                                 "being served in its place; the repository must then be signed again at least that often)")
@@ -241,7 +242,7 @@ def main() -> int:
             a.out.write_bytes(public_key(a.key))
             print(f"public key {fingerprint(a.key)} written to {a.out}")
         elif a.command == "repo":
-            p = build_repo(a.key, a.packages, a.out, a.iso, a.valid_days)
+            p = build_repo(a.key, a.packages, a.out, a.iso, a.valid_days, a.origin)
             print(f"repository ready in {a.out}, signed by {p['fingerprint']}")
             for name, version in p["packages"]:
                 print(f"  {name} {version}")

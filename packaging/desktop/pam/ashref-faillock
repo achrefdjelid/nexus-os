@@ -1,0 +1,6 @@
+Name: Ashref OS: count wrong passwords
+Default: yes
+Priority: 0
+Auth-Type: Primary
+Auth:
+	[default=ignore]		pam_faillock.so authfail conf=/etc/security/ashref-faillock.conf

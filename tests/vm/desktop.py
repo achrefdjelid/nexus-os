@@ -3,7 +3,7 @@
 
     tests/vm/desktop.py [--keep] [windows] [shell] [apps] [files] [software] [displays] [extras] [session]
 
-Boots out/nexus-os-*.iso in a VM named "qa" (or uses it if it is already running) and runs the named sections, all of
+Boots out/ashref-os-*.iso in a VM named "qa" (or uses it if it is already running) and runs the named sections, all of
 them when none is named. Each section takes about a minute. What a click or key press did is read back from the
 compositor (window position, size, state), from the shell's own state report, or from the files on disk, never from
 the fact that the click was sent.
@@ -42,13 +42,13 @@ sys.path.insert(0, str(ROOT / "tools"))
 from vm import VM, VMError, WORK  # noqa: E402
 
 SHOTS = WORK / "test-shots"
-USER = "nexus"
+USER = "ashref"
 ICONS = '''import pathlib, re, gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gtk
 Gtk.init()
 theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
-names = {n for f in pathlib.Path("/usr/lib/nexus/nexus").rglob("*.py") for n in re.findall(r'"([a-z0-9]+(?:-[a-z0-9]+)*-symbolic)"', f.read_text())}
+names = {n for f in pathlib.Path("/usr/lib/ashref/ashref").rglob("*.py") for n in re.findall(r'"([a-z0-9]+(?:-[a-z0-9]+)*-symbolic)"', f.read_text())}
 print(sorted(n for n in names if not theme.has_icon(n)))
 '''
 ALLOW, DECLINE = (907, 605), (972, 605)   # the keys of the assistant's question, right above its field (Atelier, 1280 x 800)
@@ -58,14 +58,14 @@ APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "not
 
 def settings_pages() -> list[str]:
     """Every page Settings lists in its sidebar, read from its own source."""
-    text = (ROOT / "src/nexus/settings/main.py").read_text()
+    text = (ROOT / "src/ashref/settings/main.py").read_text()
     groups = text[text.index("GROUPS = "):text.index("ALIASES = ")]
     return re.findall(r'"([a-z]+)"', "".join(re.findall(r"\[([^\[\]]*)\]", groups)))
 
 
 def demo_password() -> str:
     """The live session's fixed demo password, as the image itself sets it."""
-    text = (ROOT / "packaging/installer/root/usr/lib/nexus/live-setup").read_text()
+    text = (ROOT / "packaging/installer/root/usr/lib/ashref/live-setup").read_text()
     return re.search(rf'echo "{USER}:([^"]+)" \| chpasswd', text).group(1)
 
 
@@ -102,14 +102,14 @@ class Desktop:
         return self.vm.screenshot(SHOTS / f"desktop-{tag}.png")
 
     def views(self) -> list[dict]:
-        out = self.py("from nexus.core.wayfire import Wayfire\nimport json\nprint(json.dumps(Wayfire().views()))")
+        out = self.py("from ashref.core.wayfire import Wayfire\nimport json\nprint(json.dumps(Wayfire().views()))")
         return [v for v in json.loads(out.splitlines()[-1]) if v.get("role") == "toplevel" and v.get("mapped")]
 
     def view(self, app: str) -> dict | None:
         return next((v for v in self.views() if app.lower() in v["app-id"].lower()), None)
 
     def output(self) -> dict:
-        return json.loads(self.py("from nexus.core.wayfire import Wayfire\nimport json\nprint(json.dumps(Wayfire().outputs()[0]))").splitlines()[-1])
+        return json.loads(self.py("from ashref.core.wayfire import Wayfire\nimport json\nprint(json.dumps(Wayfire().outputs()[0]))").splitlines()[-1])
 
     def wait_view(self, app: str, timeout: float = 20) -> dict:
         return self.vm.until(lambda: self.view(app), timeout, 0.4, f"a window of {app}")
@@ -119,7 +119,7 @@ class Desktop:
 
     def close_all(self) -> None:
         self.vm.quit_apps()
-        self.ush("pkill -f '[n]exus[.]apps[.]welcome'; true")
+        self.ush("pkill -f '[a]shref[.]apps[.]welcome'; true")
         try:
             self.vm.until(lambda: not self.views(), 10, 0.5, "all windows to close")
         except VMError:
@@ -149,7 +149,7 @@ class Desktop:
         return self.vm.shell(user=USER)
 
     def setting(self, key: str):
-        return json.loads(self.py(f"from nexus.core.config import Settings\nimport json\nprint(json.dumps(Settings().get({key!r})))").splitlines()[-1])
+        return json.loads(self.py(f"from ashref.core.config import Settings\nimport json\nprint(json.dumps(Settings().get({key!r})))").splitlines()[-1])
 
     # -- sections
     def windows(self) -> None:
@@ -202,7 +202,7 @@ class Desktop:
         self.step("Super+H minimises", self.vm.until, lambda: self.view("editor")["minimized"], 5, 0.3, "the window to be minimised")
         shell = [w_ for w_ in self.state()["windows"] if "Editor" in w_["app"]]
         self.check("the shell shows the window as minimised", bool(shell) and shell[0]["minimized"], shell)
-        self.py("from nexus.shell.windows import Windows\nw = Windows()\nw.reload()\nv = [v for v in w.views.values() if 'Editor' in v['app-id']]\nw.click(v)")
+        self.py("from ashref.shell.windows import Windows\nw = Windows()\nw.reload()\nv = [v for v in w.views.values() if 'Editor' in v['app-id']]\nw.click(v)")
         self.step("activating it from the window list brings it back", self.vm.until,
                   lambda: not self.view("editor")["minimized"] and self.view("editor")["activated"], 5, 0.3, "the window to return")
         # Two windows: Alt+Tab switches.
@@ -233,7 +233,7 @@ class Desktop:
         self.vm.until(lambda: self.view(other)["activated"], 5, 0.3, "focus on the remaining window")
         self.vm.key("super+q")
         self.step("Super+Q closes the active window", self.wait_gone, other)
-        self.check("its process has ended", self.ush(f"pgrep -fc '[n]exus[.]apps[.]{other}'") == "0")
+        self.check("its process has ended", self.ush(f"pgrep -fc '[a]shref[.]apps[.]{other}'") == "0")
         self.shot("windows")
         self.close_all()
 
@@ -323,7 +323,7 @@ class Desktop:
         self.vm.key("enter")
         self.step("and unlocks with the password", self.vm.until, lambda: self.ush("pgrep -c gtklock") == "0", 10, 0.4, "the lock screen to go")
         time.sleep(1.5)
-        self.check("it stays unlocked", self.ush("pgrep -c gtklock") == "0" and self.ush("systemctl --user is-active nexus-lock.service") != "active")
+        self.check("it stays unlocked", self.ush("pgrep -c gtklock") == "0" and self.ush("systemctl --user is-active ashref-lock.service") != "active")
         # A text console is the way in when the desktop itself is in trouble.
         console = lambda: self.vm.sh("cat /sys/class/tty/tty0/active")[1].strip()  # noqa: E731
         home = console()
@@ -334,10 +334,10 @@ class Desktop:
         self.step("and the desktop comes back from it", self.vm.until, lambda: console() == home and "windows" in self.state(), 8, 0.4, "the desktop")
         # The shell is restarted if it dies; open apps are not taken down with it.
         self.launch("calculator")
-        old = self.ush("pgrep -f '[n]exus[.]shell[.]main'")
-        self.ush("pkill -KILL -f '[n]exus[.]shell[.]main'")
+        old = self.ush("pgrep -f '[a]shref[.]shell[.]main'")
+        self.ush("pkill -KILL -f '[a]shref[.]shell[.]main'")
         self.step("the shell comes back after a crash", self.vm.until,
-                  lambda: self.ush("systemctl --user is-active nexus-shell") == "active" and self.ush("pgrep -f '[n]exus[.]shell[.]main'") not in ("", old), 15, 0.5, "the shell")
+                  lambda: self.ush("systemctl --user is-active ashref-shell") == "active" and self.ush("pgrep -f '[a]shref[.]shell[.]main'") not in ("", old), 15, 0.5, "the shell")
         self.step("and answers again", self.vm.until, lambda: "windows" in self.state(), 15, 0.5, "the shell's state")
         self.check("apps survive a shell crash", self.view("calculator") is not None)
         time.sleep(1.5)
@@ -347,7 +347,7 @@ class Desktop:
     def studio(self) -> None:
         """The two arrangements of the desktop, the side panel, and System Hub."""
         self.close_all()
-        put = "from nexus.core.config import Settings; s = Settings(); "
+        put = "from ashref.core.config import Settings; s = Settings(); "
         out, s = self.output()["geometry"], self.state()
         head = s["main"]
         self.check("the desktop starts in the studio layout", s["layout"] == "studio" and s["side"].get(head) in ("rail", "wide") and s["bars"][head][1] == "dock", s)
@@ -375,7 +375,7 @@ class Desktop:
         self.check("and does not start it twice", len([v for v in self.views() if "hub" in v["app-id"].lower()]) == 1)
         self.close_all()
         # Time at the computer: one minute more for every minute.
-        read = lambda: int(self.py("from nexus.core import usage\nprint(sum(usage.read().values()))").splitlines()[-1])  # noqa: E731
+        read = lambda: int(self.py("from ashref.core import usage\nprint(sum(usage.read().values()))").splitlines()[-1])  # noqa: E731
         had = read()
         self.step("the time at the computer is counted", self.vm.until, lambda: read() > had, 75, 3, "one minute more")
         # Every arrangement of the panels.
@@ -406,7 +406,7 @@ class Desktop:
     def icons(self) -> None:
         """The icons on the desktop: names, places and sizes."""
         self.close_all()
-        put = "from nexus.core.config import Settings; s = Settings(); "
+        put = "from ashref.core.config import Settings; s = Settings(); "
         had = self.setting("desktop.places")
         self.ush("mkdir -p ~/.qa-aside && mv ~/Desktop/* ~/.qa-aside/ 2>/dev/null; mkdir ~/Desktop/Work; echo hi > ~/Desktop/notes.txt; echo a > ~/Desktop/report.txt")
         at = lambda: self.state()["icons"]  # noqa: E731
@@ -433,7 +433,7 @@ class Desktop:
         self.step("an icon can be dragged to another place", self.vm.until, lambda: abs(at()["plan.txt"][0] + at()["plan.txt"][2] / 2 - 800) < 90, 6, 0.4, "the icon at its place")
         moved = at()
         self.check("the others stay where they were", moved["budget.txt"] == before["budget.txt"], (before, moved))
-        self.ush("systemctl --user restart nexus-shell")
+        self.ush("systemctl --user restart ashref-shell")
         self.step("it is still there when the desktop starts again", self.vm.until, lambda: at().get("plan.txt") == moved["plan.txt"], 20, 1, "the icon at its place")
         time.sleep(2)
         self.vm.drag(*mid("budget.txt"), *mid("Work"))
@@ -458,13 +458,13 @@ class Desktop:
     def topbar(self) -> None:
         """What can be chosen about the bar at the top, and the bubbles with names."""
         self.close_all()
-        put = "from nexus.core.config import Settings; s = Settings(); "
+        put = "from ashref.core.config import Settings; s = Settings(); "
         area = lambda: self.output()["workarea"]  # noqa: E731
         high = area()["y"]
         for style in ("pieces", "bare", "strip"):
             self.py(put + f"s.set('top.style', '{style}')")
             time.sleep(1.2)
-            self.check(f"the top bar as '{style}' keeps its place", area()["y"] == high and self.ush("systemctl --user is-active nexus-shell") == "active", area())
+            self.check(f"the top bar as '{style}' keeps its place", area()["y"] == high and self.ush("systemctl --user is-active ashref-shell") == "active", area())
             self.shot(f"top-{style}")
         self.py(put + "s.set('top.show', 'never')")
         self.step("the top bar can be switched off", self.vm.until, lambda: area()["y"] < high, 6, 0.4, "the room at the top")
@@ -478,16 +478,16 @@ class Desktop:
     def templates(self) -> None:
         """Every template, chosen the way a person does it, by night and by day, with a window open."""
         sys.path.insert(0, str(ROOT / "src"))
-        from nexus.core import looks
+        from ashref.core import looks
         self.close_all()
-        put = "from nexus.core.config import Settings; from nexus.core import looks; s = Settings(); "
+        put = "from ashref.core.config import Settings; from ashref.core import looks; s = Settings(); "
         home = {k: self.setting(k) for k in looks.KEYS}
         self.vm.app("settings", "--page", "templates")
         self.wait_view("settings")
         time.sleep(1.5)
         self.shot("templates-page")
-        pid = self.ush("pgrep -f 'nexus[.]settings[.]main' | head -1")
-        shell = self.ush("systemctl --user show nexus-shell -p MainPID --value")
+        pid = self.ush("pgrep -f 'ashref[.]settings[.]main' | head -1")
+        shell = self.ush("systemctl --user show ashref-shell -p MainPID --value")
         mark = self.vm.sh("date +%s")[1].strip()
         for name, look in looks.LOOKS.items():
             self.py(put + f"s.choose({name!r})")
@@ -506,7 +506,7 @@ class Desktop:
                 self.shot(f"template-{name}-{panel}")
                 self.vm.key("esc")
                 self.vm.until(lambda p=panel: p not in self.state()["open"], 6, 0.3, f"{panel} to close")
-            alive = self.ush("pgrep -f 'nexus[.]settings[.]main' | head -1"), self.ush("systemctl --user show nexus-shell -p MainPID --value")
+            alive = self.ush("pgrep -f 'ashref[.]settings[.]main' | head -1"), self.ush("systemctl --user show ashref-shell -p MainPID --value")
             self.check(f"{name}: the open window and the desktop change without starting again", alive == (pid, shell) and self.view("settings") is not None, alive)
             self.py(put + "s.reset(*looks.KEYS)")
         said = self.vm.sh(f"journalctl --no-pager --since @{mark} _UID=1000 | grep -E 'Theme pars|Traceback|CRITICAL|can.t be read' | tail -5")[1].strip()
@@ -534,11 +534,11 @@ class Desktop:
         self.check("a change made in one template stays in that template", away != 78 and self.setting("bar.size") == 78, (away, self.setting("bar.size")))
         self.py(put + "s.reset(*looks.KEYS); s.choose('monolith')")
         self.step("the login screen is told which template is in use", self.vm.until,
-                  lambda: "monolith" in self.vm.sh("cat /var/lib/nexus/login-look.json")[1], 8, 0.5, "the note for the login screen")
+                  lambda: "monolith" in self.vm.sh("cat /var/lib/ashref/login-look.json")[1], 8, 0.5, "the note for the login screen")
         # The lock screen wears it too.
         self.close_all()
-        self.ush("nexus-lock")
-        self.check("the lock screen comes up in the template", self.ush("pgrep -c gtklock") != "0" and self.ush("grep -cE '@[a-z-]+@' $XDG_RUNTIME_DIR/nexus-lock.css") == "0")
+        self.ush("ashref-lock")
+        self.check("the lock screen comes up in the template", self.ush("pgrep -c gtklock") != "0" and self.ush("grep -cE '@[a-z-]+@' $XDG_RUNTIME_DIR/ashref-lock.css") == "0")
         time.sleep(1)
         self.vm.key("a")
         self.vm.key("backspace")
@@ -562,7 +562,7 @@ class Desktop:
     def slides(self, x: int, y: int, seconds: float = 2.2) -> list[int]:
         """Where the taskbar is, over and over, while the pointer goes to (x, y)."""
         code = ("import subprocess, json, time\nend = time.time() + %s\nout = []\nwhile time.time() < end:\n"
-                "    r = subprocess.run('busctl --user --json=short call org.nexusos.Shell /org/nexusos/Shell org.nexusos.Shell State', shell=True, capture_output=True, text=True).stdout\n"
+                "    r = subprocess.run('busctl --user --json=short call org.ashrefos.Shell /org/ashrefos/Shell org.ashrefos.Shell State', shell=True, capture_output=True, text=True).stdout\n"
                 "    out.append(list(json.loads(json.loads(r)['data'][0])['slides'].values())[0])\nprint(json.dumps(out))" % seconds)
         got: list[str] = []
         t = threading.Thread(target=lambda: got.append(self.py(code)))
@@ -574,7 +574,7 @@ class Desktop:
 
     def motion(self) -> None:
         self.close_all()
-        put = "from nexus.core.config import Settings; s = Settings(); "
+        put = "from ashref.core.config import Settings; s = Settings(); "
         self.py(put + "s.set('bar.autohide', False)")
         # The selection frame.
         self.ush("mkdir -p ~/Desktop/qa-folder; for n in one two three; do echo $n > ~/Desktop/qa-$n.txt; done")
@@ -618,9 +618,9 @@ class Desktop:
         self.vm.move(*middle)
         self.py(put + "s.set('bar.autohide', False); s.set('motion.bar_hide', True); s.set('motion.speed', 1.0)")
         # Every kind of movement, on and off, as the compositor sees it.
-        ini = lambda: self.ush("cat ~/.config/nexus/wayfire.ini")  # noqa: E731
+        ini = lambda: self.ush("cat ~/.config/ashref/wayfire.ini")  # noqa: E731
         time.sleep(2)                                      # the speed set just now is written there as well
-        for key, off, back in (("windows", "'none'", "'zoom'"), ("minimize", "False", "True"), ("snap", "False", "True"), ("workspaces", "False", "True"),
+        for key, off, back in (("windows", "'none'", "'zoom'"), ("minimize", "'none'", "'icon'"), ("snap", "False", "True"), ("workspaces", "False", "True"),
                                ("overview", "False", "True"), ("switcher", "False", "True"), ("on", "False", "True")):
             before = ini()
             self.py(put + f"s.set('motion.{key}', {off})")
@@ -692,11 +692,11 @@ class Desktop:
                 extra = log[-400:]
             self.check(f"{app} opens a window ({took:.1f} s) without errors", extra == "", extra)
             self.shot(f"app-{app}")
-            self.py(f"from nexus.core.wayfire import Wayfire\nw = Wayfire()\n[w.close_view(v['id']) for v in w.views() if v['id'] == {v['id']}]")
+            self.py(f"from ashref.core.wayfire import Wayfire\nw = Wayfire()\n[w.close_view(v['id']) for v in w.views() if v['id'] == {v['id']}]")
             try:
                 self.wait_gone("settings" if app == "settings" else app, 8)
-                gone = self.vm.until(lambda: self.ush(f"pgrep -fc '[n]exus[.](apps[.]{app}|settings[.]main)'") == "0" if app != "settings"
-                                     else self.ush("pgrep -fc '[n]exus[.]settings[.]main'") == "0", 8, 0.5, "the process to end")
+                gone = self.vm.until(lambda: self.ush(f"pgrep -fc '[a]shref[.](apps[.]{app}|settings[.]main)'") == "0" if app != "settings"
+                                     else self.ush("pgrep -fc '[a]shref[.]settings[.]main'") == "0", 8, 0.5, "the process to end")
             except VMError as e:
                 gone = False
                 extra = str(e)
@@ -713,7 +713,7 @@ class Desktop:
                 self.check(f"Settings > {page} opens without errors", "Traceback" not in log, log[-400:])
             except VMError as e:
                 self.check(f"Settings > {page} opens", False, e)
-            self.ush("pkill -f '[n]exus[.]settings[.]main'; true")
+            self.ush("pkill -f '[a]shref[.]settings[.]main'; true")
             self.vm.until(lambda: self.view("settings") is None, 8, 0.4, "Settings to close")
         self.brave()
         self.downloads_and_dialogs(home)
@@ -721,7 +721,7 @@ class Desktop:
     def brave(self) -> None:
         """Brave is part of the image: it opens web pages, in its own sandbox, and its updates have a source."""
         self.check("Brave opens web pages by default", self.ush("xdg-mime query default x-scheme-handler/https") == "brave-browser.desktop", self.ush("xdg-mime query default x-scheme-handler/https"))
-        self.check("Ashref OS's Reader opens PDF documents", self.ush("xdg-mime query default application/pdf") == "org.nexusos.Reader.desktop")
+        self.check("Ashref OS's Reader opens PDF documents", self.ush("xdg-mime query default application/pdf") == "org.ashrefos.Reader.desktop")
         self.ush("(setsid -f gio open http://127.0.0.1:9/) > /tmp/brave.log 2>&1 < /dev/null")
         self.step("Brave opens a window", self.wait_view, "brave", 45)
         time.sleep(4)
@@ -730,14 +730,14 @@ class Desktop:
         self.vm.quit_apps()
         self.ush("pkill -x brave; true")
         self.step("and closes", self.wait_gone, "brave", 12)
-        self.check("the installer for updated systems has nothing to do on this image", self.vm.sh("test -e /var/lib/nexus/extras-2.0 && echo done")[1].strip() == "done")
+        self.check("the installer for updated systems has nothing to do on this image", self.vm.sh("test -e /var/lib/ashref/extras-2.0 && echo done")[1].strip() == "done")
 
     def workspace(self) -> None:
         """A space of one's own: made by hand, opened on its own desktop, quiet, timed, and closed again."""
         self.close_all()
-        self.ush("rm -f ~/.local/share/nexus/spaces*.json; mkdir -p ~/qa; echo hello > ~/qa/space.txt")
+        self.ush("rm -f ~/.local/share/ashref/spaces*.json; mkdir -p ~/qa; echo hello > ~/qa/space.txt")
         self.vm.shell("space-changed", user=USER)
-        read = lambda: json.loads(self.ush("cat ~/.local/share/nexus/spaces.json 2>/dev/null") or "[]")  # noqa: E731
+        read = lambda: json.loads(self.ush("cat ~/.local/share/ashref/spaces.json 2>/dev/null") or "[]")  # noqa: E731
         self.launch("workspace")
         time.sleep(1.2)
         self.vm.key("ctrl+n")
@@ -751,7 +751,7 @@ class Desktop:
         self.shot("workspace")
         self.close_all()
         ident = made["id"]
-        self.py("from nexus.core.spaces import Spaces\nimport os\ns = Spaces()\nx = s.load()[0]\nx.apps = ['org.nexusos.Calculator.desktop', 'org.nexusos.Notes.desktop']\n"
+        self.py("from ashref.core.spaces import Spaces\nimport os\ns = Spaces()\nx = s.load()[0]\nx.apps = ['org.ashrefos.Calculator.desktop', 'org.ashrefos.Notes.desktop']\n"
                 "x.files = [os.path.expanduser('~/qa/space.txt')]\nx.quiet = True\ns.save(x)")
         opened = lambda: sorted(w["app"].rsplit(".", 1)[-1] for w in self.state()["windows"])  # noqa: E731
         self.vm.shell(f"space-open {ident}", user=USER)
@@ -769,14 +769,14 @@ class Desktop:
         self.step("coming back leads to the same desktop", self.vm.until, lambda: self.state()["space"]["current"] == ident, 6, 0.4, "the space")
         time.sleep(3)
         self.check("and starts no app twice", opened().count("Calculator") == 1 and opened().count("Notes") == 1, opened())
-        self.step("the time there is counted", self.vm.until, lambda: self.ush("cat ~/.local/share/nexus/spaces-time.json 2>/dev/null").count(ident) == 1, 75, 2, "the first minute")
+        self.step("the time there is counted", self.vm.until, lambda: self.ush("cat ~/.local/share/ashref/spaces-time.json 2>/dev/null").count(ident) == 1, 75, 2, "the first minute")
         self.step("the timer ends and says so", self.vm.until, lambda: self.state()["space"]["timer"] is None and "Time for a break" in json.dumps(self.state()), 80, 1, "the notification")
         self.shot("workspace-break")
         self.vm.shell(f"space-close {ident}", user=USER)
         self.step("closing it closes its windows", self.vm.until, lambda: opened() == [], 10, 0.5, "the windows to close")
         self.check("and nothing is left of it", self.state()["space"]["open"] == [] and self.setting("notifications.dnd") is False, self.state()["space"])
         self.vm.key("super+1")
-        self.ush("rm -f ~/.local/share/nexus/spaces*.json")
+        self.ush("rm -f ~/.local/share/ashref/spaces*.json")
         self.vm.shell("space-changed", user=USER)
         time.sleep(1)
 
@@ -785,7 +785,7 @@ class Desktop:
         self.close_all()
         kinds = lambda: self.state()["copied"]  # noqa: E731
         self.vm.shell("clear-clipboard", user=USER)
-        self.ush("mkdir -p ~/qa && cp /usr/share/nexus/wallpapers/$(ls /usr/share/nexus/wallpapers | grep -m1 jpg) ~/qa/pic.jpg 2>/dev/null; "
+        self.ush("mkdir -p ~/qa && cp /usr/share/ashref/wallpapers/$(ls /usr/share/ashref/wallpapers | grep -m1 jpg) ~/qa/pic.jpg 2>/dev/null; "
                  "python3 -c \"import gi; gi.require_version('GdkPixbuf','2.0'); from gi.repository import GdkPixbuf as G; import os; p=G.Pixbuf.new(G.Colorspace.RGB,False,8,320,200); p.fill(0x3366ccff); p.savev(os.path.expanduser('~/qa/blue.png'),'png',[],[])\"")
         def copy(args: str, want: list[str], what: str):
             self.ush(f"setsid -f sh -c {json.dumps('wl-copy ' + args)} > /dev/null 2>&1 < /dev/null")
@@ -797,7 +797,7 @@ class Desktop:
         self.ush("setsid -f sh -c \"printf secret | wl-copy --type x-kde-passwordManagerHint\" > /dev/null 2>&1 < /dev/null")
         time.sleep(1.5)
         self.check("a password from a password manager is not", kinds()[:4] == ["files", "image", "link", "text"], kinds())
-        self.ush("printf '' > ~/qa/paste.txt; nexus-app editor ~/qa/paste.txt > /dev/null 2>&1 &")
+        self.ush("printf '' > ~/qa/paste.txt; ashref-app editor ~/qa/paste.txt > /dev/null 2>&1 &")
         self.wait_view("editor")
         time.sleep(1.5)
         self.vm.key("super+v")
@@ -812,9 +812,9 @@ class Desktop:
         self.vm.key("ctrl+s")
         self.step("and pastes it where one was writing", self.vm.until, lambda: self.ush("cat ~/qa/paste.txt").strip() == "first words", 6, 0.5, "the pasted words")
         self.close_all()
-        self.py("from nexus.core.clipboard import History\nh = History()\ni = next(i for i in h.items if i['kind'] == 'image')\nh.toggle_pin(i['id'])")
-        self.check("a pinned picture is kept on the drive", self.ush("ls ~/.local/share/nexus/clipboard | wc -l") == "2" and self.ush("stat -c %a ~/.local/share/nexus/clipboard") == "700", self.ush("ls -la ~/.local/share/nexus/clipboard"))
-        self.ush("rm -rf ~/.local/share/nexus/clipboard; systemctl --user restart nexus-shell")
+        self.py("from ashref.core.clipboard import History\nh = History()\ni = next(i for i in h.items if i['kind'] == 'image')\nh.toggle_pin(i['id'])")
+        self.check("a pinned picture is kept on the drive", self.ush("ls ~/.local/share/ashref/clipboard | wc -l") == "2" and self.ush("stat -c %a ~/.local/share/ashref/clipboard") == "700", self.ush("ls -la ~/.local/share/ashref/clipboard"))
+        self.ush("rm -rf ~/.local/share/ashref/clipboard; systemctl --user restart ashref-shell")
         self.vm.until(lambda: "windows" in self.state(), 20, 1, "the shell")
         time.sleep(3)
 
@@ -848,16 +848,16 @@ class Desktop:
         self.shot("focus")
         self.step("it ends by itself and says what was missed", self.vm.until, lambda: self.state()["focus"] == "" and "While studying" not in popups() and "while you were focused" in json.dumps(self.state()["notifications"]), 75, 1, "the end")
         self.shot("focus-end")
-        self.py("from nexus.core.config import Settings\nfrom nexus.core import focus\nfocus.set_rule(Settings(), 'chat', 'off')")
+        self.py("from ashref.core.config import Settings\nfrom ashref.core import focus\nfocus.set_rule(Settings(), 'chat', 'off')")
         time.sleep(1)
         send("Chat", "Switched off")
         time.sleep(0.8)
         self.check("an application that is switched off is not heard", "Switched off" not in json.dumps(self.state()["notifications"]), self.state()["notifications"])
-        self.py("from nexus.core.config import Settings\nSettings().set('notifications.rules', {})")
-        self.py("from nexus.core.config import Settings\nimport time\nt = time.localtime(time.time() - 60)\nu = time.localtime(time.time() + 3600)\n"
+        self.py("from ashref.core.config import Settings\nSettings().set('notifications.rules', {})")
+        self.py("from ashref.core.config import Settings\nimport time\nt = time.localtime(time.time() - 60)\nu = time.localtime(time.time() + 3600)\n"
                 "Settings().set('focus.schedule', [{'mode': 'work', 'from': time.strftime('%H:%M', t), 'to': time.strftime('%H:%M', u), 'days': [0,1,2,3,4,5,6], 'on': True}])")
         self.step("the timetable starts a focus", self.vm.until, lambda: self.state()["focus"] == "work", 70, 1, "the focus of the timetable")
-        self.py("from nexus.core.config import Settings\nSettings().set('focus.schedule', [])")
+        self.py("from ashref.core.config import Settings\nSettings().set('focus.schedule', [])")
         self.vm.shell("dnd", user=USER)
         self.step("and one can end it", self.vm.until, lambda: self.state()["focus"] == "", 6, 0.3, "the end")
 
@@ -892,7 +892,7 @@ time.sleep(float(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].replace('.', 
         time.sleep(4)                                      # until the menu has noticed the new entry
 
         def run(rules: dict) -> dict:
-            self.py("from nexus.core.config import Settings\nfrom nexus.core import guard\ns = Settings()\n"
+            self.py("from ashref.core.config import Settings\nfrom ashref.core import guard\ns = Settings()\n"
                     f"s.set('privacy.apps', {{'qaprobe.desktop': {rules!r}}} if {bool(rules)} else {{}})\nguard.apply(s, 'qaprobe.desktop')")
             time.sleep(0.5)
             self.ush("rm -f ~/.config/probe.out")
@@ -901,7 +901,7 @@ time.sleep(float(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].replace('.', 
             try:
                 self.vm.until(told, 25, 0.5, "the probe")
             except VMError:                                # say what it was waiting for
-                print(self.ush("ps -eo pid,etimes,wchan:20,args | grep -v grep | grep -E 'qaprobe|pactl|parecord|bwrap|dbus-proxy'; cat ~/.config/nexus/settings.json | grep -A8 privacy; "
+                print(self.ush("ps -eo pid,etimes,wchan:20,args | grep -v grep | grep -E 'qaprobe|pactl|parecord|bwrap|dbus-proxy'; cat ~/.config/ashref/settings.json | grep -A8 privacy; "
                                "ls -la ~/.local/share/applications; journalctl --user -q --no-pager -n 25 | cut -c1-220"), flush=True)
                 raise
             return json.loads(self.ush("cat ~/.config/probe.out"))
@@ -928,9 +928,9 @@ time.sleep(float(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].replace('.', 
         self.step("and when it no longer is", self.vm.until, lambda: not self.state()["in_use"].get("camera"), 12, 0.5, "the sign to go")
         self.ush("setsid -f timeout 5 parecord --raw /dev/null > /dev/null 2>&1 < /dev/null")
         self.step("the same for the microphone", self.vm.until, lambda: self.state()["in_use"].get("microphone"), 6, 0.3, "the sign")
-        self.check("the diary remembers both", {e["what"] for e in json.loads(self.ush("cat ~/.local/state/nexus/privacy.json"))} == {"camera", "microphone"}, self.ush("cat ~/.local/state/nexus/privacy.json"))
+        self.check("the diary remembers both", {e["what"] for e in json.loads(self.ush("cat ~/.local/state/ashref/privacy.json"))} == {"camera", "microphone"}, self.ush("cat ~/.local/state/ashref/privacy.json"))
         # the whole computer
-        call = lambda name, on: self.ush(f"systemd-run --user --wait -q busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 SetSensor sb {name} {on}; echo $?")  # noqa: E731
+        call = lambda name, on: self.ush(f"systemd-run --user --wait -q busctl call org.ashrefos.System1 /org/ashrefos/System1 org.ashrefos.System1 SetSensor sb {name} {on}; echo $?")  # noqa: E731
         opens = lambda: self.ush(f"python3 -c \"import os; os.open('{cam}', os.O_RDWR)\" 2>/dev/null; echo $?")  # noqa: E731
         self.check("the camera can be switched off for the whole computer", call("camera", "false") == "0" and opens() == "1", self.vm.sh(f"ls -la {cam}; getfacl {cam}")[1])
         self.vm.sh("rmmod vivid; modprobe vivid n_devs=1; udevadm settle")
@@ -940,20 +940,20 @@ time.sleep(float(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].replace('.', 
         call("microphone", "true")
         time.sleep(2)
         self.check("and back", self.vm.sh("stat -c %a /dev/snd/pcmC*c | sort -u")[1].strip() != "0" and "yes" not in self.ush("LC_ALL=C pactl get-source-mute @DEFAULT_SOURCE@"), self.ush("pactl list sources"))
-        self.ush("nexus-app settings --page privacy > /dev/null 2>&1 &")
+        self.ush("ashref-app settings --page privacy > /dev/null 2>&1 &")
         self.wait_view("settings")
         time.sleep(4)
         self.shot("privacy-page")
         self.close_all()
         # A real program in the container: the browser, with a sandbox of its own inside.
-        self.py("from nexus.core.config import Settings\nfrom nexus.core import guard\ns = Settings()\ns.set('privacy.apps', {'brave-browser.desktop': {'camera': False, 'files': 'downloads'}})\nguard.apply(s, 'brave-browser.desktop')")
+        self.py("from ashref.core.config import Settings\nfrom ashref.core import guard\ns = Settings()\ns.set('privacy.apps', {'brave-browser.desktop': {'camera': False, 'files': 'downloads'}})\nguard.apply(s, 'brave-browser.desktop')")
         time.sleep(1)
         self.vm.shell("launch brave-browser.desktop", user=USER)
         self.step("Brave opens its window with limits", self.wait_view, "brave", 40)
         time.sleep(4)
         self.shot("privacy-brave")
         self.check("inside the container", self.ush("pgrep -c bwrap") not in ("0", ""), self.ush("ps aux | grep -c bwrap"))
-        self.py("from nexus.core.config import Settings\nfrom nexus.core import guard\ns = Settings()\ns.set('privacy.apps', {})\nguard.apply(s, 'brave-browser.desktop')")
+        self.py("from ashref.core.config import Settings\nfrom ashref.core import guard\ns = Settings()\ns.set('privacy.apps', {})\nguard.apply(s, 'brave-browser.desktop')")
         self.ush("pkill -f brave; true")
         time.sleep(1)
         self.vm.sh("rm -f /usr/local/share/applications/qaprobe.desktop /usr/local/bin/qaprobe.py; rmmod vivid")
@@ -985,7 +985,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
             self.vm.key("enter")
             self.step("an address typed there opens", self.vm.until, lambda: "Second page" in title(), 10, 0.4, "the second page")
             for look in ("ember", "clear", "aurora", "ashref"):
-                self.py(f"from nexus.core.config import Settings\nSettings().choose({look!r})")
+                self.py(f"from ashref.core.config import Settings\nSettings().choose({look!r})")
                 time.sleep(1.8)
                 self.vm.key("ctrl+pgup")
                 time.sleep(0.6)
@@ -1021,7 +1021,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.vm.app("editor", f"{home}/qa/notes.txt")
         self.wait_view("editor", 20)
         time.sleep(1.0)
-        env = self.ush("tr '\\0' '\\n' < /proc/$(pgrep -f '[n]exus[.]apps[.]editor' | head -1)/environ | grep '^GDK_DEBUG='")
+        env = self.ush("tr '\\0' '\\n' < /proc/$(pgrep -f '[a]shref[.]apps[.]editor' | head -1)/environ | grep '^GDK_DEBUG='")
         self.check("applications use the built-in file chooser", "no-portals" in env, env)
         self.vm.key("ctrl+o")
         try:
@@ -1034,8 +1034,8 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.vm.key("Escape")
         self.vm.quit_apps()
         # Programs written for GTK 3 follow the dark and light scheme through a theme of their own.
-        want = "Nexus-dark" if self.setting("appearance.scheme") == "dark" else "Adwaita"
-        got = self.ush("test -f /usr/share/themes/Nexus-dark/gtk-3.0/gtk.css && gsettings get org.gnome.desktop.interface gtk-theme")
+        want = "Ashref-dark" if self.setting("appearance.scheme") == "dark" else "Adwaita"
+        got = self.ush("test -f /usr/share/themes/Ashref-dark/gtk-3.0/gtk.css && gsettings get org.gnome.desktop.interface gtk-theme")
         self.check("GTK 3 programs are given the theme that matches the scheme", got == f"'{want}'", got)
 
     def files(self) -> None:
@@ -1045,9 +1045,9 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         with tarfile.open(fileobj=buf, mode="w:gz") as tar:
             for part in ("tests/unit", "src", "data", "packaging", "build", "tools", "VERSION"):
                 tar.add(ROOT / part, arcname=part, filter=lambda i: None if "__pycache__" in i.name or i.name.endswith((".jpg", ".otf", ".pf2")) else i)
-        self.vm.sh("rm -rf /tmp/qa-src && mkdir -p /tmp/qa-src && base64 -d | tar -xz -C /tmp/qa-src && chown -R nexus: /tmp/qa-src", stdin=base64.b64encode(buf.getvalue()).decode(), timeout=60)
-        # NEXUS_IN_IMAGE leaves out the tests of the publisher's repository tool, which needs GnuPG; the image has none.
-        out = self.vm.ush("cd /tmp/qa-src && NEXUS_IN_IMAGE=1 python3 -m unittest discover -s tests/unit 2>&1 | tail -4", user=USER, timeout=120)[1]
+        self.vm.sh("rm -rf /tmp/qa-src && mkdir -p /tmp/qa-src && base64 -d | tar -xz -C /tmp/qa-src && chown -R ashref: /tmp/qa-src", stdin=base64.b64encode(buf.getvalue()).decode(), timeout=60)
+        # ASHREF_IN_IMAGE leaves out the tests of the publisher's repository tool, which needs GnuPG; the image has none.
+        out = self.vm.ush("cd /tmp/qa-src && ASHREF_IN_IMAGE=1 python3 -m unittest discover -s tests/unit 2>&1 | tail -4", user=USER, timeout=120)[1]
         ran = re.search(r"Ran (\d+) tests", out)
         self.check(f"unit tests pass inside the system ({ran.group(1) if ran else '?'} tests)", "OK" in out.splitlines()[-1] and "skipped" not in out.splitlines()[-1], out[-300:])
         # Files, with mouse and keyboard.
@@ -1059,7 +1059,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         first, second, trash_row = (x + 296, y + 96), (x + 450, y + 96), (x + 58, y + 424)   # the first two items of the grid; "Trash" in the sidebar
         exists = lambda rel: self.ush(f"test -e ~/qa-files/{rel} && echo yes") == "yes"  # noqa: E731
         trashed = lambda: "summary.txt" in self.ush("gio trash --list")  # noqa: E731
-        action = lambda name: self.ush(f"gdbus call --session --dest org.nexusos.Files --object-path /org/nexusos/Files/window/1 --method org.gtk.Actions.Activate {name} '[]' '{{}}'")  # noqa: E731
+        action = lambda name: self.ush(f"gdbus call --session --dest org.ashrefos.Files --object-path /org/ashrefos/Files/window/1 --method org.gtk.Actions.Activate {name} '[]' '{{}}'")  # noqa: E731
         self.vm.key("ctrl+shift+n")
         time.sleep(1.0)
         self.vm.type("Projects")
@@ -1133,10 +1133,10 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
             print("SKIP  software: the VM has no internet connection", flush=True)
             return
         code = (
-            "import gi, subprocess\ngi.require_version('PackageKitGlib', '1.0')\nfrom gi.repository import PackageKitGlib as Pk\n"
+            "import gi, subprocess, sys\nsys.path.insert(0, '/usr/lib/ashref')\nfrom ashref.core import updates\ngi.require_version('PackageKitGlib', '1.0')\nfrom gi.repository import PackageKitGlib as Pk\n"
             "task = Pk.Task(); task.set_interactive(False)\nflt = Pk.filter_bitfield_from_string\nquiet = lambda *_: None\n"
             "state = lambda: subprocess.run(['dpkg-query', '-W', '-f=${Status}', 'cowsay'], capture_output=True, text=True).stdout or 'absent'\n"
-            "task.refresh_cache_sync(True, None, quiet, None); print('refreshed', flush=True)\n"
+            "updates.refresh(task, quiet); print('refreshed', flush=True)\n"
             "pk = [p for p in task.search_details(flt('newest;arch'), ['cowsay'], None, quiet, None).get_package_array() if p.get_name() == 'cowsay']\n"
             "print('found', pk[0].get_id().split(';')[3], flush=True)\n"
             "task.install_packages_sync([pk[0].get_id()], None, quiet, None); print('installed:', state(), flush=True)\n"
@@ -1153,12 +1153,12 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.check("the installed program runs", "runs: 0" in out, out[-300:])
         self.check("it is removed again", "removed: absent" in out or "removed: deinstall" in out or "removed: unknown" in out, out[-300:])
         self.check("available updates can be listed", "updates: " in out, out[-300:])
-        path = self.ush("tr '\\0' '\\n' < /proc/$(pgrep -f '[n]exus[.]shell[.]main' | head -1)/environ | grep ^PATH=")
+        path = self.ush("tr '\\0' '\\n' < /proc/$(pgrep -f '[a]shref[.]shell[.]main' | head -1)/environ | grep ^PATH=")
         self.check("the menus find games, which Debian installs in a folder of their own", "/usr/games" in path, path)
 
     def displays(self) -> None:
         """A second display is plugged in and out while the desktop runs (a virtual one the compositor provides)."""
-        wf = lambda code: self.py("from nexus.core.wayfire import Wayfire\nimport json\nw = Wayfire()\n" + code)  # noqa: E731
+        wf = lambda code: self.py("from ashref.core.wayfire import Wayfire\nimport json\nw = Wayfire()\n" + code)  # noqa: E731
         self.close_all()
         self.launch("calculator")
         time.sleep(1)
@@ -1187,14 +1187,14 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.step("unplugging a display is noticed", self.vm.until, lambda: second() is None, 10, 0.5, "the display to go")
         v = self.view("calculator")
         self.check("its windows move to the display that is left", v is not None and v["output-name"] != name and 0 <= v["geometry"]["x"] < 1280, v and (v["output-name"], v["geometry"]))
-        self.check("the shell is still running", self.ush("systemctl --user is-active nexus-shell") == "active")
+        self.check("the shell is still running", self.ush("systemctl --user is-active ashref-shell") == "active")
         self.close_all()
 
     def extras(self) -> None:
         """The optional parts as the live system shows them, the title bar under the pointer, the touchpad's gestures, and the assistant's question before a command."""
         self.close_all()
-        put = "from nexus.core.config import Settings; s = Settings(); "
-        missing = self.vm.sh("cat > /tmp/icons.py; systemd-run -q --machine=nexus@ --user --pipe --wait python3 -W ignore /tmp/icons.py", stdin=ICONS)[1].strip()
+        put = "from ashref.core.config import Settings; s = Settings(); "
+        missing = self.vm.sh("cat > /tmp/icons.py; systemd-run -q --machine=ashref@ --user --pipe --wait python3 -W ignore /tmp/icons.py", stdin=ICONS)[1].strip()
         self.check("every symbol the system uses has a picture", missing == "[]", missing[-300:])
         self.check("the assistant starts without any AI", self.setting("ai.provider") == "local-commands", self.setting("ai.provider"))
         self.check("windows do not bend by themselves", self.setting("appearance.elastic") is False)
@@ -1228,9 +1228,9 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
             self.launch("settings", "--page", page)
             time.sleep(1.5)
             self.shot(f"extras-{page}")
-        code, out = self.vm.ush("busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 ChangeSets asb 1 git true", user=USER)
+        code, out = self.vm.ush("busctl call org.ashrefos.System1 /org/ashrefos/System1 org.ashrefos.System1 ChangeSets asb 1 git true", user=USER)
         self.check("a program that is not the person at the screen can't add programs", code != 0 and "authorized" in out, out)
-        code, out = self.vm.ush("busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 ChangeSets asb 1 vlc true", user=USER)
+        code, out = self.vm.ush("busctl call org.ashrefos.System1 /org/ashrefos/System1 org.ashrefos.System1 ChangeSets asb 1 vlc true", user=USER)
         self.check("only the fixed sets are accepted", code != 0, out)
         self.close_all()
         # The tour: the tips can be tried and skipped.
@@ -1284,16 +1284,16 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
 
     def session(self) -> None:
         self.close_all()
-        self.py("from nexus.core.config import Settings\nSettings().choose('ashref')")
+        self.py("from ashref.core.config import Settings\nSettings().choose('ashref')")
         before = self.setting("appearance.accent")
-        self.py("from nexus.core.config import Settings\nfrom nexus.core.config import ACCENTS\ns = Settings()\n"
+        self.py("from ashref.core.config import Settings\nfrom ashref.core.config import ACCENTS\ns = Settings()\n"
                 "s.set('appearance.accent', next(a for a in ACCENTS if a != s.get('appearance.accent')))")
         changed = self.setting("appearance.accent")
         self.check("a setting can be changed", changed != before, (before, changed))
-        self.py("from nexus.core.config import Settings\nSettings().choose('denim')")      # the login screen must follow
+        self.py("from ashref.core.config import Settings\nSettings().choose('denim')")      # the login screen must follow
         time.sleep(4)
         self.vm.shell("logout", user=USER)
-        greeter = lambda: self.vm.sh("pgrep -fc 'nexus[.]greeter[.]main'")[1].strip() != "0"  # noqa: E731
+        greeter = lambda: self.vm.sh("pgrep -fc 'ashref[.]greeter[.]main'")[1].strip() != "0"  # noqa: E731
         sessions = lambda: self.vm.sh(f"loginctl list-sessions --no-legend | grep -c ' {USER} .* user '")[1].strip()  # noqa: E731
         try:
             self.vm.until(greeter, 12, 0.5, "the login screen")
@@ -1314,14 +1314,14 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.shot("greeter-wrong")
         self.vm.type(demo_password())
         self.vm.key("enter")
-        self.step("the right password starts the desktop", self.vm.until, lambda: self.ush("systemctl --user is-active nexus-shell") == "active", 40, 1, "the desktop")
+        self.step("the right password starts the desktop", self.vm.until, lambda: self.ush("systemctl --user is-active ashref-shell") == "active", 40, 1, "the desktop")
         self.vm.until(lambda: "windows" in self.state(), 20, 1, "the shell")
         self.check("the template was kept across sessions", self.setting("appearance.template") == "denim", self.setting("appearance.template"))
-        self.py("from nexus.core.config import Settings\nSettings().choose('ashref')")
+        self.py("from ashref.core.config import Settings\nSettings().choose('ashref')")
         self.check("the changed setting was kept across sessions", self.setting("appearance.accent") == changed, self.setting("appearance.accent"))
         failed = self.ush("systemctl --user --failed --no-legend")
         self.check("no failed services in the new session", failed == "", failed)
-        self.py(f"from nexus.core.config import Settings\nSettings().set('appearance.accent', {before!r})")
+        self.py(f"from ashref.core.config import Settings\nSettings().set('appearance.accent', {before!r})")
         time.sleep(2)
         self.shot("after-login")
 
@@ -1332,7 +1332,7 @@ def main() -> int:
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
-    isos = sorted((ROOT / "out").glob("nexus-os-*.iso"))
+    isos = sorted((ROOT / "out").glob("ashref-os-*.iso"))
     if not isos:
         print("no ISO in out/: run the build first", file=sys.stderr)
         return 2
@@ -1343,14 +1343,14 @@ def main() -> int:
         if fresh:
             vm.start(isos[-1])
             print(f"live system reachable after {vm.wait(180):.0f} s", flush=True)
-        vm.until(lambda: d.ush("systemctl --user is-active nexus-shell") == "active", 90, 1, "the desktop")
+        vm.until(lambda: d.ush("systemctl --user is-active ashref-shell") == "active", 90, 1, "the desktop")
         vm.until(lambda: "windows" in d.state(), 30, 1, "the shell")
         if fresh:
             d.check("a new system wears Atelier", d.setting("appearance.template") == "atelier", d.setting("appearance.template"))
             d.shot("first-look")
-            d.py("from nexus.core.config import Settings\nSettings().choose('ashref')")      # the places and sizes below are those of this one
+            d.py("from ashref.core.config import Settings\nSettings().choose('ashref')")      # the places and sizes below are those of this one
             # Figures for docs/STATUS.md, taken from the system's own clocks and counters.
-            up = float(d.ush("systemctl --user show nexus-shell -p ActiveEnterTimestampMonotonic --value") or 0) / 1e6
+            up = float(d.ush("systemctl --user show ashref-shell -p ActiveEnterTimestampMonotonic --value") or 0) / 1e6
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)

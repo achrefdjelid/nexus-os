@@ -1,0 +1,13 @@
+[Unit]
+Description=Phone link (KDE Connect)
+PartOf=graphical-session.target
+After=ashref-shell.service
+
+[Service]
+Type=dbus
+BusName=org.kde.kdeconnect
+ExecCondition=/usr/bin/ashref-session-alive
+ExecStart=/usr/bin/kdeconnectd
+Slice=session.slice
+Restart=on-failure
+RestartSec=3

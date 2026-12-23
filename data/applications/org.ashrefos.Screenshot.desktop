@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+Comment=Photograph the screen and draw on it
+Exec=ashref-app screenshot %f
+Icon=org.ashrefos.Screenshot
+Categories=Utility;Graphics;
+Keywords=capture;print screen;picture;annotate;
+StartupWMClass=org.ashrefos.Screenshot
+Terminal=false

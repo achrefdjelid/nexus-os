@@ -1,0 +1,46 @@
+#!/usr/bin/python3
+"""Stands in for setxkbmap while the installer runs.
+
+The installer applies the keyboard layout chosen on its Keyboard page by calling setxkbmap, which only reaches X11.
+This desktop is Wayland, so without this the live session would keep its old layout: a password typed on the next
+page would then be made of different characters than the same keys produce after installation.
+Here the choice is written to the live user's desktop settings, and the desktop switches layout at once.
+"""
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+
+SAFE = re.compile(r"[A-Za-z0-9_:,.()+ -]{0,200}")
+
+
+def option(name: str) -> str:
+    args = sys.argv[1:]
+    return args[args.index(name) + 1] if name in args[:-1] else ""
+
+
+def main() -> int:
+    layout, variant, options = option("-layout"), option("-variant"), option("-option")
+    user = os.environ.get("SUDO_USER", "")
+    if not layout or not user or not all(SAFE.fullmatch(v) for v in (layout, variant, options)):
+        return 0
+    try:
+        account = pwd.getpwnam(user)
+    except KeyError:
+        return 0
+    change = {"input.kb_layout": layout, "input.kb_variant": variant, "input.kb_options": options}
+    code = ("import json, sys; sys.path.insert(0, '/usr/lib/ashref'); from ashref.core.config import Settings; "
+            "Settings().update(json.loads(sys.argv[1]))")
+    env = {"HOME": account.pw_dir, "USER": user, "LOGNAME": user, "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "XDG_RUNTIME_DIR": f"/run/user/{account.pw_uid}"}
+    try:
+        subprocess.run(["/usr/sbin/runuser", "-u", user, "--", "/usr/bin/python3", "-c", code, json.dumps(change)], env=env, timeout=20, check=True)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"setxkbmap (Ashref OS installer): could not switch the live keyboard layout: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

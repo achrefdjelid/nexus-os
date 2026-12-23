@@ -8,8 +8,8 @@ A plugin adds one or more of three things to the desktop shell:
 | `search` | in the launcher's results as the user types | `search(text: str) -> list[dict]` |
 | `toggle` | as a switch in quick settings | `toggle() -> dict` |
 
-Two examples ship with the system in `/usr/share/nexus/plugins` (in this repository: `data/plugins`):
-`org.nexusos.uptime` (a widget) and `org.nexusos.convert` (launcher results such as "12 km to mi").
+Two examples ship with the system in `/usr/share/ashref/plugins` (in this repository: `data/plugins`):
+`org.ashrefos.uptime` (a widget) and `org.ashrefos.convert` (launcher results such as "12 km to mi").
 
 ## Read this first: what a plugin is allowed to do
 
@@ -25,7 +25,7 @@ Install only plugins whose code you trust.
 ## Layout
 
 ```
-~/.local/share/nexus/plugins/
+~/.local/share/ashref/plugins/
 └── org.example.hello/
     ├── manifest.json
     └── plugin.py
@@ -118,15 +118,15 @@ def toggle() -> dict:
 - Your code runs on the shell's main loop. Never block: no network requests, long loops or `time.sleep` in these
   functions. Use `GLib.timeout_add`, `Gio` asynchronous calls or a thread that hands results back with
   `GLib.idle_add`.
-- Import what Debian's Python and GTK provide. `nexus.core` modules are importable, but they are not a stable
+- Import what Debian's Python and GTK provide. `ashref.core` modules are importable, but they are not a stable
   interface and may change between versions.
 - Keep state in `~/.local/share/<your id>/` or `~/.config/<your id>/`, not in the plugin folder.
 
 ## Trying it
 
-1. Put the folder in `~/.local/share/nexus/plugins/` (Settings > Plugins > *Open folder* creates and opens it).
+1. Put the folder in `~/.local/share/ashref/plugins/` (Settings > Plugins > *Open folder* creates and opens it).
 2. Reopen Settings > Plugins and switch the plugin on. Widgets appear at once; search and toggles on next use.
 3. After editing the code, switch it off and on again, or restart the shell:
-   `systemctl --user restart nexus-shell`
-4. Errors are in the shell's log: `journalctl --user -u nexus-shell -e`. A plugin that failed stays off until the
+   `systemctl --user restart ashref-shell`
+4. Errors are in the shell's log: `journalctl --user -u ashref-shell -e`. A plugin that failed stays off until the
    shell restarts or you switch it off and on again.

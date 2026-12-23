@@ -1,9 +1,0 @@
-#!/bin/sh
-# Lock and suspend after inactivity, and lock before sleeping, each only where the settings ask for it.
-eval "$(PYTHONPATH=/usr/lib/nexus python3 -c 'from nexus.core.config import Settings
-s = Settings(); print("lock=%d sleep=%d wake=%d" % (s.get("power.lock_after"), s.get("power.suspend_after"), s.get("power.lock_on_sleep")))')"
-set -- -w lock nexus-lock
-[ "$wake" = 1 ] && set -- "$@" before-sleep nexus-lock
-[ "$lock" -gt 0 ] && set -- "$@" timeout "$lock" "loginctl lock-session"
-[ "$sleep" -gt 0 ] && set -- "$@" timeout "$sleep" "systemctl suspend"
-exec swayidle "$@"

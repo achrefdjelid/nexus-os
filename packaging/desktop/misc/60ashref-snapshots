@@ -1,0 +1,4 @@
+// Before APT changes or removes something that is installed, the system is put into a snapshot (at most one an hour).
+// Whatever goes wrong with that never stops the update.
+DPkg::Pre-Install-Pkgs { "/usr/bin/test ! -x /usr/bin/ashref-snapshot -o ! -d /run/systemd/system || /usr/bin/ashref-snapshot hook || true"; };
+DPkg::Tools::Options::/usr/bin/test::Version "3";

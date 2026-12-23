@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Comment=Edit text and code
+Exec=ashref-app editor %F
+Icon=org.ashrefos.Editor
+Categories=Utility;TextEditor;
+Keywords=text;code;notepad;write;
+StartupWMClass=org.ashrefos.Editor
+Terminal=false
+MimeType=text/plain;text/x-python;text/x-csrc;text/x-chdr;text/x-c++src;text/css;text/markdown;application/json;application/javascript;application/x-shellscript;application/xml;application/x-yaml;application/toml;text/x-java;text/x-rust;application/sql;text/csv;

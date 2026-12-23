@@ -19,8 +19,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import ai, catalogue, layout, localai  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
+from ashref.core import ai, catalogue, layout, localai  # noqa: E402
 
 
 class Temp(unittest.TestCase):
@@ -97,7 +97,7 @@ class Clock(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         try:
-            from nexus.apps import clock
+            from ashref.apps import clock
         except (ImportError, ValueError) as e:
             raise unittest.SkipTest(f"the desktop libraries are not here: {e}")
         cls.clock = clock

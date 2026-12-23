@@ -5,7 +5,7 @@
  * all: from the second move on it jumped away from the pointer as soon as it was dragged, and a window that filled half the
  * screen grew to the whole one. This plugin says "done" to the request when there is nothing to leave.
  *
- * It has to come before "grid" in the list of plugins, which otherwise answers first (nexus.core.wfconfig).
+ * It has to come before "grid" in the list of plugins, which otherwise answers first (ashref.core.wfconfig).
  */
 #include <wayfire/per-output-plugin.hpp>
 #include <wayfire/output.hpp>
@@ -13,7 +13,7 @@
 #include <wayfire/toplevel.hpp>
 #include <wayfire/toplevel-view.hpp>
 
-class nexus_steady_t : public wf::per_output_plugin_instance_t
+class ashref_steady_t : public wf::per_output_plugin_instance_t
 {
     wf::signal::connection_t<wf::view_fullscreen_request_signal> on_request =
         [=] (wf::view_fullscreen_request_signal *ev)
@@ -37,4 +37,4 @@ class nexus_steady_t : public wf::per_output_plugin_instance_t
     }
 };
 
-DECLARE_WAYFIRE_PLUGIN(wf::per_output_plugin_t<nexus_steady_t>);
+DECLARE_WAYFIRE_PLUGIN(wf::per_output_plugin_t<ashref_steady_t>);

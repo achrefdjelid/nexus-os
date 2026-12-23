@@ -1,7 +1,0 @@
-Name: Ashref OS: let the lock screen count wrong passwords too
-Default: yes
-Priority: 0
-Session-Type: Additional
-Session-Interactive-Only: yes
-Session:
-	optional			pam_exec.so quiet /usr/lib/nexus/faillock-tally

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=Plan events
+Exec=ashref-app calendar %F
+Icon=org.ashrefos.Calendar
+Categories=Office;Calendar;
+Keywords=event;schedule;appointment;date;
+StartupWMClass=org.ashrefos.Calendar
+Terminal=false
+MimeType=text/calendar;

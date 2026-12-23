@@ -19,7 +19,7 @@ NVIDIA's own driver is not part of the image; once installed, the system fetches
 
 ## 1. Try it without installing
 
-Booting the image starts a live system that keeps its changes in memory and logs in as **Live user** (account `nexus`,
+Booting the image starts a live system that keeps its changes in memory and logs in as **Live user** (account `ashref`,
 password `live`). Changes are lost at shutdown, and no disk is
 touched. For the same reason a live system cannot be updated: it tells you when a newer version exists, but that
 needs a newly written stick or an installed system.
@@ -45,11 +45,11 @@ testing was done in QEMU with KVM; see [STATUS.md](STATUS.md).
 QEMU with KVM, BIOS:
 
 ```bash
-qemu-img create -f qcow2 nexus.qcow2 24G
+qemu-img create -f qcow2 ashref.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-3.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-3.1.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 Run both in the folder that holds the image. `-machine q35 -cpu host` is what the tests used; on a host with less
@@ -74,10 +74,10 @@ After installing, remove the ISO from the virtual drive (or start with `-boot c`
 
 **Back up first.** The installer's automatic mode erases the whole disk you pick.
 
-1. Check the download: `sha256sum -c nexus-os-3.1.0-amd64.iso.sha256`
+1. Check the download: `sha256sum -c ashref-os-3.1.0-amd64.iso.sha256`
 2. Write it to a USB stick of 2 GB or more. Everything on the stick is replaced.
    - Linux or macOS: find the stick's device name (`lsblk` on Linux, `diskutil list` on macOS), then
-     `sudo dd if=nexus-os-3.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
+     `sudo dd if=ashref-os-3.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress` with the stick's name in
      place of `sdX`. A wrong name destroys that disk instead, so read it twice.
    - Windows: Rufus (choose *DD image* mode when asked) or balenaEtcher.
 3. Start the computer from the stick. The key for the boot menu is usually F12, F9, Esc or F2, shown briefly at
@@ -108,7 +108,7 @@ Start **Install Ashref OS** from the desktop. It needs no internet connection.
 7. **Restart**, and remove the stick when the screen goes dark.
 
 The installed system has no live account and no installer. The installer's log is kept in
-`/var/log/nexus/install.log` (readable by root).
+`/var/log/ashref/install.log` (readable by root).
 
 ### On an external drive, leaving the computer's own system alone
 

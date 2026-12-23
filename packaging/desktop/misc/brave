@@ -1,8 +1,8 @@
 #!/bin/sh
-# Starts Brave the way that suits this desktop. The menu entries in /usr/share/nexus/overrides point here.
+# Starts Brave the way that suits this desktop. The menu entries in /usr/share/ashref/overrides point here.
 # Brave itself comes unchanged from its own archive; only the options it is started with are chosen here.
 real=/usr/bin/brave-browser-stable
-state="${XDG_STATE_HOME:-$HOME/.local/state}/nexus"; mark="$state/brave-own-store"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/ashref"; mark="$state/brave-own-store"
 set -- --enable-smooth-scrolling "$@"
 
 # Draw straight on the desktop's display protocol, not through the compatibility layer for old programs.
@@ -10,8 +10,8 @@ set -- --enable-smooth-scrolling "$@"
 
 # With a graphics driver that is known to work, let the card draw the pages and decode videos. The free NVIDIA driver and machines
 # without a 3D driver keep Brave's own, careful choice.
-if [ -z "$GSK_RENDERER" ] && [ -z "$NEXUS_SAFE_GRAPHICS" ]; then
-    for card in "${NEXUS_SYS:-/sys}"/class/drm/card[0-9]/device/driver; do
+if [ "$GSK_RENDERER" != cairo ] && [ -z "$ASHREF_SAFE_GRAPHICS" ]; then
+    for card in "${ASHREF_SYS:-/sys}"/class/drm/card[0-9]/device/driver; do
         case "$(basename "$(readlink -f "$card")")" in
             i915|xe|amdgpu|nvidia) set -- --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy \
                 --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL "$@"; break;;
@@ -29,5 +29,5 @@ if [ ! -e "$mark" ]; then
     esac
 fi
 [ -e "$mark" ] && set -- --password-store=basic "$@"
-if [ -n "$NEXUS_SHOW" ]; then echo "$@"; exit; fi        # for the tests
+if [ -n "$ASHREF_SHOW" ]; then echo "$@"; exit; fi        # for the tests
 exec "$real" "$@"

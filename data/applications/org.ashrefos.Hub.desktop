@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=System Hub
+Comment=How your computer is doing, on one page
+Exec=ashref-app hub
+Icon=org.ashrefos.Hub
+Categories=System;
+Keywords=dashboard;overview;status;storage;memory;
+StartupWMClass=org.ashrefos.Hub
+Terminal=false

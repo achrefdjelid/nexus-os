@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Do sums and scientific calculations
+Exec=ashref-app calculator
+Icon=org.ashrefos.Calculator
+Categories=Utility;Calculator;
+Keywords=math;sum;
+StartupWMClass=org.ashrefos.Calculator
+Terminal=false

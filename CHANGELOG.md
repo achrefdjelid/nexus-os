@@ -2,6 +2,31 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.4.0 (23 December 2026)
+
+New icons for every application, the name Ashref OS everywhere, USB sticks that announce themselves, smoother panels, and Wi-Fi and Bluetooth that answer at once.
+
+### Icons
+- A new set of icons for all applications, folders and the Trash. It is the standard with every template; every template keeps its own logo.
+- Settings, Personal, **Icons**: use these, or the icons each template brings, or choose the icon of a single application, also from a picture of your own.
+
+### USB sticks and drives
+- A stick or drive that is plugged in is announced with its name and free space, and "Open" leads straight to it. "Safely remove" says when it can be pulled out. Settings can switch this off.
+
+### Smoother
+- All panels open and close with one and the same movement, the one windows have.
+- Minimising is slower. Settings, Personal, Animations offers its length, and whether a window goes to its icon in the dock, fades in place, or neither.
+- Pages of Settings open faster.
+- **Fixed**: thin crossing lines behind buttons and in the Store while the pointer moved, and a square shadow behind the round corners of the Store's large picture.
+
+### Wi-Fi and Bluetooth
+- Their pages look for networks and devices by themselves as soon as they are open, and again every 30 seconds.
+- The switches in the control center and in Settings change at once and can be switched back at any time. **Fixed**: after switching Wi-Fi or Bluetooth on in the control center it could not be switched off there.
+
+### One name
+- The project, the image, the packages (`ashref-*`), the commands (`ashref-…`), the folders and the application ids are called Ashref OS as well. Earlier versions still used another name there.
+- A computer with an earlier version is updated as usual. When you sign out or restart afterwards, it takes about a minute longer, once, while the packages are replaced. Files, settings, snapshots and backups are taken over.
+
 ## 4.3.1 (23 December 2026)
 
 An optional assistant that works without internet, NVIDIA's driver with one press, a developer pack, a link to your phone, and smoother displays.
@@ -232,9 +257,9 @@ Everything moves now, and every movement has its own switch in Settings. New typ
 
 ## 2.0.0 (22 December 2026)
 
-NEXUS OS is now Ashref OS: a new name, logo and look of its own, a new Store full of pictures, the Brave browser, an AI that answers questions on your own computer, and Settings with an arrangement for two displays.
+The system is now called Ashref OS: a new name, logo and look of its own, a new Store full of pictures, the Brave browser, an AI that answers questions on your own computer, and Settings with an arrangement for two displays.
 
-It is the same system and the same project. A computer with NEXUS OS 1.x becomes Ashref OS through the normal update; files,
+It is the same system and the same project. A computer with version 1.x becomes Ashref OS through the normal update; files,
 accounts and settings stay. Sign out or restart afterwards. The address of the project and of the updates has not changed.
 
 ### Look
@@ -273,12 +298,9 @@ accounts and settings stay. Sign out or restart afterwards. The address of the p
 - Games installed from the Store now appear in the applications menu; in all earlier versions they did not.
 - A new application gets its icon in the taskbar at once.
 
-### Under the surface
-- Names that programs rely on are unchanged: packages `nexus-*`, the commands `nexus-…` and the folder `~/.config/nexus`.
-
 ## 1.2.0 (22 December 2026)
 
-The desktop now tells you when a new version of NEXUS OS is out, shows what it brings, and installs it when you say so.
+The desktop now tells you when a new version of Ashref OS is out, shows what it brings, and installs it when you say so.
 
 ### Updates
 - A new version is announced with a notification, a button in the top bar and an entry in the system menu.
@@ -288,7 +310,7 @@ The desktop now tells you when a new version of NEXUS OS is out, shows what it b
   a day.
 - New versions wait for you. 1.1.0 installed them in the background without asking; the switch "Install new versions
   automatically" brings that back. Debian's security updates are still installed daily.
-- Started from a USB stick or disc, NEXUS OS also says when a newer version exists. It cannot install it there, because
+- Started from a USB stick or disc, Ashref OS also says when a newer version exists. It cannot install it there, because
   the live system forgets everything when it is switched off.
 - If an installation fails, the reason is shown and you can try again.
 
@@ -306,7 +328,7 @@ A new look, updates that reach installed computers by themselves, a more capable
   switcher. Without it, a lighter tinted material that needs no graphics card.
 
 ### Updates
-- NEXUS OS's own packages now come through a signed update channel. The system checks it daily, verifies the signature,
+- Ashref OS's own packages now come through a signed update channel. The system checks it daily, verifies the signature,
   installs the new version and shows a notification. Changed or wrongly signed packages are refused, and the channel
   cannot replace Debian's packages.
 - `tools/release.py` creates the signing key and writes, signs and verifies the repository.
@@ -324,11 +346,11 @@ A new look, updates that reach installed computers by themselves, a more capable
 - The installer stops a manual partition layout that could not start.
 
 ### Coming from 1.0.0
-1.0.0 has no update channel, so it does not find this version by itself. Download `nexus-branding_1.1.0.deb` and
-`nexus-desktop_1.1.0.deb` from the 1.1.0 release and install them once; from then on updates arrive automatically:
+1.0.0 has no update channel, so it does not find this version by itself. Download `ashref-branding_1.1.0.deb` and
+`ashref-desktop_1.1.0.deb` from the 1.1.0 release and install them once; from then on updates arrive automatically:
 
 ```bash
-sudo apt install ./nexus-branding_1.1.0.deb ./nexus-desktop_1.1.0.deb
+sudo apt install ./ashref-branding_1.1.0.deb ./ashref-desktop_1.1.0.deb
 ```
 
 ## 1.0.0 (22 December 2026)

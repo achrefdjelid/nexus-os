@@ -1,0 +1,17 @@
+[Unit]
+Description=Ashref OS desktop shell
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+StartLimitIntervalSec=30
+StartLimitBurst=4
+OnFailure=ashref-rescue.service
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecCondition=/usr/bin/ashref-session-alive
+ExecStart=/usr/bin/python3 -m ashref.shell.main
+Slice=session.slice
+Restart=on-failure
+RestartMode=direct
+RestartSec=1
+TimeoutStopSec=5

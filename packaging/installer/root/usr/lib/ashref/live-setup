@@ -1,0 +1,30 @@
+#!/bin/sh
+# Prepare the live session: a passwordless-login demo account. Runs only when booted from the Ashref OS medium.
+set -e
+id ashref >/dev/null 2>&1 || {
+  useradd --create-home --shell /bin/bash --comment "Live user" --groups sudo,audio,video,plugdev,netdev,bluetooth ashref
+  echo "ashref:live" | chpasswd
+}
+echo "ashref ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/ashref-live; chmod 440 /etc/sudoers.d/ashref-live
+mkdir -p /etc/polkit-1/rules.d
+cat > /etc/polkit-1/rules.d/10-ashref-live.rules <<'R'
+// Live session only: the demo account may administer the (temporary) system without a password.
+polkit.addRule(function(action, subject) { if (subject.user == "ashref" && subject.local) return polkit.Result.YES; });
+R
+cat > /etc/greetd/config.toml <<'T'
+[terminal]
+vt = 7
+[initial_session]
+command = "/usr/bin/ashref-session"
+user = "ashref"
+[default_session]
+command = "/usr/lib/ashref/greeter-session"
+user = "_greetd"
+T
+mkdir -p /home/ashref/Desktop /home/ashref/.config/ashref
+# The desktop starts launchers only when they are marked executable.
+install -m 755 /usr/share/applications/org.ashrefos.Installer.desktop /home/ashref/Desktop/
+for word in $(cat /proc/cmdline); do case "$word" in
+  ashref.layout=*) echo "XKBLAYOUT=\"$(printf %s "${word#*=}" | tr -cd 'a-z,')\"" > /etc/default/keyboard;;
+  ashref.test) touch /run/ashref-test;; esac; done
+chown -R ashref:ashref /home/ashref

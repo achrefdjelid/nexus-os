@@ -79,7 +79,7 @@ class Run:
         return self.vm.screenshot(SHOTS / f"{self.name}-{tag}.png")
 
     def find_window(self) -> None:
-        out = self.vm.ush("PYTHONPATH=/usr/lib/nexus python3 -c 'import json; from nexus.core.wayfire import Wayfire; print(json.dumps([v[\"geometry\"] for v in Wayfire().views() if \"calamares\" in v[\"app-id\"]]))'")[1]
+        out = self.vm.ush("PYTHONPATH=/usr/lib/ashref python3 -c 'import json; from ashref.core.wayfire import Wayfire; print(json.dumps([v[\"geometry\"] for v in Wayfire().views() if \"calamares\" in v[\"app-id\"]]))'")[1]
         g = json.loads(out.splitlines()[-1])[0]
         self.moved = g["x"] - WINDOW[0], g["y"] - WINDOW[1], g["y"] + g["height"] - WINDOW[1] - WINDOW[3]
 
@@ -118,10 +118,10 @@ class Run:
 
     def greeter(self) -> bool:
         """Whether the login screen is running. The brackets keep the probe from matching its own command line."""
-        return self.sh("pgrep -fc 'nexus[.]greeter[.]main'") != "0"
+        return self.sh("pgrep -fc 'ashref[.]greeter[.]main'") != "0"
 
     def session(self) -> bool:
-        return self.vm.ush("systemctl --user is-active nexus-shell", user=self.acct["TEST_LOGIN"])[1].strip() == "active"
+        return self.vm.ush("systemctl --user is-active ashref-shell", user=self.acct["TEST_LOGIN"])[1].strip() == "active"
 
     def console(self) -> str:
         """The text on the first virtual console, for the text-mode recovery tool."""
@@ -171,7 +171,7 @@ class Run:
 
     # -- stage 1
     def install(self) -> None:
-        iso = sorted((ROOT / "out").glob("nexus-os-*.iso"))[-1]
+        iso = sorted((ROOT / "out").glob("ashref-os-*.iso"))[-1]
         self.vm.stop(force=True)
         self.disk.unlink(missing_ok=True)
         (self.vm.dir / "efivars.fd").unlink(missing_ok=True)
@@ -179,7 +179,7 @@ class Run:
         t = time.time()
         self.start(iso)
         print(f"live session reachable after {self.vm.wait():.0f} s", flush=True)
-        self.vm.until(lambda: self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active", 60, 1, "the desktop")
+        self.vm.until(lambda: self.vm.ush("systemctl --user is-active ashref-shell")[1].strip() == "active", 60, 1, "the desktop")
         self.check("live system has no failed services", self.sh("systemctl --failed --no-legend | wc -l") == "0", self.sh("systemctl --failed --no-legend"))
         if self.uefi:
             state = self.sh("od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null")
@@ -187,7 +187,7 @@ class Run:
             if self.a.firmware == "secureboot":
                 self.check("Secure Boot is enforcing in the live session", state == "1", state)
         # The live session opens the Welcome app, whose first page offers the installer; the desktop icon is the other way in.
-        welcome = lambda: any(w["app"] == "org.nexusos.Welcome" for w in self.vm.shell()["windows"])  # noqa: E731
+        welcome = lambda: any(w["app"] == "org.ashrefos.Welcome" for w in self.vm.shell()["windows"])  # noqa: E731
         self.vm.until(welcome, 30, 1, "the Welcome window")
         time.sleep(2)
         if self.a.from_icon:
@@ -221,7 +221,7 @@ class Run:
         self.goto("users")
         self.field(NAME, self.acct["TEST_FULL_NAME"])
         self.field(LOGIN, self.acct["TEST_LOGIN"])
-        self.field(HOST, "nexus-test")
+        self.field(HOST, "ashref-test")
         self.field(PASSWORD, self.acct["TEST_PASSWORD"])
         self.field(PASSWORD_AGAIN, self.acct["TEST_PASSWORD"])
         if self.a.autologin:
@@ -243,10 +243,10 @@ class Run:
         log = self.sh(f"cat {LOG}")
         self.check(f"installation completed ({time.time() - started:.0f} s)", result == "done",
                    "\n".join(l for l in log.splitlines() if "ERROR" in l or "failed" in l)[-600:])
-        seen = [l for l in log.splitlines() if "nexuscheck: " in l]
+        seen = [l for l in log.splitlines() if "ashrefcheck: " in l]
         try:
             # the installer's log puts the line in quotes and escapes the ones inside
-            layout = json.loads(next(l for l in seen if "nexuscheck: layout " in l).split("nexuscheck: layout ", 1)[1].rstrip().rstrip('"').replace('\\"', '"'))
+            layout = json.loads(next(l for l in seen if "ashrefcheck: layout " in l).split("ashrefcheck: layout ", 1)[1].rstrip().rstrip('"').replace('\\"', '"'))
         except (StopIteration, ValueError):
             layout = {}
         self.check("the installer's layout check ran and let this layout through", any("the layout can start" in l for l in seen) and bool(layout), "\n".join(seen)[-400:])
@@ -290,13 +290,13 @@ class Run:
             self.check("the system partition is LUKS-encrypted", "crypto_LUKS" in self.sh("lsblk -no FSTYPE /dev/vda"), self.sh("lsblk -f"))
             self.check("no unlock key is stored on the drive", self.sh("test -e /crypto_keyfile.bin && echo present") == ""
                        and " none" in self.sh("grep -v '^#' /etc/crypttab"), self.sh("grep -v '^#' /etc/crypttab"))
-        left = self.sh("dpkg-query -W -f='${Package} ${db:Status-Status}\\n' | grep -E '^(calamares|nexus-installer|live-boot|live-config|live-tools)' | grep ' installed$'")
+        left = self.sh("dpkg-query -W -f='${Package} ${db:Status-Status}\\n' | grep -E '^(calamares|ashref-installer|live-boot|live-config|live-tools)' | grep ' installed$'")
         self.check("installer and live-medium packages are gone", left == "", left)
-        self.check("no live-session leftovers", self.sh("for f in /etc/sudoers.d/nexus-live /etc/polkit-1/rules.d/10-nexus-live.rules /etc/calamares /run/nexus-test; do [ -e $f ] && echo $f; done") == "")
-        self.check("the live demo account does not exist", self.sh("id nexus 2>&1 | grep -c 'no such user'") == "1")
+        self.check("no live-session leftovers", self.sh("for f in /etc/sudoers.d/ashref-live /etc/polkit-1/rules.d/10-ashref-live.rules /etc/calamares /run/ashref-test; do [ -e $f ] && echo $f; done") == "")
+        self.check("the live demo account does not exist", self.sh("id ashref 2>&1 | grep -c 'no such user'") == "1")
         self.check("root has no password", self.sh("passwd -S root | cut -d' ' -f2") == "L")
         # Protection that came with the system: read back from the running kernel and the sign-in rules.
-        report = self.sh("PYTHONPATH=/usr/lib/nexus python3 -c 'import json; from nexus.core import security as s; g, r, d = s.kernel(); "
+        report = self.sh("PYTHONPATH=/usr/lib/ashref python3 -c 'import json; from ashref.core import security as s; g, r, d = s.kernel(); "
                          "print(json.dumps(dict(good=g, read=r, total=len(s.HARDENING), differ=d, lockout=s.lockout())))'")
         try:
             facts = json.loads(report)
@@ -315,13 +315,13 @@ class Run:
         self.check("no failed services", self.sh("systemctl --failed --no-legend | wc -l") == "0", self.sh("systemctl --failed --no-legend"))
         self.check("firewall is on", "Status: active" in self.sh("ufw status"))
         self.check("compressed memory swap is active", "zram" in self.sh("swapon --show --noheadings"))
-        self.check("the installer's log was kept, readable by root only", self.sh("stat -c '%a %U' /var/log/nexus/install.log") == "600 root")
-        conf = self.sh("cat /etc/nexus/bootloader.conf")
+        self.check("the installer's log was kept, readable by root only", self.sh("stat -c '%a %U' /var/log/ashref/install.log") == "600 root")
+        conf = self.sh("cat /etc/ashref/bootloader.conf")
         self.check("boot loader location is recorded", ("MODE=efi" if self.uefi else "MODE=bios") in conf, conf)
         self.check("boot menu has the recovery entry", self.sh("grep -c \"menuentry 'Ashref OS recovery'\" /boot/grub/grub.cfg") == "1")
-        code, out = self.vm.sh("echo before > /etc/nexus-test-marker; nexus-snapshot create Made by the test && echo after > /etc/nexus-test-marker", timeout=300)
+        code, out = self.vm.sh("echo before > /etc/ashref-test-marker; ashref-snapshot create Made by the test && echo after > /etc/ashref-test-marker", timeout=300)
         self.check("a snapshot of the system can be made", code == 0, out)
-        code, out = self.vm.sh("/usr/lib/nexus/refresh-bootloader", timeout=120)
+        code, out = self.vm.sh("/usr/lib/ashref/refresh-bootloader", timeout=120)
         self.check("the boot loader can be refreshed after an update", code == 0, out)
         if self.uefi:
             entries = self.sh("efibootmgr")
@@ -332,8 +332,8 @@ class Run:
                 self.check("the kernel is locked down", "[integrity]" in self.sh("cat /sys/kernel/security/lockdown") or "[confidentiality]" in self.sh("cat /sys/kernel/security/lockdown"))
         self.check("keyboard layout chosen in the installer was saved", 'XKBLAYOUT="' in self.sh("cat /etc/default/keyboard"))
         # The switch in Settings > Users uses this service method; root may call it without the administrator prompt.
-        call = "busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 SetAutomaticLogin s "
-        auto = lambda: self.sh("python3 -c 'import sys; sys.path.insert(0, \"/usr/lib/nexus\"); from nexus.core import autologin; print(autologin.current())'")  # noqa: E731
+        call = "busctl call org.ashrefos.System1 /org/ashrefos/System1 org.ashrefos.System1 SetAutomaticLogin s "
+        auto = lambda: self.sh("python3 -c 'import sys; sys.path.insert(0, \"/usr/lib/ashref\"); from ashref.core import autologin; print(autologin.current())'")  # noqa: E731
         self.check("the installer's automatic-login choice was applied", auto() == (user if a.autologin else ""), auto())
         self.sh(call + ("''" if a.autologin else user))
         self.check("automatic login can be switched " + ("off" if a.autologin else "on"), auto() == ("" if a.autologin else user), auto())
@@ -370,9 +370,9 @@ class Run:
         self.check("no failed services in the session", failed == "", failed)
         self.check("the desktop has no installer icon", self.sh(f"ls /home/{user}/Desktop 2>/dev/null | grep -c Installer") == "0")
         self.check("sudo asks for the password", "password is required" in self.vm.ush("sudo -n true", user=user)[1])
-        denied = self.vm.ush("pkcheck --action-id org.nexusos.system.users --process $$ 2>&1; echo rc=$?", user=user)[1]
+        denied = self.vm.ush("pkcheck --action-id org.ashrefos.system.users --process $$ 2>&1; echo rc=$?", user=user)[1]
         self.check("administrative changes need authentication", "rc=0" not in denied, denied)
-        self.check("the session uses the chosen keyboard layout", self.vm.ush("grep -c xkb_layout ~/.config/nexus/wayfire.ini", user=user)[1].strip() == "1")
+        self.check("the session uses the chosen keyboard layout", self.vm.ush("grep -c xkb_layout ~/.config/ashref/wayfire.ini", user=user)[1].strip() == "1")
         # Signing out returns to the login screen.
         self.vm.sh(f"loginctl terminate-user {user}")
         self.vm.until(self.greeter, 40, 1, "the login screen after signing out")
@@ -403,7 +403,7 @@ class Run:
 
     def system_service(self, user: str) -> None:
         """The operations behind Settings > Security, Users and Updates, asked of the real service on the installed system."""
-        bus = "busctl call org.nexusos.System1 /org/nexusos/System1 org.nexusos.System1 "
+        bus = "busctl call org.ashrefos.System1 /org/ashrefos/System1 org.ashrefos.System1 "
         firewall = lambda: self.sh(bus + "GetFirewall")                                    # noqa: E731
         status = self.sh("ufw status verbose")
         self.check("the firewall is on and refuses incoming connections", "Status: active" in status and "deny (incoming)" in status and 'enabled\\": true' in firewall(), status[:200])
@@ -452,10 +452,10 @@ class Run:
         self.check("they can be switched off and on", off and self.sh(bus + "GetAutomaticUpdates") == "b true")
         repair = self.sh(bus + "RepairPackages", timeout=180)
         self.check("the package repair runs on a healthy system and changes nothing", repair.startswith("s ") and "0 upgraded, 0 newly installed, 0 to remove" in repair, repair[-300:])
-        log = self.sh("cat /var/log/nexus/audit.log")
+        log = self.sh("cat /var/log/ashref/audit.log")
         self.check("these changes are in the audit log, refusals included", all(w in log for w in ("AddFirewallRule", "CreateUser", "DeleteUser", "SetPassword", "denied")), log[-400:])
-        self.check("passwords are not", self.sh("grep -cF -f /run/qa-pw1 -f /run/qa-pw2 /var/log/nexus/audit.log; journalctl -b -u nexusd --no-pager | grep -cF -f /run/qa-pw1 -f /run/qa-pw2").split() == ["0", "0"])
-        self.check("the audit log is not readable by other users", self.sh("stat -c %a /var/log/nexus/audit.log") in ("640", "600"), self.sh("stat -c '%a %U:%G' /var/log/nexus/audit.log"))
+        self.check("passwords are not", self.sh("grep -cF -f /run/qa-pw1 -f /run/qa-pw2 /var/log/ashref/audit.log; journalctl -b -u ashrefd --no-pager | grep -cF -f /run/qa-pw1 -f /run/qa-pw2").split() == ["0", "0"])
+        self.check("the audit log is not readable by other users", self.sh("stat -c %a /var/log/ashref/audit.log") in ("640", "600"), self.sh("stat -c '%a %U:%G' /var/log/ashref/audit.log"))
         self.sh("rm -f /run/qa-pw1 /run/qa-pw2")
 
     def safe(self) -> None:
@@ -467,7 +467,7 @@ class Run:
         if self.a.encrypt:
             self.unlock("safe-unlock", splash=False)
         self.vm.wait(180)
-        self.check("safe graphics: the entry starts the system with its option", "nexus.safe" in self.sh("cat /proc/cmdline").split(), self.sh("cat /proc/cmdline"))
+        self.check("safe graphics: the entry starts the system with its option", "ashref.safe" in self.sh("cat /proc/cmdline").split(), self.sh("cat /proc/cmdline"))
 
         def reached(what, probe) -> bool:
             try:
@@ -496,9 +496,9 @@ class Run:
         if self.a.encrypt:
             self.unlock("recovery-unlock", splash=False)
         self.vm.wait(180)
-        self.vm.until(lambda: self.sh("systemctl is-active nexus-recovery.service") == "active", 60, 1, "recovery mode")
-        self.check("recovery mode starts instead of the desktop", self.sh("systemctl is-active greetd") != "active" and "nexus-recovery.target" in self.sh("cat /proc/cmdline"))
-        tool = lambda: self.sh("pgrep -fc '^/bin/bash /usr/sbin/nexus-recovery'") != "0"  # noqa: E731
+        self.vm.until(lambda: self.sh("systemctl is-active ashref-recovery.service") == "active", 60, 1, "recovery mode")
+        self.check("recovery mode starts instead of the desktop", self.sh("systemctl is-active greetd") != "active" and "ashref-recovery.target" in self.sh("cat /proc/cmdline"))
+        tool = lambda: self.sh("pgrep -fc '^/bin/bash /usr/sbin/ashref-recovery'") != "0"  # noqa: E731
         asks = lambda: "User name:" in self.console() and "Not an administrator" not in self.console()  # noqa: E731
         self.vm.until(asks, 20, 0.5, "the recovery sign-in prompt")
         self.shot("recovery-gate")
@@ -540,7 +540,7 @@ class Run:
         self.vm.until(lambda: "Made by the test" in self.console(), 20, 0.5, "the list of snapshots")
         self.shot("recovery-snapshots")
         rows = re.findall(r"20\d{6}-\d{6}", self.console())    # the system may have made others since, newest first
-        ident = self.sh("nexus-snapshot list | grep 'Made by the test' | cut -d' ' -f1")
+        ident = self.sh("ashref-snapshot list | grep 'Made by the test' | cut -d' ' -f1")
         for _ in range(rows.index(ident)):
             self.vm.key("down")
         self.vm.key("enter")
@@ -548,7 +548,7 @@ class Run:
         self.vm.key("enter")
         self.vm.until(lambda: "Press Enter" in self.console() and "Going back" in self.console(), 600, 2, "the snapshot to be put back")
         self.shot("recovery-back")
-        self.check("recovery goes back to a snapshot", "Done. Press Enter to restart." in self.console() and self.sh("cat /etc/nexus-test-marker") == "before", self.console()[-400:])
+        self.check("recovery goes back to a snapshot", "Done. Press Enter to restart." in self.console() and self.sh("cat /etc/ashref-test-marker") == "before", self.console()[-400:])
         self.vm.key("enter")
         time.sleep(8)                                      # leave the guest alone while it goes down and comes back up
         if self.a.encrypt:
@@ -556,7 +556,7 @@ class Run:
         self.vm.wait(180)
         # A normal start: the login screen, or the desktop where the account logs in automatically.
         up = self.session if self.a.autologin else self.greeter
-        self.vm.until(lambda: "nexus-recovery" not in self.sh("cat /proc/cmdline") and up(), 90, 2, "a normal start after recovery")
+        self.vm.until(lambda: "ashref-recovery" not in self.sh("cat /proc/cmdline") and up(), 90, 2, "a normal start after recovery")
         self.check("restarting from recovery returns to " + ("the desktop" if self.a.autologin else "the login screen"), True)
         self.vm.stop()
         print(f"recovery stage took {time.time() - t:.0f} s", flush=True)

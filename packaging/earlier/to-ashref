@@ -1,0 +1,38 @@
+#!/bin/sh
+# The second half of the update from a version before 4.4, whose packages and folders had another name. The first half
+# brought the new packages along; this replaces the old ones by them. It runs while nobody uses the desktop: after signing
+# out, or at the next start before the login screen.
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+work=/var/cache/ashref-rename
+if [ "$0" != "$work/run" ]; then
+  # What runs here is about to be removed, so a copy does the work, as a unit that does not belong to any package.
+  rm -rf "$work"; mkdir -p "$work"
+  cp /usr/lib/nexus/next/*.deb "$work/" && cp "$0" "$work/run" || exit 1
+  exec systemd-run --quiet --wait --collect --unit=ashref-rename -p Type=oneshot -p KillMode=mixed -p TimeoutStartSec=infinity \
+    -p TimeoutStopSec=15min -p Before=greetd.service /bin/sh "$work/run"
+fi
+free=0
+while [ "$free" -lt 3 ]; do
+  if pgrep -x wayfire >/dev/null || systemctl -q is-active nexus-update.service || [ "$(systemctl show -p ActiveState --value nexus-update.service)" = activating ]; then free=0; else free=$((free + 1)); fi
+  sleep 1
+done
+trap '' TERM                             # switching the computer off waits until this is finished
+systemctl stop greetd.service
+splash=no
+plymouth --ping 2>/dev/null || { plymouthd --mode=updates --tty=/dev/tty1 2>/dev/null && plymouth show-splash && splash=yes; }
+plymouth change-mode --updates 2>/dev/null
+plymouth display-message --text="Finishing the update. This takes about a minute." 2>/dev/null
+dpkg --configure -a
+if apt-get --yes --purge -o DPkg::Lock::Timeout=1800 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+     install "$work/ashref-desktop.deb" "$work/ashref-branding.deb"; then
+  rm -rf "$work" /var/cache/apt/archives/nexus-*.deb; status=0
+  [ ! -d /usr/lib/nexus ] || find /usr/lib/nexus -depth -type d -empty -delete
+else
+  echo "the packages were not replaced; the next start tries again" >&2; status=1
+  dpkg --configure -a
+fi
+plymouth display-message --text="" 2>/dev/null
+[ "$splash" = no ] || plymouth quit 2>/dev/null
+systemctl start --no-block greetd.service
+exit $status

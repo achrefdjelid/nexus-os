@@ -1,0 +1,13 @@
+[Unit]
+Description=Screen locking and idle actions
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+
+[Service]
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecCondition=/usr/bin/ashref-session-alive
+ExecStart=/usr/bin/ashref-idle
+Slice=session.slice
+Restart=on-failure
+RestartSec=3

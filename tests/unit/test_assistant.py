@@ -16,8 +16,8 @@ import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get("NEXUS_CODE") or str(ROOT / "src"))
-from nexus.core import ai, config, reminders  # noqa: E402
+sys.path.insert(0, os.environ.get("ASHREF_CODE") or str(ROOT / "src"))
+from ashref.core import ai, config, reminders  # noqa: E402
 
 if ai.VENDOR.is_dir() and str(ai.VENDOR) not in sys.path:
     sys.path.append(str(ai.VENDOR))

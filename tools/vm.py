@@ -6,7 +6,7 @@ Used by the developer ("boot the image and look at it") and by the tests in test
     tools/vm.py start [--uefi] [--secure-boot] [--disk FILE] [--no-iso] [--dev] [--gl] [--outputs 2]
     tools/vm.py wait | shot FILE | key super+a | type "text" | click X Y | sh 'command' | ush 'command' | stop
 
---dev boots the kernel directly with the `nexus.test` flag and shares this source tree with the guest, so a change
+--dev boots the kernel directly with the `ashref.test` flag and shares this source tree with the guest, so a change
 on the host is live in the guest after `tools/vm.py sync` instead of after an image rebuild.
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ class VM:
         self.name = name
         self.dir = WORK / "vm" / name
         # Unix socket paths are limited to 107 bytes, so the sockets live in the short per-user runtime directory.
-        self.run = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/nexus-vm-{os.getuid()}") / "nexus-vm" / name
+        self.run = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/ashref-vm-{os.getuid()}") / "ashref-vm" / name
         self.size = (1280, 800)
 
     # --- lifecycle ---------------------------------------------------------------------------------------------
@@ -63,7 +63,7 @@ class VM:
         for f in (self.run / "qmp.sock", self.run / "qga.sock", self.dir / "serial.log"):
             f.unlink(missing_ok=True)
         d, r = self.dir, self.run
-        cmd = ["qemu-system-x86_64", "-name", f"nexus-{self.name}", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", str(cpus), "-m", str(memory),
+        cmd = ["qemu-system-x86_64", "-name", f"ashref-{self.name}", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", str(cpus), "-m", str(memory),
                "-daemonize", "-pidfile", str(r / "pid"), "-qmp", f"unix:{r}/qmp.sock,server=on,wait=off", "-serial", f"file:{d}/serial.log",
                "-chardev", f"socket,path={r}/qga.sock,server=on,wait=off,id=qga0", "-device", "virtio-serial-pci",
                "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
@@ -89,8 +89,8 @@ class VM:
         if dev:
             kernel = WORK / "kernel"
             cmd += ["-kernel", str(kernel / "vmlinuz"), "-initrd", str(kernel / "initrd.img"),
-                    "-append", f"boot=live noeject nexus.test console=ttyS0 {append}".strip(),
-                    "-virtfs", f"local,path={ROOT},mount_tag=nexus-src,security_model=none,readonly=on"]
+                    "-append", f"boot=live noeject ashref.test console=ttyS0 {append}".strip(),
+                    "-virtfs", f"local,path={ROOT},mount_tag=ashref-src,security_model=none,readonly=on"]
         cmd += extra                                       # further QEMU options, for instance more drives
         (d / "cmdline").write_text(" ".join(cmd))
         r = subprocess.run(cmd, capture_output=True, text=True)
@@ -144,7 +144,7 @@ class VM:
         except VMError as e:
             if "no surface" in str(e):   # a 3D-accelerated display has no picture the emulator can save: ask the compositor inside
                 import base64
-                path.write_bytes(base64.b64decode(self.ush("grim -t png /tmp/.nexus-shot.png && base64 -w0 /tmp/.nexus-shot.png", check=True)[1]))
+                path.write_bytes(base64.b64decode(self.ush("grim -t png /tmp/.ashref-shot.png && base64 -w0 /tmp/.ashref-shot.png", check=True)[1]))
                 return path
             if not head:
                 raise
@@ -266,25 +266,25 @@ class VM:
             time.sleep(0.15)
         raise VMError(f"`{command}` did not finish in {timeout:.0f} s")
 
-    def ush(self, command: str, user: str = "nexus", **kw) -> tuple[int, str]:
+    def ush(self, command: str, user: str = "ashref", **kw) -> tuple[int, str]:
         """Run a shell command as the desktop user, inside their graphical session."""
         env = USER_ENV.format(user=user)
-        script = f"cd ~; export {env} PYTHONPATH=/usr/lib/nexus; export WAYFIRE_SOCKET=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^WAYFIRE_SOCKET=//p')\n{command}\n"
+        script = f"cd ~; export {env} PYTHONPATH=/usr/lib/ashref; export WAYFIRE_SOCKET=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^WAYFIRE_SOCKET=//p')\n{command}\n"
         return self.sh(f"runuser -u {user} -- bash -s", stdin=script, **kw)
 
     def app(self, name: str, *args: str) -> None:
         """Start an Ashref OS app the way the shell does: in its own scope inside the user's session."""
         import shlex
-        argv = " ".join(shlex.quote(x) for x in ("nexus-app", name, *args))
+        argv = " ".join(shlex.quote(x) for x in ("ashref-app", name, *args))
         self.ush(f"setsid -f systemd-run --user --scope --quiet --collect --slice=app.slice -- {argv} > /tmp/app-{name}.log 2>&1 < /dev/null")
 
     def quit_apps(self, *names: str) -> None:
         pattern = "|".join(names) if names else "[a-z]+"
-        self.ush(f"pkill -f '[n]exus\\.(apps\\.({pattern})|settings)' ; true")
+        self.ush(f"pkill -f '[a]shref\\.(apps\\.({pattern})|settings)' ; true")
 
-    def shell(self, action: str = "", user: str = "nexus") -> dict:
+    def shell(self, action: str = "", user: str = "ashref") -> dict:
         """Ask the desktop shell to do something, or (without an action) return its state."""
-        dest = "org.nexusos.Shell /org/nexusos/Shell org.nexusos.Shell"
+        dest = "org.ashrefos.Shell /org/ashrefos/Shell org.ashrefos.Shell"
         if action:
             self.ush(f"busctl --user call {dest} Do s {json.dumps(action)}", user=user, check=True)
             return {}
@@ -293,18 +293,18 @@ class VM:
 
     def sync(self) -> None:
         """Dev mode: put the host's source tree in place of the installed copy and restart the session."""
-        self.sh("mkdir -p /mnt/src && (mountpoint -q /mnt/src || mount -t 9p -o trans=virtio,ro,msize=262144 nexus-src /mnt/src)", check=True)
-        self.sh("for p in /usr/lib/nexus/nexus:src/nexus /usr/share/nexus/css:data/css /usr/share/nexus/plugins:data/plugins /usr/share/nexus/icons:data/icons /usr/share/nexus/wallpapers:data/wallpapers /usr/share/nexus/brand:data/brand /usr/share/nexus/store:data/store /usr/share/nexus/styles:data/styles /usr/lib/nexus/llama:.work/llama /usr/share/icons/hicolor:data/icons/hicolor /usr/share/icons/Ashref:data/icons/Ashref; do "
+        self.sh("mkdir -p /mnt/src && (mountpoint -q /mnt/src || mount -t 9p -o trans=virtio,ro,msize=262144 ashref-src /mnt/src)", check=True)
+        self.sh("for p in /usr/lib/ashref/ashref:src/ashref /usr/share/ashref/css:data/css /usr/share/ashref/plugins:data/plugins /usr/share/ashref/icons:data/icons /usr/share/ashref/wallpapers:data/wallpapers /usr/share/ashref/brand:data/brand /usr/share/ashref/store:data/store /usr/share/ashref/styles:data/styles /usr/lib/ashref/llama:.work/llama /usr/share/icons/hicolor:data/icons/hicolor /usr/share/icons/Ashref:data/icons/Ashref; do "
                 "mkdir -p ${p%%:*}; mountpoint -q ${p%%:*} || mount --bind /mnt/src/${p##*:} ${p%%:*}; done", check=True)
         # Scripts, units and policy are plain files in the image: copy the current ones over them.
-        self.sh("cd /mnt/src/packaging/desktop && for f in bin/*; do [ \"${f##*/}\" = nexus-recovery ] && install -m755 $f /usr/sbin/ || install -m755 $f /usr/bin/; done; "
+        self.sh("cd /mnt/src/packaging/desktop && for f in bin/*; do [ \"${f##*/}\" = ashref-recovery ] && install -m755 $f /usr/sbin/ || install -m755 $f /usr/bin/; done; "
                 "install -m644 systemd-user/* /usr/lib/systemd/user/; install -m644 systemd-system/* /usr/lib/systemd/system/ 2>/dev/null; "
                 "install -m644 polkit/*.policy /usr/share/polkit-1/actions/; install -m644 /mnt/src/data/applications/*.desktop /usr/share/applications/ 2>/dev/null; "
-                "install -m755 misc/greeter-session misc/recovery-gate misc/refresh-bootloader misc/nexus-update /usr/lib/nexus/; "
-                "I=/mnt/src/packaging/installer/root; if [ -d /etc/calamares ]; then rm -rf /etc/calamares /usr/lib/nexus/calamares-modules; cp -r $I/etc/calamares /etc/; "
-                "cp -r $I/usr/lib/nexus/calamares-modules /usr/lib/nexus/; install -m755 $I/usr/lib/nexus/installer-target $I/usr/lib/nexus/start-installer $I/usr/lib/nexus/live-setup /usr/lib/nexus/; "
-                "install -D -m755 -t /usr/lib/nexus/installer-bin $I/usr/lib/nexus/installer-bin/*; "
-                "sed -i \"s/@VERSION@/$(cat /mnt/src/VERSION)/g\" /etc/calamares/branding/nexus/branding.desc; fi; "
+                "install -m755 misc/greeter-session misc/recovery-gate misc/refresh-bootloader misc/ashref-update /usr/lib/ashref/; "
+                "I=/mnt/src/packaging/installer/root; if [ -d /etc/calamares ]; then rm -rf /etc/calamares /usr/lib/ashref/calamares-modules; cp -r $I/etc/calamares /etc/; "
+                "cp -r $I/usr/lib/ashref/calamares-modules /usr/lib/ashref/; install -m755 $I/usr/lib/ashref/installer-target $I/usr/lib/ashref/start-installer $I/usr/lib/ashref/live-setup /usr/lib/ashref/; "
+                "install -D -m755 -t /usr/lib/ashref/installer-bin $I/usr/lib/ashref/installer-bin/*; "
+                "sed -i \"s/@VERSION@/$(cat /mnt/src/VERSION)/g\" /etc/calamares/branding/ashref/branding.desc; fi; "
                 "systemctl daemon-reload; for u in $(loginctl list-users --no-legend | awk '{print $2}'); do systemctl --user -M $u@ daemon-reload 2>/dev/null; done; true", check=True)
 
     def until(self, test, timeout: float = 20, every: float = 0.3, what: str = "condition"):
@@ -345,7 +345,7 @@ def main() -> int:
     vm = VM(a.name)
     try:
         if a.cmd == "start":
-            iso = None if a.no_iso else (a.iso or sorted((ROOT / "out").glob("nexus-os-*.iso"))[-1])
+            iso = None if a.no_iso else (a.iso or sorted((ROOT / "out").glob("ashref-os-*.iso"))[-1])
             vm.start(iso, a.disk, a.uefi or a.secure_boot, a.secure_boot, a.dev, a.gl, a.outputs, a.memory, append=a.append, boot_disk=a.boot_disk)
         elif a.cmd == "wait":
             print(f"guest is up after {vm.wait():.0f} s")
