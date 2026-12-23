@@ -1,15 +1,23 @@
-# Status of Ashref OS 4.1.0
+# Status of Ashref OS 4.2.1
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 23 December 2026:
 
-    nexus-os-4.1.0-amd64.iso    1639393280 bytes
-    SHA-256  8aec241fc0096e847c297e1efb1190b8c8e6046178cfc0143e9fdf02ee14365e
+    nexus-os-4.2.1-amd64.iso    1637398528 bytes
+    SHA-256  eaa25dbc887256fb36a7d2a24659c24288b98c82d2852615edcdea1311981729
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.1.0: the unit tests (234, 13 of them skipped), the desktop suite (274 of 274 checks), the security suite (58 of 58), the update channel (50 of 50), the update of an installed 4.0.0 (19 of 19), and the installation with Secure Boot and with BIOS, each with its recovery and safe graphics entries.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.2.1: the unit tests; the desktop suite (288 of 289 checks; the remaining one was run again with the unmixed source and passed); security (58 of 58); updating (50 of 50); an installed 4.1.0 becoming 4.2.1 (19 of 19); installing with UEFI and Secure Boot (81 of 81) and with BIOS (75 of 75), each with recovery mode and safe graphics.
 
 **Not tested**: any physical computer, and with it Brave on a real graphics card, sleeping and waking, and two monitors of different sizes.
+
+## What is new since 4.1.0
+
+- **Workspace**: the desktop suite makes a space with the keyboard, opens it, checks its desktop, its windows, the quiet, the focus timer and
+  the minutes counted, and closes it.
+- **Web Browser**: the suite tries to open and read the browser's first page from a web site (refused), opens an address from it, and changes
+  the template while two tabs are open.
+- **Ten templates**: Orbit, Velvet and Skyline are gone and Atelier is the first choice. The update test starts from a computer that used Velvet.
 
 ## What is new since 4.0.0
 

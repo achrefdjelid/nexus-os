@@ -3,10 +3,9 @@
 
     clear    a piece of clear glass with a bright rim             aurora   a glass bubble that mint, lilac or peach shines through
     clay     a matt key that stands on a foot                     ember    smoked glass with a glowing amber arc
-    skyline  a small picture: sky, hills, sea                     orbit    dark glass with light running along its edge
-    velvet   black, with a mauve light that fades away             atelier  a plaster frame around a grey, white or black tile
-    denim    a key pressed out of a pale sheet, some in blue       haven    a white card with one warm line of light
-    monolith a thick slab, white, black or electric blue          onyx     a lens of white, black or clear blue glass
+    atelier  a plaster frame around a grey, white or black tile    denim    a key pressed out of a pale sheet, some in blue
+    haven    a white card with one warm line of light             monolith a thick slab, white, black or electric blue
+    onyx     a lens of white, black or clear blue glass
 
 The signs are the same drawings in lines everywhere, so that an application is found again after a change of template.
 
@@ -56,6 +55,7 @@ SIGNS = {
     "Backup": ("M4.100 13a8 8 0 1 0 2.300-6.600L4 8.800M4 4.300v4.500h4.500M12 8.200v4.300l3 1.800", ""),
     "Screenshot": ("M4 8.500V6.200A2.200 2.200 0 0 1 6.200 4h2.300M15.500 4h2.300A2.200 2.200 0 0 1 20 6.200v2.300M20 15.500v2.300a2.200 2.200 0 0 1-2.200 2.200h-2.300M8.500 20H6.200A2.200 2.200 0 0 1 4 17.800v-2.300" + ring(12, 12, 3.3), ""),
     "Clock": (ring(12, 12, 8.8) + "M12 6.800V12l3.600 2.200", ""),
+    "Workspace": (rect(3.5, 3.5, 7, 7, 2) + rect(13.5, 3.5, 7, 7, 2) + rect(3.5, 13.5, 7, 7, 2) + "M13.500 17.300l2.400 2.400 4.800-5.200", ""),
     "Reader": ("M12 6.700C10 5 7 4.400 3.300 4.600v13.100c3.700-.2 6.700.3 8.700 2 2-1.700 5-2.200 8.700-2V4.600C17 4.400 14 5 12 6.700zM12 6.700v13", ""),
     "Security": ("M12 3l7.500 2.600v5.600c0 4.600-3 8-7.500 9.800-4.500-1.800-7.500-5.200-7.500-9.800V5.600zM8.600 12l2.400 2.400 4.400-4.700", ""),
     "Installer": ("M12 3.500v10.300M8 9.900l4 4 4-4M4 15.500v2.300A2.200 2.200 0 0 0 6.200 20h11.600a2.200 2.200 0 0 0 2.200-2.200v-2.300", ""),
@@ -293,142 +293,6 @@ class Ember(Material):
         return ("#ffffff", "#ffffff", "#ffe2cb", "#ff9a5a", "#ffc28f")[hue]
 
 
-class Skyline(Material):
-    ink, fold_ink, sheet_ink, line, size = "#ffffff", "#ffffff", "#41506e", 2.6, 28
-    at = (32, 31)
-    # sky, light, far hills, near hills
-    TINT = (("#5a7fb4", "#cfe0ee", "#5d7f9e", "#2f4a66"), ("#3f6fc0", "#ffc9a8", "#4b6ba6", "#22355f"), ("#2f8fa8", "#e6f3dc", "#3f8f92", "#1f5a66"),
-            ("#8a5aa8", "#ffb08a", "#a65c86", "#4a2c5c"), ("#4a4f9a", "#f7a8b8", "#6a5aa0", "#2c2c5c"))
-
-    def scene(self, a, d, hue, box):
-        sky, light, far, near = self.TINT[hue]
-        x, y, w, h = box
-        a.n += 1
-        clip = f"c{a.n}"
-        a.defs.append(f'<clipPath id="{clip}"><path d="{d}"/></clipPath>')
-        a.add(f'<g clip-path="url(#{clip})">')
-        a.rect(x, y, w, h, 0, a.wash((0, sky, 1), (0.62, light, 1), (1, light, 1)))
-        a.circle(x + w * 0.72, y + h * 0.42, w * 0.10, "#fff6e6", 'fill-opacity="0.60"').circle(x + w * 0.72, y + h * 0.42, w * 0.18, "#fff6e6", 'fill-opacity="0.16"')
-        p = lambda fx, fy: f"{x + w * fx:.1f} {y + h * fy:.1f}"  # noqa: E731
-        a.path(f"M{p(0, .66)}L{p(.2, .5)}L{p(.36, .62)}L{p(.55, .47)}L{p(.8, .64)}L{p(1, .54)}V{y + h}H{x}z", far)
-        a.path(f"M{p(0, .82)}C{p(.25, .66)} {p(.4, .84)} {p(.6, .76)}S{p(.9, .7)} {p(1, .78)}V{y + h}H{x}z", near)
-        a.rect(x, y, w, h, 0, a.wash((0, "#10182a", 0.05), (1, "#10182a", 0.38)))
-        return a.add("</g>")
-
-    def plate(self, a, hue):
-        a.ground(y=59.5, w=22)
-        self.scene(a, rect(6, 5, 52, 52, 14), hue, (6, 5, 52, 52))
-        a.path(rect(6.700, 5.700, 50.600, 50.600, 13.300), "none", 'stroke="#ffffff" stroke-opacity="0.40" stroke-width="1.400"')
-
-    def app(self, name):
-        a = Pen()
-        self.plate(a, HUES.get(name, 0))
-        return self.lit(a, name)
-
-    def lit(self, a, name):
-        a.add('<g opacity="0.35">')
-        a.sign(name, 32, 32.500, 28, "#0b1424", 4.4)
-        a.add("</g>")
-        return a.sign(name, 32, 31, 28, "#ffffff", 2.7)
-
-    def folder(self, a):
-        a.ground(y=57)
-        a.path(SHAPE["back"], a.wash((0, "#b9c4d6", 1), (1, "#7f8ea8", 1)))
-        a.rect(9, 18, 46, 14, 4, "#f4f7fb")
-        self.scene(a, rect(5, 22, 54, 32, 9), 3, (5, 14, 54, 40))
-        a.path(rect(5.600, 22.600, 52.800, 30.800, 8.400), "none", 'stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.200"')
-
-    def sheet(self, a, hue):
-        a.ground(w=20)
-        a.path(rect(12, 5, 40, 54, 7), a.wash((0, "#ffffff", 1), (1, "#e6ebf3", 1)))
-        self.scene(a, "M12 12a7 7 0 0 1 7-7h26a7 7 0 0 1 7 7v3H12z", hue, (12, 0, 40, 20))
-
-    def file(self, text, sign, hue):
-        a = Pen()
-        self.sheet(a, hue)
-        a.sign(sign, 32, 29 if text else 37, 19 if text else 25, self.sheet_ink, 2)
-        if text:
-            wide = min(38, 15 + 5.200 * len(text))
-            a.rect(32 - wide / 2, 42.500, wide, 12, 6, self.TINT[hue][2])
-            icons.word(a, text, 32, 51.600, 9, "#ffffff")
-        return a
-
-
-class Orbit(Material):
-    ink, fold_ink, sheet_ink, line, size = "#d6ecff", "#d6ecff", "#cfe8ff", 2.1, 27
-    at = (32, 31)
-    GLOW = ("#5aa8ff", "#2f8cff", "#35c6ff", "#6f8bff", "#58d8f0")
-
-    def beam(self, a, d, hue):
-        c = self.GLOW[hue]
-        a.path(d, "none", f'stroke="{c}" stroke-opacity="0.22" stroke-width="6"').path(d, "none", f'stroke="{c}" stroke-opacity="0.30" stroke-width="3.400"')
-        a.path(d, a.wash((0, "#143a6b", 1), (0.5, "#0a1f40", 1), (1, "#050f22", 1)))
-        a.path(d, a.glow(0.78, 0.0, 0.8, (0, "#8fc8ff", 0.62), (0.45, c, 0.24), (1, c, 0)))
-        return a.path(d, "none", f'stroke="{a.wash((0, "#e6f5ff", 1), (0.35, c, 0.55), (0.65, c, 0.45), (1, "#a9dcff", 1), x2=1)}" stroke-width="1.500"')
-
-    def plate(self, a, hue):
-        self.beam(a, rect(7, 6, 50, 50, 13), hue)
-
-    def lit(self, a, name, cx, cy, size, width):
-        a.add('<g opacity="0.35">')
-        a.sign(name, cx, cy, size, "#4aa6ff", width * 2.6)
-        a.add("</g>")
-        return a.sign(name, cx, cy, size, "#e4f3ff", width)
-
-    def app(self, name):
-        a = Pen()
-        self.plate(a, HUES.get(name, 0))
-        return self.lit(a, name, 32, 31, 27, 2.1)
-
-    def folder(self, a):
-        self.beam(a, SHAPE["back"], 2)
-        self.beam(a, rect(5, 23, 54, 31, 8), 1)
-
-    def place(self, sign):
-        a = Pen()
-        self.folder(a)
-        return a if sign == "none" else self.lit(a, sign, 32, 38.500, 18, 1.9)
-
-    def sheet(self, a, hue):
-        self.beam(a, "M13 11a6 6 0 0 1 6-6h18l14 14v34a6 6 0 0 1-6 6H19a6 6 0 0 1-6-6z", hue)
-        a.path("M37 5v9a5 5 0 0 0 5 5h9", "none", 'stroke="#bfe2ff" stroke-width="1.400"')
-
-    def tag(self, a, hue):
-        return a.wash((0, "#4aa3ff", 1), (1, "#1f6fe0", 1))
-
-
-class Velvet(Material):
-    ink, fold_ink, sheet_ink, line, size = "#ffffff", "#f7eaf5", "#f4e6f2", 1.9, 26
-    at = (32, 31)
-    LIGHT = (0.35, 0.95, 0.65, 0.85, 0.75)
-
-    def dark(self, a, d, light, low=False):
-        a.path(d, a.wash((0, "#1b131a", 1), (1, "#070507", 1)))
-        a.path(d, a.glow(1.0, 1.0 if low else 0.0, 1.0, (0, "#d68fcb", light), (0.5, "#7c4a76", light * 0.55), (1, "#7c4a76", 0)))
-        return a.path(d, "none", f'stroke="{a.wash((0, "#ffffff", 0.62), (0.5, "#ffffff", 0.20), (1, "#e9b9e2", 0.55))}" stroke-width="1.200"')
-
-    def plate(self, a, hue):
-        a.ground(y=59.5, w=22)
-        if hue in (0, 4):
-            self.dark(a, ring(32, 31, 26), self.LIGHT[hue])
-        else:
-            self.dark(a, rect(6, 5, 52, 52, 17), self.LIGHT[hue], hue == 3)
-
-    def folder(self, a):
-        a.ground(y=57)
-        a.path(SHAPE["back"], a.wash((0, "#d79bce", 1), (0.5, "#8d5a87", 1), (1, "#4a2d47", 1), x2=1, y2=0.6))
-        self.dark(a, rect(5, 22, 54, 32, 10), 0.75, True)
-
-    def sheet(self, a, hue):
-        a.ground(w=19)
-        self.dark(a, rect(12, 5, 40, 54, 10), self.LIGHT[hue])
-
-    label = "#2a1228"
-
-    def tag(self, a, hue):
-        return a.wash((0, "#e6b4de", 1), (1, "#b777ad", 1), x2=1, y2=0)
-
-
 class Atelier(Material):
     fold_ink, sheet_ink, line, size, at = "#2a2a2b", "#2a2a2b", 2.5, 25, (32, 30.5)
     TINT = (("#8f8f91", "#77777a"), ("#3b3b3d", "#1f1f20"), ("#fafaf9", "#dcdcda"), ("#29292a", "#0e0e0f"), ("#b9b9b8", "#9c9c9b"))
@@ -588,7 +452,7 @@ class Onyx(Material):
         return ("#0a0f22", "#2b4fb8", "#0a0f22", "#2b4fb8", "#41598f")[hue]
 
 
-SETS = {"clear": Clear, "aurora": Aurora, "clay": Clay, "ember": Ember, "skyline": Skyline, "orbit": Orbit, "velvet": Velvet,
+SETS = {"clear": Clear, "aurora": Aurora, "clay": Clay, "ember": Ember, 
         "atelier": Atelier, "denim": Denim, "haven": Haven, "monolith": Monolith, "onyx": Onyx}
 KINDS = {"apps": "Applications", "places": "Places", "devices": "Devices", "mimetypes": "MimeTypes"}
 

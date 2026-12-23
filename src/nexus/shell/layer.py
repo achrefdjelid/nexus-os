@@ -31,8 +31,21 @@ def attach(window: Gtk.Window, layer: str, edges: str, name: str, monitor=None, 
         Layer.set_margin(window, EDGES[e], m)
     if exclusive is not None:
         Layer.set_exclusive_zone(window, exclusive)
-    Layer.set_keyboard_mode(window, {"none": Layer.KeyboardMode.NONE, "exclusive": Layer.KeyboardMode.EXCLUSIVE,
-                                     "demand": Layer.KeyboardMode.ON_DEMAND}[keyboard])
+    Layer.set_keyboard_mode(window, Layer.KeyboardMode.EXCLUSIVE if keyboard == "exclusive" else Layer.KeyboardMode.NONE)
+    if keyboard == "demand":
+        # The compositor gives the keyboard to a surface as soon as that can take it. A bar that is built anew, after a change of template,
+        # would take it from the window in use: it can only be reached once it is there, and the window gets the keyboard back.
+        def ready():
+            if window.get_mapped() and Layer.get_keyboard_mode(window) == Layer.KeyboardMode.NONE:
+                Layer.set_keyboard_mode(window, Layer.KeyboardMode.ON_DEMAND)
+                for wait in (120, 500):                  # the second time for a computer that is busy
+                    GLib.timeout_add(wait, lambda: give_back() and False)
+            return False
+        window.connect("map", lambda *_: GLib.timeout_add(400, ready))
+
+
+def give_back():
+    """The keyboard goes to the window in use. The shell puts its own function here."""
 
 
 class Strut(Gtk.Window):
@@ -111,6 +124,7 @@ class Overlay(Gtk.Window):
             self.gone()
         self.refresh()
         self.present()
+        self.shell.panel_shown(self, True)
         self.card.add_tick_callback(lambda *_: self.lit(True) or False)
 
     def lit(self, on: bool) -> None:
@@ -123,6 +137,7 @@ class Overlay(Gtk.Window):
     def close_panel(self) -> None:
         if not self.is_open():
             return
+        self.shell.panel_shown(self, False)
         if not motion.on(self.shell.settings, "panels"):
             self.gone()
             return

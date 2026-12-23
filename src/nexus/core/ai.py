@@ -197,6 +197,7 @@ class Offline:
             (r"(?:take a |take |prendre une )?(?:screenshot|capture d'écran|capture d'ecran|capture)|(?:لقطه شاشه|صور الشاشه|خذ لقطه)", "take_screenshot", lambda m: {}),
             (r"lock(?: the screen| screen)?|verrouille(?:r)?(?: l'écran| l'ecran)?|(?:اقفل|قفل)(?: الشاشه)?", "lock_screen", lambda m: {}),
             (r"(?:go to |switch to )?(?:workspace|bureau|مساحه العمل|سطح المكتب)\s+(\d)", "switch_workspace", lambda m: {"number": int(m[1])}),
+            (r"(?:open |start |go to |ouvre |lance )?(?:my |the |mon |l')?(.+?) (?:space|workspace)|(?:افتح|حل|شغل|ابدا)?\s*(?:مساحه|سبيس|ورك سبيس)\s+(.+)", "open_space", lambda m: {"name": m[1] or m[2]}),
             (r"(?:open )?(?:the )?(\w+) settings|settings(?: for)?\s+(\w+)|(?:paramètres|parametres|réglages|اعدادات)\s+(\w+)", "open_settings",
              lambda m: {"page": (m[1] or m[2] or m[3]).lower()}),
             (r"(?:install|installer|installe|ثبت|نصب)\s+(.+)", "find_software", lambda m: {"name": m[1]}),

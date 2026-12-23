@@ -244,14 +244,6 @@ class Store(NexusApp):
             b.set_halign(C)
             ball = box(self.icon(app, 60), css=("shelf-ball" if form == "orb" else "shelf-lens",), halign=C)
             return self.pressable(box(ball, name, about, b, vertical=True, spacing=8, margin_top=16, margin_bottom=16, margin_start=12, margin_end=12), app, 190)
-        if form == "poster":                      # a picture of the application above its name
-            top = box(self.icon(app, 72), css=("shelf-poster",), halign=Gtk.Align.FILL)
-            top.get_first_child().set_hexpand(True)
-            top.set_size_request(-1, 118)
-            self.paint(top, app)
-            about.set_lines(1)
-            about.set_wrap(False)
-            return self.pressable(box(top, box(box(name, about, vertical=True, hexpand=True, valign=C), b, spacing=8, margin_top=10, margin_bottom=12, margin_start=14, margin_end=12), vertical=True), app, 230)
         words = box(name, about, vertical=True, spacing=3, hexpand=True)
         words.set_size_request(-1, 58)
         if form == "card":                        # a square: picture and key above, words below

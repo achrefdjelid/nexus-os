@@ -41,7 +41,7 @@ from vm import VM, VMError, WORK  # noqa: E402
 SHOTS = WORK / "test-shots"
 USER = "nexus"
 APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "notes", "images", "media", "monitor", "store", "archive", "backup",
-        "clock", "reader", "screenshot", "welcome", "hub", "settings"]
+        "clock", "reader", "screenshot", "welcome", "hub", "workspace", "settings"]
 
 
 def settings_pages() -> list[str]:
@@ -516,13 +516,13 @@ class Desktop:
         self.vm.key("esc")
         self.py(put + "s.reset(*looks.KEYS)")
         # What a person changes in a template stays in it.
-        self.py(put + "s.choose('ember'); s.set('bar.size', 70); s.choose('orbit')")
+        self.py(put + "s.choose('ember'); s.set('bar.size', 78); s.choose('monolith')")
         away = self.setting("bar.size")
         self.py(put + "s.choose('ember')")
-        self.check("a change made in one template stays in that template", away != 70 and self.setting("bar.size") == 70, (away, self.setting("bar.size")))
-        self.py(put + "s.reset(*looks.KEYS); s.choose('orbit')")
+        self.check("a change made in one template stays in that template", away != 78 and self.setting("bar.size") == 78, (away, self.setting("bar.size")))
+        self.py(put + "s.reset(*looks.KEYS); s.choose('monolith')")
         self.step("the login screen is told which template is in use", self.vm.until,
-                  lambda: "orbit" in self.vm.sh("cat /var/lib/nexus/login-look.json")[1], 8, 0.5, "the note for the login screen")
+                  lambda: "monolith" in self.vm.sh("cat /var/lib/nexus/login-look.json")[1], 8, 0.5, "the note for the login screen")
         # The lock screen wears it too.
         self.close_all()
         self.ush("nexus-lock")
@@ -718,6 +718,97 @@ class Desktop:
         self.ush("pkill -x brave; true")
         self.step("and closes", self.wait_gone, "brave", 12)
         self.check("the installer for updated systems has nothing to do on this image", self.vm.sh("test -e /var/lib/nexus/extras-2.0 && echo done")[1].strip() == "done")
+
+    def workspace(self) -> None:
+        """A space of one's own: made by hand, opened on its own desktop, quiet, timed, and closed again."""
+        self.close_all()
+        self.ush("rm -f ~/.local/share/nexus/spaces*.json; mkdir -p ~/qa; echo hello > ~/qa/space.txt")
+        self.vm.shell("space-changed", user=USER)
+        read = lambda: json.loads(self.ush("cat ~/.local/share/nexus/spaces.json 2>/dev/null") or "[]")  # noqa: E731
+        self.launch("workspace")
+        time.sleep(1.2)
+        self.vm.key("ctrl+n")
+        time.sleep(1)
+        self.vm.key("enter")
+        self.step("a new space is made with the keyboard alone", self.vm.until, lambda: read(), 6, 0.4, "the space")
+        made = read()[0]
+        self.check("with apps that fit, a folder and a desktop of its own", made["name"] == "Work" and made["desk"] == 2 and "brave-browser.desktop" in made["apps"]
+                   and self.ush("test -d ~/Documents/Work && echo there") == "there", made)
+        time.sleep(1)
+        self.shot("workspace")
+        self.close_all()
+        ident = made["id"]
+        self.py("from nexus.core.spaces import Spaces\nimport os\ns = Spaces()\nx = s.load()[0]\nx.apps = ['org.nexusos.Calculator.desktop', 'org.nexusos.Notes.desktop']\n"
+                "x.files = [os.path.expanduser('~/qa/space.txt')]\nx.quiet = True\ns.save(x)")
+        opened = lambda: sorted(w["app"].rsplit(".", 1)[-1] for w in self.state()["windows"])  # noqa: E731
+        self.vm.shell(f"space-open {ident}", user=USER)
+        self.step("opening it starts its apps and its file", self.vm.until, lambda: opened() == ["Calculator", "Editor", "Notes"], 25, 0.5, "the three windows")
+        s = self.state()
+        self.check("on its own desktop", s["workspace"][1] == 1 and s["space"]["current"] == ident, (s["workspace"], s["space"]))
+        self.check("where notifications keep quiet", self.setting("notifications.dnd") is True)
+        self.vm.shell(f"space-focus {ident} 1", user=USER)
+        self.check("the focus timer runs", (self.state()["space"]["timer"] or {}).get("minutes") == 1, self.state()["space"])
+        time.sleep(0.6)
+        self.shot("workspace-open")
+        self.vm.key("super+1")
+        self.step("leaving it ends the quiet", self.vm.until, lambda: self.setting("notifications.dnd") is False and self.state()["space"]["current"] == "", 6, 0.4, "the usual state")
+        self.vm.shell(f"space-open {ident}", user=USER)
+        self.step("coming back leads to the same desktop", self.vm.until, lambda: self.state()["space"]["current"] == ident, 6, 0.4, "the space")
+        time.sleep(3)
+        self.check("and starts no app twice", opened().count("Calculator") == 1 and opened().count("Notes") == 1, opened())
+        self.step("the time there is counted", self.vm.until, lambda: self.ush("cat ~/.local/share/nexus/spaces-time.json 2>/dev/null").count(ident) == 1, 75, 2, "the first minute")
+        self.step("the timer ends and says so", self.vm.until, lambda: self.state()["space"]["timer"] is None and "Time for a break" in json.dumps(self.state()), 80, 1, "the notification")
+        self.shot("workspace-break")
+        self.vm.shell(f"space-close {ident}", user=USER)
+        self.step("closing it closes its windows", self.vm.until, lambda: opened() == [], 10, 0.5, "the windows to close")
+        self.check("and nothing is left of it", self.state()["space"]["open"] == [] and self.setting("notifications.dnd") is False, self.state()["space"])
+        self.vm.key("super+1")
+        self.ush("rm -f ~/.local/share/nexus/spaces*.json")
+        self.vm.shell("space-changed", user=USER)
+        time.sleep(1)
+
+    def browser(self) -> None:
+        """The system's own browser: its first page belongs to it alone, and a new template rearranges it without losing a tab."""
+        self.close_all()
+        self.ush("""mkdir -p ~/qa/web && cd ~/qa/web && cat > site.html <<'P'
+<!doctype html><title>Site page</title><body style="margin:0"><a href="ashref://go/?q=file:///etc/passwd" style="display:block;height:300px">go</a>
+<a href="ashref://start/" style="display:block;height:300px">start</a><iframe src="ashref://start/"></iframe>
+<script>fetch('ashref://start/').then(()=>document.title='it was read').catch(()=>{});</script>
+P
+echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f python3 -m http.server 8125 --bind 127.0.0.1 >/dev/null 2>&1 </dev/null""")
+        title = lambda: (self.view("browser") or {}).get("title", "")  # noqa: E731
+        try:
+            self.vm.until(lambda: "200" in self.ush("curl -sI http://127.0.0.1:8125/site.html | head -1"), 10, 0.5, "the test web server")
+            self.vm.app("browser", "http://127.0.0.1:8125/site.html")
+            self.vm.until(lambda: "Site page" in title(), 25, 0.5, "the test page")
+            x, y, w, h = self.settle("browser")
+            for part, at in (("its commands", 0.35), ("its first page", 0.72)):
+                self.vm.click(x + w // 2, y + round(h * at))
+                time.sleep(1)
+                self.check(f"a web site cannot reach {part}", "Site page" in title(), title())
+            self.vm.key("ctrl+t")
+            self.step("a new tab shows the first page", self.vm.until, lambda: "New tab" in title(), 8, 0.4, "the first page")
+            time.sleep(1)
+            self.shot("browser-start")
+            self.vm.type("127.0.0.1:8125/second.html")
+            self.vm.key("enter")
+            self.step("an address typed there opens", self.vm.until, lambda: "Second page" in title(), 10, 0.4, "the second page")
+            for look in ("ember", "clear", "aurora", "ashref"):
+                self.py(f"from nexus.core.config import Settings\nSettings().choose({look!r})")
+                time.sleep(1.8)
+                self.vm.key("ctrl+pgup")
+                time.sleep(0.6)
+                one = title()
+                self.vm.key("ctrl+pgdn")
+                time.sleep(0.6)
+                self.check(f"both tabs are still there in {look}, and the keyboard too", "Site page" in one and "Second page" in title(), (one, title()))
+            self.vm.key("ctrl+w")
+            self.step("closing a tab leaves the other", self.vm.until, lambda: "Site page" in title(), 6, 0.4, "the first tab")
+        except VMError as e:
+            self.check("the browser section ran", False, e)
+        self.check("no error in the browser", "Traceback" not in self.ush("journalctl --user --no-pager --since -2min | grep -A9 'browser.*Traceback'"))
+        self.ush("pkill -f '[h]ttp.server 8125'; true")
+        self.close_all()
 
     def downloads_and_dialogs(self, home: str) -> None:
         # A link to something the browser cannot show is saved, under the name it has on the server.
@@ -916,7 +1007,7 @@ class Desktop:
                 "s.set('appearance.accent', next(a for a in ACCENTS if a != s.get('appearance.accent')))")
         changed = self.setting("appearance.accent")
         self.check("a setting can be changed", changed != before, (before, changed))
-        self.py("from nexus.core.config import Settings\nSettings().choose('velvet')")      # the login screen must follow
+        self.py("from nexus.core.config import Settings\nSettings().choose('denim')")      # the login screen must follow
         time.sleep(4)
         self.vm.shell("logout", user=USER)
         greeter = lambda: self.vm.sh("pgrep -fc 'nexus[.]greeter[.]main'")[1].strip() != "0"  # noqa: E731
@@ -942,7 +1033,7 @@ class Desktop:
         self.vm.key("enter")
         self.step("the right password starts the desktop", self.vm.until, lambda: self.ush("systemctl --user is-active nexus-shell") == "active", 40, 1, "the desktop")
         self.vm.until(lambda: "windows" in self.state(), 20, 1, "the shell")
-        self.check("the template was kept across sessions", self.setting("appearance.template") == "velvet", self.setting("appearance.template"))
+        self.check("the template was kept across sessions", self.setting("appearance.template") == "denim", self.setting("appearance.template"))
         self.py("from nexus.core.config import Settings\nSettings().choose('ashref')")
         self.check("the changed setting was kept across sessions", self.setting("appearance.accent") == changed, self.setting("appearance.accent"))
         failed = self.ush("systemctl --user --failed --no-legend")
@@ -954,7 +1045,7 @@ class Desktop:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "browser", "apps", "files", "software", "displays", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -972,12 +1063,15 @@ def main() -> int:
         vm.until(lambda: d.ush("systemctl --user is-active nexus-shell") == "active", 90, 1, "the desktop")
         vm.until(lambda: "windows" in d.state(), 30, 1, "the shell")
         if fresh:
+            d.check("a new system wears Atelier", d.setting("appearance.template") == "atelier", d.setting("appearance.template"))
+            d.shot("first-look")
+            d.py("from nexus.core.config import Settings\nSettings().choose('ashref')")      # the places and sizes below are those of this one
             # Figures for docs/STATUS.md, taken from the system's own clocks and counters.
             up = float(d.ush("systemctl --user show nexus-shell -p ActiveEnterTimestampMonotonic --value") or 0) / 1e6
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "apps", "files", "software", "displays", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "browser", "apps", "files", "software", "displays", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

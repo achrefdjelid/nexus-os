@@ -74,43 +74,38 @@ class Tile(Gtk.Button):
         self.image, self.title = Gtk.Image(icon_name=icon), label(title, "tt", ellipsize=Pango.EllipsizeMode.END)
         self.sub = label(css=("small", "ts"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=14)
         C, S, E = Gtk.Align.CENTER, Gtk.Align.START, Gtk.Align.END
-        if form == "pills":                               # one line: picture, name, and what it says at the end
-            self.sub.set_hexpand(True)
-            self.sub.set_xalign(1)
-            self.set_child(box(self.image, self.title, self.sub, spacing=10))
+        words = box(vertical=True, valign=C, hexpand=True)
+        if form not in ("devices", "slabs"):          # these two put them in different places
+            words.append(self.title)
+            words.append(self.sub)
+        self.image.set_halign(C)
+        self.image.set_hexpand(True)
+        sign = box(self.image, css=("tile-sign",), halign=C, valign=C)
+        sign.set_hexpand(False)                       # or the picture in it would push the words away
+        knob = box(box(css=("knob-dot",), halign=S, valign=S), css=("knob",), halign=E, valign=C)
+        if form == "devices":                         # a card for a device: what it does in bold, what it is under it, a small switch
+            self.sub.remove_css_class("small")
+            self.sub.set_max_width_chars(16)
+            knob.set_visible(title not in ("Screenshot", "Assistant"))      # nothing to switch there
+            self.set_child(box(box(sign, box(hexpand=True), knob), box(self.sub, self.title, vertical=True), vertical=True, spacing=6))
+        elif form == "slabs":                         # one slab for each, with a pill at its end that says how it is
+            self.title.set_hexpand(True)
+            self.sub.set_max_width_chars(18)
+            self.set_child(box(sign, self.title, box(self.sub, css=("slab-pill",), valign=C), spacing=12))
+        elif form == "dial":                          # a pill switch with its picture in a round well
+            self.set_child(box(words, sign, spacing=8))
+        elif form in ("bubbles", "pad", "lens"):     # the picture above, its name below
+            for w in (self.title, self.sub):
+                w.set_xalign(0.5)
+                w.set_max_width_chars(14 if form in ("pad", "lens") else 9)
+            self.sub.set_visible(False)
+            self.set_child(box(sign, words, vertical=True, spacing=6, valign=C))
+        elif form == "cards":                         # picture and switch above, words below
+            self.set_child(box(box(sign, box(hexpand=True), knob), words, vertical=True, spacing=8))
+        elif form == "switches":
+            self.set_child(box(sign, words, knob, spacing=10))
         else:
-            words = box(vertical=True, valign=C, hexpand=True)
-            if form not in ("devices", "slabs"):          # these two put them in different places
-                words.append(self.title)
-                words.append(self.sub)
-            self.image.set_halign(C)
-            self.image.set_hexpand(True)
-            sign = box(self.image, css=("tile-sign",), halign=C, valign=C)
-            sign.set_hexpand(False)                       # or the picture in it would push the words away
-            knob = box(box(css=("knob-dot",), halign=S, valign=S), css=("knob",), halign=E, valign=C)
-            if form == "devices":                         # a card for a device: what it does in bold, what it is under it, a small switch
-                self.sub.remove_css_class("small")
-                self.sub.set_max_width_chars(16)
-                knob.set_visible(title not in ("Screenshot", "Assistant"))      # nothing to switch there
-                self.set_child(box(box(sign, box(hexpand=True), knob), box(self.sub, self.title, vertical=True), vertical=True, spacing=6))
-            elif form == "slabs":                         # one slab for each, with a pill at its end that says how it is
-                self.title.set_hexpand(True)
-                self.sub.set_max_width_chars(18)
-                self.set_child(box(sign, self.title, box(self.sub, css=("slab-pill",), valign=C), spacing=12))
-            elif form == "dial":                          # a pill switch with its picture in a round well
-                self.set_child(box(words, sign, spacing=8))
-            elif form in ("bubbles", "stack", "round", "pad", "lens"):     # the picture above, its name below
-                for w in (self.title, self.sub):
-                    w.set_xalign(0.5)
-                    w.set_max_width_chars(14 if form in ("pad", "lens") else 9)
-                self.sub.set_visible(form == "stack")
-                self.set_child(box(sign, words, vertical=True, spacing=6, valign=C))
-            elif form == "cards":                         # picture and switch above, words below
-                self.set_child(box(box(sign, box(hexpand=True), knob), words, vertical=True, spacing=8))
-            elif form == "switches":
-                self.set_child(box(sign, words, knob, spacing=10))
-            else:
-                self.set_child(box(sign, words, spacing=12))
+            self.set_child(box(sign, words, spacing=12))
         self.connect("clicked", lambda *_: click())
         if more:
             g = Gtk.GestureClick(button=3)
@@ -134,7 +129,7 @@ class Quick(Overlay):
         s = shell.settings
         page = shell.settings_page
         form = self.form = forms.of(s, "quick")
-        self.across = {"bubbles": 4, "round": 4, "stack": 4, "cards": 3, "slabs": 1}.get(form, 2)
+        self.across = {"bubbles": 4, "cards": 3, "slabs": 1}.get(form, 2)
         stands = form in UPRIGHT
         few = {"capsules": "pad", "lenses": "lens"}.get(form, form)       # these two mix round keys with wide switches
         self.card.add_css_class(f"quick-{form}")

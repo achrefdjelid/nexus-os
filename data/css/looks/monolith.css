@@ -1,5 +1,5 @@
 /* Monolith: thick slabs, one behind the other. White, one of them black, and electric blue for what matters. */
-.pane:not(.bar-pane):not(.side-pane) { box-shadow: 6px 14px 26px var(--nx-shadow); }
+.pane:not(.bar-pane):not(.side-pane):not(.popup):not(.nx-osd) { box-shadow: 6px 14px 26px var(--nx-shadow); }
 .pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: none; background-image: none; box-shadow: inset 0 1px 0 0 var(--nx-lit), inset -3px -3px 0 0 color-mix(in srgb, var(--nx-fg) 13%, transparent); }
 .pane.side-pane > .glass { background-image: var(--nx-rail-fill); }
 .task-face { border-radius: 12px; }

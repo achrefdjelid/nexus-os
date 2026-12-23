@@ -5,7 +5,7 @@ that is in front is lit."""
 from __future__ import annotations
 
 from ..core import account, forms, ui
-from ..core.ui import GLib, Gtk, Pango, box, label
+from ..core.ui import Gtk, Pango, box, label
 from . import glass
 from .layer import attach
 from .taskbar import quiet
@@ -68,10 +68,8 @@ class SidePanel(Gtk.Window):
         self.places: list[tuple[Gtk.Button, str]] = []
         rows = box(vertical=True, spacing=4, css=("side-places",))
         for name, icon, argv, ident in PLACES:
-            image = Gtk.Image(icon_name=icon, pixel_size=20 if self.form == "labels" else 18)
-            if self.form == "text" and wide:
-                face = label(name, "side-name", ellipsize=Pango.EllipsizeMode.END)
-            elif self.form in ("labels", "pads") and not wide:       # the name in small letters under the picture
+            image = Gtk.Image(icon_name=icon, pixel_size=18)
+            if self.form == "pads" and not wide:       # the name in small letters under the picture
                 face = box(image, label(name.split()[-1] if name == "System Hub" else name.split()[0], "side-tiny", xalign=0.5, ellipsize=Pango.EllipsizeMode.END, max_width_chars=8), vertical=True, spacing=3)
             else:
                 face = box(image, label(name, "side-name", ellipsize=Pango.EllipsizeMode.END), spacing=11) if wide else image

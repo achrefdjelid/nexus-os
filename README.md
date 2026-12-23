@@ -18,33 +18,33 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 | Kernel, drivers, firmware, package archive | Debian 13 (Linux 6.12), signed packages, security updates |
 | Compositor | Wayfire (Wayland), configured entirely by Ashref OS |
 | Desktop shell | Ashref OS: a top bar, side panel and dock (or one taskbar on any edge), applications menu and search, control center, notifications, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
-| Applications | Ashref OS: System Hub, Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome. The Brave browser is included and opens web pages |
+| Applications | Ashref OS: System Hub, Workspace, Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome. The Brave browser is included and opens web pages |
 | System service | Ashref OS `nexusd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
 | Installer, boot, recovery | Calamares with Ashref OS configuration and steps; themed boot menu and splash; a recovery mode |
 | Updates | Debian's signed security updates daily; new Ashref OS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
 
 Until version 1.2 this system was called NEXUS OS. Version 2.0 gave it its own name, logo and look, a taskbar and
 applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
-displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, and version 4.1 added five more. It is the same project and the same update channel:
+displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, and kept the ten best designs. It is the same project and the same update channel:
 a computer with NEXUS OS 1.x becomes Ashref OS through its normal update. The address of this repository, the package
 names (`nexus-*`) and the file name of the image have stayed the same for that reason.
 
-![The applications menu of Haven, the control center of Denim, Monolith with System Hub and Onyx by night](docs/screenshots/overview.jpg)
+![Workspace in Atelier, the browser in Aurora, a study space in Onyx and the browser in Ember by night](docs/screenshots/overview.jpg)
 
-**Thirteen templates**, each with its own icons, menus, windows and arrangement, by night and by day: Settings, Personal, Templates.
+**Ten templates**, each with its own icons, menus, windows and arrangement, by night and by day: Settings, Personal, Templates.
 
-![The thirteen templates by night and by day](docs/screenshots/templates.jpg)
+![The ten templates by night and by day](docs/screenshots/templates.jpg)
 
-Taken in a virtual machine without 3D acceleration ([more pictures](docs/screenshots/overview-more.jpg)).
+Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg)).
 
 ## Try it
 
-Download `nexus-os-4.1.0-amd64.iso` (1.64 GB) and `nexus-os-4.1.0-amd64.iso.sha256` from the
-[4.1.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.1.0), or [build the image yourself](#build-it-yourself). Check the download
+Download `nexus-os-4.2.1-amd64.iso` (1.64 GB) and `nexus-os-4.2.1-amd64.iso.sha256` from the
+[4.2.1 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.2.1), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c nexus-os-4.1.0-amd64.iso.sha256
+sha256sum -c nexus-os-4.2.1-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -57,7 +57,7 @@ qemu-img create -f qcow2 nexus.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.2.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -65,7 +65,7 @@ surfaces, elastic windows and the 3D workspace cube, give the machine 3D acceler
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.1.0-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom nexus-os-4.2.1-amd64.iso -drive file=nexus.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `nexus` and its password is `live` (asked for by

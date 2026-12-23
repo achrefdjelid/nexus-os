@@ -10,7 +10,7 @@ from pathlib import Path
 
 import psutil
 
-from ..core import account, calendar, fileops, forms, gauges, notes, theme, ui
+from ..core import calendar, fileops, forms, gauges, notes, theme, ui
 from ..core.ui import Gdk, Gtk, Pango, box, label
 
 WIDGETS = {"clock": ("Clock", "Hands, time and date"), "performance": ("Performance", "Processor and memory over the last minutes"),
@@ -167,9 +167,9 @@ def clock(desk) -> Gtk.Widget:
         date.set_label(time.strftime("%-d %B %Y"))
         for more in redraw:
             more()
-    if form in ("orb", "halo"):                          # the time inside a ball, or inside a ring of light that closes once an hour
+    if form == "orb":                                    # the time inside a ball
         def round_face(cr, w, h, fg, accent, other):
-            gauges.KINDS[form](cr, w, h, (dt.datetime.now().minute + 1) / 60 if form == "halo" else 0.42, fg, accent, other)
+            gauges.orb(cr, w, h, 0.42, fg, accent, other)
         area = Drawing(desk.shell, 168, 168, round_face)
         redraw.append(area.queue_draw)
         for w in (now, day, date):
@@ -188,15 +188,6 @@ def clock(desk) -> Gtk.Widget:
         for w in (hour, minute):
             w.set_hexpand(True)
         out = box(box(hour, minute, spacing=10, homogeneous=True), box(day, box(hexpand=True), date), vertical=True, spacing=12)
-    elif form == "date":                                 # the day of the month in front, the time beside it
-        number, name = label(css=("date-number", "tnum"), xalign=0.5), label(css="date-month", xalign=0.5)
-        redraw.append(lambda: (number.set_label(time.strftime("%-d")), name.set_label(time.strftime("%b"))))
-        out = box(box(name, number, vertical=True, css=("date-leaf",), valign=C), box(now, day, vertical=True, valign=C), spacing=16)
-    elif form == "welcome":                              # words first: who is here, then the time
-        first = (account.name().split() or [account.login()])[0]
-        hello = label(css="w-hello", ellipsize=Pango.EllipsizeMode.END)
-        redraw.append(lambda: hello.set_markup(f"Welcome, <span foreground='{theme.of(desk.shell.settings)['accent-text']}'>{ui.GLib.markup_escape_text(first)}</span>"))
-        out = box(hello, box(now, box(day, date, vertical=True, valign=C), spacing=14), vertical=True, spacing=6)
     elif form == "roman":                                # a clock on the wall, and five days as discs of which today stands out
         dial = Drawing(desk.shell, 96, 96, roman)
         discs = box(spacing=5, homogeneous=True, css=("w-discs",))

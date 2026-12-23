@@ -2,10 +2,8 @@
 
 The template decides what the places look like and where they are (nexus.core.forms, "nav"):
 
-    side, bubbles, blocks, fade    a list at the side; the style sheets make of it a blue rail, glass bubbles, standing keys, a black panel
+    side, bubbles, blocks          a list at the side; the style sheets make of it a blue rail, glass bubbles, standing keys
     capsule                        one capsule of words above the page
-    tabs                           search, words and the account in one row above the page
-    rail                           pictures with their names under them, at the side
     foot                           a bar of round keys that floats at the foot of the window
     tray                           a list in a sunken tray: a round key with a card behind it for every place
     slabs                          a list of thick slabs, each with a tab that sticks out behind it
@@ -17,9 +15,9 @@ The parts of the application (page, header, search field, account) are handed in
 from __future__ import annotations
 
 from . import forms, ui
-from .ui import Adw, GLib, Gtk, Pango, box, label
+from .ui import Adw, GLib, GObject, Gtk, Pango, box, label
 
-LISTS = ("side", "bubbles", "blocks", "fade", "tray", "slabs")
+LISTS = ("side", "bubbles", "blocks", "tray", "slabs")
 
 
 class Strip(Gtk.Box):
@@ -50,6 +48,9 @@ class Strip(Gtk.Box):
                 self.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["strip-line"]))
             b = Gtk.ToggleButton(child=face, css_classes=["flat", "strip-key"], group=first, focus_on_click=False)
             b.badge, b.ident = badge, ident
+            if self.show == "both" and (self.has_css_class("lenses") or self.has_css_class("foot")):      # only the chosen one says its name
+                b.bind_property("active", name, "visible", GObject.BindingFlags.SYNC_CREATE)
+                b.set_tooltip_text(title)
             if self.show == "icon":
                 b.set_tooltip_text(title)
             b.update_property([Gtk.AccessibleProperty.LABEL], [title])
@@ -270,18 +271,6 @@ class Frame(Adw.Bin):
         self.nav = Strip(self.picked, "text", css=("capsule",))
         row = box(box(Reel(self.nav), halign=Gtk.Align.START, hexpand=True), self.slot("search", css_classes=["nav-search"]), self.slot("foot", css_classes=["nav-who"]), spacing=12, css=("nav-row",))
         return box(header, row, page, vertical=True)
-
-    def as_tabs(self, page, header):
-        self.nav = Strip(self.picked, "text", css=("tabs",))
-        row = box(self.slot("search", css_classes=["nav-search"]), box(Reel(self.nav), halign=Gtk.Align.CENTER, hexpand=True), self.slot("foot", css_classes=["nav-who"]), spacing=12, css=("nav-row",))
-        return box(header, row, page, vertical=True)
-
-    def as_rail(self, page, header):
-        self.nav = Strip(self.picked, "stack", vertical=True, css=("rail",), spacing=6)
-        side = box(self.slot("foot", css_classes=["nav-who"], halign=Gtk.Align.CENTER), Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.EXTERNAL, vexpand=True), vertical=True, css=("nav-spine",))
-        side.set_size_request(104, -1)
-        side.set_hexpand(False)                          # a slot that was wide in another form would pull the rail with it
-        return Gtk.WindowHandle(child=box(side, box(header, box(self.slot("search", css_classes=["nav-search"], hexpand=True), css=("nav-row",)), page, vertical=True, hexpand=True)))
 
     def as_foot(self, page, header):
         self.nav = Strip(self.picked, "both", css=("foot",), spacing=6)

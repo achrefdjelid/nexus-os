@@ -1,5 +1,5 @@
 /* Haven: the panel of a quiet house. Soft white cards, thin black pictures, and one warm light for what is on. */
-.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 12px 28px var(--nx-shadow); }
+.pane:not(.bar-pane):not(.side-pane):not(.popup):not(.nx-osd) { box-shadow: 0 12px 28px var(--nx-shadow); }
 .pane > .glass, .floating .pane.bar-pane > .glass { border: none; background-image: none; box-shadow: inset 1px 1px 1px 0 var(--nx-lit), inset -1px -1px 1px 0 var(--nx-edge-low); }
 .task-face { padding: 5px 7px; border-radius: 14px; }
 .bar button.task.active .task-face { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
@@ -22,7 +22,6 @@ scale highlight, progressbar progress { min-height: 5px; }
 .cal-day { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
 
 /* -- how it is built: a large title, rooms as chips, a card for every device, a bar at the foot */
-.chips { padding: 6px; }
 .chips button.strip-key { padding: 10px 22px; border-radius: 15px; background-color: var(--nx-fill); }
 .chips button.strip-key:checked { font-weight: 700; }
 .menu-rooms .menu-hello { font-size: 2.1em; font-weight: 750; }

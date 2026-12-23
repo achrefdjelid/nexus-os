@@ -58,7 +58,19 @@ def picture(settings):
 
 
 def series(settings) -> tuple:
-    return looks.of(settings.get("appearance.template")).series or SERIES
+    look, scheme = looks.of(settings.get("appearance.template")), settings.get("appearance.scheme")
+    ground = of(settings)["window"]
+    return tuple(seen(c, ground, 1.6 if scheme == "light" else 2.0) for c in (scheme == "dark" and look.series_night) or look.series or SERIES)
+
+
+def seen(color: str, ground: str, least: float) -> str:
+    """The colour, made darker or lighter in small steps until it stands out from the ground."""
+    end = 0 if luminance(ground) > 0.18 else 255
+    for _ in range(24):
+        if contrast(color, ground) >= least:
+            break
+        color = "#" + "".join(f"{round(c + (end - c) * 0.06):02x}" for c in _rgb(color))
+    return color
 
 
 def of(settings) -> dict[str, str]:

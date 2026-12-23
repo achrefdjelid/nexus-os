@@ -10,7 +10,8 @@ from pathlib import Path
 
 import psutil
 
-from ..core import account, fileops, forms, gauges, paths, system, theme, updates, usage
+from ..core import account, fileops, forms, gauges, system, theme, updates, usage
+from ..core.chart import Chart, rgb
 from ..core.recent import recent_files
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, NexusApp, Pango, box, button, label, run_async
 
@@ -49,32 +50,7 @@ def memory_parts(root: Path = CGROUP) -> list[tuple[str, int]]:
     return [("Apps", apps), ("Desktop", desktop), ("Services", services), ("System", max(0, used - known)), ("Free", max(0, m.total - max(used, known)))]
 
 
-class Chart(Gtk.DrawingArea):
-    """A drawing that knows the colours in use."""
-
-    def __init__(self, app, width: int, height: int, draw):
-        super().__init__(content_width=width, content_height=height)
-        self.app = app
-
-        def paint(_area, cr, w, h):
-            s = app.settings
-            t = theme.of(s)
-
-            def color(value, alpha=1.0):
-                c = Gdk.RGBA()
-                c.parse(value)
-                cr.set_source_rgba(c.red, c.green, c.blue, alpha)
-            draw(cr, w, h, t, color)
-        self.set_draw_func(paint)
-
-
 rounded = gauges.rounded
-
-
-def rgb(value: str) -> tuple[float, float, float]:
-    c = Gdk.RGBA()
-    c.parse(value)
-    return c.red, c.green, c.blue
 
 
 def logo_left(logo: Gtk.Widget) -> Gtk.Widget:
@@ -125,26 +101,8 @@ class Hub(NexusApp):
             grid.attach(words, 0, 0, 1, 1)
             grid.attach(self.stats(2), 1, 0, 1, 1)
             parts = [grid, charts, lower]
-        elif form == "hero":                     # a wide picture with the greeting on it, the figures below
-            parts = [self.poster(words, 250), self.stats(4), charts, files]
-        elif form == "featured":                 # a picture beside a column of figures
-            stats = self.stats(1)
-            stats.set_hexpand(False)
-            stats.set_size_request(250, -1)
-            poster = self.poster(words, 330)
-            poster.set_hexpand(True)
-            parts = [box(poster, stats, spacing=16), charts, files]
         elif form == "rooms":                    # the picture first, then square cards with dials
             parts = [words, box(self.poster(None, 220), self.stats(2), spacing=16, homogeneous=True), charts, files]
-        elif form == "welcome":                  # a large title; the figures are lines in one card
-            stats = self.stats(1)
-            stats.set_size_request(330, -1)
-            stats.set_hexpand(False)
-            left, right = self.pair
-            self.bars.set_vexpand(True)
-            for w in (left, right):
-                charts.remove(w)
-            parts = [words, box(stats, left, spacing=16), box(right, look, spacing=16), files]
         elif form == "gallery":                  # a card with a sunken tray of discs, a picture beside it
             stats = box(self.stats(1), css=("hub-tray",))
             card = box(words, stats, vertical=True, spacing=14, css=("raised", "hub-card"), hexpand=True)
@@ -219,16 +177,12 @@ class Hub(NexusApp):
             self.hello.set_wrap(True)
             words.set_vexpand(True)
             return box(logo_left(logo), words, self.act, vertical=True, spacing=12, css=("raised", "hub-banner", "hub-block"))
-        if self.form == "welcome":
-            self.hello.set_markup(f"Welcome, <span foreground='{theme.of(self.settings)['accent-text']}'>{GLib.markup_escape_text(first)}</span>")
-        if self.form in ("welcome", "rooms", "devices"):
+        if self.form in ("rooms", "devices"):
             return box(words, self.act, spacing=24, css=("hub-plain",))
         if self.form == "gallery":
             self.hello.set_wrap(True)
             self.act.set_halign(Gtk.Align.START)
             return box(words, self.act, vertical=True, spacing=12)
-        if self.form in ("hero", "featured"):
-            return box(words, self.act, spacing=24, css=("hub-caption",))
         return box(words, logo, self.act, spacing=24, css=("raised", "hub-banner"))
 
     def stats(self, columns: int) -> Gtk.Widget:
@@ -259,7 +213,7 @@ class Hub(NexusApp):
             elif self.form == "devices":              # what it does in bold, what it is under it
                 face = box(sign, value, name, under, *([meter] if meter is not None else [box(vexpand=True)]), vertical=True, spacing=4)
                 sign.set_halign(Gtk.Align.START)
-            elif self.form in ("welcome", "featured", "gallery", "stack"):
+            elif self.form in ("gallery", "stack"):
                 body = box(box(sign, box(name, under, vertical=True, hexpand=True, valign=C), value, spacing=12), vertical=True, spacing=6, valign=C)
                 if meter is not None and kind in gauges.WIDE:
                     body.append(meter)
@@ -294,7 +248,6 @@ class Hub(NexusApp):
                 self.legend.attach(w, x, i, 1, 1)
             self.legend_values.append(value)
         right = box(label("Memory", "hub-title"), box(self.ring, self.legend, spacing=22, vexpand=True), vertical=True, spacing=8, css=("raised", "hub-card"), hexpand=True)
-        self.pair = left, right
         return box(left, right, spacing=16, homogeneous=True)
 
     def lower(self) -> tuple[Gtk.Widget, Gtk.Widget]:
@@ -341,8 +294,8 @@ class Hub(NexusApp):
             cr.show_text(text)
         slot, today = (w - left) / 7, dt.date.today()
         graph = forms.of(self.settings, "graph")
-        wide = {"pills": 16, "line": 6, "marker": 3, "bars": min(48, slot * 0.72)}.get(graph, min(34, slot * 0.56))
-        curve = {"pills": 8, "line": 3, "marker": 1, "bars": 8}.get(graph, 7)
+        wide = {"pills": 16, "line": 6, "bars": min(48, slot * 0.72)}.get(graph, min(34, slot * 0.56))
+        curve = {"pills": 8, "line": 3, "bars": 8}.get(graph, 7)
         for i, (day, minutes) in enumerate(self.days):
             x = left + slot * (i + 0.5)
             tall = room * minutes / 60 / top
@@ -370,7 +323,7 @@ class Hub(NexusApp):
 
     def draw_ring(self, cr, w, h, t, color):
         total = sum(v for _n, v in self.parts) or 1
-        r, thick, at = min(w, h) / 2 - 3, {"halo": 9, "line": 5, "knob": 12, "tube": 20, "bar": 14}.get(forms.of(self.settings, "gauge"), 27), -math.pi / 2
+        r, thick, at = min(w, h) / 2 - 3, {"knob": 12, "tube": 20}.get(forms.of(self.settings, "gauge"), 27), -math.pi / 2
         cr.set_line_width(thick)
         for i, (_name, v) in enumerate(self.parts):
             turn = math.tau * v / total

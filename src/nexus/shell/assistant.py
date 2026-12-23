@@ -119,6 +119,16 @@ def make_tools(shell) -> list[ai.Tool]:
             return f"Workspace {number}."
         return on_main(go)
 
+    def open_space(name: str) -> str:
+        def go():
+            found = shell.spaces.store.find(name)
+            if found is None:
+                names = ", ".join(s.name for s in shell.spaces.store.load())
+                return f"There is no workspace called “{name}”." + (f" You have: {names}." if names else " Make one in the Workspace app.")
+            shell.do(f"space-open {found.id}")
+            return f"Opening {found.name}."
+        return on_main(go)
+
     def open_settings(page: str) -> str:
         on_main(lambda: shell.settings_page(page))
         return f"Opened Settings › {PAGE_TITLES.get(page, page.capitalize())}."
@@ -230,6 +240,7 @@ def make_tools(shell) -> list[ai.Tool]:
         ai.Tool("take_screenshot", "Save a screenshot to the user's Pictures folder. You do not see the picture; use look_at_screen for that.", {}, take_screenshot),
         ai.Tool("lock_screen", "Lock the screen.", {}, lock_screen),
         ai.Tool("switch_workspace", "Go to a workspace by its number, starting at 1.", {"number": number}, switch_workspace),
+        ai.Tool("open_space", "Open one of the user's workspaces (such as Work or Study) by its name: its apps, files and web pages come up on a desktop of their own.", {"name": text}, open_space),
         ai.Tool("set_reminder", "Show the user a reminder after a number of seconds (60 = one minute, 3600 = one hour). It also fires if they sign out and in again.",
                 {"seconds": number, "text": text}, set_reminder),
         ai.Tool("search_files", "Search the names and text of files in the user's home folder. Returns up to 10 paths.", {"query": text}, search_files),
@@ -256,6 +267,7 @@ DESCRIBE = {
     "step_volume": lambda a: f"Make the sound {'louder' if a['up'] else 'quieter'}", "step_brightness": lambda a: f"Make the screen {'brighter' if a['up'] else 'darker'}",
     "set_brightness": lambda a: f"Set the brightness to {a['percent']}%", "take_screenshot": lambda _a: "Save a screenshot to your Pictures folder",
     "lock_screen": lambda _a: "Lock the screen", "switch_workspace": lambda a: f"Go to workspace {a['number']}",
+    "open_space": lambda a: f"Open the workspace “{a['name']}” with everything that belongs to it",
     "set_reminder": lambda a: f"Remind you in {reminders.spoken(max(1, a['seconds']))}: “{a['text'][:120]}”",
     "search_files": lambda a: f"Search your files for “{a['query']}” and share the matching file names with the model",
     "read_file": lambda a: f"Read “{a['path']}” and send its text to the model", "list_folder": lambda a: f"Share the names of what is in “{a['path']}” with the model",

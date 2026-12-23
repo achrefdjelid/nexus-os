@@ -69,7 +69,7 @@ class SettingsApp(NexusApp):
         self.heading = label("", "set-title")
         self.tabs = Gtk.Box(css_classes=["set-tabs"], spacing=4)
         self.tab_buttons: dict[str, Gtk.ToggleButton] = {}
-        self.tab_scroll = Gtk.ScrolledWindow(child=self.tabs, vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.EXTERNAL, propagate_natural_height=True)
+        self.tab_scroll = Gtk.ScrolledWindow(child=self.tabs, vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.EXTERNAL, propagate_natural_height=True, css_classes=["set-tabs-view"])
         self.stack = Gtk.Stack(vexpand=True)
         self.results = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
         self.results.connect("row-activated", lambda _l, row: (self.clear_search(), self.open_page(row.ident)))

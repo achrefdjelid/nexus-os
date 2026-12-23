@@ -308,7 +308,7 @@ class Templates(Temp):
                     self.readable(rule["color"], self.solid(rule.get("background-image", "") + rule.get("background-color", "")), 4.5, f"{f.name}: {selector.strip()}")
 
     def test_every_template_is_complete(self):
-        self.assertEqual(len(looks.LOOKS), 13)
+        self.assertEqual(list(looks.LOOKS)[:2] + [len(looks.LOOKS), looks.DEFAULT], ["ashref", "atelier", 10, "atelier"])
         self.assertEqual(looks.LOOKS["ashref"].defaults["appearance.accent"], "lagoon")
         for name, look in looks.LOOKS.items():
             for wall in look.walls:
@@ -325,10 +325,11 @@ class Templates(Temp):
                 for scheme in ("dark", "light"):                                 # the colours of the text editor
                     xml = (ROOT / "data/styles" / f"ashref-{name}-{scheme}.xml").read_text()
                     self.assertIn(f'background="{theme.tokens(scheme, look.accent, look=name)["view"]}"', xml, "run tools/styles.py")
-        self.assertEqual(looks.of("no such thing"), looks.LOOKS["ashref"])
+        self.assertEqual(looks.of("no such thing"), looks.LOOKS["atelier"])
 
     def test_a_template_decides_until_the_person_does(self):
         s = config.Settings(self.dir / "settings.json")
+        s.choose("ashref")
         before = {k: s.get(k) for k in looks.KEYS}
         for name, look in looks.LOOKS.items():
             s.choose(name)
@@ -351,7 +352,19 @@ class Templates(Temp):
         f = self.dir / "settings.json"
         f.write_text(json.dumps({"appearance.accent": "rose", "bar.layout": "taskbar", "bar.style": "full", "appearance.scheme": "light"}))
         s = config.Settings(f)
-        self.assertEqual((s.get("appearance.template"), s.get("appearance.accent"), s.get("bar.layout"), s.get("appearance.scheme")), ("ashref", "rose", "taskbar", "light"))
+        self.assertEqual((s.get("appearance.template"), s.get("appearance.accent"), s.get("bar.layout"), s.get("appearance.scheme")), ("atelier", "rose", "taskbar", "light"))
+
+    def test_a_template_that_is_gone_gives_way_to_the_first_choice(self):
+        """Orbit, Velvet and Skyline were taken out in 4.2.0: what belonged to them goes with them, everything else stays."""
+        f = self.dir / "settings.json"
+        for gone in ("orbit", "velvet", "skyline"):
+            f.write_text(json.dumps({"appearance.template": gone, "appearance.accent": "electric", "bar.size": 70, "appearance.scheme": "light", "workspaces.count": 6}))
+            s = config.Settings(f)
+            look = looks.LOOKS["atelier"].defaults
+            self.assertEqual((s.get("appearance.template"), s.get("appearance.accent")), ("atelier", look["appearance.accent"]))
+            self.assertEqual((s.get("appearance.scheme"), s.get("workspaces.count")), ("light", 6))
+            s.choose("ember")
+            self.assertEqual(config.Settings(f).get("appearance.template"), "ember")
 
     def test_the_login_and_the_lock_screen(self):
         for name in looks.LOOKS:
@@ -364,13 +377,13 @@ class Templates(Temp):
     def test_only_designs_of_the_system_reach_the_login_screen(self):
         f = self.dir / "state" / "login-look.json"
         with unittest.mock.patch.object(nexusd, "LOGIN_LOOK", f):
-            nexusd.Service().SetLoginLook(1000, "orbit", "electric")
-            self.assertEqual(json.loads(f.read_text()), {"template": "orbit", "accent": "electric"})
+            nexusd.Service().SetLoginLook(1000, "onyx", "electric")
+            self.assertEqual(json.loads(f.read_text()), {"template": "onyx", "accent": "electric"})
             self.assertEqual(f.stat().st_mode & 0o777, 0o644)
-            for template, accent in (("../../etc/passwd", "electric"), ("orbit", "x; }"), ("", "")):
+            for template, accent in (("../../etc/passwd", "electric"), ("onyx", "x; }"), ("", "")):
                 with self.assertRaises(nexusd.Failure):
                     nexusd.Service().SetLoginLook(1000, template, accent)
-        self.assertEqual(nexusd.action_for("SetLoginLook", 1000, ("orbit", "sky")), "org.nexusos.system.login-look")
+        self.assertEqual(nexusd.action_for("SetLoginLook", 1000, ("onyx", "sky")), "org.nexusos.system.login-look")
 
 
 class Compositor(Temp):

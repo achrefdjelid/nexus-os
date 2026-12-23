@@ -1,10 +1,10 @@
 /* Denim: one pale sheet. Keys are pressed out of it, wells into it, and what is on is denim blue. */
-.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 12px 26px var(--nx-shadow); }
+.pane:not(.bar-pane):not(.side-pane):not(.popup):not(.nx-osd) { box-shadow: 0 12px 26px var(--nx-shadow); }
 .pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: none; background-image: none; box-shadow: inset 2px 2px 2px 0 var(--nx-lit), inset -2px -2px 3px 0 var(--nx-edge-low); }
 .pane.side-pane > .glass { background-image: var(--nx-rail-fill); }
 .task-face { border-radius: 99px; padding: 6px 7px; }
 .bar button.task.active .task-face { background-color: transparent; box-shadow: var(--nx-sunk); }
-.role-top .bar button.bar-button, .bar button.bar-search { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
+.bar button.bar-search { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
 .bar button.bar-search { box-shadow: var(--nx-sunk); }
 .nx-search, entry { border: none; border-radius: 99px; background-color: transparent; box-shadow: var(--nx-sunk); }
 .nx-search:focus-within, entry:focus-within { box-shadow: var(--nx-sunk), 0 0 0 2px var(--nx-accent-text); outline: none; }

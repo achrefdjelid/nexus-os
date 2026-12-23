@@ -35,9 +35,26 @@ class Forms(unittest.TestCase):
             self.assertLessEqual(set(form), set(forms.PLAIN), name)
 
     def test_no_two_templates_share_a_way_to_go_about(self):
-        for part in ("nav", "menu", "quick", "clock", "gauge", "hub"):
+        for part in ("nav", "menu", "quick", "clock", "gauge", "hub", "browser"):
             used = [(forms.PLAIN | f)[part] for f in forms.FORMS.values()]
             self.assertEqual(len(set(used)), len(used), part)
+
+    def test_the_colours_of_charts_and_spaces_can_be_seen(self):
+        from nexus.core import theme
+        for name, look in looks.LOOKS.items():
+            for scheme, least in (("light", 1.6), ("dark", 2.0)):
+                got = theme.series({"appearance.template": name, "appearance.scheme": scheme, "appearance.accent": look.accent})
+                ground = theme.tokens(scheme, look.accent, look=name)["window"]
+                self.assertEqual(len(set(got)), 5, f"{name}, {scheme}")
+                for color in got:
+                    self.assertGreaterEqual(theme.contrast(color, ground), least, f"{name}, {scheme}: {color}")
+
+    def test_no_template_repaints_the_writing_on_the_chosen_row(self):
+        """A rule for the rows of one arrangement is stronger than the shared one for the chosen row: it must say that colour again."""
+        for sheet in [*(ROOT / "data/css/looks").glob("*.css"), ROOT / "data/css/forms.css"]:
+            text = sheet.read_text()
+            for form in re.findall(r"^(\.nav-[a-z]+) \.set-rail > row \{[^}]*(?<![-\w])color:", text, re.M):
+                self.assertRegex(text, re.escape(form) + r" \.set-rail > row:selected \{[^}]*color: var\(--nx-pick-ink\)", sheet.name)
 
     def test_every_gauge_can_be_drawn(self):
         import cairo

@@ -212,6 +212,18 @@ def media():
     return a.ball(39, 49.5, 7.5, "#b9acea", "#6a58ab").ball(52, 44.5, 7.5, "#b9acea", "#6a58ab")
 
 
+def workspace():
+    a = Art().ground()
+    a.block(6, 7, 24, 24, 7, "#7fb3c4", "#3f7f96")
+    a.block(34, 7, 24, 24, 7, *MILK)
+    a.block(6, 35, 24, 24, 7, *MILK)
+    a.block(34, 35, 24, 24, 7, "#a99ae0", "#6d5cb4")
+    a.line("M12.500 19.500l4 4 7.500-8.500", "#ffffff", 3.4)
+    a.line("M41 16h10M41 22.500h6", "#9db0c3", 3)
+    a.line("M13 44h10M13 50.500h6", "#9db0c3", 3)
+    return a.line("M46 41.500v6l4 2.500", "#ffffff", 3.2)
+
+
 def notes():
     a = Art().ground()
     a.block(8, 7, 46, 53, 8, *MILK)
@@ -466,7 +478,7 @@ def package():
 
 APPS = {"Files": files, "Settings": settings, "Terminal": terminal, "Browser": browser, "Store": store, "Editor": editor, "Media": media, "Notes": notes,
         "Calendar": calendar, "Calculator": calculator, "Images": images, "Monitor": monitor, "Archive": archive, "Backup": backup, "Screenshot": screenshot,
-        "Clock": clock, "Reader": reader, "Security": security, "Installer": installer, "Launcher": launcher, "Welcome": welcome, "Hub": hub}
+        "Clock": clock, "Reader": reader, "Security": security, "Installer": installer, "Launcher": launcher, "Welcome": welcome, "Hub": hub, "Workspace": workspace}
 PLACES = {"folder": files, "folder-documents": sign(s_doc), "folder-download": sign(s_down), "folder-music": sign(s_music), "folder-pictures": sign(s_pic),
           "folder-videos": sign(s_video), "folder-publicshare": sign(s_share), "folder-templates": sign(s_template), "user-home": sign(s_home),
           "user-desktop": sign(s_desk), "user-trash": trash(False), "user-trash-full": trash(True)}

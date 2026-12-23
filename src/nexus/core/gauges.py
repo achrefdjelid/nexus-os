@@ -7,7 +7,7 @@ import math
 
 TAU = math.tau
 FULL = (0.93, 0.34, 0.27)                 # a drive that is nearly full
-WIDE = ("tube", "bar", "line", "trough", "slide", "vial")            # these are lines; the others are round
+WIDE = ("tube", "trough", "slide", "vial")            # these are lines; the others are round
 
 
 def rounded(cr, x, y, w, h, r):
@@ -137,52 +137,6 @@ def knob(cr, w, h, at, fg, accent, other):
     cr.fill()
 
 
-def bar(cr, w, h, at, fg, accent, other):
-    """Ten short lines, of which some are lit."""
-    n, gap = 10, 5
-    wide = (w - gap * (n - 1)) / n
-    t = min(h, 12)
-    for i in range(n):
-        rounded(cr, i * (wide + gap), (h - t) / 2, wide, t, t / 2)
-        lit = min(1, max(0, at * n - i))
-        cr.set_source_rgba(*(accent if lit > 0 else fg), 0.35 + 0.65 * lit if lit > 0 else 0.18)
-        cr.fill()
-
-
-def halo(cr, w, h, at, fg, accent, other):
-    """A thin line of light."""
-    r = min(w, h) / 2 - 8
-    cr.translate(w / 2, h / 2)
-    arc(cr, r, 0, TAU, 1.5, fg, 0.20)
-    start = -math.pi / 2
-    for width, alpha in ((14, 0.10), (9, 0.18), (5, 0.32)):
-        arc(cr, r, start, TAU * max(0.02, at), width, accent, alpha)
-    arc(cr, r, start, TAU * max(0.02, at), 2.5, tuple(c + (1 - c) * 0.35 for c in accent))
-
-
-def line(cr, w, h, at, fg, accent, other):
-    """A hair line, a brighter part, and a mark where it ends."""
-    y = round(h / 2) + 0.5
-    cr.set_line_cap(1)
-    cr.set_line_width(2)
-    cr.set_source_rgba(*fg, 0.18)
-    cr.move_to(2, y)
-    cr.line_to(w - 2, y)
-    cr.stroke()
-    x = 2 + (w - 4) * at
-    cr.set_line_width(3)
-    cr.set_source_rgb(*accent)
-    cr.move_to(2, y)
-    cr.line_to(x, y)
-    cr.stroke()
-    cr.set_line_width(1.5)
-    cr.move_to(x, y - 8)
-    cr.line_to(x, y + 8)
-    cr.stroke()
-    cr.arc(x, y - 8, 3, 0, TAU)
-    cr.fill()
-
-
 def cell(cr, w, h, at, fg, accent, other):
     """A disc in a metal frame that fills with grey from below."""
     import cairo
@@ -304,7 +258,7 @@ def vial(cr, w, h, at, fg, accent, other):
     cr.stroke()
 
 
-KINDS = {"ring": ring, "tube": tube, "orb": orb, "ticks": ticks, "knob": knob, "bar": bar, "halo": halo, "line": line,
+KINDS = {"ring": ring, "tube": tube, "orb": orb, "ticks": ticks, "knob": knob,
          "cell": cell, "trough": trough, "slide": slide, "donut": donut, "vial": vial}
 
 
@@ -382,15 +336,9 @@ def graph(kind, cr, w, h, rows, fg):
             cr.close_path()
             cr.set_source_rgba(*tone, 0.26 if kind == "area" else 0.14)
             cr.fill()
-        if first and kind in ("marker", "line"):
+        if first and kind == "line":
             x, y = pts[-1]
             x -= 4
-            if kind == "marker":
-                cr.set_line_width(1.2)
-                cr.set_source_rgba(*tone, 0.55)
-                cr.move_to(x, 0)
-                cr.line_to(x, h)
-                cr.stroke()
             cr.set_source_rgb(*tone)
             cr.arc(x, y, 3.6, 0, TAU)
             cr.fill()

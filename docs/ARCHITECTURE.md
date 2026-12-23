@@ -94,7 +94,7 @@ Movement does not depend on the material. Every kind of it is a setting (`motion
 applications and by `nexus.core.wfconfig` for the compositor; lengths are times, never numbers of frames. `nexus.shell.hints` tells the
 compositor where the taskbar icons are, so a minimised window can fly into its own. `nexus.core.fonts` holds the typefaces.
 
-**Templates.** `nexus.core.looks` holds the thirteen designs: for each a table of colours by night and by day, corner sizes, the
+**Templates.** `nexus.core.looks` holds the ten designs: for each a table of colours by night and by day, corner sizes, the
 material of keys and cards, icons, wallpapers and the arrangement it starts with. `data/css/looks/NAME.css` adds the rules a table
 cannot express. The settings a template decides (`looks.KEYS`) are starting values: `Settings.choose()` puts what the person changed
 aside with the old template and brings back what was changed in the new one. The login screen runs as another user, so the shell
@@ -107,6 +107,20 @@ editor. The unit tests measure the contrast of every template with every accent 
 `tools/brand3d.py` renders the logo, `tools/clay.py` and `tools/terrace.py` the wallpaper of the first design (a small ray marcher in numpy), `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the
 wallpapers and `tools/make_art.py` makes the rest. The style sheets are in `data/css/`;
 `nexus.core.theme` turns the user's settings into the variables they use.
+
+## Workspaces
+
+`nexus.core.spaces` is the model: a space has a name, a desktop, applications, files, web addresses, tasks and notes, kept in
+`~/.local/share/nexus/spaces.json`; the minutes of each day are in `spaces-time.json`. It reads a damaged file as an empty one. The shell's
+`nexus.shell.spaces` does what needs the desktop: it opens and closes a space, notices which one the person is in, counts the time,
+runs the focus timer and keeps notifications quiet. `nexus.apps.workspace` is the window; it asks the shell through D-Bus.
+
+## The browser's first page
+
+`nexus.apps.browser` is the system's own browser (WebKitGTK). `nexus.core.startpage` writes its first page as one document
+without anything from the network, with a content security policy that allows nothing but its own style and script. It has an address
+scheme of its own (`ashref:`), which web sites can neither open, frame nor read; the commands on the page work only from that page and
+only after a click or key. `nexus.core.forms` says which of the ten arrangements of tabs and address bar a template has.
 
 ## The Store's catalogue
 

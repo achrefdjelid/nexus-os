@@ -37,6 +37,7 @@ class Windows(GObject.Object):
         self.views: dict[int, dict] = {}
         self.outputs: list[dict] = []
         self.focused: int | None = None
+        self.last: int | None = None         # the window that had the keyboard last
         self._pending = 0
         self._connect()
 
@@ -79,6 +80,7 @@ class Windows(GObject.Object):
         self.views = {i: views[i] for i in order}  # keep taskbar order stable
         self.outputs = outputs
         self.focused = next((i for i, v in views.items() if v["activated"]), None)
+        self.last = self.focused if self.focused is not None else self.last
         if changed:
             self.emit("changed")
         if moved:
@@ -138,6 +140,11 @@ class Windows(GObject.Object):
         if self.views.get(view, {}).get("minimized"):
             self._try(self.wf.minimize, view, False)
         self._try(self.wf.focus, view)
+
+    def give_back(self):
+        """The keyboard goes back to the window that had it, unless that is closed or put away."""
+        if self.last in self.views and not self.views[self.last].get("minimized"):
+            self._try(self.wf.focus, self.last)
 
     def minimize(self, view: int):
         self._try(self.wf.minimize, view, True)

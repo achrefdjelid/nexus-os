@@ -11,7 +11,7 @@ from . import calc
 PAGES = [  # id, title, keywords, icon
     ("home", "Overview", "settings home start summary", "user-home-symbolic"),
     ("account", "Account", "my name picture photo avatar password profile sign in online", "avatar-default-symbolic"),
-    ("templates", "Templates", "design theme look style whole glass aurora clay ember skyline orbit velvet atelier denim haven monolith onyx skin", "preferences-desktop-theme-symbolic"),
+    ("templates", "Templates", "design theme look style whole glass atelier denim haven monolith onyx aurora clay ember skin", "preferences-desktop-theme-symbolic"),
     ("appearance", "Appearance", "theme dark light accent colour color wallpaper background effects blur font text typeface letters bold", "applications-graphics-symbolic"),
     ("animations", "Animations", "motion movement effects minimise minimize slide zoom fire speed transition elastic wobbly cube taskbar hide", "media-playlist-shuffle-symbolic"),
     ("taskbar", "Dock and taskbar", "panel dock bar top side panel layout studio position left right top bottom hide size pinned clock workspaces", "view-dual-symbolic"),
@@ -82,7 +82,7 @@ def score(query: str, title: str, extra: str = "") -> float:
     return 0
 
 
-def find(query: str, apps=(), files=None, plugins=None, limit: int = 12) -> list[Result]:
+def find(query: str, apps=(), files=None, plugins=None, limit: int = 12, spaces=()) -> list[Result]:
     """`apps` are Gio.AppInfo-like objects, `files` is a callable returning paths, `plugins` a callable returning dicts."""
     out: list[Result] = []
     query = query.strip()
@@ -98,6 +98,9 @@ def find(query: str, apps=(), files=None, plugins=None, limit: int = 12) -> list
         s = score(query, a.get_display_name(), " ".join((a.get_description() or "", " ".join(getattr(a, "get_keywords", list)() or []))))
         if s:
             out.append(Result("app", a.get_display_name(), a.get_description() or "Application", a.get_icon(), a, s + 4))
+    for sp in spaces:
+        if s := score(query, sp.name, "workspace space open " + sp.kind):
+            out.append(Result("action", sp.name, "Open this workspace", sp.sign, f"space-open {sp.id}", s + 5))
     for ident, title, words, icon in PAGES:
         if s := score(query, title, words):
             out.append(Result("setting", title, "Settings", icon, ident, s))

@@ -35,10 +35,13 @@ ACCOUNT = Path(__file__).with_name("test-account.env")
 SHOTS = WORK / "test-shots"
 ACCENT = (79, 147, 255)      # the mark on the boot splash
 LIT = (68, 137, 143)         # the chosen row of the boot menu (data/grub/select_c.png)
-# The installer window at 1280x800: sidebar rows and the controls the test uses.
+# The installer window: sidebar rows and the controls the test uses, as they are when the window has the place and size in WINDOW.
+# Where it opens depends on the template of the desktop, so find_window() measures it and tap() moves the points along.
+WINDOW = (164, 62, 1026, 664)
 CHOSEN = (59, 133, 140)      # the row of the sidebar that is lit
 PAGES = {"welcome": 189, "location": 226, "keyboard": 263, "partitions": 300, "users": 337, "summary": 374, "install": 411, "finish": 448}
 NEXT, ERASE, ENCRYPT = (1046, 701), (470, 153), (362, 467)
+ENCRYPT_UEFI = (362, 506)
 NAME, LOGIN, HOST, PASSWORD, PASSWORD_AGAIN, AUTOLOGIN = (453, 145), (453, 215), (453, 285), (453, 355), (659, 355), (362, 394)
 INSTALL_NOW = (732, 442)
 WELCOME_INSTALL = (676, 522)
@@ -74,16 +77,26 @@ class Run:
     def shot(self, tag: str) -> Path:
         return self.vm.screenshot(SHOTS / f"{self.name}-{tag}.png")
 
+    def find_window(self) -> None:
+        out = self.vm.ush("PYTHONPATH=/usr/lib/nexus python3 -c 'import json; from nexus.core.wayfire import Wayfire; print(json.dumps([v[\"geometry\"] for v in Wayfire().views() if \"calamares\" in v[\"app-id\"]]))'")[1]
+        g = json.loads(out.splitlines()[-1])[0]
+        self.moved = g["x"] - WINDOW[0], g["y"] - WINDOW[1], g["y"] + g["height"] - WINDOW[1] - WINDOW[3]
+
+    def tap(self, at: tuple[int, int]) -> None:
+        """Click a control of the installer: those near the lower edge keep their distance to it, the question in the middle half of it."""
+        dx, top, bottom = self.moved
+        self.vm.click(at[0] + dx, at[1] + (bottom if at in (NEXT, ENCRYPT, ENCRYPT_UEFI) else (top + bottom) // 2 if at == INSTALL_NOW else top))
+
     def page(self) -> str:
         from PIL import Image
         im = Image.open(self.shot("page")).convert("RGB")
         for name, y in PAGES.items():
-            if all(abs(c - t) < 12 for c, t in zip(im.getpixel((175, y)), CHOSEN)):
+            if all(abs(c - t) < 12 for c, t in zip(im.getpixel((175 + self.moved[0], y + self.moved[1])), CHOSEN)):
                 return name
         return ""
 
     def goto(self, page: str, click: tuple[int, int] = NEXT, timeout: float = 15) -> None:
-        self.vm.click(*click)
+        self.tap(click)
         try:
             self.vm.until(lambda: self.page() == page, timeout, 0.7, f"installer page '{page}'")
         except VMError:
@@ -91,7 +104,7 @@ class Run:
             raise
 
     def field(self, at: tuple[int, int], text: str) -> None:
-        self.vm.click(*at)
+        self.tap(at)
         self.vm.key("ctrl+a")
         self.vm.type(text)
         time.sleep(0.2)
@@ -184,17 +197,19 @@ class Run:
         else:
             self.vm.click(*WELCOME_INSTALL)
         self.vm.until(lambda: "requirements have been checked" in self.sh(f"cat {LOG} 2>/dev/null"), 40, 1, "the installer window")
+        time.sleep(1.5)
+        self.find_window()
         self.vm.until(lambda: self.page() == "welcome", 20, 0.7, "the installer's first page")
         for page in ("location", "keyboard", "partitions"):
             self.goto(page)
         time.sleep(1.5)
         self.choose_drive()
-        self.vm.click(*ERASE)
+        self.tap(ERASE)
         time.sleep(1.5)
         if self.a.encrypt:
             # The checkbox sits lower on UEFI machines, where the page has no boot-loader location row. Its two
             # passphrase boxes appear beside it and are reached with Tab.
-            self.vm.click(ENCRYPT[0], ENCRYPT[1] + (39 if self.uefi else 0))
+            self.tap(ENCRYPT_UEFI if self.uefi else ENCRYPT)
             time.sleep(0.8)
             for _ in range(2):
                 self.vm.key("tab")
@@ -209,14 +224,14 @@ class Run:
         self.field(PASSWORD, self.acct["TEST_PASSWORD"])
         self.field(PASSWORD_AGAIN, self.acct["TEST_PASSWORD"])
         if self.a.autologin:
-            self.vm.click(*AUTOLOGIN)
+            self.tap(AUTOLOGIN)
         self.shot("users")
         self.goto("summary")
         self.shot("summary")
-        self.vm.click(*NEXT)                               # the same button now reads "Install"
+        self.tap(NEXT)                               # the same button now reads "Install"
         time.sleep(1.5)
         self.shot("confirm")
-        self.vm.click(*INSTALL_NOW)
+        self.tap(INSTALL_NOW)
         started = time.time()
 
         def finished():

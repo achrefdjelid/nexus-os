@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Workspace
+Comment=Work, study and projects, each with its own apps, files and tasks
+Exec=nexus-app workspace
+Icon=org.nexusos.Workspace
+Categories=Office;ProjectManagement;
+Keywords=space;study;work;focus;tasks;pomodoro;project;timer;
+StartupWMClass=org.nexusos.Workspace
+Terminal=false

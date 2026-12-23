@@ -30,8 +30,8 @@ def login_look() -> tuple[str, str]:
         found = json.loads(LOOK.read_text())
         look, accent = found["template"], found["accent"]
     except (OSError, ValueError, KeyError, TypeError):
-        look, accent = "ashref", ""
-    look = look if look in looks.LOOKS else "ashref"
+        look, accent = looks.DEFAULT, ""
+    look = look if look in looks.LOOKS else looks.DEFAULT
     return look, accent if accent in ACCENTS else looks.of(look).accent
 
 

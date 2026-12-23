@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..core import account, forms, search, theme, ui
+from ..core import account, forms, search, ui
 from ..core.frame import Reel, Strip
 from ..core.index import Index
 from ..core.recent import recent_files
@@ -29,7 +29,7 @@ class Launcher(Overlay):
     def __init__(self, shell):
         super().__init__(shell)
         self.form = forms.of(shell.settings, "menu")
-        self.columns = {"panel": 5, "sheet": 7, "bubbles": 6, "blocks": 3, "column": 4, "poster": 6, "theatre": 6, "list": 2,
+        self.columns = {"panel": 5, "sheet": 7, "bubbles": 6, "blocks": 3, "column": 4,
                         "desk": 4, "pads": 5, "rooms": 3, "stack": 1, "lens": 4}[self.form]
         self.index: Index | None = None
         self.results: list[search.Result] = []
@@ -48,7 +48,7 @@ class Launcher(Overlay):
             spacing=4, halign=Gtk.Align.CENTER, css=("hub-power",))
         # The pages
         self.pinned, self.grid = self.flow(), self.flow()
-        two = 1 if self.form in ("column", "blocks", "stack") else 3 if self.form in ("sheet", "poster", "theatre") else 2
+        two = 1 if self.form in ("column", "blocks", "stack") else 3 if self.form == "sheet" else 2
         self.files = Gtk.FlowBox(max_children_per_line=two, min_children_per_line=two, homogeneous=True, selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True,
                                  row_spacing=4, column_spacing=6, css_classes=["hub-files"])
         self.files.connect("child-activated", lambda _g, c: self.open_path(c.path))
@@ -64,7 +64,7 @@ class Launcher(Overlay):
         for name, child in (("home", home), ("apps", box(self.title, self.grid, vertical=True, spacing=6)), ("results", self.list)):
             self.stack.add_named(Gtk.ScrolledWindow(child=child, hscrollbar_policy=Gtk.PolicyType.NEVER), name)
         self.stack.add_named(self.empty, "empty")
-        self.hello, self.today, self.picture = label("", "menu-hello"), label("", ("menu-today", "dim")), None
+        self.hello, self.today = label("", "menu-hello"), label("", ("menu-today", "dim"))
         self.card.add_css_class(f"menu-{self.form}")
         self.card.append(self.arrange(power))
         apps = Gio.AppInfoMonitor.get()
@@ -108,30 +108,6 @@ class Launcher(Overlay):
             who = Gtk.Button(child=face, css_classes=["round-who"], has_frame=False, valign=C)
             who.connect("clicked", lambda *_: self.settings_page("account"))
             size, body = (440, 720), box(box(greeting(), who), self.entry, strip, self.stack, power, vertical=True, spacing=14, css=("menu-body",))
-        elif form in ("poster", "theatre"):       # skyline and orbit: a picture leads
-            self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, css_classes=["menu-picture"])
-            ground = box()                         # the picture itself would ask for its full height
-            ground.set_size_request(-1, 170 if form == "poster" else 210)
-            words = box(label("Today" if form == "poster" else "Featured", "menu-chip", halign=S), self.hello, self.today, vertical=True, spacing=6, css=("menu-words",), valign=E)
-            hero = Gtk.Overlay(child=ground, css_classes=["menu-hero"], overflow=Gtk.Overflow.HIDDEN)
-            hero.add_overlay(self.picture)
-            hero.add_overlay(words)
-            if form == "poster":
-                strip = Reel(self.groups("text", css=("tabs",)))
-                top = box(self.entry, box(strip, halign=C, hexpand=True), self.who, spacing=12)
-                self.entry.set_hexpand(False)
-                self.entry.set_size_request(230, -1)
-                size, body = (1040, 700), box(top, hero, box(self.stack, vexpand=True), power, vertical=True, spacing=14, css=("menu-body",))
-                self.stack.set_hexpand(True)
-            else:
-                rail = box(Gtk.Image(icon_name=account.LOGO, pixel_size=44, margin_bottom=8), self.groups("stack", vertical=True, css=("rail",), spacing=4), box(vexpand=True), power, vertical=True, css=("nav-spine",))
-                power.set_orientation(Gtk.Orientation.VERTICAL)
-                self.entry.add_css_class("over")
-                self.entry.set_halign(E)
-                self.entry.set_valign(S)
-                self.entry.set_size_request(290, -1)
-                hero.add_overlay(self.entry)
-                size, body = (1060, 740), box(rail, box(hero, self.stack, vertical=True, spacing=12, css=("menu-body",), hexpand=True))
         elif form == "desk":                      # atelier: a clock on the wall, the groups on a card, the applications in a tray
             from .widgets import Drawing, roman
             dial = self.dial = Drawing(self.shell, 128, 128, roman)
@@ -157,17 +133,11 @@ class Launcher(Overlay):
             who.connect("clicked", lambda *_: self.settings_page("account"))
             tabs = box(self.groups("icon", vertical=True, css=("tabs-out",), spacing=10), box(vexpand=True), vertical=True, css=("menu-behind",))
             size, body = (540, 740), box(box(box(who, power), self.entry, self.stack, vertical=True, spacing=14, css=("menu-body",), hexpand=True), tabs)
-        elif form == "lens":                      # onyx: a plate of clear glass with lenses, and heavy words under it
+        else:                                     # onyx: a plate of clear glass with lenses, and heavy words under it
             plate = box(self.groups("icon", css=("lenses",), spacing=14, across=2), css=("lens-plate",))
             left = box(plate, box(self.hello, self.today, vertical=True, css=("lens-words",)), box(vexpand=True), power, vertical=True, spacing=16, css=("menu-body", "lens-side"))
             left.set_size_request(226, -1)
             size, body = (860, 660), box(left, box(box(self.entry, self.who, spacing=12), self.stack, vertical=True, spacing=14, css=("menu-body",), hexpand=True))
-        else:                                     # velvet: words in a list that fades, names beside small pictures
-            rail = box(box(Gtk.Image(icon_name="nexus-mark-symbolic", pixel_size=20), label("Ashref OS", "brand"), spacing=9, css=("menu-brand",)),
-                       self.groups("both", vertical=True, css=("fades",), spacing=2), box(vexpand=True), self.who, vertical=True, spacing=8, css=("menu-black",))
-            rail.set_size_request(208, -1)
-            self.entry.set_hexpand(True)
-            size, body = (820, 620), box(rail, box(box(greeting(), power, spacing=8), self.entry, self.stack, vertical=True, spacing=12, css=("menu-body",), hexpand=True))
         body.set_vexpand(True)
         self.size = size
         self.card.set_size_request(*size)
@@ -226,10 +196,10 @@ class Launcher(Overlay):
 
     def tile(self, a) -> Gtk.FlowBoxChild:
         icon = a.get_icon() or Gio.ThemedIcon.new("application-x-executable")
-        if self.form in ("blocks", "list"):               # the name stands beside the picture
+        if self.form == "blocks":               # the name stands beside the picture
             words = box(label(a.get_display_name(), "rt", ellipsize=Pango.EllipsizeMode.END, max_width_chars=14),
-                        label(a.get_description() or "", ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=14 if self.form == "blocks" else 26), vertical=True, valign=Gtk.Align.CENTER)
-            face = box(Gtk.Image(gicon=icon, pixel_size=42 if self.form == "blocks" else 36), words, spacing=10, css=("tile", "tile-row"))
+                        label(a.get_description() or "", ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=14), vertical=True, valign=Gtk.Align.CENTER)
+            face = box(Gtk.Image(gicon=icon, pixel_size=42), words, spacing=10, css=("tile", "tile-row"))
         elif self.form == "stack":                        # a slab: picture, name, and a pill at the end
             name = label(a.get_display_name(), "slab-name", ellipsize=Pango.EllipsizeMode.END, hexpand=True)
             face = box(Gtk.Image(gicon=icon, pixel_size=34), name, label("Open", "slab-pill", valign=Gtk.Align.CENTER), spacing=14, css=("tile", "slab"))
@@ -297,7 +267,7 @@ class Launcher(Overlay):
 
     def refresh(self):
         s = self.shell.settings
-        self.place("middle" if self.form in ("bubbles", "poster", "theatre", "desk", "lens") else "dock" if s.get("bar.layout") == "studio" else "center" if self.form in ("sheet", "column", "rooms") or s.get("bar.position") not in ("bottom", "top") else "start")
+        self.place("middle" if self.form in ("bubbles", "desk", "lens") else "dock" if s.get("bar.layout") == "studio" else "center" if self.form in ("sheet", "column", "rooms") or s.get("bar.position") not in ("bottom", "top") else "start")
         try:                                              # on a small screen the menu is as high as there is room for
             free = self.monitor.get_geometry().height - self.card.get_margin_top() - self.card.get_margin_bottom()
             self.card.set_size_request(self.size[0], min(self.size[1], max(420, free)))
@@ -316,23 +286,12 @@ class Launcher(Overlay):
     def greet(self):
         import time
         first = (account.name().split() or [account.login()])[0]
-        if self.form == "list":
-            self.hello.set_markup(f"Welcome, <span foreground='{theme.of(self.shell.settings)['accent-text']}'>{GLib.markup_escape_text(first)}</span>")
-        else:
-            self.hello.set_label(time.strftime("%A") if self.form == "poster" else "Welcome home" if self.form == "rooms" else first if self.form == "stack"
-                                 else time.strftime("%A").upper() if self.form == "lens" else f"Hi {first}")
+        self.hello.set_label("Welcome home" if self.form == "rooms" else first if self.form == "stack" else time.strftime("%A").upper() if self.form == "lens" else f"Hi {first}")
         if self.form == "desk":
             self.dial.queue_draw()
         if self.form == "rooms":
             self.sky.set_from_icon_name("weather-clear-symbolic" if 6 <= time.localtime().tm_hour < 19 else "weather-clear-night-symbolic")
         self.today.set_label(time.strftime("%-d %B %Y"))
-        if self.picture is not None:
-            path = theme.picture(self.shell.settings)
-
-            def read():
-                from gi.repository import GdkPixbuf
-                return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 1100, 700, True))
-            ui.run_async(read, self.picture.set_paintable, lambda e: self.shell.log.info("menu picture: %s", e))
 
     # -- search
     def find_files(self, text: str) -> list[str]:
@@ -357,7 +316,7 @@ class Launcher(Overlay):
                 self.show_group(self.group)
             self.stack.set_visible_child_name("home" if self.group == "home" else "apps")
             return
-        self.results = search.find(text, self.known, self.find_files, self.plugin_results)
+        self.results = search.find(text, self.known, self.find_files, self.plugin_results, spaces=self.shell.spaces.store.load())
         self.list.remove_all()
         for r in self.results:
             icon = r.icon

@@ -64,16 +64,14 @@ button.small { padding: 3px 11px; min-height: 26px; }
 .bar-part { padding: 0 2px; }
 .full .task-row { background-color: var(--nx-well); border-radius: var(--nx-r-row); margin: 3px 0; }
 .full.left .task-row, .full.right .task-row { margin: 0 3px; }
-.bar button.bar-button { border-radius: 99px; padding: 6px 11px; transition: background-color 150ms ease; }
-.left .bar button.bar-button, .right .bar button.bar-button { padding: 8px 6px; }
+.bar button.bar-button { border-radius: 99px; margin: 5px 1px; padding: 0 11px; transition: background-color 150ms ease; }
+.left .bar button.bar-button, .right .bar button.bar-button { margin: 1px 5px; padding: 8px 0; }
 .bar button.bar-button:hover { background-color: var(--nx-fill); }
-.bar button.bar-button:active { background-color: var(--nx-fill-strong); }
+.bar button.bar-button:active, .bar button.bar-button.open { background-color: var(--nx-fill-strong); }
+.bar button.bar-button.open { box-shadow: inset 0 1px 3px var(--nx-lift); }
 .bar button.nx-tray { padding: 6px; }
-/* in the upper bar every group is a key of its own */
-.role-top .bar button.bar-button { background-color: var(--nx-fill); box-shadow: var(--nx-raise); margin: 0 3px; padding: 6px 12px; }
-.role-top .bar button.bar-button:hover { background-color: var(--nx-fill-strong); }
-.role-top .bar button.nx-clock { background: none; box-shadow: none; padding: 6px 8px; }
-.role-top .bar button.nx-clock:hover { background-color: var(--nx-fill); }
+/* these keys have no plate of their own: one shows under the pointer, and stays while the panel of the key is open. The margin keeps it inside the bar. */
+.role-top .bar button.bar-button { margin: 4px 1px; padding: 0 11px; }
 .role-top .date { font-size: 1em; color: var(--nx-fg); }
 .role-top .task-face { padding: 3px 10px 3px 6px; }
 .bar button.bar-search { border-radius: 99px; padding: 7px 10px; background-color: var(--nx-fill); box-shadow: inset 0 1px 3px var(--nx-lift); transition: background-color 150ms ease; }
@@ -87,8 +85,6 @@ button.small { padding: 3px 11px; min-height: 26px; }
 /* the upper bar in pieces, and without any background */
 .top-pieces .pane.bar-pane, .top-pieces .pane.bar-pane > .glass { border-radius: 99px; }
 .role-top.islands .bar { padding: 0; }
-.role-top.islands .bar button.bar-button { background: none; box-shadow: none; margin: 0; }
-.role-top.islands .bar button.bar-button:hover { background-color: var(--nx-fill); }
 .role-top.islands .piece-brand, .role-top.islands .piece-status, .role-top.islands .piece-clock { padding: 0; }
 .role-top.islands .no-glass { text-shadow: 0 1px 6px var(--nx-halo, rgba(255, 255, 255, 0.55)); }
 .nx-spark image { color: var(--nx-accent-text); }
@@ -105,6 +101,10 @@ button.small { padding: 3px 11px; min-height: 26px; }
 .bottom .bar button.space.on, .top .bar button.space.on { min-width: 20px; }
 .left .bar button.space.on, .right .bar button.space.on { min-height: 20px; }
 .bar button.space.on { background-color: var(--nx-accent-text); }
+.bar button.space.used:not(.on) { background-color: color-mix(in srgb, var(--nx-accent-text) 55%, transparent); }
+.bar button.nx-space { margin-left: 4px; }
+.bar button.nx-space label { font-weight: 650; }
+.space-time { color: var(--nx-accent-text); }
 
 /* the side panel */
 .pane.side-pane { border-radius: var(--nx-r-pane); box-shadow: none; }
@@ -258,7 +258,7 @@ tooltip { border-radius: 10px; padding: 6px 11px; }
 popover.bar-tip > contents { padding: 5px 13px; border-radius: 99px; font-weight: 600; font-size: 0.92em; box-shadow: 0 4px 12px var(--nx-shadow); }
 
 /* Settings > Displays > Show numbers */
-.identify { background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); border-radius: 28px; padding: 22px 46px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
+.identify { background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); border-radius: 28px; padding: 22px 46px; }
 .identify .n { font-size: 96px; font-weight: 800; }
 
 /* the frame pulled over desktop icons */

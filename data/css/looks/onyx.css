@@ -1,5 +1,5 @@
 /* Onyx: thick clear glass with bright rims before a blue haze; lenses of white frost and polished black. */
-.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 14px 30px var(--nx-shadow); }
+.pane:not(.bar-pane):not(.side-pane):not(.popup):not(.nx-osd) { box-shadow: 0 14px 30px var(--nx-shadow); }
 .pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: 1px solid var(--nx-edge-soft); background-image: linear-gradient(165deg, var(--nx-sheen), rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 78%, var(--nx-sheen));
   box-shadow: inset 0 2px 2px 0 var(--nx-edge), inset 0 -2px 3px 0 var(--nx-edge-soft); }
 .task-face { border-radius: 99px; padding: 7px 8px; }
@@ -22,7 +22,6 @@ switch > slider { background-color: #f4f7ff; }
 
 /* -- how it is built: lenses side by side, white, black and clear; only the chosen one says its name */
 .lenses button.strip-key { min-width: 26px; min-height: 26px; padding: 12px; border-radius: 99px; }
-.lenses button.strip-key:not(:checked) label { font-size: 0; }
 .lenses button.strip-key:nth-child(3n+1) { color: #060a18; background-color: #dbe5fc; box-shadow: inset 0 2px 1px 0 #ffffff, inset 0 -3px 5px 0 rgba(110, 145, 240, 0.40), 0 5px 11px var(--nx-lift); }
 .lenses button.strip-key:nth-child(3n+2) { color: #ffffff; background-color: #080b16; box-shadow: inset 0 2px 1px 0 rgba(255, 255, 255, 0.60), inset 0 -5px 8px 0 rgba(95, 134, 255, 0.55), 0 5px 11px var(--nx-lift); }
 .lenses button.strip-key:nth-child(3n) { color: var(--nx-fg); background-color: var(--nx-fill); box-shadow: var(--nx-key); }

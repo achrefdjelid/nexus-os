@@ -245,7 +245,9 @@ class Task(Gtk.Button):
         if self.info:
             own.append(("New window" if self.views else "Open", self.new_window))
             for name in self.info.list_actions() if hasattr(self.info, "list_actions") else []:
-                own.append((self.info.get_action_name(name), lambda n=name: self.info.launch_action(n, None)))
+                text = self.info.get_action_name(name)
+                if text.casefold() not in [t.casefold() for t, _run in own]:
+                    own.append((text, lambda n=name: self.info.launch_action(n, None)))
             ident, pinned = self.info.get_id(), s.get("panel.pinned")
             if ident in pinned:
                 own.append(("Remove from the taskbar", lambda: s.set("panel.pinned", [p for p in pinned if p != ident])))
@@ -354,6 +356,7 @@ class Taskbar(Gtk.Window):
         self.row.add_controller(drop)
         middle = box(scroller, css=("bar-part",), **way)
 
+        self.opens: dict[str, list[Gtk.Button]] = {}      # the keys that open a panel; while it is open they stay pressed
         self.update_text = label()
         self.update = Gtk.Button(child=box(Gtk.Image(icon_name="software-update-available-symbolic"), *([] if upright else [self.update_text]), spacing=6),
                                  css_classes=["nx-update"], visible=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, focus_on_click=False)
@@ -363,10 +366,12 @@ class Taskbar(Gtk.Window):
         if s.get("bar.assistant"):
             spark = Gtk.Button(icon_name="nexus-spark-symbolic", css_classes=["bar-button", "nx-spark"], has_frame=False, focus_on_click=False, tooltip_text="Assistant (Super + Space)")
             spark.connect("clicked", lambda *_: shell.toggle("assistant", self.monitor))
+            self.opens["assistant"] = [spark]
             tail.append(spark)
         self.status = box(spacing=9, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, **way)
         quick = Gtk.Button(child=self.status, css_classes=["bar-button", "nx-status"], has_frame=False, focus_on_click=False, tooltip_text="Control Center (Super + A)")
         quick.connect("clicked", lambda *_: shell.toggle("quick", self.monitor))
+        self.opens["quick"] = [quick]
         scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE)
         scroll.connect("scroll", lambda _c, _x, y: shell.do("volume-down" if y > 0 else "volume-up") or True)
         quick.add_controller(scroll)
@@ -379,11 +384,13 @@ class Taskbar(Gtk.Window):
             bell = Gtk.Button(child=box(Gtk.Image(icon_name="nexus-bell-symbolic"), self.badge, spacing=6, valign=Gtk.Align.CENTER), css_classes=["bar-button", "nx-bell"], has_frame=False,
                               focus_on_click=False, tooltip_text="Notifications (Super + N)")
             bell.connect("clicked", lambda *_: shell.toggle("center", self.monitor))
+            self.opens["center"] = [bell]
             if s.get("top.bell"):
                 tail.insert_child_after(bell, self.tray)
         clock = Gtk.Button(child=box(when, *([] if self.role == "top" else [self.badge]), spacing=8, vertical=upright, valign=Gtk.Align.CENTER), css_classes=["bar-button", "nx-clock"], has_frame=False, focus_on_click=False,
                            tooltip_text="Notifications and calendar (Super + N)")
         clock.connect("clicked", lambda *_: shell.toggle("center", self.monitor))
+        self.opens.setdefault("center", [clock])
         if self.role != "top" or s.get("top.clock"):
             tail.append(clock)
 
@@ -429,6 +436,10 @@ class Taskbar(Gtk.Window):
         g = Gtk.GestureClick(button=3)
         g.connect("released", self.bar_menu)
         bar.add_controller(g)
+
+    def show_open(self, panel: str, on: bool):
+        for b in self.opens.get(panel, ()):
+            (b.add_css_class if on else b.remove_css_class)("open")
 
     def build_top(self, head, find, tail, clock, gap: int):
         """The upper bar: on one pane, or every part on a pane of its own, with or without a background."""
@@ -546,6 +557,7 @@ class Taskbar(Gtk.Window):
         if rects and rects != self.region:
             self.region = rects
             surface.set_input_region(cairo.Region([cairo.RectangleInt(*r) for r in rects]))
+            self.queue_draw()                             # the compositor hears of it with the next picture, and an idle bar draws none
         return False
 
     # -- hiding by itself: the bar slides out and leaves two pixels to call it back with
@@ -697,19 +709,34 @@ class Taskbar(Gtk.Window):
         return True
 
     def load_spaces(self):
+        """The desktops as dots; after them the name of the space the person is in, and what is left on its focus timer."""
         ui.clear(self.spaces)
-        here = self.shell.windows.workspace(self.monitor.get_connector())
-        show = bool(self.shell.settings.get("bar.spaces") and here and here[2] >= 2)
-        self.spaces.set_visible(show)
-        if show:
+        here, keeper = self.shell.windows.workspace(self.monitor.get_connector()), self.shell.spaces
+        dots = bool(self.shell.settings.get("bar.spaces") and here and here[2] >= 2)
+        mine = keeper is not None and self.monitor is self.shell.main_monitor()
+        names = {}
+        if mine and here:
+            names = {min(s.desk, here[2]) - 1: s.name for s in keeper.store.load() if s.id in keeper.now["open"]}
+        if dots:
             output, current, count = here
             for i in range(count):
-                b = Gtk.Button(css_classes=["space"] + (["on"] if i == current else []), tooltip_text=f"Workspace {i + 1}", valign=Gtk.Align.CENTER,
+                name = f"Workspace {i + 1}" + (f" · {names[i]}" if i in names else "")
+                b = Gtk.Button(css_classes=["space"] + (["on"] if i == current else []) + (["used"] if i in names else []), tooltip_text=name, valign=Gtk.Align.CENTER,
                                halign=Gtk.Align.CENTER, focus_on_click=False)
-                b.update_property([Gtk.AccessibleProperty.LABEL], [f"Workspace {i + 1}"])
+                b.update_property([Gtk.AccessibleProperty.LABEL], [name])
                 b.connect("clicked", lambda _b, i=i: self.shell.windows.switch(i, output))
                 self.spaces.append(b)
-            quiet(self.spaces, self.shell.settings)
+        space = keeper.current() if mine else None
+        if space is not None:
+            timer = keeper.now["timer"]
+            text = f"{keeper.left()} min" if timer and timer["space"] == space.id else ""
+            words = [] if self.upright else [label(space.name, "space-name", ellipsize=Pango.EllipsizeMode.END, max_width_chars=16)] + ([label(text, ("space-time", "tnum"))] if text else [])
+            chip = Gtk.Button(child=box(Gtk.Image(icon_name=space.sign), *words, spacing=7, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER), css_classes=["bar-button", "nx-space"], has_frame=False,
+                              focus_on_click=False, tooltip_text=f"{space.name}: tasks, notes and the focus timer" + (f" ({text} left)" if text else ""))
+            chip.connect("clicked", lambda *_: self.shell.do(f"space-show {space.id}"))
+            self.spaces.append(chip)
+        self.spaces.set_visible(dots or space is not None)
+        quiet(self.spaces, self.shell.settings)
 
     # -- clock, status, tray, update
     def tick(self):

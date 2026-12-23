@@ -1,5 +1,5 @@
 /* Atelier: plaster in the light of a window. Cards stand out of the wall, trays are sunk into it; figures are heavy and black. */
-.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 12px 26px var(--nx-shadow); }
+.pane:not(.bar-pane):not(.side-pane):not(.popup):not(.nx-osd) { box-shadow: 0 12px 26px var(--nx-shadow); }
 .pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass { border: none;
   background-image: linear-gradient(118deg, var(--nx-sheen), rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 34%, var(--nx-sheen) 46%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0) 76%, var(--nx-sheen) 90%);
   box-shadow: inset 1px 1px 0 0 var(--nx-lit), inset -1px -1px 0 0 var(--nx-edge-low); }
@@ -7,7 +7,6 @@
 .set-title, .hub-hello, .rooms-title, .clock-now, .meter-value, .hub-value, .w-clock { font-weight: 850; letter-spacing: -0.035em; }
 .task-face { border-radius: 14px; padding: 5px 7px; }
 .bar button.task.active .task-face { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
-.role-top .bar button.bar-button { background-color: var(--nx-raised); box-shadow: var(--nx-key); }
 .nx-search, entry { border: none; border-radius: 16px; background-color: var(--nx-fill); box-shadow: var(--nx-sunk); }
 .nx-search:focus-within, entry:focus-within { box-shadow: var(--nx-sunk), 0 0 0 2px var(--nx-dim); outline: none; }
 .calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }

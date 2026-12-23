@@ -210,6 +210,15 @@ class BuiltIn(Temp):
         self.assertEqual([m["role"] for m in sent[1]], ["system", "user", "assistant", "user"])
         self.assertEqual(sent[1][1]["content"], "why is the sky blue?")
 
+    def test_the_assistant_opens_a_space(self):
+        run = []
+        bot = ai.BuiltIn({"open_space": ai.Tool("open_space", "", {"name": {"type": "string"}}, lambda name: run.append(name) or "opened"),
+                          "switch_workspace": ai.Tool("switch_workspace", "", {"number": {"type": "integer"}}, lambda number: run.append(number) or "there")}, "small", False)
+        for text, name in (("open study workspace", "study"), ("open my clinic space", "clinic"), ("workspace 3", 3), ("افتح مساحة الدراسة", None)):
+            self.assertIn(self.ask(bot, text), ("opened", "there"), text)
+            if name:
+                self.assertEqual(run[-1], name, text)
+
     def test_looked_up_text_is_named_and_not_kept(self):
         sent = []
 

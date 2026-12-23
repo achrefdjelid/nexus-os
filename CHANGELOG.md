@@ -2,6 +2,35 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.2.1 (23 December 2026)
+
+- Things that appear in the bar, such as the key "Update", could be seen but not pressed for up to a minute, in templates whose bar is made of pieces or has no background (Atelier and others). They can be pressed at once now. Earlier versions had this fault too.
+
+## 4.2.0 (23 December 2026)
+
+A place for your work and your studies, a new design for the system's own browser in every template, and a clean-up of the templates.
+
+### Workspace, a new application
+- Make a space for work, study, a project or home. Each has its own desktop, and **Open** starts everything that belongs to it: applications, files, folders and web pages. Close puts it all away again.
+- Every space has a list of tasks, notes, a focus timer with breaks, and shows how much time you spent in it on each day of the week. If you wish, notifications keep quiet while you are in it.
+- The bar shows the space you are in and the minutes left on the timer. The search and the assistant open spaces too ("open study workspace").
+- Everything stays on this computer.
+
+### Web Browser
+- The system's own browser is designed anew, and differently in each template: tabs at the side, in a tray, as chips, slabs, lenses, one capsule, bubbles, blocks, or at the foot of the window.
+- A first page of its own, with a search field, your bookmarks and most visited sites, and your workspaces. No web site can open it or read it.
+- Tabs can be dragged into another order, duplicated, moved to a new window, and closed with the middle button.
+- Brave is still the browser that opens links.
+
+### Templates
+- **Orbit, Velvet and Skyline are gone.** Whoever used one of them gets Atelier; all other settings stay.
+- **Atelier is the design a new system starts with**, and comes right after Ashref. Whoever never chose a template gets it too; Settings, Personal, Templates brings any other back.
+
+### Corrected
+- Square corners and cut-off shadows behind small fields and round keys, for example "Show numbers" under Displays and the keys at the top in Onyx.
+- The keys in the bar (assistant, sound, network and others) have a plate only while they are pressed or their panel is open.
+- After a change of template the keyboard stays with the window you are using.
+
 ## 4.1.0 (23 December 2026)
 
 Five new templates, so there are thirteen now. Each is a system of its own like those of 4.0: its own icons, applications menu, control center, windows, System Hub, Store, side panel, clock, gauge, chart and wallpapers, by night and by day. The eight older ones have not changed.

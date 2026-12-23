@@ -28,6 +28,7 @@ from .polkit import Agent
 from .quick import Quick
 from .status import Status
 from .side import SidePanel
+from .spaces import Keeper
 from .layer import Strut
 from .taskbar import GAP, Taskbar, dock_edge
 from .tray import Tray
@@ -52,6 +53,7 @@ class Shell(Adw.Application):
         super().__init__(application_id="org.nexusos.ShellUI", flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.log = setup("nexus-shell")
         self.settings = Settings()
+        self.spaces: Keeper | None = None
         self.panels: dict[str, layer.Overlay] = {}
         self.bars: dict = {}
         self.hints = Hints()
@@ -96,6 +98,8 @@ class Shell(Adw.Application):
             self.notifications.post("Settings restored", "The settings file was damaged, so the last good copy is in use.", "dialog-warning-symbolic")
         GLib.timeout_add(1200, self.first_steps)
         GLib.timeout_add_seconds(60, self.count_minute)
+        self.spaces = Keeper(self)
+        layer.give_back = self.windows.give_back
         self.reminders, self.reminder_timer = Reminders(), 0
         self.arm_reminders()
 
@@ -105,6 +109,7 @@ class Shell(Adw.Application):
             try:
                 if not any(p.info["name"] == "gtklock" for p in psutil.process_iter(["name"])):
                     usage.add()
+                    self.spaces.minute()
             except (OSError, psutil.Error) as e:
                 self.log.info("usage: %s", e)
         return True
@@ -384,7 +389,7 @@ class Shell(Adw.Application):
                 "main": (m.get_connector() if (m := self.main_monitor()) else None), "lights": self.lights(), "account": account.name(), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
-                "workspace": self.windows.workspace(), "version": self.updates.running,
+                "workspace": self.windows.workspace(), "space": self.spaces.now, "version": self.updates.running,
                 "update": {"offer": self.updates.offer, "waiting": self.updates.waiting, "installing": self.updates.now["installing"]}}
 
     # -- actions
@@ -401,6 +406,14 @@ class Shell(Adw.Application):
                 other.close_panel()
         if not showing:
             p.open_panel(monitor or self.focused_monitor())
+
+    def panel_shown(self, panel, on: bool):
+        """The key in the bar that opens a panel stays pressed while the panel is there."""
+        name = next((k for k, p in self.panels.items() if p is panel), "")
+        for monitor, bars in self.bars.items():
+            for bar in bars:
+                if hasattr(bar, "show_open"):
+                    bar.show_open(name, on and (panel.monitor is None or bar.monitor is panel.monitor))
 
     def apps_changed(self, *_):
         """Applications came or went. A package's menu entry is unpacked before its program, and an entry without its program
@@ -451,6 +464,8 @@ class Shell(Adw.Application):
                 self.toggle("assistant")
         elif action == "reminders":             # the Clock app changed the list
             self.arm_reminders()
+        elif action.startswith("space-"):
+            self.spaces.do(action)
         elif action == "identify":
             for n, m in enumerate(sorted(self.connected(), key=lambda m: m.get_connector() or ""), 1):
                 Number(self, m, n).present()

@@ -53,7 +53,7 @@ ACCENT_PAIRS = {"lagoon": "#4a7fb0", "violet": "#9d5cf8", "cobalt": "#8b5cf6", "
                 "graphite": "#5c5e61", "denim": "#6c88b6", "amber": "#f6bd5a", "ultramarine": "#5a3cf0", "periwinkle": "#4a6fd6"}
 
 SCHEMA: dict[str, Opt] = {
-    "appearance.template": Opt("ashref", tuple(looks.LOOKS)),        # a whole design; it decides the start values of looks.KEYS
+    "appearance.template": Opt(looks.DEFAULT, tuple(looks.LOOKS)),        # a whole design; it decides the start values of looks.KEYS
     "appearance.kept": Opt({}),                                      # what the person had changed in the templates that are not in use
     "appearance.scheme": Opt("light", ("dark", "light")),
     "appearance.accent": Opt("lagoon", tuple(ACCENTS)),
@@ -86,7 +86,7 @@ SCHEMA: dict[str, Opt] = {
     "motion.hover": Opt(True),
     "motion.pages": Opt(True),
     "motion.scroll": Opt(True),
-    "panel.pinned": Opt(["org.nexusos.Hub.desktop", "org.nexusos.Files.desktop", "brave-browser.desktop", "org.nexusos.Store.desktop",
+    "panel.pinned": Opt(["org.nexusos.Hub.desktop", "org.nexusos.Files.desktop", "brave-browser.desktop", "org.nexusos.Workspace.desktop", "org.nexusos.Store.desktop",
                          "org.nexusos.Terminal.desktop", "org.nexusos.Media.desktop", "org.nexusos.Settings.desktop"]),
     # the arrangement of the desktop: "studio" is a bar along the top, a dock and the side panel; "taskbar" is one bar with everything
     "bar.layout": Opt("studio", ("studio", "taskbar")),
@@ -195,6 +195,8 @@ class Settings:
         raw = json.loads(path.read_text("utf-8"))
         if not isinstance(raw, dict):
             raise ValueError("top level is not an object")
+        if raw.get("appearance.template", looks.DEFAULT) not in looks.LOOKS:      # a template that no longer exists: start afresh with the usual one
+            raw = {k: v for k, v in raw.items() if k != "appearance.template" and k not in looks.KEYS}
         out = {}
         for key, value in raw.items():
             if key not in SCHEMA:

@@ -2,9 +2,8 @@
 """The wallpapers of the templates (nexus.core.looks), one for the day and one for the night each. Everything is computed or drawn
 here; no photograph and no other picture goes into them. Needs numpy, pycairo and Pillow.
 
-    looks_art.py [clear aurora clay ember skyline orbit velvet atelier denim haven monolith onyx] [--quick]"""
+    looks_art.py [clear aurora clay ember atelier denim haven monolith onyx] [--quick]"""
 import math
-import random
 import sys
 from pathlib import Path
 
@@ -198,151 +197,6 @@ def ember():
         save(f"ember-{'night' if night else 'day'}", img, 0.006)
 
 
-# -- 5: a small town in the evening and in the morning
-def skyline():
-    import cairo
-    for night in (True, False):
-        s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
-        c = cairo.Context(s)
-        c.scale(H / 1000, H / 1000)
-        wide, rnd = 1000 * W / H, random.Random(11)
-
-        def ink(color, a=1.0):
-            c.set_source_rgba(*(float(v) for v in rgb(color)), a)
-
-        def fade(y0, y1, *cols):
-            g = cairo.LinearGradient(0, y0, 0, y1)
-            for i, col in enumerate(cols):
-                g.add_color_stop_rgb(i / (len(cols) - 1), *(float(v) for v in rgb(col)))
-            c.set_source(g)
-        fade(0, 820, *(("#3d3f6b", "#6f5c91", "#b0779c", "#e79a94", "#f5bd98") if night else ("#8fc0ea", "#b5d8f3", "#dcecf7", "#fbe9e2")))
-        c.paint()
-        if night:
-            for _ in range(90):
-                ink("#ffffff", rnd.uniform(0.25, 0.75))
-                c.arc(rnd.uniform(0, wide), rnd.uniform(0, 300), rnd.uniform(0.6, 1.7), 0, math.tau)
-                c.fill()
-        ink("#ffd9b8" if night else "#fffaf0", 0.96)
-        c.arc(1290, 596 if night else 250, 54, 0, math.tau)
-        c.fill()
-
-        def cloud(cx, cy, size, top, foot, seed):
-            """A heap of round puffs with a flat foot; the light comes from above."""
-            r = random.Random(seed)
-            puffs = [(cx + (i / 10 - 0.5) * 2 * size, cy - math.sin((i + 0.5) / 11 * math.pi) * size * r.uniform(0.16, 0.44), size * (0.13 + 0.20 * math.sin((i + 0.5) / 11 * math.pi)) * r.uniform(0.85, 1.2)) for i in range(11)]
-            for part, (dy, k) in ((0, (0, 1.0)), (1, (-size * 0.045, 0.86))):
-                c.save()
-                c.rectangle(cx - size * 1.6, cy - size * 1.4, size * 3.2, size * 1.4 + size * 0.10)
-                c.clip()
-                g = cairo.LinearGradient(0, cy - size * 0.62, 0, cy + size * 0.10)
-                a, b = (foot, foot) if part == 0 else (top, foot)
-                g.add_color_stop_rgb(0, *(float(v) for v in rgb(a)))
-                g.add_color_stop_rgb(1, *(float(v) for v in rgb(b)))
-                c.set_source(g)
-                for x, y, q in puffs:
-                    c.new_sub_path()
-                    c.arc(x, y + dy, q * k, 0, math.tau)
-                c.fill()
-                c.restore()
-        hi, lo = ("#f6a9a4", "#a0709c") if night else ("#ffffff", "#d3e4f3")
-        hi2, lo2 = ("#d98ba6", "#7d6299") if night else ("#f6fafd", "#c2dbef")
-        for args in ((250, 250, 250, hi2, lo2, 2), (1540, 210, 290, hi2, lo2, 5), (860, 330, 170, hi2, lo2, 9), (60, 470, 260, hi, lo, 3), (560, 520, 230, hi, lo, 4), (1690, 500, 280, hi, lo, 7), (1080, 470, 150, hi, lo, 8)):
-            cloud(*args)
-
-        def hills(base, tall, seed, a, b, step=70):
-            r = random.Random(seed)
-            pts = [(i * step, base - r.uniform(0.2, 1.0) * tall) for i in range(int(wide / step) + 3)]
-            fade(base - tall, base + 160, a, b)
-            c.move_to(-10, 1010)
-            c.line_to(-10, pts[0][1])
-            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-                m = (x0 + x1) / 2
-                c.curve_to(m, y0, m, y1, x1, y1)
-            c.line_to(wide + 10, 1010)
-            c.fill()
-        hills(690, 170, 21, *(("#7a6596", "#a57a9c") if night else ("#a9c8e2", "#cfe0ee")), 210)
-        hills(740, 110, 22, *(("#54527f", "#6d6291") if night else ("#86aecd", "#aecbe0")), 160)
-        hills(800, 80, 23, *(("#363e66", "#484c77") if night else ("#6f9f9c", "#98bfb4")), 130)
-
-        def house(x, y, w, h, wall, roof, r):
-            ink(wall)
-            c.rectangle(x, y - h, w, h + 200)
-            c.fill()
-            ink(roof)
-            c.move_to(x - w * 0.10, y - h + 2)
-            c.line_to(x + w * 0.22, y - h - w * 0.34)
-            c.line_to(x + w * 0.78, y - h - w * 0.34)
-            c.line_to(x + w * 1.10, y - h + 2)
-            c.close_path()
-            c.fill()
-            cols, rows_ = max(2, int(w / 26)), max(1, int(h / 34))
-            for i in range(cols):
-                for j in range(rows_):
-                    on = r.random() < (0.62 if night else 0.0)
-                    ink(("#ffd48a" if r.random() < 0.7 else "#ffe9bd") if on else ("#2b3358" if night else "#5b86a4"), 0.95 if on else 0.75)
-                    c.rectangle(x + w * (i + 0.5) / cols - 5, y - h + 14 + j * 34, 10, 15)
-                    c.fill()
-        r = random.Random(31)
-        for row, (base, lo_h, hi_h, walls, roofs) in enumerate((
-                (872, 34, 70, ("#48507c", "#525a86", "#434a74") if night else ("#dfe8ee", "#d1dee8", "#eee5de"), ("#343a62", "#3b4069") if night else ("#6f93ac", "#b98a7c")),
-                (944, 50, 104, ("#39406b", "#444b78", "#333a62") if night else ("#f3f2ee", "#e4ebf0", "#f5e4da"), ("#242a4d", "#2b3157") if night else ("#4f7a98", "#c07c6c")))):
-            x = -20
-            while x < wide:
-                w = r.uniform(58, 118)
-                house(x, base + r.uniform(-14, 10), w, r.uniform(lo_h, hi_h), r.choice(walls), r.choice(roofs), r)
-                x += w + r.uniform(4, 34)
-        fade(938, 1000, *(("#262c50", "#1d2242") if night else ("#7fa79c", "#5f8d84")))
-        c.move_to(0, 972)
-        c.curve_to(wide * 0.3, 950, wide * 0.6, 990, wide, 962)
-        c.line_to(wide, 1000)
-        c.line_to(0, 1000)
-        c.fill()
-        img = np.asarray(Image.frombuffer("RGB", (W, H), bytes(s.get_data()), "raw", "BGRX", s.get_stride(), 1), F) / 255
-        soft = np.asarray(Image.fromarray((img * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(H / 60)), F) / 255
-        save(f"skyline-{'night' if night else 'day'}", img * 0.86 + soft * 0.14 + (np.maximum(soft - 0.62, 0) * 0.30 if night else 0), 0.004)
-
-
-# -- 6: folds of light in deep blue
-def orbit():
-    x, y = grid()
-    drift = noise(8, 2, 1) - 0.5
-    for night in (True, False):
-        img = ramp([(0, "#1c4a7c"), (0.30, "#0d2444"), (0.65, "#060f20"), (1, "#030812")] if night else [(0, "#f4f9ff"), (0.35, "#dbe9f9"), (0.7, "#c3d9f3"), (1, "#a9c7ea")], np.clip(0.52 - x * 0.34 + y * 0.42 + drift * 0.34, 0, 1))
-        a = math.radians(38)
-        u, v = x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a)
-        bend = v + 0.10 * np.sin(u * 2.3 + 0.6) + 0.16 * drift
-        for at, size, power in ((-0.46, 0.30, 0.62), (-0.10, 0.16, 0.52), (0.06, 0.07, 0.30), (0.42, 0.26, 0.40)):
-            side = bend - at
-            fold = np.exp(-np.abs(side) / np.where(side < 0, size, size * 0.10))                         # sharp on one side, soft on the other, as cloth is
-            away = np.exp(-((u - 0.30 * math.sin(at * 9)) / 0.95) ** 2)
-            img = mix(img, rgb("#5fb0f4" if night else "#ffffff"), fold * away * power * (0.72 if night else 1.0))
-            img = mix(img, rgb("#d6ecff" if night else "#ffffff"), bell(side, 0.0055) * away * power * (0.40 if night else 0.8))
-        for cx, cy, turn, size in ((0.16, -0.30, 0.7, 0.10), (-0.66, 0.30, 0.6, 0.08), (0.70, 0.34, 0.7, 0.07)):  # light broken into its colours
-            p, q = (x - cx) * math.cos(turn) + (y - cy) * math.sin(turn), -(x - cx) * math.sin(turn) + (y - cy) * math.cos(turn)
-            for i, col in enumerate(("#ff7a6a", "#ffd27a", "#7dffb0", "#6ab8ff", "#a07bff")):
-                img = img + (rgb(col) - (0.0 if night else 0.75)) * (bell(q - (i - 2) * size * 0.17, size * 0.12) * bell(p, size * 1.8) * (0.15 if night else 0.13))[..., None]
-        save(f"orbit-{'night' if night else 'day'}", img, 0.005)
-
-
-# -- 7: smoke, and the light behind the edge of a dark world
-def velvet():
-    x, y = grid()
-    smoke = noise(17, 4, 5)
-    for night in (True, False):
-        img = ramp([(0, "#07050a"), (0.40, "#1c1420"), (0.64, "#4a3548"), (1, "#8c6687")] if night else [(0, "#d8c5da"), (0.45, "#e9dcea"), (1, "#faf4fa")],
-                   np.clip((smoke - 0.5) * 1.5 + 0.42 + 0.36 * np.exp(-((x - 0.62) ** 2 + (y + 0.46) ** 2) / 0.42) - 0.26 * np.exp(-((x + 0.70) ** 2 + (y - 0.1) ** 2) / 0.5), 0, 1))
-        cx, cy, r = 0.22, 1.50, 1.26
-        d = np.hypot(x - cx, y - cy) - r
-        along = np.exp(-((x - cx - 0.05) / 0.62) ** 2)
-        img = mix(img, rgb("#c98cc0" if night else "#d9a9d2"), np.exp(-np.maximum(d, 0) / 0.115) * along * 0.80)
-        img = mix(img, rgb("#ffe6fb" if night else "#ffffff"), np.exp(-np.maximum(d, 0) / 0.020) * along * 0.92)
-        body = 1 - smooth(-0.0012, 0.0012, d)
-        world = ramp([(0, "#140d17"), (1, "#040305")] if night else [(0, "#cdb3cf"), (1, "#b79bbb")], np.clip(-d / 0.30, 0, 1))
-        img = img + (world - img) * body[..., None]
-        img = mix(img, rgb("#f7cdef" if night else "#ffffff"), body * np.exp(d / 0.012) * along * 0.55)
-        save(f"velvet-{'night' if night else 'day'}", img, 0.005)
-
-
 # -- 8 to 12: shapes that stand out of a sheet or are pressed into it. The light comes from the upper left.
 def boxed(cx, cy, w, h, r):
     return lambda x, y: pill(x, y, cx, cy, w, h, r)[0]
@@ -498,6 +352,6 @@ def onyx():
 if __name__ == "__main__":
     if "--quick" in sys.argv:
         W, H = 1280, 720
-    every = {f.__name__: f for f in (clear, aurora, clay, ember, skyline, orbit, velvet, atelier, denim, haven, monolith, onyx)}
+    every = {f.__name__: f for f in (clear, aurora, clay, ember, atelier, denim, haven, monolith, onyx)}
     for name in [a for a in sys.argv[1:] if a in every] or every:
         every[name]()
