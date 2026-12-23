@@ -31,6 +31,8 @@ AUTO_UPGRADES = Path("/etc/apt/apt.conf.d/20auto-upgrades")
 UPDATE_STATE = Path("/") / updates.STATE
 LOGIN_LOOK = Path("/var/lib/nexus/login-look.json")      # read by the login screen
 AUTO_VERSIONS = Path("/") / updates.AUTOMATIC
+EVERYDAY = Path("/usr/share/polkit-1/rules.d/40-nexus-everyday.rules")   # what an administrator may do without the password
+ASK = Path("/") / security.ASK_RULE                       # exists when the password is wanted for those things too
 CHANNEL_ONLY = ["-o", f"Dir::Etc::sourcelist=/{updates.SOURCE}", "-o", "Dir::Etc::sourceparts=-", "-o", "APT::Get::List-Cleanup=0",
                 "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "-o", "APT::Update::Error-Mode=any",
                 "-o", "Acquire::http::Timeout=20", "-o", "Acquire::https::Timeout=20"]
@@ -39,7 +41,7 @@ ACTIONS = {
     "firewall": "org.nexusos.system.firewall", "users": "org.nexusos.system.users",
     "own-password": "org.nexusos.system.own-password", "updates": "org.nexusos.system.updates",
     "check-updates": "org.nexusos.system.check-updates", "login-look": "org.nexusos.system.login-look", "install-update": "org.nexusos.system.install-update",
-    "repair": "org.nexusos.system.repair", "audit": "org.nexusos.system.audit",
+    "ask-more": "org.nexusos.system.ask-more", "ask-less": "org.nexusos.system.ask-less", "repair": "org.nexusos.system.repair", "audit": "org.nexusos.system.audit",
 }
 XML = f"""<node><interface name="{IFACE}">
   <method name="GetFirewall"><arg type="s" direction="out"/></method>
@@ -57,6 +59,7 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="SetLoginLook"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
   <method name="InstallUpdate"/>
   <method name="SetAutomaticVersions"><arg type="b" direction="in"/></method>
+  <method name="SetAskPassword"><arg type="b" direction="in"/></method>
   <method name="RepairPackages"><arg type="s" direction="out"/></method>
   <method name="GetAuditLog"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>"""
@@ -241,6 +244,20 @@ class Service:
         else:
             AUTO_VERSIONS.unlink(missing_ok=True)
 
+    def SetAskPassword(self, uid, on):
+        """Whether everyday changes (updates, software, firewall, network, clock) ask for the password."""
+        asked = Path("/") / security.ASKED              # the folder of the rules cannot be read by everyone
+        if on:
+            rule = EVERYDAY.read_text("utf-8")
+            if "polkit.Result.YES" not in rule:
+                raise Failure("The rule for everyday changes isn't the one that came with the system.")
+            note(ASK, "// Written by Settings > Security. A copy of 40-nexus-everyday.rules that asks.\n" + rule.replace("polkit.Result.YES", "polkit.Result.AUTH_ADMIN_KEEP"))
+            asked.parent.mkdir(parents=True, exist_ok=True)
+            note(asked, "")
+        else:
+            ASK.unlink(missing_ok=True)
+            asked.unlink(missing_ok=True)
+
     def RepairPackages(self, uid):
         out = run(["dpkg", "--configure", "-a"], timeout=1800)
         out += run(["apt-get", "--yes", "--fix-broken", "install"], timeout=1800)
@@ -274,6 +291,8 @@ def action_for(method: str, uid: int, args: tuple) -> str | None:
         except KeyError:
             own = False
         return ACTIONS["own-password" if own else "users"]
+    if method == "SetAskPassword":                       # more protection is free, less of it is not
+        return ACTIONS["ask-more" if args[0] else "ask-less"]
     if "Firewall" in method:
         return ACTIONS["firewall"]
     if method == "GetAuditLog":

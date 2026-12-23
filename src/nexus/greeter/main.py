@@ -50,11 +50,7 @@ class Greeter(Adw.Application):
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.people = users()
         self.clock, self.date = label(css="g-clock", xalign=0.5), label(css="g-date", xalign=0.5)
-        self.avatar = Adw.Avatar(size=104, show_initials=True)
-        try:
-            self.avatar.set_custom_image(Gdk.Texture.new_from_filename(str(account.FIGURE)))      # nobody's own picture can be read before they log in
-        except GLib.Error:
-            pass
+        self.avatar = Gtk.Image(icon_name=account.LOGO, pixel_size=104, css_classes=["g-logo"])      # nobody's own picture can be read before they log in
         self.name = label(css="g-name", xalign=0.5)
         self.entry = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text="Password", css_classes=["g-entry"])
         self.entry.connect("activate", lambda *_: self.login())
@@ -98,7 +94,6 @@ class Greeter(Adw.Application):
 
     def choose(self, i: int):
         self.user, full = self.people[i]
-        self.avatar.set_text(full)
         self.name.set_label(full)
         self.message.set_label("")
         self.entry.set_text("")

@@ -151,11 +151,26 @@ class Taskbar(Page):
         self.choice(g, "bar.layout", "Desktop", [("studio", "Studio"), ("taskbar", "Taskbar")], "Studio has a bar at the top, a side panel and a dock; Taskbar has everything in one bar")
         self.side = [self.choice(g, "side.show", "Side panel", [("auto", "Automatic"), ("wide", "Wide"), ("rail", "Icons only"), ("never", "Hidden")], "Automatic is wide where the display has the room"),
                      self.choice(g, "side.side", "Side panel at the", [("left", "Left"), ("right", "Right")])]
+        self.top = self.group("Top bar", "The bar with the name, the search and the clock. Right-click it for the same choices.")
+        self.choice(self.top, "top.show", "Top bar", [("always", "Always"), ("auto", "Hide automatically"), ("never", "Hidden")])
+        self.choice(self.top, "top.style", "Style", [("strip", "One bar"), ("pieces", "Separate boxes"), ("bare", "No background")])
+        self.plain = []
+        for name, title, text in (("brand", "Box behind the name", ""), ("spaces", "Box behind the workspaces", ""), ("search", "Box behind the search", ""), ("status", "Box behind the buttons", ""), ("clock", "Box behind the clock", "")):
+            row = Adw.SwitchRow(title=title, active=name not in s.get("top.plain"))
+            row.connect("notify::active", lambda r, _p, name=name: self.boxed(name, r.get_active()))
+            self.top.add(row)
+            self.plain.append(row)
+        self.choice(self.top, "top.brand", "Ashref OS", [("both", "Logo and name"), ("logo", "Logo"), ("name", "Name"), ("none", "Nothing")])
+        self.choice(self.top, "top.search", "Search", [("field", "Field"), ("icon", "Icon")])
+        self.choice(self.top, "top.search_at", "Search at the", [("start", "Left"), ("center", "Middle"), ("end", "Right")])
+        self.combo(self.top, "top.size", "Height", [(38, "Low"), (46, "Normal"), (54, "High"), (64, "Very high")])
+        self.switch(self.top, "top.bell", "Notifications button")
+        self.switch(self.top, "top.clock", "Clock")
         g = self.group("Place and shape")
         self.choice(g, "bar.position", "Position", self.EDGES, "The edge of the screen the dock or the taskbar lies along. The dock leaves the top to the bar there.")
         self.single = [self.choice(g, "bar.style", "Shape", [("full", "Full width"), ("floating", "Floating"), ("islands", "Islands")]),
                        self.choice(g, "bar.align", "Applications", [("center", "In the middle"), ("start", "At the start")])]
-        s.on_change(lambda key, _v: key == "bar.layout" and self.follow())
+        s.on_change(lambda key, _v: key in ("bar.layout", "top.style", "top.show") and self.follow())
         self.follow()
         self.slider(g, "Size", 38, 80, 1, s.get("bar.size"), self.resize, marks={38: "Small", 52: "Normal", 80: "Large"})
         self.size_timer = 0
@@ -163,6 +178,7 @@ class Taskbar(Page):
         self.combo(g, "bar.displays", "Show on", [("all", "All displays"), ("main", "The main display only")])
         g = self.group("What it shows")
         self.combo(g, "bar.labels", "Window names", [("active", "Beside the active window"), ("always", "Beside every open window"), ("never", "Never")], "On the sides of the screen there is room for icons only")
+        self.switch(g, "bar.tips", "Names under the pointer", "A bubble with the name of an icon while the pointer rests on it")
         self.switch(g, "bar.search", "Search")
         self.switch(g, "bar.spaces", "Workspaces")
         self.spin(g, "workspaces.count", "Number of workspaces", 1, 9, 1, "Switch with Super + 1 … 9 or Ctrl + Super + arrow keys")
@@ -177,6 +193,14 @@ class Taskbar(Page):
         for rows, on in ((self.side, studio), (self.single, not studio)):
             for row in rows:
                 row.set_visible(on)
+        self.top.set_visible(studio)
+        for row in self.plain:
+            row.set_visible(self.settings.get("top.style") == "pieces")
+
+    def boxed(self, name: str, on: bool):
+        rest = [n for n in self.settings.get("top.plain") if n != name]
+        if on != (name not in self.settings.get("top.plain")):
+            self.settings.set("top.plain", rest if on else [*rest, name])
 
     def resize(self, value: float):
         """The taskbar is built anew for its size, so wait until the slider rests."""
@@ -228,7 +252,8 @@ class Desktop(Page):
         g = self.group("Icons")
         self.switch(g, "desktop.icons", "Files on the desktop", "What is in your Desktop folder")
         self.switch(g, "desktop.trash", "Trash", "Drop files on it to throw them away")
-        self.slider(g, "Icon size", 32, 96, 4, s.get("desktop.icon_size"), lambda v: s.set("desktop.icon_size", int(v)), marks={52: "Normal"})
+        self.choice(g, "desktop.icon_size", "Icon size", [("small", "Small"), ("medium", "Medium"), ("large", "Large")])
+        action(g, "Places of the icons", "Pull an icon to where you want it. This puts them back in a line.", "Line up", lambda: (s.set("desktop.places", {}), self.app.toast("The icons are in line again")))
         g = self.group("Widgets", "They sit at the right of the desktop, in this order. A click on one opens its application.")
         for key, title, sub in self.WIDGETS:
             row = Adw.SwitchRow(title=title, subtitle=sub, active=key in s.get("desktop.widgets"))

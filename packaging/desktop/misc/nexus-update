@@ -3,14 +3,20 @@
 # polkit has allowed it. Other packages are touched only when the new version needs them, and nothing is removed.
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 error=/var/lib/nexus/update-install-error
-log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+work=$(mktemp -d)
+log=$work/log
 umask 022
+# What APT reports on its status channel becomes the progress bar of Settings > Updates (nexus.core.updates, follow).
+mkfifo "$work/status"
+{ PYTHONPATH=/usr/lib/nexus python3 -m nexus.core.updates follow; cat > /dev/null; } < "$work/status" &
+reader=$!                                # whatever becomes of it, somebody goes on reading, so APT never has to wait
+exec 3> "$work/status"
+trap 'exec 3>&-; kill $reader 2>/dev/null; rm -rf "$work" /var/lib/nexus/update-progress' EXIT
 touch /var/lib/nexus/update-started      # the desktop watches this folder and shows that work is going on
 packages=$(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'nexus-*' | awk '$1 == "ii" { print $2 }')
 dpkg --configure -a 2>&1 | tee "$log"
 apt-get update 2>&1 | tee -a "$log"           # what cannot be reached here is reported by the installation below
-if apt-get --yes --only-upgrade --no-remove -o DPkg::Lock::Timeout=600 \
+if apt-get --yes --only-upgrade --no-remove -o DPkg::Lock::Timeout=600 -o APT::Status-Fd=3 \
      -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install $packages > "$log" 2>&1; then
   cat "$log"; rm -f "$error"; exit 0
 fi

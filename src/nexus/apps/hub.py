@@ -10,7 +10,7 @@ from pathlib import Path
 
 import psutil
 
-from ..core import account, fileops, paths, system, theme, updates, usage
+from ..core import account, fileops, forms, gauges, paths, system, theme, updates, usage
 from ..core.recent import recent_files
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, NexusApp, Pango, box, button, label, run_async
 
@@ -68,14 +68,18 @@ class Chart(Gtk.DrawingArea):
         self.set_draw_func(paint)
 
 
-def rounded(cr, x, y, w, h, r):
-    r = min(r, w / 2, h / 2)
-    cr.new_sub_path()
-    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
-    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
-    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
-    cr.arc(x + r, y + r, r, math.pi, math.pi * 1.5)
-    cr.close_path()
+rounded = gauges.rounded
+
+
+def rgb(value: str) -> tuple[float, float, float]:
+    c = Gdk.RGBA()
+    c.parse(value)
+    return c.red, c.green, c.blue
+
+
+def logo_left(logo: Gtk.Widget) -> Gtk.Widget:
+    logo.set_halign(Gtk.Align.START)
+    return logo
 
 
 class Hub(NexusApp):
@@ -88,14 +92,81 @@ class Hub(NexusApp):
     def build(self):
         self.net, self.net_at, self.timer = psutil.net_io_counters(), time.monotonic(), 0
         self.back, self.days, self.parts = 0, usage.week(), memory_parts()
-        page = box(self.banner(), self.stats(), self.charts(), self.lower(), vertical=True, spacing=16, css=("hub",))
-        clamp = Adw.Clamp(child=page, maximum_size=1240, tightening_threshold=1000)
+        clamp = Adw.Clamp(child=self.page(), maximum_size=1240, tightening_threshold=1000)
         w = self.window(Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER), Adw.HeaderBar(css_classes=["flat"]))
         w.set_size_request(720, 420)
         w.connect("map", lambda *_: self.start())
         w.connect("unmap", lambda *_: self.stop())
-        self.settings.on_change(lambda key, _v: (self.set_wallpaper() if key in ("appearance.wallpaper", "appearance.scheme", "appearance.template") else None, self.bars.queue_draw(), self.ring.queue_draw()))
+
+        def changed(key, _v):
+            if key == "appearance.template":             # another template, another arrangement
+                clamp.set_child(self.page())
+                self.tick()
+                self.slow()
+            elif key in ("appearance.wallpaper", "appearance.scheme"):
+                self.set_wallpaper()
+            self.bars.queue_draw()
+            self.ring.queue_draw()
+        self.settings.on_change(changed)
         return w
+
+    def page(self) -> Gtk.Widget:
+        """The parts in the order and shape of the template (nexus.core.forms, "hub")."""
+        self.form = form = forms.of(self.settings, "hub")
+        self.meters: dict[str, Chart] = {}
+        self.levels: dict[str, float] = {}
+        self.pictures: list[Gtk.Picture] = []
+        words, charts, files, look = self.banner(), self.charts(), *self.lower()
+        lower = box(files, look, spacing=16)
+        if form == "orbs":                       # everything in the middle, the figures in bubbles
+            parts = [words, self.stats(4), charts, lower]
+        elif form == "blocks":                   # a tray of blocks of different sizes
+            grid = Gtk.Grid(column_spacing=16, row_spacing=16, column_homogeneous=True)
+            grid.attach(words, 0, 0, 1, 1)
+            grid.attach(self.stats(2), 1, 0, 1, 1)
+            parts = [grid, charts, lower]
+        elif form == "hero":                     # a wide picture with the greeting on it, the figures below
+            parts = [self.poster(words, 250), self.stats(4), charts, files]
+        elif form == "featured":                 # a picture beside a column of figures
+            stats = self.stats(1)
+            stats.set_hexpand(False)
+            stats.set_size_request(250, -1)
+            poster = self.poster(words, 330)
+            poster.set_hexpand(True)
+            parts = [box(poster, stats, spacing=16), charts, files]
+        elif form == "rooms":                    # the picture first, then square cards with dials
+            parts = [words, box(self.poster(None, 220), self.stats(2), spacing=16, homogeneous=True), charts, files]
+        elif form == "welcome":                  # a large title; the figures are lines in one card
+            stats = self.stats(1)
+            stats.set_size_request(330, -1)
+            stats.set_hexpand(False)
+            left, right = self.pair
+            self.bars.set_vexpand(True)
+            for w in (left, right):
+                charts.remove(w)
+            parts = [words, box(stats, left, spacing=16), box(right, look, spacing=16), files]
+        elif form == "capsule":
+            parts = [words, charts, self.stats(4), lower]
+        else:
+            parts = [words, self.stats(4), charts, lower]
+        self.set_wallpaper()
+        return box(*parts, vertical=True, spacing=16, css=("hub", f"hub-{form}"))
+
+    def poster(self, words: Gtk.Widget | None, height: int) -> Gtk.Widget:
+        """The wallpaper as a picture, with words on its lower edge."""
+        pic, ground = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, css_classes=["hub-wall"]), box()
+        ground.set_size_request(-1, height)             # the picture itself would ask for its full height
+        self.pictures.append(pic)
+        over = Gtk.Overlay(child=ground, css_classes=["raised", "hub-look", "hub-poster"], overflow=Gtk.Overflow.HIDDEN)
+        over.add_overlay(pic)
+        change = button("folder-pictures-symbolic", tip="Change wallpaper", css=("circular", "osd", "hub-change"), click=lambda: self.open_app(["settings", "--page=appearance"]))
+        change.set_halign(Gtk.Align.END)
+        change.set_valign(Gtk.Align.START)
+        over.add_overlay(change)
+        if words is not None:
+            words.set_valign(Gtk.Align.END)
+            over.add_overlay(words)
+        return over
 
     def start(self):
         self.stop()
@@ -111,16 +182,6 @@ class Hub(NexusApp):
             self.timer = 0
 
     # -- the parts of the page
-    @staticmethod
-    def picture(name: str, height: int) -> Gtk.Picture:
-        p = Gtk.Picture.new_for_filename(str(paths.SHARE / f"pictures/{name}.png"))
-        p.set_content_fit(Gtk.ContentFit.CONTAIN)
-        p.set_can_shrink(True)
-        p.set_size_request(-1, height)
-        p.set_valign(Gtk.Align.END)
-        p.set_can_target(False)
-        return p
-
     def banner(self) -> Gtk.Widget:
         first = (account.name().split() or [account.login()])[0]
         self.hello = label(f"{greeting(time.localtime().tm_hour)}, {first}!", "hub-hello")
@@ -128,21 +189,66 @@ class Hub(NexusApp):
         self.act = button(label="Check for updates", css=("suggested-action", "hub-act"))
         self.act.set_valign(Gtk.Align.CENTER)
         self.act.connect("clicked", lambda *_: self.do_update())
-        scene = box(self.picture("succulent", 62), self.picture("avatar", 122), self.picture("plant", 92), spacing=2, css=("hub-scene",), valign=Gtk.Align.END)
-        return box(box(self.hello, self.news, vertical=True, spacing=4, hexpand=True, valign=Gtk.Align.CENTER), scene, self.act, spacing=24, css=("raised", "hub-banner"))
+        logo = Gtk.Image(icon_name=account.LOGO, pixel_size={"orbs": 104, "blocks": 72, "classic": 92}.get(self.form, 60), css_classes=["hub-logo"], valign=Gtk.Align.CENTER)
+        words = box(self.hello, self.news, vertical=True, spacing=4, hexpand=True, valign=Gtk.Align.CENTER)
+        if self.form == "orbs":
+            for w in (self.hello, self.news):
+                w.set_xalign(0.5)
+            self.act.set_halign(Gtk.Align.CENTER)
+            return box(logo, words, self.act, vertical=True, spacing=10, css=("hub-middle",))
+        if self.form == "blocks":
+            self.act.set_halign(Gtk.Align.START)
+            self.hello.set_wrap(True)
+            words.set_vexpand(True)
+            return box(logo_left(logo), words, self.act, vertical=True, spacing=12, css=("raised", "hub-banner", "hub-block"))
+        if self.form == "welcome":
+            self.hello.set_markup(f"Welcome, <span foreground='{theme.of(self.settings)['accent-text']}'>{GLib.markup_escape_text(first)}</span>")
+        if self.form in ("welcome", "rooms"):
+            return box(words, self.act, spacing=24, css=("hub-plain",))
+        if self.form in ("hero", "featured"):
+            return box(words, self.act, spacing=24, css=("hub-caption",))
+        return box(words, logo, self.act, spacing=24, css=("raised", "hub-banner"))
 
-    def stats(self) -> Gtk.Widget:
+    def stats(self, columns: int) -> Gtk.Widget:
+        """Four figures. Storage and memory have an end, so they get the gauge of the template; the other two have none."""
         self.values: dict[str, tuple[Gtk.Label, Gtk.Label]] = {}
-        grid = Gtk.Grid(column_spacing=16, column_homogeneous=True)
+        kind, C = forms.of(self.settings, "gauge"), Gtk.Align.CENTER
+        grid = Gtk.Grid(column_spacing=16, row_spacing=16, column_homogeneous=True, hexpand=True, css_classes=["hub-stats"])
         for i, (key, text, icon, hue, go) in enumerate((
-                ("disk", "Storage used", "drive-harddisk-symbolic", "mint", ["settings", "--page=storage"]), ("mem", "Memory load", "nexus-chip-symbolic", "sky", ["monitor"]),
-                ("up", "System uptime", "nexus-clock-symbolic", "ice", ["settings", "--page=about"]), ("net", "Network rate", "network-transmit-receive-symbolic", "lilac", ["settings", "--page=network"]))):
+                ("disk", "Storage", "drive-harddisk-symbolic", "mint", ["settings", "--page=storage"]), ("mem", "Memory", "nexus-chip-symbolic", "sky", ["monitor"]),
+                ("up", "Uptime", "nexus-clock-symbolic", "ice", ["settings", "--page=about"]), ("net", "Network", "network-transmit-receive-symbolic", "lilac", ["settings", "--page=network"]))):
             value, under = label("", "hub-value"), label("", "hub-under", ellipsize=Pango.EllipsizeMode.END)
             self.values[key] = value, under
-            head = box(box(Gtk.Image(icon_name=icon, pixel_size=20), css=("hub-sign",)), label(text, "hub-name", ellipsize=Pango.EllipsizeMode.END), spacing=10)
-            b = Gtk.Button(child=box(head, value, under, vertical=True, spacing=5), css_classes=["raised", "hub-stat", f"hue-{hue}"], hexpand=True)
+            sign, name = box(Gtk.Image(icon_name=icon, pixel_size=20), css=("hub-sign",), valign=C), label(text, "hub-name", ellipsize=Pango.EllipsizeMode.END)
+            meter = None
+            if self.form != "classic" and key in ("disk", "mem"):
+                size = (150, 26) if kind in gauges.WIDE else (132, 132) if self.form == "orbs" else (72, 72)
+                meter = self.meters[key] = Chart(self, *size, lambda cr, w, h, t, _c, key=key: gauges.gauge(kind, cr, w, h, self.levels.get(key, 0), rgb(t["fg"]), rgb(t["accent"]), rgb(t["accent2"])))
+            if self.form == "orbs":
+                if meter is None:
+                    meter = Chart(self, 132, 132, lambda cr, w, h, t, _c: gauges.orb(cr, w, h, 0, rgb(t["fg"]), rgb(t["accent-text"]), rgb(t["accent2"])))
+                for w in (value, name, under):
+                    w.set_xalign(0.5)
+                ball = Gtk.Overlay(child=meter, halign=C)
+                value.set_halign(C)
+                value.set_valign(C)
+                ball.add_overlay(value)
+                face = box(ball, name, under, vertical=True, spacing=4)
+            elif self.form in ("welcome", "featured"):
+                body = box(box(sign, box(name, under, vertical=True, hexpand=True, valign=C), value, spacing=12), vertical=True, spacing=6, valign=C)
+                if meter is not None and kind in gauges.WIDE:
+                    body.append(meter)
+                face = body
+            elif meter is not None and kind not in gauges.WIDE:
+                meter.set_valign(C)
+                face = box(box(box(sign, name, spacing=10), value, under, vertical=True, spacing=5, hexpand=True), meter, spacing=8)
+            else:
+                face = box(box(sign, name, spacing=10), value, under, vertical=True, spacing=5)
+                if meter is not None:
+                    face.append(meter)
+            b = Gtk.Button(child=face, css_classes=["flat", "hub-orb"] if self.form == "orbs" else ["raised", "hub-stat", f"hue-{hue}"], hexpand=True)
             b.connect("clicked", lambda _b, go=go: self.open_app(go))
-            grid.attach(b, i, 0, 1, 1)
+            grid.attach(b, i % columns, i // columns, 1, 1)
         return grid
 
     def charts(self) -> Gtk.Widget:
@@ -163,24 +269,23 @@ class Hub(NexusApp):
                 self.legend.attach(w, x, i, 1, 1)
             self.legend_values.append(value)
         right = box(label("Memory", "hub-title"), box(self.ring, self.legend, spacing=22, vexpand=True), vertical=True, spacing=8, css=("raised", "hub-card"), hexpand=True)
-        grid = Gtk.Grid(column_spacing=16, column_homogeneous=True)
-        grid.attach(left, 0, 0, 1, 1)
-        grid.attach(right, 1, 0, 1, 1)
-        return grid
+        self.pair = left, right
+        return box(left, right, spacing=16, homogeneous=True)
 
-    def lower(self) -> Gtk.Widget:
+    def lower(self) -> tuple[Gtk.Widget, Gtk.Widget]:
         self.files = box(spacing=10, homogeneous=True)
         see = button(label="See all", css=("hub-small",), click=lambda: self.open_app(["files"]))
         left = box(box(label("Recent files", "hub-title", hexpand=True), see), self.files, vertical=True, spacing=10, css=("raised", "hub-card"), hexpand=True)
-        self.wall = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, css_classes=["hub-wall"])
-        self.wall.set_size_request(270, 112)
+        wall, ground = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, css_classes=["hub-wall"]), box()
+        ground.set_size_request(270, 112)
+        self.pictures.append(wall)
         change = button(label="Change wallpaper", css=("hub-small", "hub-over"), click=lambda: self.open_app(["settings", "--page=appearance"]))
         change.set_halign(Gtk.Align.START)
         change.set_valign(Gtk.Align.END)
-        over = Gtk.Overlay(child=self.wall, css_classes=["raised", "hub-look"], overflow=Gtk.Overflow.HIDDEN)
+        over = Gtk.Overlay(child=ground, css_classes=["raised", "hub-look"], overflow=Gtk.Overflow.HIDDEN)
+        over.add_overlay(wall)
         over.add_overlay(change)
-        self.set_wallpaper()
-        return box(left, over, spacing=16)
+        return left, over
 
     # -- drawing
     def hue(self, i: int) -> str:
@@ -210,18 +315,25 @@ class Hub(NexusApp):
             cr.move_to(left - 10 - cr.text_extents(text).x_advance, y + 4)
             cr.show_text(text)
         slot, today = (w - left) / 7, dt.date.today()
-        wide = min(34, slot * 0.56)
+        graph = forms.of(self.settings, "graph")
+        wide = {"pills": 16, "line": 6, "marker": 3, "bars": min(48, slot * 0.72)}.get(graph, min(34, slot * 0.56))
+        curve = {"pills": 8, "line": 3, "marker": 1, "bars": 8}.get(graph, 7)
         for i, (day, minutes) in enumerate(self.days):
             x = left + slot * (i + 0.5)
             tall = room * minutes / 60 / top
             if minutes:
                 tall = max(tall, 5)
-                rounded(cr, x - wide / 2, head + room - tall, wide, tall, 7)
+                rounded(cr, x - wide / 2, head + room - tall, wide, tall, curve)
                 color(t["accent"] if day == today else self.hue(3))
                 cr.fill()
-                rounded(cr, x - wide / 2 + 1, head + room - tall + 1, wide - 2, min(tall - 2, 10) if tall > 4 else 1, 6)
-                color("#ffffff", 0.22)
-                cr.fill()
+                if wide > 10:
+                    rounded(cr, x - wide / 2 + 1, head + room - tall + 1, wide - 2, min(tall - 2, 10) if tall > 4 else 1, curve - 1)
+                    color("#ffffff", 0.22)
+                    cr.fill()
+                else:
+                    cr.arc(x, head + room - tall, 5, 0, math.tau)
+                    color(t["accent"] if day == today else self.hue(3))
+                    cr.fill()
             color(t["fg"] if day == today else t["dim"])
             text = f"{day:%a}"
             cr.move_to(x - cr.text_extents(text).x_advance / 2, h - 6)
@@ -233,7 +345,7 @@ class Hub(NexusApp):
 
     def draw_ring(self, cr, w, h, t, color):
         total = sum(v for _n, v in self.parts) or 1
-        r, thick, at = min(w, h) / 2 - 3, 27, -math.pi / 2
+        r, thick, at = min(w, h) / 2 - 3, {"halo": 9, "line": 5, "knob": 12, "tube": 20, "bar": 14}.get(forms.of(self.settings, "gauge"), 27), -math.pi / 2
         cr.set_line_width(thick)
         for i, (_name, v) in enumerate(self.parts):
             turn = math.tau * v / total
@@ -255,6 +367,9 @@ class Hub(NexusApp):
     def tick(self):
         d, m, now, net = psutil.disk_usage(str(Path.home())), psutil.virtual_memory(), time.monotonic(), psutil.net_io_counters()
         size = fileops.human_size
+        self.levels = {"disk": d.percent / 100, "mem": m.percent / 100}
+        for meter in self.meters.values():
+            meter.queue_draw()
         self.show_value("disk", size(d.used), f"{size(d.free)} free of {size(d.total)}")
         self.show_value("mem", f"{m.percent:.0f}%", f"{size(m.total - m.available)} of {size(m.total)}")
         booted = psutil.boot_time()
@@ -323,8 +438,8 @@ class Hub(NexusApp):
 
         def read():
             from gi.repository import GdkPixbuf
-            return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 640, 400, True))
-        run_async(read, self.wall.set_paintable, lambda e: self.log.info("wallpaper: %s", e))
+            return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 1280, 800, True))
+        run_async(read, lambda texture: [p.set_paintable(texture) for p in self.pictures], lambda e: self.log.info("wallpaper: %s", e))
 
     # -- going somewhere
     def open_app(self, argv: list[str]):

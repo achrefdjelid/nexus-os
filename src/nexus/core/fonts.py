@@ -1,14 +1,15 @@
 """The typeface of the interface: which one, how heavy, how large and how it is put on the pixels."""
 from __future__ import annotations
 
-FACES = (("ashref", "Ashref (Inter Display)", "Inter Display"), ("inter", "Inter", "Inter"), ("roboto", "Roboto", "Roboto"),
+# One typeface for the whole system, in every template. Quicksand: wide, round and soft.
+FACES = (("ashref", "Ashref (Quicksand)", "Quicksand"), ("inter", "Inter", "Inter"), ("roboto", "Roboto", "Roboto"),
          ("manrope", "Manrope", "Manrope"), ("open-sans", "Open Sans", "Open Sans"))
 WEIGHTS = (("regular", "Light", 400), ("medium", "Normal", 500), ("semibold", "Strong", 600))
 PANGO = {400: "", 500: "Medium", 600: "Semi-Bold"}
 
 
 def family(settings) -> str:
-    return next(f for k, _t, f in FACES if k == settings.get("appearance.font"))
+    return next(f for k, _t, f in FACES if k == settings.get("appearance.typeface"))
 
 
 def weight(settings) -> int:
@@ -28,4 +29,4 @@ def crisp(settings, scales: list[float]) -> bool:
 
 
 def css(settings) -> str:
-    return f'window {{ font-family: "{family(settings)}", "Inter", "Noto Sans", sans-serif; font-weight: {weight(settings)}; }}\n'
+    return f'window {{ font-family: "{family(settings)}", "Vazirmatn", "Noto Sans", sans-serif; font-weight: {weight(settings)}; }}\n'

@@ -12,18 +12,19 @@ if compgen -G "$WORK/wheels/*.whl" >/dev/null; then
   mkdir -p "$D/usr/lib/nexus/vendor"; for w in "$WORK"/wheels/*.whl; do unzip -qo "$w" -d "$D/usr/lib/nexus/vendor"; done
 fi
 cp "$P"/bin/* "$D/usr/bin/"; mv "$D/usr/bin/nexus-recovery" "$D/usr/sbin/"
-cp "$P"/misc/{greeter-session,recovery-gate,refresh-bootloader,no-display,faillock-tally,nexus-update,nexus-extras} "$D/usr/lib/nexus/"; cp "$P/misc/greetd.toml" "$D/usr/share/nexus/"
+cp "$P"/misc/{greeter-session,recovery-gate,refresh-bootloader,no-display,faillock-tally,nexus-update,nexus-extras,brave} "$D/usr/lib/nexus/"; cp "$P/misc/greetd.toml" "$D/usr/share/nexus/"
 cp "$P"/systemd-user/* "$D/usr/lib/systemd/user/"; cp "$P"/systemd-system/* "$D/usr/lib/systemd/system/"
 cp "$P/dbus/org.nexusos.System1.service" "$D/usr/share/dbus-1/system-services/"; cp "$P/dbus/org.nexusos.System1.conf" "$D/usr/share/dbus-1/system.d/"
-cp "$P/polkit/org.nexusos.system.policy" "$D/usr/share/polkit-1/actions/"
+cp "$P/polkit/org.nexusos.system.policy" "$D/usr/share/polkit-1/actions/"; install -Dm644 "$P/polkit/40-nexus-everyday.rules" "$D/usr/share/polkit-1/rules.d/40-nexus-everyday.rules"
 cp "$P/misc/nexus-portals.conf" "$D/usr/share/xdg-desktop-portal/"; cp "$P/misc/mimeapps.list" "$D/usr/share/applications/nexus-mimeapps.list"
 cp "$ROOT"/data/applications/*.desktop "$D/usr/share/applications/"
+mkdir -p "$D/usr/share/nexus/overrides/applications"; cp "$P"/overrides/*.desktop "$D/usr/share/nexus/overrides/applications/"   # come before the entries of the same name
 [ -x "$WORK/llama/llama-server" ] || "$ROOT/build/engine.sh"
 cp -a "$WORK/llama" "$D/usr/lib/nexus/"        # the engine of the built-in assistant
-cp -r "$ROOT"/data/{css,looks,wallpapers,pictures,plugins,brand,store,styles} "$D/usr/share/nexus/"; cp -r "$ROOT"/data/icons/{hicolor,Ashref*} "$D/usr/share/icons/"
+cp -r "$ROOT"/data/{css,looks,wallpapers,plugins,brand,store,styles} "$D/usr/share/nexus/"; cp -r "$ROOT"/data/icons/{hicolor,Ashref*} "$D/usr/share/icons/"
 mkdir -p "$D/usr/share/nexus/icons"; cp -r "$ROOT/data/icons/hicolor" "$D/usr/share/nexus/icons/"
 cp "$ROOT"/data/plymouth/* "$D/usr/share/plymouth/themes/nexus/"
-mkdir -p "$D/usr/share/themes"; cp -r "$ROOT/data/themes/Nexus-dark" "$D/usr/share/themes/"
+install -Dm644 "$P/misc/60-nexus-fonts.conf" "$D/etc/fonts/conf.d/60-nexus-fonts.conf"; mkdir -p "$D/usr/share/themes"; cp -r "$ROOT/data/themes/Nexus-dark" "$D/usr/share/themes/"
 printf '[Desktop Entry]\nName=Ashref OS\nComment=Ashref OS desktop\nExec=/usr/bin/nexus-session\nType=Application\nDesktopNames=NEXUS\n' > "$D/usr/share/wayland-sessions/nexus.desktop"
 # STATUS.md is the test record of a finished image. It is written after the image exists, so the image carries a
 # pointer to it and not the record itself.
@@ -67,7 +68,7 @@ if [ -n "${NEXUS_UPDATE_URL:-}" ]; then
 else
   log "no update channel in this build (NEXUS_UPDATE_URL is not set)"
 fi
-deps="python3, python3-gi, python3-gi-cairo, python3-psutil, python3-icalendar, python3-dateutil, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-gtk4layershell-1.0, gir1.2-webkit-6.0, gir1.2-gtksource-5, gir1.2-vte-3.91, gir1.2-nm-1.0, gir1.2-packagekitglib-1.0, gir1.2-poppler-0.18, gir1.2-secret-1, gir1.2-polkit-1.0, wayfire, cage, greetd, gtklock, swayidle, wlr-randr, wl-clipboard, grim, slurp, brightnessctl, ddcutil, wlsunset, pipewire-pulse, pulseaudio-utils, network-manager, bluez, upower, udisks2, packagekit, ufw, polkitd, bubblewrap, libarchive-tools, 7zip, rsync, plymouth, fonts-inter, fonts-roboto-unhinted, fonts-manrope, fonts-open-sans, fonts-jetbrains-mono, librsvg2-common, adwaita-icon-theme, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, systemd"
+deps="python3, python3-gi, python3-gi-cairo, python3-psutil, python3-icalendar, python3-dateutil, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-gtk4layershell-1.0, gir1.2-webkit-6.0, gir1.2-gtksource-5, gir1.2-vte-3.91, gir1.2-nm-1.0, gir1.2-packagekitglib-1.0, gir1.2-poppler-0.18, gir1.2-secret-1, gir1.2-polkit-1.0, wayfire, cage, greetd, gtklock, swayidle, wlr-randr, wl-clipboard, grim, slurp, brightnessctl, ddcutil, wlsunset, pipewire-pulse, pulseaudio-utils, network-manager, bluez, upower, udisks2, packagekit, ufw, polkitd, bubblewrap, libarchive-tools, 7zip, rsync, plymouth, fonts-quicksand, fonts-vazirmatn-variable, fonts-inter, fonts-roboto-unhinted, fonts-manrope, fonts-open-sans, fonts-jetbrains-mono, librsvg2-common, adwaita-icon-theme, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, systemd"
 control() { printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: Ashref OS <packages@nexus-os.invalid>\nSection: misc\nPriority: optional\n%sDescription: %s\n' "$1" "$VERSION" "$2" "$3" "$4"; }
 # What this version brings, in a sentence or two: the first paragraph under the newest heading of CHANGELOG.md. It travels
 # in the signed package list, so that a computer can show it before anything is installed.
@@ -83,14 +84,14 @@ B="$S/nexus-branding"; mkdir -p "$B"/{DEBIAN,usr/lib/nexus-branding,usr/share/gr
 sed "s/@VERSION@/$VERSION/g" "$ROOT/packaging/branding/os-release" > "$B/usr/lib/nexus-branding/os-release"
 install -m755 "$ROOT/packaging/branding/install-boot-theme" "$B/usr/lib/nexus-branding/"
 cp "$ROOT"/data/grub/* "$B/usr/share/grub/themes/nexus/"; cp "$ROOT/packaging/branding/theme.txt" "$B/usr/share/grub/themes/nexus/"
-# The boot menu's typeface: Inter, converted to GRUB's bitmap format in the two sizes theme.txt names. GRUB draws
-# glyphs without anti-aliasing, so the semibold weight with forced hinting is used: thinner strokes drop out.
+# The boot menu's typeface: Quicksand, converted to GRUB's bitmap format in the two sizes theme.txt names. GRUB draws
+# glyphs without anti-aliasing, so the bold weight with forced hinting is used: thinner strokes drop out.
 F="$WORK/fonts"; mkdir -p "$F"
-[ -f "$F/Inter-SemiBold.otf" ] || tar -xf "$WORK/base.tar" -C "$F" --strip-components=6 --wildcards './usr/share/fonts/opentype/inter/Inter-*.otf'
+[ -f "$F/Quicksand-Bold.ttf" ] || tar -xf "$WORK/base.tar" -C "$F" --strip-components=6 --wildcards './usr/share/fonts/truetype/quicksand/Quicksand-*.ttf'
 command -v grub-mkfont >/dev/null || die "grub-mkfont is needed to build the boot menu fonts (package grub-common)"
 for size in 15 19; do
-  grub-mkfont --force-autohint -s "$size" -o "$B/usr/share/grub/themes/nexus/inter$size.pf2" "$F/Inter-SemiBold.otf" 2>&1 | grep -v "unsupported font feature" || true
-  [ -s "$B/usr/share/grub/themes/nexus/inter$size.pf2" ] || die "the boot menu font inter$size.pf2 was not built"
+  grub-mkfont --force-autohint -s "$size" -o "$B/usr/share/grub/themes/nexus/soft$size.pf2" "$F/Quicksand-Bold.ttf" 2>&1 | grep -v "unsupported font feature" || true
+  [ -s "$B/usr/share/grub/themes/nexus/soft$size.pf2" ] || die "the boot menu font soft$size.pf2 was not built"
 done
 cp "$ROOT/packaging/branding/nexus.cfg" "$B/etc/default/grub.d/"; echo /etc/default/grub.d/nexus.cfg > "$B/DEBIAN/conffiles"
 install -Dm755 "$ROOT/packaging/branding/25_nexus_recovery" "$B/etc/grub.d/25_nexus_recovery"; echo /etc/grub.d/25_nexus_recovery >> "$B/DEBIAN/conffiles"
@@ -101,7 +102,7 @@ I="$S/nexus-installer"; mkdir -p "$I/DEBIAN"
 control nexus-installer all "Depends: calamares, squashfs-tools, nexus-desktop"$'\n' "Ashref OS installer configuration (live system only)" > "$I/DEBIAN/control"
 sed -i "s/@VERSION@/$VERSION/g" "$I/etc/calamares/branding/nexus/branding.desc"
 cp "$ROOT/packaging/installer/postinst" "$ROOT/packaging/installer/postrm" "$I/DEBIAN/"; chmod 755 "$I"/DEBIAN/post* "$I"/usr/lib/nexus/{installer-target,live-setup,start-installer} "$I"/usr/lib/nexus/installer-bin/*
-chmod -R u+rwX,go+rX,go-w "$S"; chmod 755 "$D"/usr/bin/* "$D"/usr/sbin/* "$D"/usr/lib/nexus/{greeter-session,recovery-gate,refresh-bootloader,no-display,faillock-tally,nexus-update,nexus-extras}
+chmod -R u+rwX,go+rX,go-w "$S"; chmod 755 "$D"/usr/bin/* "$D"/usr/sbin/* "$D"/usr/lib/nexus/{greeter-session,recovery-gate,refresh-bootloader,no-display,faillock-tally,nexus-update,nexus-extras,brave}
 for d in nexus-desktop nexus-branding nexus-installer; do
   dpkg-deb --root-owner-group -Zzstd --build "$S/$d" "$OUT/packages/${d}_${VERSION}.deb" >/dev/null
 done

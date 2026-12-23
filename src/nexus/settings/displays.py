@@ -69,7 +69,7 @@ class Arrangement(Gtk.DrawingArea):
             cr.set_line_width(1.6)
             cr.stroke()
             cr.set_source_rgb(*rgb(t["accent-ink"] if on else t["fg"]))
-            cr.select_font_face("Inter")
+            cr.select_font_face("Quicksand")
             for text, size, dy in ((str(n), 26, -2), (name, 11, 17), ("Main" if name == main else "", 10, 32)):
                 cr.set_font_size(size)
                 e = cr.text_extents(text)

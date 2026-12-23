@@ -64,6 +64,7 @@ class Images(NexusApp):
         scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
         scroll.connect("scroll", self.on_scroll)
         self.scroll.add_controller(scroll)
+        self.scroll.add_css_class("own-wheel")
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", lambda *_: setattr(self, "origin", (self.scroll.get_hadjustment().get_value(), self.scroll.get_vadjustment().get_value())))
         drag.connect("drag-update", lambda _g, dx, dy: (self.scroll.get_hadjustment().set_value(self.origin[0] - dx), self.scroll.get_vadjustment().set_value(self.origin[1] - dy)))

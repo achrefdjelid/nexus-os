@@ -33,13 +33,15 @@ from vm import VM, VMError, WORK  # noqa: E402
 
 ACCOUNT = Path(__file__).with_name("test-account.env")
 SHOTS = WORK / "test-shots"
-ACCENT = (79, 147, 255)
+ACCENT = (79, 147, 255)      # the mark on the boot splash
+LIT = (68, 137, 143)         # the chosen row of the boot menu (data/grub/select_c.png)
 # The installer window at 1280x800: sidebar rows and the controls the test uses.
-PAGES = {"welcome": 155, "location": 194, "keyboard": 233, "partitions": 272, "users": 311, "summary": 350, "install": 389, "finish": 428}
-NEXT, ERASE, ENCRYPT = (1009, 690), (455, 130), (336, 459)
-NAME, LOGIN, HOST, PASSWORD, PASSWORD_AGAIN, AUTOLOGIN = (427, 109), (427, 178), (427, 247), (427, 316), (633, 316), (336, 354)
-INSTALL_NOW = (692, 415)
-WELCOME_INSTALL = (642, 470)
+CHOSEN = (59, 133, 140)      # the row of the sidebar that is lit
+PAGES = {"welcome": 189, "location": 226, "keyboard": 263, "partitions": 300, "users": 337, "summary": 374, "install": 411, "finish": 448}
+NEXT, ERASE, ENCRYPT = (1046, 701), (470, 153), (362, 467)
+NAME, LOGIN, HOST, PASSWORD, PASSWORD_AGAIN, AUTOLOGIN = (453, 145), (453, 215), (453, 285), (453, 355), (659, 355), (362, 394)
+INSTALL_NOW = (732, 442)
+WELCOME_INSTALL = (676, 522)
 LOG = "/root/.cache/calamares/session.log"
 
 
@@ -76,7 +78,7 @@ class Run:
         from PIL import Image
         im = Image.open(self.shot("page")).convert("RGB")
         for name, y in PAGES.items():
-            if all(abs(c - t) < 12 for c, t in zip(im.getpixel((140, y)), ACCENT)):
+            if all(abs(c - t) < 12 for c, t in zip(im.getpixel((175, y)), CHOSEN)):
                 return name
         return ""
 
@@ -177,7 +179,8 @@ class Run:
         if self.a.from_icon:
             self.vm.quit_apps("welcome")
             time.sleep(1)
-            self.vm.click(85, 70, count=2)                 # the "Install Ashref OS" icon on the desktop
+            x, y, w, h = next(r for k, r in self.vm.shell()["icons"].items() if "nstall" in k)      # the "Install Ashref OS" icon on the desktop
+            self.vm.click(round(x + w / 2), round(y + h / 3), count=2)
         else:
             self.vm.click(*WELCOME_INSTALL)
         self.vm.until(lambda: "requirements have been checked" in self.sh(f"cat {LOG} 2>/dev/null"), 40, 1, "the installer window")
@@ -372,7 +375,7 @@ class Run:
         def shown():
             im = Image.open(self.shot("bootmenu")).convert("RGB")
             w, h = im.size
-            return any(all(abs(c - t) < 14 for c, t in zip(im.getpixel((w // 2 - 200, y)), ACCENT)) for y in range(h // 4, h * 3 // 4, 6))
+            return any(all(abs(c - t) < 14 for c, t in zip(im.getpixel((w // 2 - 200, y)), LIT)) for y in range(h // 4, h * 3 // 4, 6))
         self.vm.until(shown, 40, 0.4, "the boot menu")
         for _ in range(downs):
             self.vm.key("down")

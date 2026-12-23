@@ -17,6 +17,8 @@ Sections
     files     the unit tests inside the guest, then create / rename / trash / restore / delete in Files
     software  refresh the package lists, find, install, run and remove a package (skipped without internet)
     displays  a second display is plugged in: panel on both, windows move between them, unplugging brings them back
+    icons     names, places and sizes of the icons on the desktop
+    topbar    the bar at the top: styles, switched off, no bubbles
     session   sign out, sign in at the login screen (wrong, then right password), settings kept across sessions
 """
 from __future__ import annotations
@@ -389,6 +391,78 @@ class Desktop:
         self.step("and the studio layout comes back", self.vm.until, lambda: self.state()["side"].get(head) and self.state()["bars"][head][1] == "dock", 8, 0.5, "the studio layout")
         time.sleep(1)
 
+    def icons(self) -> None:
+        """The icons on the desktop: names, places and sizes."""
+        self.close_all()
+        put = "from nexus.core.config import Settings; s = Settings(); "
+        had = self.setting("desktop.places")
+        self.ush("mkdir -p ~/.qa-aside && mv ~/Desktop/* ~/.qa-aside/ 2>/dev/null; mkdir ~/Desktop/Work; echo hi > ~/Desktop/notes.txt; echo a > ~/Desktop/report.txt")
+        at = lambda: self.state()["icons"]  # noqa: E731
+        self.step("the desktop shows what is in its folder", self.vm.until, lambda: {"Work", "notes.txt", "report.txt"} <= set(at()), 8, 0.4, "the icons")
+        time.sleep(1)
+
+        def mid(name):
+            x, y, w, h = at()[name]
+            return round(x + w / 2), round(y + h / 3)
+        self.vm.click(*mid("notes.txt"))
+        self.vm.key("f2")
+        time.sleep(0.6)
+        self.vm.type("plan")
+        self.vm.key("ret")
+        self.step("F2 renames a file and keeps its ending", self.vm.until, lambda: "plan.txt" in at() and "notes.txt" not in at(), 6, 0.4, "the new name")
+        self.vm.click(*mid("report.txt"))
+        self.vm.key("f2")
+        time.sleep(0.6)
+        self.vm.type("budget")
+        self.vm.click(900, 420)
+        self.step("a click elsewhere keeps the new name too", self.vm.until, lambda: "budget.txt" in at(), 6, 0.4, "the new name")
+        before = at()
+        self.vm.drag(*mid("plan.txt"), 800, 420)
+        self.step("an icon can be dragged to another place", self.vm.until, lambda: abs(at()["plan.txt"][0] + at()["plan.txt"][2] / 2 - 800) < 90, 6, 0.4, "the icon at its place")
+        moved = at()
+        self.check("the others stay where they were", moved["budget.txt"] == before["budget.txt"], (before, moved))
+        self.ush("systemctl --user restart nexus-shell")
+        self.step("it is still there when the desktop starts again", self.vm.until, lambda: at().get("plan.txt") == moved["plan.txt"], 20, 1, "the icon at its place")
+        time.sleep(2)
+        self.vm.drag(*mid("budget.txt"), *mid("Work"))
+        self.step("a file dropped on a folder goes into it", self.vm.until, lambda: self.ush("ls ~/Desktop/Work") == "budget.txt", 6, 0.4, "the file in the folder")
+        wide, edge, side = {}, {}, []
+        for size in ("small", "medium", "large"):
+            self.py(put + f"s.set('desktop.icon_size', '{size}')")
+            time.sleep(1.2)
+            side.append(at()["plan.txt"][0])
+            wide[size], edge[size] = at()["Work"][2:], min(v[0] for v in at().values())
+            self.vm.click(*mid("Work"))
+            time.sleep(0.4)
+            self.shot(f"icons-{size}")
+        self.check("the frame round an icon follows its size", wide["small"][0] < wide["medium"][0] < wide["large"][0] and wide["small"][1] < wide["medium"][1] < wide["large"][1], wide)
+        self.check("a moved icon stays on its side of the desktop at every size", min(side) > 400, side)
+        area = self.output()["workarea"]
+        self.check("small icons begin at the edge", edge["small"] - area["x"] <= 16, (edge, area))
+        self.py(put + "s.reset('desktop.icon_size', 'desktop.places')")
+        self.ush("rm -rf ~/Desktop/*; mv ~/.qa-aside/* ~/Desktop/ 2>/dev/null; rmdir ~/.qa-aside")
+        self.py(put + f"s.set('desktop.places', {had!r})")
+
+    def topbar(self) -> None:
+        """What can be chosen about the bar at the top, and the bubbles with names."""
+        self.close_all()
+        put = "from nexus.core.config import Settings; s = Settings(); "
+        area = lambda: self.output()["workarea"]  # noqa: E731
+        high = area()["y"]
+        for style in ("pieces", "bare", "strip"):
+            self.py(put + f"s.set('top.style', '{style}')")
+            time.sleep(1.2)
+            self.check(f"the top bar as '{style}' keeps its place", area()["y"] == high and self.ush("systemctl --user is-active nexus-shell") == "active", area())
+            self.shot(f"top-{style}")
+        self.py(put + "s.set('top.show', 'never')")
+        self.step("the top bar can be switched off", self.vm.until, lambda: area()["y"] < high, 6, 0.4, "the room at the top")
+        self.py(put + "s.reset('top.show', 'top.style')")
+        self.step("and comes back", self.vm.until, lambda: area()["y"] == high, 6, 0.4, "the top bar")
+        self.vm.move(640, 772)
+        time.sleep(1.6)
+        self.shot("no-bubble")
+        self.check("no bubble with a name over the dock", not self.setting("bar.tips"))
+
     def templates(self) -> None:
         """Every template, chosen the way a person does it, by night and by day, with a window open."""
         sys.path.insert(0, str(ROOT / "src"))
@@ -677,7 +751,7 @@ class Desktop:
         self.launch("files", f"{home}/qa-files")
         time.sleep(1.5)
         x, y, _w, _h = self.settle("files")
-        first, second, trash_row = (x + 296, y + 96), (x + 450, y + 96), (x + 58, y + 355)   # the first two items of the grid; "Trash" in the sidebar
+        first, second, trash_row = (x + 296, y + 96), (x + 450, y + 96), (x + 58, y + 424)   # the first two items of the grid; "Trash" in the sidebar
         exists = lambda rel: self.ush(f"test -e ~/qa-files/{rel} && echo yes") == "yes"  # noqa: E731
         trashed = lambda: "summary.txt" in self.ush("gio trash --list")  # noqa: E731
         action = lambda name: self.ush(f"gdbus call --session --dest org.nexusos.Files --object-path /org/nexusos/Files/window/1 --method org.gtk.Actions.Activate {name} '[]' '{{}}'")  # noqa: E731
@@ -857,7 +931,7 @@ class Desktop:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "templates", "motion", "apps", "files", "software", "displays", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "apps", "files", "software", "displays", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -880,7 +954,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "templates", "motion", "apps", "files", "software", "displays", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "apps", "files", "software", "displays", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vm import VM, VMError, WORK  # noqa: E402
 
 SHOTS = WORK / "test-shots"
-ACCENT = (79, 147, 255)
+ACCENT = (68, 137, 143)      # the chosen row of the boot menu (data/grub/select_c.png)
 ROWS = {"safe": 1, "toram": 2, "check": 3, "damaged": 3}       # rows below "Try or install Ashref OS"
 
 

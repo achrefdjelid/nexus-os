@@ -11,8 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 # What a template decides until the person does. Everything else, such as the size of the text, stays the same in all of them.
-KEYS = ("appearance.scheme", "appearance.accent", "appearance.wallpaper", "appearance.font", "bar.layout", "side.show", "side.side", "bar.position",
-        "bar.style", "bar.size", "bar.align", "bar.labels")
+KEYS = ("appearance.scheme", "appearance.accent", "appearance.wallpaper", "bar.layout", "side.show", "side.side", "bar.position",
+        "bar.style", "bar.size", "bar.align", "bar.labels",
+        "top.show", "top.style", "top.plain", "top.size", "top.brand", "top.search", "top.search_at")
 CORNERS = {"pane": 24, "bar": 22, "card": 20, "tile": 18, "item": 16, "row": 14, "key": 12}
 
 
@@ -62,7 +63,7 @@ LOOKS: dict[str, Look] = {
 
     # 1. clear glass on pale grey: bright rims, a shadow under every key, one quiet blue
     "clear": Look("Clear Glass", "Transparent glass with bright rims on pale grey, and one quiet blue", "azure",
-        {"appearance.scheme": "light", "bar.layout": "taskbar", "bar.style": "islands", "bar.size": 58, "side.show": "never"},
+        {"appearance.scheme": "light", "bar.layout": "studio", "side.show": "never", "bar.size": 60, "bar.labels": "never", "top.style": "pieces", "top.search_at": "end"},
         _corners(30, 29, 26, 22, 20, 18, 99),
         _night(window="#1d1f23", view="#17191c", header="#22252a", raised="#2b2e34", popover="#272a30", fg="#f5f7f9", dim="#b4bac3", glass="40,43,49",
                pill="#e8ebef", pill_low="#cfd5dd", pill_ink="#14181e", rail="#2a2d33", rail_low="#22252a", rail_fg="#f5f7f9", rail_dim="#b4bac3",
@@ -86,7 +87,7 @@ LOOKS: dict[str, Look] = {
 
     # 2. coloured glass: mint, lilac and peach glow through the rims
     "aurora": Look("Aurora", "Milky glass with mint, lilac and peach glowing through its edges", "lilac",
-        {"appearance.scheme": "light", "appearance.font": "manrope", "bar.layout": "studio", "side.show": "never", "bar.size": 60, "bar.labels": "never"},
+        {"appearance.scheme": "light", "bar.layout": "studio", "side.show": "rail", "side.side": "left", "bar.size": 60, "bar.labels": "never", "top.style": "bare"},
         _corners(28, 30, 24, 20, 18, 16, 99),
         _night(window="#211f2b", view="#1a1823", header="#272533", raised="#312e40", popover="#2c293a", fg="#f6f4fb", dim="#bdb8cd", glass="44,40,58",
                pill="#e4defa", pill_low="#c9bff1", pill_ink="#1c1630", rail="#2d2a3b", rail_low="#242130", rail_fg="#f6f4fb", rail_dim="#bdb8cd",
@@ -109,7 +110,7 @@ LOOKS: dict[str, Look] = {
 
     # 3. matt moulded blocks: sage, slate and lilac on warm grey, every key stands on a foot
     "clay": Look("Clay", "Matt moulded blocks in sage, slate and lilac, with keys that stand up", "sage",
-        {"appearance.scheme": "light", "appearance.font": "open-sans", "bar.layout": "taskbar", "bar.style": "full", "bar.size": 60, "side.show": "never"},
+        {"appearance.scheme": "light", "bar.layout": "taskbar", "bar.style": "full", "bar.size": 62, "bar.align": "start", "bar.labels": "always", "side.show": "never"},
         _corners(18, 18, 14, 13, 12, 11, 12),
         _night(window="#2a2c2b", view="#232524", header="#303331", raised="#3a3e3b", popover="#343836", fg="#f3f3ee", dim="#bfc2ba", glass="44,47,45",
                pill="#dfe2dc", pill_low="#cbd0c8", pill_ink="#1f2623", rail="#3a5159", rail_low="#31464d", rail_fg="#f5f7f6", rail_dim="#d0dcde",
@@ -132,7 +133,7 @@ LOOKS: dict[str, Look] = {
 
     # 4. smoked amber: brown glass in front of a warm lamp, white pills, an orange switch
     "ember": Look("Ember", "Smoked amber glass in front of a warm light, with white pills and orange switches", "flame",
-        {"appearance.scheme": "dark", "appearance.font": "manrope", "bar.layout": "taskbar", "bar.style": "floating", "bar.size": 62, "bar.labels": "never", "side.show": "never"},
+        {"appearance.scheme": "dark", "bar.layout": "taskbar", "bar.style": "floating", "bar.size": 64, "bar.labels": "never", "side.show": "never"},
         _corners(32, 26, 26, 22, 20, 18, 99),
         _night(window="#3b2b23", view="#31231c", header="#423027", raised="#503b30", popover="#47352b", fg="#fff7f0", dim="#dfcabb", glass="66,46,36",
                pill="#ffffff", pill_low="#f7eee7", pill_ink="#2a1a11", rail="#4b372c", rail_low="#3c2b22", rail_fg="#fff7f0", rail_dim="#dfcabb",
@@ -153,7 +154,7 @@ LOOKS: dict[str, Look] = {
 
     # 5. grey frosted glass over an evening town: large picture cards, white keys, sky blue
     "skyline": Look("Skyline", "Frosted grey glass over an evening town, with white keys and sky blue", "sky",
-        {"appearance.scheme": "dark", "appearance.font": "inter", "bar.layout": "studio", "side.show": "rail", "side.side": "right", "bar.size": 56, "bar.labels": "never"},
+        {"appearance.scheme": "dark", "bar.layout": "taskbar", "bar.style": "islands", "bar.position": "top", "bar.size": 54, "bar.labels": "active", "side.show": "never"},
         _corners(28, 24, 22, 20, 18, 16, 99),
         _night(window="#424650", view="#383c45", header="#494d58", raised="#50545f", popover="#474b56", fg="#ffffff", dim="#e6e9ef", glass="86,91,104",
                pill="#ffffff", pill_low="#eef0f4", pill_ink="#1a1f2b", rail="#4a4e59", rail_low="#434751", rail_fg="#ffffff", rail_dim="#e6e9ef",
@@ -174,7 +175,7 @@ LOOKS: dict[str, Look] = {
 
     # 6. deep navy with a line of light along the edge of every pane
     "orbit": Look("Orbit", "Deep navy glass with a line of blue light along its edges", "electric",
-        {"appearance.scheme": "dark", "appearance.font": "inter", "bar.layout": "studio", "side.show": "rail", "side.side": "left", "bar.size": 54},
+        {"appearance.scheme": "dark", "bar.layout": "studio", "side.show": "rail", "side.side": "left", "bar.size": 54, "bar.labels": "never", "top.style": "bare", "top.search_at": "start"},
         _corners(20, 20, 16, 15, 14, 12, 99),
         _night(window="#0e1b30", view="#0a1425", header="#101f37", raised="#152743", popover="#12223c", fg="#f0f6ff", dim="#a5b9d6", glass="15,30,54",
                pill="#dbe9fb", pill_low="#b5d0f2", pill_ink="#0b1b33", rail="#12233e", rail_low="#0c1a30", rail_fg="#f0f6ff", rail_dim="#a5b9d6",
@@ -203,7 +204,7 @@ LOOKS: dict[str, Look] = {
 
     # 7. black cards on mauve smoke, outlined keys, a selection that fades out
     "velvet": Look("Velvet", "Black cards on mauve smoke, with outlined keys and a soft purple light", "mauve",
-        {"appearance.scheme": "dark", "appearance.font": "manrope", "bar.layout": "studio", "side.show": "wide", "side.side": "left", "bar.size": 54, "bar.labels": "never"},
+        {"appearance.scheme": "dark", "bar.layout": "studio", "side.show": "wide", "side.side": "left", "bar.size": 54, "bar.labels": "never", "top.style": "pieces", "top.brand": "none", "top.search_at": "start"},
         _corners(20, 24, 16, 15, 14, 13, 99),
         _night(window="#3a323d", view="#1a151c", header="#332b36", raised="#110d13", popover="#1c161e", fg="#faf5fb", dim="#cdc1d1", glass="18,13,20",
                pill="#f0dfee", pill_low="#d9b9d4", pill_ink="#21141f", rail="#100c12", rail_low="#130e16", rail_fg="#faf5fb", rail_dim="#cdc1d1",

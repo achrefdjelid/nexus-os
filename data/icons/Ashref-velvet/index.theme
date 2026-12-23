@@ -1,6 +1,6 @@
 [Icon Theme]
 Name=Ashref velvet
-Comment=The icons of Ashref OS in the colours of the template velvet
+Comment=The icons of the template velvet of Ashref OS
 Inherits=Ashref,Adwaita,hicolor
 Directories=scalable/apps,scalable/places,scalable/devices,scalable/mimetypes
 

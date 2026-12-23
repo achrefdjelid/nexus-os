@@ -19,12 +19,13 @@ class Updates(GObject.Object):
         self.running = updates.installed_version()       # the version this desktop was started from
         self.now: dict = {"installed": self.running, "available": "", "news": "", "live": updates.live(), "installing": False, "checked": 0.0}
         self.checking, self.pending, self.told, self.online = False, 0, self.running, False
+        self.percent, self.poll = None, 0                # how far an installation is
         self.note = 0                                    # the notification about the version on offer
         # The version file changes when a new version has been installed, the state folder when somebody checked.
         self.monitors = [Gio.File.new_for_path("/" + updates.VERSION).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None),
                          Gio.File.new_for_path("/" + updates.STATE).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)]
         for m in self.monitors:
-            m.connect("changed", lambda *_: self.soon())
+            m.connect("changed", lambda _m, f, *_: None if f.get_basename().startswith(updates.PROGRESS) else self.soon())
         self.load()
         shell.status.connect("changed", lambda *_: self.connected())
         GLib.timeout_add_seconds(FIRST, self.tick, True)
@@ -59,6 +60,7 @@ class Updates(GObject.Object):
         note, s = self.shell.notifications, self.shell.settings
         if now["installing"]:
             self.soon()
+            self.poll = self.poll or GLib.timeout_add(700, self.measure)
         elif self.waiting and self.told != now["installed"]:
             self.told = now["installed"]
             note.post(f"Ashref OS {now['installed']} is installed", "Sign out and in again, or restart, to start using it.", "software-update-available-symbolic",
@@ -72,6 +74,16 @@ class Updates(GObject.Object):
             self.note = note.post(f"Ashref OS {self.offer} is available", text, "software-update-available-symbolic", timeout=20000,
                       actions=(("Show the update", self.open),))
         self.emit("changed")
+
+    def measure(self) -> bool:
+        found = updates.progress()
+        percent = round(found["percent"]) if found else None
+        if percent != self.percent:
+            self.percent = percent
+            self.emit("changed")
+        if not self.now["installing"]:
+            self.poll, self.percent = 0, None
+        return bool(self.poll)
 
     def open(self):
         """Settings > Updates. The notification has done its job, and would cover the page."""

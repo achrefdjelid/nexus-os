@@ -148,6 +148,12 @@ class Security(Page):
         g = self.group("Firewall", suffix=button("list-add-symbolic", label="Add rule", click=self.add_rule, css=("flat",)))
         g.add(self.fw)
         self.rules = Rows(g)
+        g = self.group("Password")
+        self.ask = Adw.SwitchRow(title="Ask for the password before changes", title_lines=0, subtitle_lines=0,
+                                 subtitle="Updates, software, firewall, network and clock. Accounts, passwords and programs that run as root always ask.")
+        self.ask.connect("notify::active", self.toggle_ask)
+        g.add(self.ask)
+        action(g, "Lock and sleep", "When the screen locks and when the computer sleeps", "Power", lambda: self.app.open_page("power"))
         g = self.group("Always in place")
         info(g, "Web content", "Runs in WebKit's sandbox (bubblewrap), separated from your files", False)
         info(g, "Software sources", "Packages are installed only when their signature matches the keys of their archive", False)
@@ -156,6 +162,10 @@ class Security(Page):
         self.loading = False
 
     def shown(self):
+        self.loading = True
+        self.ask.set_active(security.asks())
+        self.loading = False
+
         def got(fw):
             self.loading = True
             self.fw.set_active(fw["enabled"])
@@ -195,6 +205,11 @@ class Security(Page):
         if not self.loading:
             on = row.get_active()
             self.run(lambda: system.nexusd("SetFirewallEnabled", "b", on), what="The firewall wasn't changed", after=self.shown)
+
+    def toggle_ask(self, row, _p):
+        if not self.loading:
+            on = row.get_active()
+            self.run(lambda: system.nexusd("SetAskPassword", "b", on), what="The setting wasn't changed", after=self.shown)
 
     def add_rule(self):
         port = Gtk.SpinButton.new_with_range(1, 65535, 1); port.set_value(22); port.set_valign(Gtk.Align.CENTER)
@@ -379,11 +394,17 @@ class Updates(Page):
         g = self.group("New versions of Ashref OS")
         self.offer = Adw.ActionRow(title="Looking…", title_lines=0, subtitle_lines=0)
         self.offer.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic", pixel_size=32, margin_top=8, margin_bottom=8))
-        self.spinner = Adw.Spinner(visible=False)
         self.act = Gtk.Button(valign=Gtk.Align.CENTER, visible=False)
         self.act.connect("clicked", lambda *_: self.step())
-        self.offer.add_suffix(self.spinner); self.offer.add_suffix(self.act)
+        self.offer.add_suffix(self.act)
         g.add(self.offer)
+        # How far the download and the installation are. While nothing can be measured yet the bar swings to and fro.
+        self.bar = Gtk.ProgressBar(hexpand=True, css_classes=["update-bar"])
+        self.stage, self.percent = label("", "heading", hexpand=True), label("", ("heading", "tnum"))
+        self.meter = Adw.PreferencesRow(activatable=False, visible=False, title="Progress",
+                                        child=box(box(self.stage, self.percent), self.bar, vertical=True, spacing=9, margin_top=14, margin_bottom=16, margin_start=16, margin_end=16))
+        g.add(self.meter)
+        self.moving, self.checking, self.goal = 0, False, 0.0
         self.versions = Adw.SwitchRow(title="Install new versions automatically", subtitle="When off, you are told about them and choose when to install")
         self.versions.connect("notify::active", self.toggle_versions)
         g.add(self.versions)
@@ -440,7 +461,8 @@ class Updates(Page):
         if self.problem and self.want == "check":
             text = self.problem
         self.offer.set_title(GLib.markup_escape_text(title)); self.offer.set_subtitle(GLib.markup_escape_text(text))
-        self.spinner.set_visible(busy)
+        self.busy = busy
+        self.measure(busy)
         self.act.set_visible(bool(button)); self.act.set_label(button); self.act.set_sensitive(True)
         self.act.set_css_classes(["suggested-action"] if self.want in ("install", "finish") else [])
         self.loading = True; self.versions.set_active(now["automatic"]); self.loading = False
@@ -449,6 +471,30 @@ class Updates(Page):
         if busy and not self.timer:
             self.timer = GLib.timeout_add(1500, self.again)
 
+    def measure(self, on: bool):
+        """Show the bar and keep it moving, or put it away."""
+        self.meter.set_visible(on or self.checking)
+        if (on or self.checking) and not self.moving:
+            self.bar.set_fraction(0)
+            self.moving = GLib.timeout_add(40, self.move)
+
+    def move(self) -> bool:
+        if not self.meter.get_visible():
+            self.moving = 0
+            return False
+        found = None if self.checking else updates.progress()
+        if found is None:                                # APT is still reading lists, or the channel is being asked
+            self.stage.set_label("Checking for a new version…" if self.checking else "Preparing…")
+            self.percent.set_label("")
+            self.bar.set_pulse_step(0.02)
+            self.bar.pulse()
+            return True
+        self.stage.set_label("Downloading" if found["stage"] == "download" else "Installing")
+        goal, at = found["percent"] / 100, self.bar.get_fraction()
+        self.bar.set_fraction(goal if at > goal or goal - at < 0.002 else at + (goal - at) * 0.15)
+        self.percent.set_label(f"{found['percent']:.0f}%")
+        return True
+
     def again(self):
         self.timer = 0
         self.look()
@@ -456,13 +502,19 @@ class Updates(Page):
 
     def step(self):
         """The button of the row: check, then install, then sign out."""
-        self.act.set_sensitive(False); self.spinner.set_visible(True)
+        self.act.set_sensitive(False)
         self.problem = ""
         if self.want == "check":
             def bad(e):
-                self.problem = str(e)
+                self.problem, self.checking = str(e), False
                 self.look()
-            run_async(lambda: system.nexusd("CheckForUpdates"), lambda _r: self.look(), bad)
+
+            def good(_r):
+                self.checking = False
+                self.look()
+            self.checking = True
+            self.measure(True)
+            run_async(lambda: system.nexusd("CheckForUpdates"), good, bad)
         elif self.want == "install":
             self.run(lambda: system.nexusd("InstallUpdate"), what="The update didn't start", after=self.look)
         else:
@@ -477,6 +529,9 @@ class Updates(Page):
         if self.timer:
             GLib.source_remove(self.timer)
             self.timer = 0
+        if self.moving:
+            GLib.source_remove(self.moving)
+            self.moving = 0
 
     def shown(self):
         self.look()

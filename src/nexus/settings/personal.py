@@ -40,6 +40,7 @@ class Animations(Page):
         ("Desktop and applications", [("motion.desktop", "Icons and widgets", "They settle in when they appear"),
                                       ("motion.wallpaper", "Wallpaper", "A new wallpaper fades in over the old one"),
                                       ("motion.hover", "Buttons and cards", "They answer to the pointer"),
+                                      ("motion.scroll", "Scrolling", "Pages glide when you turn the mouse wheel"),
                                       ("motion.pages", "Pages", "Pages inside applications slide and fade")])]
     CARD = ("appearance.elastic", "appearance.cube")        # only with a 3D driver
 
@@ -134,7 +135,7 @@ class Appearance(Page):
 
         g = self.group("Text")
         have = {f.get_name() for f in self.get_pango_context().get_font_map().list_families()}
-        self.combo(g, "appearance.font", "Typeface", [(k, t) for k, t, family in fonts.FACES if family in have])
+        self.combo(g, "appearance.typeface", "Typeface", [(k, t) for k, t, family in fonts.FACES if family in have])
         self.choice(g, "appearance.font_weight", "Thickness", [(k, t) for k, t, _w in fonts.WEIGHTS])
         self.spin(g, "appearance.font_size", "Letter size", 8, 18, 1, "In points; 11 is normal")
         self.choice(g, "appearance.font_sharp", "Edges", [("auto", "Automatic"), ("sharp", "Sharp"), ("smooth", "Smooth")], "Sharp fits letters to the pixels, which suits ordinary displays")

@@ -64,7 +64,8 @@ Settings never runs as root. When a change needs administrator rights it calls `
 (`org.nexusos.System1`). For every call the service:
 
 1. identifies the caller from the bus, not from anything the caller says;
-2. asks polkit, which shows the shell's password prompt when the action requires it;
+2. asks polkit, which shows the shell's password prompt when the action requires it. `40-nexus-everyday.rules` answers yes for
+   everyday actions of an administrator who sits at the computer; `SetAskPassword` puts a copy before it that asks;
 3. validates every argument again (`nexus.core.validate`, shared with the interface so both agree);
 4. runs the standard Debian tool (`ufw`, `useradd`, `chpasswd`, `apt-get` …) with an argument list, never a shell;
 5. appends who, what and the result to `/var/log/nexus/audit.log`. Passwords are never written.
@@ -98,10 +99,12 @@ material of keys and cards, icons, wallpapers and the arrangement it starts with
 cannot express. The settings a template decides (`looks.KEYS`) are starting values: `Settings.choose()` puts what the person changed
 aside with the old template and brings back what was changed in the new one. The login screen runs as another user, so the shell
 tells it through `nexusd` (`SetLoginLook`), which takes only names of designs and colours that come with the system.
-`tools/looks_art.py` draws the wallpapers, `tools/icons.py` recolours the icons and `tools/styles.py` writes the colours of the text
+`nexus.core.forms` says how each design is built: which kind of navigation, menu, control center, clock, gauge and card it has.
+`nexus.core.frame` builds the windows with places to go to, `nexus.core.gauges` draws the gauges, `data/css/forms.css` holds what the
+forms share. `tools/looks_art.py` draws the wallpapers, `tools/materials.py` the icons of the seven designs and `tools/styles.py` writes the colours of the text
 editor. The unit tests measure the contrast of every template with every accent colour.
 
-`tools/brand3d.py` renders the logo, `tools/clay.py` and `tools/terrace.py` the figure, the plants and the wallpapers (a small ray marcher in numpy), `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the
+`tools/brand3d.py` renders the logo, `tools/clay.py` and `tools/terrace.py` the wallpaper of the first design (a small ray marcher in numpy), `tools/icons.py` draws the application, folder and file icons as SVG, `tools/wallpapers.py` paints the
 wallpapers and `tools/make_art.py` makes the rest. The style sheets are in `data/css/`;
 `nexus.core.theme` turns the user's settings into the variables they use.
 
@@ -111,7 +114,7 @@ wallpapers and `tools/make_art.py` makes the rest. The style sheets are in `data
 some pictures of about 1,800 applications to `data/store/`, which is part of `nexus-desktop`. `words.tsv` beside them is written by hand: names
 and descriptions of the most wanted applications, in the order the Store shows them. The Store therefore opens at
 once and without a network; more pictures are fetched from Debian's server when an application's page is opened.
-Installing and removing goes through PackageKit, which asks for a password and verifies Debian's signatures.
+Installing and removing goes through PackageKit, which verifies Debian's signatures.
 
 ## The assistant's own language model
 
@@ -159,7 +162,7 @@ What protects the system, and what does not:
 - **Ashref OS updates**: an image built with an update channel carries the publisher's public key. apt accepts Ashref OS
   packages only when the channel's index is signed with that key, and a pin keeps the channel from replacing
   anything but `nexus-*` packages. The shell (`shell/updates.py`) asks `nexusd` to check the channel, which any person
-  at the computer may do; installing needs an administrator's password and runs in a unit of its own
+  at the computer may do; installing needs an administrator who sits at the computer, and runs in a unit of its own
   (`nexus-update.service`), because the new packages restart `nexusd` halfway. See [RELEASING.md](RELEASING.md).
 - **Web content** runs in WebKit's sandbox (bubblewrap), apart from the browser's own process.
 - **AppArmor** is enabled with Debian's profiles.

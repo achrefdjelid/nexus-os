@@ -176,7 +176,6 @@ scale > trough > slider, scale.marks-after > trough > slider, scale.marks-before
 .hub-hello { font-size: 1.9em; font-weight: 750; letter-spacing: -0.02em; }
 .hub-sub { color: var(--nx-dim); font-size: 1.06em; }
 .hub-act { padding: 9px 20px; border-radius: var(--nx-r-row); }
-.hub-scene { padding: 6px 4px 0; border-bottom: none; }
 .hub-stat { padding: 15px 17px; font-weight: 400; color: var(--nx-hue-ink); transition: transform 160ms ease-out, filter 140ms ease; }
 .hub-stat:hover { transform: translateY(-2px); filter: brightness(1.04); }
 .hue-mint { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--nx-mint) 80%, white), var(--nx-mint)); }
@@ -204,3 +203,7 @@ button.look-card.on { outline: 3px solid var(--nx-accent-text); outline-offset: 
 .look-shot { border-radius: var(--nx-r-card) var(--nx-r-card) 0 0; }
 .look-text { padding: 10px 14px 13px; }
 .look-tick { margin: 10px; min-width: 28px; min-height: 28px; border-radius: 99px; background-color: var(--nx-accent); color: var(--nx-accent-ink); }
+
+/* how far an update is */
+.update-bar > trough { min-height: 10px; border-radius: 99px; background-color: var(--nx-well); }
+.update-bar > trough > progress { min-height: 10px; border-radius: 99px; background-image: var(--nx-accent-fill); }

@@ -58,7 +58,7 @@ SCHEMA: dict[str, Opt] = {
     "appearance.wallpaper": Opt(""),
     "appearance.effects": Opt("auto", ("auto", "full", "reduced", "off")),
     "appearance.text_scale": Opt(1.0, lo=0.75, hi=2.0),
-    "appearance.font": Opt("ashref", ("ashref", "inter", "roboto", "manrope", "open-sans")),      # see nexus.core.fonts
+    "appearance.typeface": Opt("ashref", ("ashref", "inter", "roboto", "manrope", "open-sans")),      # see nexus.core.fonts
     "appearance.font_size": Opt(11, lo=8, hi=18),
     "appearance.font_weight": Opt("medium", ("regular", "medium", "semibold")),
     "appearance.font_sharp": Opt("auto", ("auto", "sharp", "smooth")),
@@ -83,6 +83,7 @@ SCHEMA: dict[str, Opt] = {
     "motion.wallpaper": Opt(True),
     "motion.hover": Opt(True),
     "motion.pages": Opt(True),
+    "motion.scroll": Opt(True),
     "panel.pinned": Opt(["org.nexusos.Hub.desktop", "org.nexusos.Files.desktop", "brave-browser.desktop", "org.nexusos.Store.desktop",
                          "org.nexusos.Terminal.desktop", "org.nexusos.Media.desktop", "org.nexusos.Settings.desktop"]),
     # the arrangement of the desktop: "studio" is a bar along the top, a dock and the side panel; "taskbar" is one bar with everything
@@ -97,13 +98,25 @@ SCHEMA: dict[str, Opt] = {
     "bar.labels": Opt("active", ("active", "always", "never")),
     "bar.autohide": Opt(False),
     "bar.displays": Opt("all", ("all", "main")),
+    "bar.tips": Opt(False),                  # the name of an entry in a bubble while the pointer rests on it
+    # the upper bar of the studio arrangement
+    "top.show": Opt("always", ("always", "auto", "never")),
+    "top.style": Opt("strip", ("strip", "pieces", "bare")),          # one pane, a pane for every part, or no pane at all
+    "top.plain": Opt([]),                    # parts without a background in the "pieces" style: brand spaces search status clock
+    "top.size": Opt(46, lo=38, hi=64),
+    "top.brand": Opt("both", ("both", "logo", "name", "none")),
+    "top.search": Opt("field", ("field", "icon")),
+    "top.search_at": Opt("center", ("start", "center", "end")),
+    "top.bell": Opt(True),
+    "top.clock": Opt(True),
     "bar.search": Opt(True),
     "bar.spaces": Opt(True),
     "bar.assistant": Opt(True),
     "bar.date": Opt(True),
     "panel.clock_24h": Opt(True),
     "desktop.icons": Opt(True),
-    "desktop.icon_size": Opt(52, lo=32, hi=96),
+    "desktop.icon_size": Opt("medium", ("small", "medium", "large")),
+    "desktop.places": Opt({}),               # icon -> [column, row], once the person has moved one (core/places.py)
     "desktop.trash": Opt(True),
     "desktop.widgets": Opt(["clock", "performance", "storage", "calendar"]),
     "workspaces.count": Opt(4, lo=1, hi=9),
@@ -130,9 +143,10 @@ SCHEMA: dict[str, Opt] = {
     "display.hinted": Opt([]),               # displays whose higher refresh rate has been pointed out
     "display.night_light": Opt(False),
     "display.night_temperature": Opt(4000, lo=2500, hi=6000),
-    "power.lock_after": Opt(600, lo=0, hi=7200),
-    "power.screen_off_after": Opt(900, lo=0, hi=7200),
-    "power.suspend_after": Opt(0, lo=0, hi=14400),
+    "power.lock_after": Opt(0, lo=0, hi=18000),
+    "power.lock_on_sleep": Opt(False),       # ask for the password when the computer wakes up
+    "power.screen_off_after": Opt(900, lo=0, hi=18000),
+    "power.suspend_after": Opt(0, lo=0, hi=18000),
     "notifications.dnd": Opt(False),
     "clipboard.enabled": Opt(True),
     "clipboard.limit": Opt(50, lo=5, hi=500),
@@ -157,6 +171,14 @@ SCHEMA: dict[str, Opt] = {
 }
 
 
+def _icon_size(value: Any) -> Any:
+    """Until 3.1 the size was a number of pixels."""
+    return ("small" if value < 44 else "medium" if value <= 62 else "large") if type(value) is int else value
+
+
+FORMER = {"desktop.icon_size": _icon_size}   # settings whose values were written differently in earlier versions
+
+
 class Settings:
     def __init__(self, path: Path | None = None):
         self.path = Path(path) if path else paths.CONFIG / "settings.json"
@@ -176,7 +198,7 @@ class Settings:
             if key not in SCHEMA:
                 continue
             try:
-                out[key] = SCHEMA[key].check(value)
+                out[key] = SCHEMA[key].check(FORMER[key](value) if key in FORMER else value)
             except ValueError as e:
                 log.warning("ignoring setting %s: %s", key, e)
         return out

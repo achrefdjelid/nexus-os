@@ -18,7 +18,7 @@ permissions, exactly like a program they start. There is no sandbox, and none is
 
 - Nothing is loaded until the user switches the plugin on in Settings > Plugins.
 - A plugin that raises an exception is switched off for the rest of the session; the shell keeps running.
-- Plugins cannot perform administrative actions. Those go through the system service, which asks for a password.
+- Plugins cannot perform administrative actions. Those go through the system service, which decides whether the password is needed.
 
 Install only plugins whose code you trust.
 

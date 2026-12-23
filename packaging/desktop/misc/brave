@@ -1,0 +1,33 @@
+#!/bin/sh
+# Starts Brave the way that suits this desktop. The menu entries in /usr/share/nexus/overrides point here.
+# Brave itself comes unchanged from its own archive; only the options it is started with are chosen here.
+real=/usr/bin/brave-browser-stable
+state="${XDG_STATE_HOME:-$HOME/.local/state}/nexus"; mark="$state/brave-own-store"
+set -- --enable-smooth-scrolling "$@"
+
+# Draw straight on the desktop's display protocol, not through the compatibility layer for old programs.
+[ -n "$WAYLAND_DISPLAY" ] && set -- --ozone-platform=wayland "$@"
+
+# With a graphics driver that is known to work, let the card draw the pages and decode videos. The free NVIDIA driver and machines
+# without a 3D driver keep Brave's own, careful choice.
+if [ -z "$GSK_RENDERER" ] && [ -z "$NEXUS_SAFE_GRAPHICS" ]; then
+    for card in "${NEXUS_SYS:-/sys}"/class/drm/card[0-9]/device/driver; do
+        case "$(basename "$(readlink -f "$card")")" in
+            i915|xe|amdgpu|nvidia) set -- --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy \
+                --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL "$@"; break;;
+        esac
+    done
+fi
+
+# Brave encrypts what it saves with a key from the desktop's keyring. A keyring that is locked (automatic login leaves it so) or
+# does not exist yet would ask for a password every time. Then Brave keeps the key itself, and stays with that.
+if [ ! -e "$mark" ]; then
+    case "$(timeout 3 busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default \
+            org.freedesktop.Secret.Collection Locked 2>/dev/null)" in
+        "b false") ;;
+        *) mkdir -p "$state" && : > "$mark";;
+    esac
+fi
+[ -e "$mark" ] && set -- --password-store=basic "$@"
+if [ -n "$NEXUS_SHOW" ]; then echo "$@"; exit; fi        # for the tests
+exec "$real" "$@"

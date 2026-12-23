@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Brave
+GenericName=Web Browser
+Comment=Browse the web
+TryExec=/usr/bin/brave-browser-stable
+Exec=/usr/lib/nexus/brave %U
+Icon=brave-browser
+StartupNotify=true
+StartupWMClass=brave-browser
+Categories=Network;WebBrowser;
+MimeType=application/pdf;application/xhtml+xml;application/xml;image/gif;image/jpeg;image/png;image/webp;text/html;text/xml;x-scheme-handler/http;x-scheme-handler/https;
+NoDisplay=true
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New window
+Exec=/usr/lib/nexus/brave
+
+[Desktop Action new-private-window]
+Name=New private window
+Exec=/usr/lib/nexus/brave --incognito

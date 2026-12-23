@@ -9,6 +9,24 @@ from ..core.wayfire import Wayfire, WayfireError
 log = logging.getLogger("nexus.windows")
 
 
+def beside(g: dict, old: dict, new: dict) -> tuple[int, int, int, int] | None:
+    """Where a window goes when the room for windows changes from `old` to `new`; None when it can stay. A side on which it already
+    lay outside, because somebody put it there, does not count."""
+    out = []
+    for at, size in (("x", "width"), ("y", "height")):
+        a, n = g[at], g[size]
+        start, end = new[at], new[at] + new[size]
+        if a >= old[at] and a < start:
+            a = start
+        elif a + n <= old[at] + old[size] and a + n > end:
+            a = max(start, end - n)
+        if a >= start and a + n > end and g[at] + n <= old[at] + old[size]:
+            n = end - a
+        out.append((a, n))
+    (x, w), (y, h) = out
+    return None if (x, y, w, h) == (g["x"], g["y"], g["width"], g["height"]) else (x, y, w, h)
+
+
 class Windows(GObject.Object):
     __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
                     "workspace": (GObject.SignalFlags.RUN_FIRST, None, ())}
@@ -65,6 +83,27 @@ class Windows(GObject.Object):
             self.emit("changed")
         if moved:
             self.emit("workspace")
+
+    def areas(self) -> dict[int, dict]:
+        """The room for windows on every display."""
+        try:
+            return {o["id"]: o["workarea"] for o in self.wf.outputs()}
+        except WayfireError:
+            return {}
+
+    def make_room(self, before: dict[int, dict]):
+        """The bars or the side panel have changed: windows that were clear of them and now lie under one move beside it."""
+        now = self.areas()
+        for v in list(self.views.values()):
+            old, new = before.get(v.get("output-id")), now.get(v.get("output-id"))
+            if not old or not new or old == new or v.get("tiled-edges") or v.get("fullscreen") or v.get("minimized"):
+                continue
+            to = beside(v["geometry"], old, new)
+            if to:
+                try:
+                    self.wf.place(v["id"], *to)
+                except WayfireError as e:
+                    log.warning("%s", e)
 
     @staticmethod
     def without_dialogs(views: dict[int, dict]) -> dict[int, dict]:

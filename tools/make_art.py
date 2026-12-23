@@ -165,7 +165,7 @@ def splash():
     # The name is a picture: with Secure Boot, GRUB refuses font files and would draw it in its small built-in lettering.
     from PIL import ImageDraw, ImageFont
     word = Image.new("RGBA", (300, 48), (238, 244, 250, 0))
-    ImageDraw.Draw(word).text((150, 24), "Ashref OS", (238, 244, 250, 255), ImageFont.truetype(str(ROOT.parent / ".work/fonts/Inter-SemiBold.otf"), 34), "mm")
+    ImageDraw.Draw(word).text((150, 24), "Ashref OS", (238, 244, 250, 255), ImageFont.truetype(str(ROOT.parent / ".work/fonts/Quicksand-Bold.ttf"), 34), "mm")
     word.save(ROOT / "grub/name.png", optimize=True)
 
     def dot(c):
@@ -202,13 +202,15 @@ def installer():
     from PIL import ImageDraw, ImageFilter, ImageFont
     out = ROOT.parent / "packaging/installer/root/etc/calamares/branding/nexus"
     out.mkdir(parents=True, exist_ok=True)
-    fonts = [ROOT.parent / ".work/fonts", Path("/usr/share/fonts/opentype/inter")]
+    fonts = [ROOT.parent / ".work/fonts", Path("/usr/share/fonts/truetype/quicksand")]
+
+    FACES = {"Regular": "Medium", "Medium": "Medium", "SemiBold": "Bold", "Bold": "Bold"}
 
     def font(weight, size):
         for d in fonts:
-            if (d / f"Inter-{weight}.otf").is_file():
-                return ImageFont.truetype(str(d / f"Inter-{weight}.otf"), size)
-        sys.exit("make_art: the Inter font is needed for the installer pictures (looked in " + ", ".join(map(str, fonts)) + ")")
+            if (d / f"Quicksand-{FACES[weight]}.ttf").is_file():
+                return ImageFont.truetype(str(d / f"Quicksand-{FACES[weight]}.ttf"), size)
+        sys.exit("make_art: the Quicksand font is needed for the installer pictures (looked in " + ", ".join(map(str, fonts)) + ")")
 
     def mark_image(size):
         return Image.open(ROOT / "brand/logo.png").resize((size, size), Image.LANCZOS)
@@ -249,12 +251,12 @@ def installer():
 
     slides = [
         ("Welcome to Ashref OS", "The system is being copied to your drive. This takes a few minutes; you can keep using the computer meanwhile."),
-        ("Protected from the first start", "The firewall refuses incoming connections, security updates install on their own, and changes to the system always ask for your password."),
+        ("Protected from the first start", "The firewall refuses incoming connections, security updates install on their own, and changes to accounts always ask for your password."),
         ("Everything you need is already here", "Files, the Brave browser, a terminal, a text editor, notes, a calendar, a media player, and a software store with thousands of Debian packages."),
         ("If something goes wrong", "Choose “Ashref OS recovery” in the start-up menu to repair the system, and use Backup to keep copies of your files on another drive."),
     ]
-    w, h = 1600, 900
-    head, body = font("SemiBold", 76), font("Regular", 38)
+    w, h = 1640, 1032                                      # drawn at twice the size of the installer's frame, which shows pictures as they are
+    head, body = font("SemiBold", 76), font("Regular", 40)
     for i, (title, text) in enumerate(slides, 1):
         img = ground(w, h, 0.55, 26)
         d = ImageDraw.Draw(img)
@@ -270,7 +272,7 @@ def installer():
             y += 56
         for n in range(len(slides)):
             d.ellipse((140 + n * 34, h - 130, 154 + n * 34, h - 116), fill="#44898f" if n == i - 1 else "#5a6260")
-        img.save(out / f"slide{i}.png", optimize=True)
+        img.resize((w // 2, h // 2), Image.LANCZOS).save(out / f"slide{i}.png", optimize=True)
 
 
 if __name__ == "__main__":

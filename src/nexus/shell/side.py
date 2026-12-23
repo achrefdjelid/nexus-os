@@ -4,10 +4,11 @@ It is a wide panel where the display has the room for it and a rail of icons whe
 that is in front is lit."""
 from __future__ import annotations
 
-from ..core import account, ui
+from ..core import account, forms, ui
 from ..core.ui import GLib, Gtk, Pango, box, label
 from . import glass
 from .layer import attach
+from .taskbar import quiet
 
 WIDE, RAIL = 196, 66
 GAP = 8
@@ -34,14 +35,16 @@ class SidePanel(Gtk.Window):
         return {"wide": WIDE + GAP, "rail": RAIL + GAP, "never": 0}[cls.shape(settings, monitor)]
 
     def __init__(self, shell, monitor):
-        self.kind = self.shape(shell.settings, monitor)
-        super().__init__(application=shell, css_classes=["nx-panel", "nx-side", self.kind])
+        self.kind, self.form = self.shape(shell.settings, monitor), forms.of(shell.settings, "side")
+        super().__init__(application=shell, css_classes=["nx-panel", "nx-side", self.kind, f"side-{self.form}"])
         self.shell, self.monitor = shell, monitor
         at = shell.settings.get("side.side")
         width = self.room(shell.settings, monitor)
         attach(self, "top", f"{at} top bottom", "side", monitor, exclusive=width + GAP, keyboard="demand")
         self.set_size_request(width, -1)
-        self.pane = glass.Pane("side-pane", monitor=monitor)
+        # "pieces" and "bubbles" have no panel behind them: every part, or every key, floats by itself.
+        self.apart = self.form in ("pieces", "bubbles")
+        self.pane = glass.Pane("side-pane", monitor=monitor, plain=self.apart)
         self.pane.set_margin_top(0)
         self.pane.set_margin_bottom(GAP)
         (self.pane.set_margin_start if at == "left" else self.pane.set_margin_end)(GAP)
@@ -65,8 +68,14 @@ class SidePanel(Gtk.Window):
         self.places: list[tuple[Gtk.Button, str]] = []
         rows = box(vertical=True, spacing=4, css=("side-places",))
         for name, icon, argv, ident in PLACES:
-            image = Gtk.Image(icon_name=icon, pixel_size=18)
-            b = Gtk.Button(child=box(image, label(name, "side-name", ellipsize=Pango.EllipsizeMode.END), spacing=11) if wide else image, css_classes=["side-place"], has_frame=False, focus_on_click=False)
+            image = Gtk.Image(icon_name=icon, pixel_size=20 if self.form == "labels" else 18)
+            if self.form == "text" and wide:
+                face = label(name, "side-name", ellipsize=Pango.EllipsizeMode.END)
+            elif self.form == "labels" and not wide:       # the name in small letters under the picture
+                face = box(image, label(name.split()[-1] if name == "System Hub" else name.split()[0], "side-tiny", xalign=0.5, ellipsize=Pango.EllipsizeMode.END, max_width_chars=8), vertical=True, spacing=3)
+            else:
+                face = box(image, label(name, "side-name", ellipsize=Pango.EllipsizeMode.END), spacing=11) if wide else image
+            b = Gtk.Button(child=face, css_classes=["side-place"], has_frame=False, focus_on_click=False)
             b.update_property([Gtk.AccessibleProperty.LABEL], [name])
             if not wide:
                 b.set_tooltip_text(name)
@@ -85,12 +94,13 @@ class SidePanel(Gtk.Window):
             self.more = Gtk.Button(icon_name="system-shutdown-symbolic", css_classes=["side-place"], has_frame=False, focus_on_click=False, tooltip_text="Lock, log out or shut down")
             self.pane.append(box(self.more, css=("side-places",), halign=Gtk.Align.CENTER))
         self.more.connect("clicked", lambda *_: self.pressed())
+        quiet(self, self.shell.settings)
 
     def load_account(self):
         first = account.name().split()[0] if account.name().split() else account.login()
         if self.kind == "wide":
             badge = box(Gtk.Image(icon_name="nexus-mark-symbolic", pixel_size=13), label("Ashref OS"), spacing=6, css=("side-badge",), halign=Gtk.Align.CENTER)
-            self.who.set_child(box(account.figure(104), label(f"Hi, {first}!", "side-hi", xalign=0.5, ellipsize=Pango.EllipsizeMode.END, max_width_chars=14), badge, vertical=True, spacing=6))
+            self.who.set_child(box(account.avatar(84), label(f"Hi, {first}!", "side-hi", xalign=0.5, ellipsize=Pango.EllipsizeMode.END, max_width_chars=14), badge, vertical=True, spacing=6))
         else:
             self.who.set_child(account.avatar(42))
 

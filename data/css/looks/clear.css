@@ -1,5 +1,5 @@
 /* Clear Glass: every surface is a piece of clear glass with a bright rim; what is chosen turns blue. Loaded above shell.css and apps.css. */
-.pane { box-shadow: 0 10px 24px var(--nx-lift); }
+.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 10px 24px var(--nx-lift); }
 .pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass {
   border: none; background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, 0.10));
   box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -1.5px 1px 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-edge-soft); }
@@ -24,3 +24,22 @@ scale trough { box-shadow: inset 0 1px 1px 0 var(--nx-edge-low), inset 0 -1px 0 
 .hub-sign { background-color: var(--nx-fill); box-shadow: inset 0 1.5px 1px 0 var(--nx-edge), inset 0 0 0 1px var(--nx-edge-soft); }
 .rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
 .pane.side-pane > .glass { background-image: var(--nx-rail-fill); }
+
+/* -- how it is built: capsules of glass that lie on the page, nothing is boxed in */
+.reel.capsule { padding: 4px; border-radius: 99px; background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0.06)); background-color: var(--nx-fill);
+  box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -1.5px 1px 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-edge-soft), 0 8px 18px var(--nx-lift); }
+.reel.capsule button.strip-key { padding: 8px 18px; }
+button.set-tab { border-radius: 0; background: none; box-shadow: none; padding: 7px 2px; margin: 0 20px 6px 0; }
+button.set-tab:hover { background: none; }
+button.set-tab:checked { background-image: none; color: var(--nx-accent-text); box-shadow: inset 0 -2px 0 0 var(--nx-accent); }
+window.csd { background-image: linear-gradient(155deg, color-mix(in srgb, var(--nx-window) 80%, white), var(--nx-window) 45%, color-mix(in srgb, var(--nx-window) 90%, var(--nx-accent))); }
+.menu-sheet .nx-search { min-height: 54px; font-size: 1.2em; }
+.menu-sheet .hub-account { border-radius: 99px; }
+.quick-switches .nx-tile { border-radius: 99px; background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0.04)); }
+.quick-switches .nx-tile.on { background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0.04)); color: var(--nx-fg); }
+.quick-switches .nx-tile.on image, .quick-switches .nx-tile.on .ts { color: var(--nx-accent-text); }
+.raised.hub-card, .hub-banner { background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0) 60%); }
+.hub-stat { border-radius: 30px; }
+.store-card { border-radius: 99px; background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0.05)); box-shadow: var(--nx-key); }
+.store-card > box { margin-left: 24px; margin-right: 22px; }
+windowcontrols > button { border-radius: 99px; }

@@ -44,6 +44,18 @@
     <icon_name>software-update-available-symbolic</icon_name>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>
+  <action id="org.nexusos.system.ask-more">
+    <description>Ask for the password before everyday changes</description>
+    <message>Authentication is required to change when Ashref OS asks for the password.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.nexusos.system.ask-less">
+    <description>Stop asking for the password before everyday changes</description>
+    <message>Authentication is required to make everyday changes possible without a password.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+  </action>
   <action id="org.nexusos.system.repair">
     <description>Repair installed packages</description>
     <message>Authentication is required to repair packages.</message>

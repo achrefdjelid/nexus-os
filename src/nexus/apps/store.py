@@ -15,8 +15,9 @@ gi.require_version("PackageKitGlib", "1.0")
 from gi.repository import GdkPixbuf  # noqa: E402
 from gi.repository import PackageKitGlib as Pk  # noqa: E402
 
-from ..core import fileops  # noqa: E402
+from ..core import fileops, forms  # noqa: E402
 from ..core.catalogue import GROUPS, Catalogue, fetch, pictures  # noqa: E402
+from ..core.frame import Frame  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, NexusApp, Pango, box, button, clear, label, run_async  # noqa: E402
 
 HERO = [  # package, headline
@@ -91,21 +92,11 @@ class Store(NexusApp):
         self.trail: list[str] = []
         self.pending: list = []
 
-        self.search = Gtk.SearchEntry(placeholder_text="Search the Store", hexpand=True, margin_start=10, margin_end=10, margin_bottom=8, search_delay=220)
+        self.search = Gtk.SearchEntry(placeholder_text="Search the Store", search_delay=220)
         self.search.connect("search-changed", lambda *_: self.find())
         self.search.connect("activate", lambda *_: self.find())
         self.search.connect("stop-search", lambda *_: self.search.set_text(""))
-        self.side = Gtk.ListBox(css_classes=["navigation-sidebar"])
-        self.side.connect("row-activated", lambda _l, r: self.go(r.ident))
-        self.side.set_header_func(self.heading)
-        self.side_rows: dict[str, Gtk.ListBoxRow] = {}
         entries = [("home", "Discover", "starred-symbolic", ""), ("installed", "Installed", "object-select-symbolic", ""), ("updates", "Updates", "software-update-available-symbolic", "")]
-        for ident, title, icon, section in entries + [(g, t, i, "Categories") for g, t, i in GROUPS]:
-            badge = label("", ("badge",), visible=False, hexpand=True, halign=Gtk.Align.END)
-            row = Gtk.ListBoxRow(child=box(Gtk.Image(icon_name=icon), label(title), badge, spacing=12, margin_top=7, margin_bottom=7, margin_start=4, margin_end=6))
-            row.ident, row.section, row.badge = ident, section, badge
-            self.side_rows[ident] = row
-            self.side.append(row)
 
         self.pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=140, vexpand=True)
         self.back = button("go-previous-symbolic", tip="Back", click=self.go_back, css=("flat",))
@@ -116,17 +107,10 @@ class Store(NexusApp):
         self.progress = Gtk.ProgressBar(hexpand=True, valign=Gtk.Align.CENTER)
         self.progress_text = label("", "small")
         self.banner = Gtk.Revealer(child=box(self.progress_text, self.progress, spacing=12, css=("statusbar",)))
-        content = Adw.ToolbarView(content=box(self.pages, self.banner, vertical=True))
-        content.add_top_bar(head)
-        self.search.set_margin_top(6)
-        side = Adw.ToolbarView(content=box(self.search, Gtk.ScrolledWindow(child=self.side, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), vertical=True), css_classes=["rail-pane"])
-        side.add_top_bar(Adw.HeaderBar(show_end_title_buttons=False))
-        self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=side, title="Store"), content=Adw.NavigationPage(child=content, title="Store", tag="page"),
-                                             min_sidebar_width=200, max_sidebar_width=216, sidebar_width_fraction=0.18)
-        w = self.window(self.split)
-        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
-        narrow.add_setter(self.split, "collapsed", True)
-        w.add_breakpoint(narrow)
+        self.frame = Frame(self, "Store", box(self.pages, self.banner, vertical=True), head, self.go, self.search, wide=200)
+        self.frame.set_items([e[:3] for e in entries] + list(GROUPS), sections={g: "Categories" for g, _t, _i in GROUPS})
+        self.settings.on_change(lambda key, _v: key == "appearance.template" and GLib.idle_add(lambda: self.redress() or False))
+        w = self.window(self.frame)
         self.action("find", lambda: self.search.grab_focus(), "<Control>f")
         self.action("back", self.go_back, "<Alt>Left")
         self.make_home()
@@ -134,13 +118,6 @@ class Store(NexusApp):
         self.refresh_installed()
         GLib.timeout_add(1500, lambda: self.load_updates(quiet=True) and False)
         return w
-
-    @staticmethod
-    def heading(row, before):
-        if row.section and (before is None or before.section != row.section):
-            row.set_header(label(row.section, "section", margin_start=16, margin_top=12, margin_bottom=2))
-        else:
-            row.set_header(None)
 
     def page(self, name: str, *children, width: int = 1180, spacing: int = 22) -> Gtk.Widget:
         """Put a scrolling page into the stack under a name, replacing what was there."""
@@ -170,9 +147,9 @@ class Store(NexusApp):
         self.pages.set_visible_child_name(name)
         if name in titles:
             self.title_label.set_title(titles[name])
-            self.side.select_row(self.side_rows[name])
+            self.frame.choose(name)
         self.back.set_visible(bool(self.trail) and name != "home")
-        self.split.set_show_content(True)
+        self.frame.show_page()
 
     def go_back(self):
         while self.trail:
@@ -241,13 +218,39 @@ class Store(NexusApp):
         widget.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 5)
 
     def tile(self, app: dict) -> Gtk.Widget:
-        """One application: icon, name, what it is good for, and one wide button. All of them have the same size."""
+        """One application, in the shape of the template (nexus.core.forms, "shelf"). All of them have the same size."""
+        form, C = forms.of(self.settings, "shelf"), Gtk.Align.CENTER
+        name = label(app["name"], "heading", ellipsize=Pango.EllipsizeMode.END, max_width_chars=16)
         about = label(app["summary"], ("dim", "small"), ellipsize=Pango.EllipsizeMode.END, lines=2, wrap=True, max_width_chars=20, yalign=0, valign=Gtk.Align.START)
-        words = box(label(app["name"], "heading", ellipsize=Pango.EllipsizeMode.END, max_width_chars=16), about, vertical=True, spacing=3, hexpand=True)
+        b = self.install_button(app["pkg"])
+        if form == "row":                         # a line with a small key at its end
+            about.set_lines(1)
+            about.set_wrap(False)
+            face = box(self.icon(app, 44), box(name, about, vertical=True, spacing=2, hexpand=True, valign=C), b, spacing=14, margin_top=12, margin_bottom=12, margin_start=14, margin_end=14)
+            return self.pressable(face, app, 300)
+        if form == "orb":                         # the picture in a bubble, all else under it
+            for w in (name, about):
+                w.set_xalign(0.5)
+                w.set_justify(Gtk.Justification.CENTER)
+            about.set_size_request(-1, 38)
+            b.set_halign(C)
+            ball = box(self.icon(app, 60), css=("shelf-ball",), halign=C)
+            return self.pressable(box(ball, name, about, b, vertical=True, spacing=8, margin_top=16, margin_bottom=16, margin_start=12, margin_end=12), app, 190)
+        if form == "poster":                      # a picture of the application above its name
+            top = box(self.icon(app, 72), css=("shelf-poster",), halign=Gtk.Align.FILL)
+            top.get_first_child().set_hexpand(True)
+            top.set_size_request(-1, 118)
+            self.paint(top, app)
+            about.set_lines(1)
+            about.set_wrap(False)
+            return self.pressable(box(top, box(box(name, about, vertical=True, hexpand=True, valign=C), b, spacing=8, margin_top=10, margin_bottom=12, margin_start=14, margin_end=12), vertical=True), app, 230)
+        words = box(name, about, vertical=True, spacing=3, hexpand=True)
         words.set_size_request(-1, 58)
+        if form == "card":                        # a square: picture and key above, words below
+            b.set_valign(Gtk.Align.START)
+            return self.pressable(box(box(self.icon(app, 52), box(hexpand=True), b), words, vertical=True, spacing=14, margin_top=16, margin_bottom=10, margin_start=16, margin_end=16), app, 212)
         icon = self.icon(app, 48)
         icon.set_valign(Gtk.Align.START)
-        b = self.install_button(app["pkg"])
         b.set_hexpand(True)
         return self.pressable(box(box(icon, words, spacing=12), b, vertical=True, spacing=10, margin_top=14, margin_bottom=12, margin_start=14, margin_end=14), app, 212)
 
@@ -263,7 +266,20 @@ class Store(NexusApp):
         w.add_controller(keys)
         return w
 
+    def redress(self):
+        """Another template: build the pages again, with its kind of cards."""
+        now = self.pages.get_visible_child_name()
+        GLib.source_remove(self.turn_timer) if getattr(self, "turn_timer", 0) else None
+        self.turn_timer = 0
+        for ident in ["home", *(g for g, _t, _i in GROUPS)]:
+            if ident != "home" and (old := self.pages.get_child_by_name(ident)):
+                self.pages.remove(old)
+        self.make_home()
+        self.trail.clear()
+        self.go(now if now in ("installed", "updates") or now in {g for g, _t, _i in GROUPS} else "home", remember=False)
+
     def flow(self, tiles: list[Gtk.Widget], most: int = 4) -> Gtk.FlowBox:
+        most = 2 if forms.of(self.settings, "shelf") == "row" else most
         f = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=2, max_children_per_line=most, homogeneous=True, column_spacing=12, row_spacing=12, valign=Gtk.Align.START)
         for t in tiles:
             f.append(t)
@@ -360,7 +376,7 @@ class Store(NexusApp):
         if self.pages.get_visible_child_name() != "results":
             self.go("results")
         self.title_label.set_title("Search")
-        self.side.unselect_all()
+        self.frame.choose(None)
 
     def find_packages(self, text: str):
         rows = [Adw.ActionRow(title="Searching…")]
@@ -549,9 +565,7 @@ class Store(NexusApp):
 
         def done(pkgs):
             self.pending = pkgs
-            row = self.side_rows["updates"]
-            row.badge.set_label(str(len(pkgs)))
-            row.badge.set_visible(bool(pkgs))
+            self.frame.badge("updates", str(len(pkgs)) if pkgs else "")
             if self.pages.get_child_by_name("updates"):
                 self.show_updates()
         if refresh:

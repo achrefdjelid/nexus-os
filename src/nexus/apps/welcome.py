@@ -38,7 +38,7 @@ class Welcome(NexusApp):
         first = [button(label="Install Ashref OS…", css=("pill",), click=lambda: Gio.DesktopAppInfo.new("org.nexusos.Installer.desktop").launch([], None))] if live else []
         intro = ("You are running the live system: nothing is written to this computer until you install. " if live else "") + \
                 "This short tour sets up the look and shows where things are."
-        self.carousel.append(self.page("Welcome to Ashref OS", intro, *[box(*first, halign=Gtk.Align.CENTER)] if first else [], art=account.figure(190)))
+        self.carousel.append(self.page("Welcome to Ashref OS", intro, *[box(*first, halign=Gtk.Align.CENTER)] if first else [], art=account.avatar(150)))
 
         modes = box(spacing=10, halign=Gtk.Align.CENTER, css=("linked",))
         group, self.modes = None, {}

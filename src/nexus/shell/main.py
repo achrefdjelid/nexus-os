@@ -12,7 +12,7 @@ import psutil
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, fonts, glprobe, localai, looks, motion, paths, plugins, system, ui, usage, wfconfig
+from ..core import account, brightness, fonts, forms, glprobe, localai, looks, motion, paths, plugins, system, ui, usage, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -29,7 +29,7 @@ from .quick import Quick
 from .status import Status
 from .side import SidePanel
 from .layer import Strut
-from .taskbar import GAP, TOP, Taskbar, dock_edge
+from .taskbar import GAP, Taskbar, dock_edge
 from .tray import Tray
 from .updates import Updates
 from .windows import Windows
@@ -72,7 +72,8 @@ class Shell(Adw.Application):
         self.software = glprobe.is_software(glprobe.renderer())
         paths.atomic_write(ui.look_file(), "software\n" if self.software else "gpu\n", 0o644)   # apps style themselves by this
         self.dimmed = self.settings.get("display.dim")
-        self.styler = ui.Styler(self.settings, ["shell.css"], software=self.software)
+        self.styler = ui.Styler(self.settings, ["shell.css", "forms.css"], software=self.software)
+        ui.smooth(self, self.settings)
         self.apply_look()
         self.windows, self.status, self.tray = Windows(), Status(), Tray()
         self.plugins = plugins.Host()
@@ -148,7 +149,7 @@ class Shell(Adw.Application):
             return room
         studio = s.get("bar.layout") == "studio"
         if studio:
-            room["top"] = TOP + GAP
+            room["top"] = round(s.get("top.size")) + GAP if s.get("top.show") == "always" else 0
             if monitor is None or monitor is self.main_monitor():
                 if wide := SidePanel.room(s, monitor or self.main_monitor()):
                     room["start" if s.get("side.side") == "left" else "end"] = wide + GAP
@@ -181,16 +182,17 @@ class Shell(Adw.Application):
                 self.desktops[m].inset()
             if m in wanted and m not in self.bars:
                 # The order matters: each of these takes its room out of what the ones before it left.
-                self.bars[m] = [Taskbar(self, m, "top")] if studio else [Taskbar(self, m)]
-                self.bars[m][0].present()
+                self.bars[m] = ([] if self.settings.get("top.show") == "never" else [Taskbar(self, m, "top")]) if studio else [Taskbar(self, m)]
+                for bar in self.bars[m]:
+                    bar.present()
             if studio and m is main and m not in self.sides and SidePanel.room(self.settings, m):
                 self.sides[m] = SidePanel(self, m)
                 self.sides[m].present()
-            if studio and m in wanted and len(self.bars[m]) == 1:
+            if studio and m in wanted and not any(b.role == "dock" for b in self.bars[m]):
                 self.bars[m].append(Taskbar(self, m, "dock"))
-                self.bars[m][1].present()
+                self.bars[m][-1].present()
                 room = self.insets(m)
-                self.struts[m] = [Strut(self, m, edge, GAP) for edge, side in (("left", "start"), ("right", "end"), ("bottom", "bottom")) if not room[side]]
+                self.struts[m] = [Strut(self, m, edge, GAP) for edge, side in (("left", "start"), ("right", "end"), ("bottom", "bottom"), ("top", "top")) if not room[side]]
                 for strut in self.struts[m]:
                     strut.present()
         self.apply_dimming()
@@ -201,7 +203,9 @@ class Shell(Adw.Application):
     def bars_changed(self):
         """Several settings may change at once: build the taskbars again only once."""
         self.bar_timer = 0
+        before = self.windows.areas()
         self.sync_monitors(bars_anew=True)
+        GLib.timeout_add(900, lambda: self.windows.make_room(before) or False)      # once the new bars have taken their room
         return False
 
     def faster_displays(self) -> bool:
@@ -283,6 +287,10 @@ class Shell(Adw.Application):
     def on_setting(self, key, _value):
         if key.startswith(WAYFIRE_KEYS) or key.startswith("a11y."):
             self.look_due = self.look_due or GLib.idle_add(self.look_changed)       # once for all the settings of a template
+        if key == "appearance.template":
+            for name in ("launcher", "quick"):            # these are built differently in every template
+                if p := self.panels.pop(name, None):
+                    p.dispose_panel()
         if key in ("appearance.template", "appearance.accent"):
             self.login_due = self.login_due or GLib.timeout_add(1500, self.dress_login)
         if key in ("appearance.effects", "appearance.high_contrast") or key.startswith("motion."):
@@ -296,7 +304,7 @@ class Shell(Adw.Application):
             self.unit("restart", "nexus-indexer.service")
         if key.startswith("clipboard."):
             self.unit("restart" if self.settings.get("clipboard.enabled") else "stop", "nexus-clipboard.service")
-        if key.startswith(("bar.", "side.")) and key not in BAR_IN_PLACE or key == "display.primary":
+        if key.startswith(("bar.", "side.", "top.")) and key not in BAR_IN_PLACE or key == "display.primary":
             self.bar_timer = self.bar_timer or GLib.timeout_add(60, self.bars_changed)
         if key == "display.dim":
             self.dimmed = self.settings.get(key)
@@ -340,7 +348,7 @@ class Shell(Adw.Application):
         g.set_boolean("enable-animations", motion.on(s, "pages"))
         a = Gio.Settings.new("org.gnome.desktop.a11y.interface")
         a.set_boolean("high-contrast", s.get("appearance.high_contrast"))
-        Gio.Settings.new("org.gnome.desktop.wm.preferences").set_string("button-layout", ":minimize,maximize,close")
+        Gio.Settings.new("org.gnome.desktop.wm.preferences").set_string("button-layout", forms.of(s, "controls"))
         # GTK's file dialog opens very small until somebody has resized it once. Give it a start size, once.
         chooser = Gio.Settings.new("org.gtk.gtk4.Settings.FileChooser")
         for key, value in (("window-size", GLib.Variant("(ii)", (940, 620))), ("sidebar-width", GLib.Variant("i", 200))):
@@ -372,7 +380,7 @@ class Shell(Adw.Application):
                 "slides": {m.get_connector(): round(b[-1].slide.at) for m, b in self.bars.items()},
                 "layout": self.settings.get("bar.layout"), "side": {m.get_connector(): p.kind for m, p in self.sides.items()},
                 "places": {m.get_connector(): p.spots() for m, p in self.sides.items()}, "lit": next((p.lit for p in self.sides.values()), ""),
-                "selected": sorted(p.name for d in self.desktops.values() for p in d.selected()),
+                "icons": {i.key: r for d in self.desktops.values() for i, r in d.icon_places()}, "selected": sorted(p.name for d in self.desktops.values() for p in d.selected()),
                 "main": (m.get_connector() if (m := self.main_monitor()) else None), "lights": self.lights(), "account": account.name(), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,

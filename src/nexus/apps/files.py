@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ..core import archive, fileops
+from ..core.frame import Frame  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, NexusApp, Pango, box, button, label, run_async
 
 ATTRS = ("standard::name,standard::display-name,standard::icon,standard::content-type,standard::size,standard::type,"
@@ -119,8 +120,7 @@ class FilesWindow:
         header.pack_end(self.search_button)
 
         # sidebar
-        self.places = Gtk.ListBox(css_classes=["navigation-sidebar"], selection_mode=Gtk.SelectionMode.SINGLE)
-        self.places.connect("row-activated", lambda _l, row: row.go())
+        self.places: dict[str, tuple] = {}               # name -> what a click does, the folder
         self.volumes = Gio.VolumeMonitor.get()
         for sig in ("mount-added", "mount-removed", "volume-added", "volume-removed"):
             self.volumes.connect(sig, lambda *_: self.load_places())
@@ -136,9 +136,8 @@ class FilesWindow:
         self.free = label("")
         body = box(self.search_bar, self.views, self.progress, box(self.status, self.free, spacing=12, css=("statusbar",)), vertical=True)
         self.views.set_vexpand(True)
-        split = Adw.OverlaySplitView(sidebar=Gtk.ScrolledWindow(child=self.places, hscrollbar_policy=Gtk.PolicyType.NEVER, css_classes=["rail-pane"]), content=body,
-                                     min_sidebar_width=170, max_sidebar_width=210)
-        self.win = app.window(split, header)
+        self.frame = Frame(app, "Files", body, header, lambda ident: self.places[ident][0](), wide=180)
+        self.win = app.window(self.frame)
         self.win.files = self
         self.menu = Gtk.PopoverMenu(has_arrow=False, halign=Gtk.Align.START)
         self.menu.set_parent(self.views)
@@ -316,11 +315,7 @@ class FilesWindow:
         self.b_back.set_sensitive(bool(self.back)); self.b_fwd.set_sensitive(bool(self.forward))
         self.b_up.set_sensitive(folder.get_parent() is not None)
         self.win.set_title(self.folder_name(folder))
-        for row in self.places:
-            if getattr(row, "file", None) is not None and row.file.equal(folder):
-                self.places.select_row(row); break
-        else:
-            self.places.unselect_all()
+        self.mark_place()
         self.update_status()
 
     def watch(self, folder: Gio.File):
@@ -430,13 +425,19 @@ class FilesWindow:
                 self.crumbs.append(label("/", "dim"))
         self.location.set_text(self.folder.get_path() or self.folder.get_uri())
 
+    def mark_place(self):
+        """Light the entry of the folder that is shown."""
+        self.frame.choose(next((k for k, (_go, f) in self.places.items() if f is not None and self.folder is not None and f.equal(self.folder)), None))
+
     def load_places(self):
-        while r := self.places.get_first_child():
-            self.places.remove(r)
+        self.places, items, extras = {}, [], {}
+
         def row(text, icon, go, file=None, extra=None):
-            r = Gtk.ListBoxRow(child=box(Gtk.Image(icon_name=icon), label(text, hexpand=True, ellipsize=Pango.EllipsizeMode.END), *([extra] if extra else []), spacing=10))
-            r.go, r.file = go, file
-            self.places.append(r)
+            ident = f"{len(items)}"
+            items.append((ident, text, icon))
+            self.places[ident] = go, file
+            if extra:
+                extras[ident] = extra
         for text, icon, special in PLACES:
             p = GLib.get_user_special_dir(special) if special is not None else str(Path.home())
             if p and os.path.isdir(p) and (special is None or p != str(Path.home())):
@@ -452,12 +453,13 @@ class FilesWindow:
                 continue
             seen.add(m.get_volume())
             f = m.get_root()
-            eject = button("media-eject-symbolic", tip=f"Safely remove {m.get_name()}", css=("flat",),
-                           click=lambda m=m: self.unmount(m)) if m.can_unmount() else None
+            eject = (lambda m=m: button("media-eject-symbolic", tip=f"Safely remove {m.get_name()}", css=("flat",), click=lambda: self.unmount(m))) if m.can_unmount() else None
             row(m.get_name(), "drive-removable-media-symbolic", lambda f=f: self.go(f), f, eject)
         for v in self.volumes.get_volumes():
             if v not in seen and v.can_mount():
                 row(v.get_name(), "drive-removable-media-symbolic", lambda v=v: self.mount(v))
+        self.frame.set_items(items, extras=extras)
+        self.mark_place()
 
     def mount(self, volume):
         def done(v, res):

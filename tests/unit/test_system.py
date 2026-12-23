@@ -312,13 +312,13 @@ class Templates(Temp):
         self.assertEqual(looks.LOOKS["ashref"].defaults["appearance.accent"], "lagoon")
         for name, look in looks.LOOKS.items():
             for wall in look.walls:
-                self.assertTrue((ROOT / "data/wallpapers" / wall).is_file(), wall)
+                self.assertTrue((Path("/usr/share/nexus/wallpapers" if os.environ.get("NEXUS_IN_IMAGE") else ROOT / "data/wallpapers") / wall).is_file(), wall)
             self.assertTrue((ROOT / "data/icons" / look.icons / "index.theme").is_file(), look.icons)
             self.assertIn(look.accent, config.ACCENTS)
             self.assertLessEqual(set(look.defaults), set(looks.KEYS))
             self.assertEqual(set(look.corners), set(looks.CORNERS))
             for scheme in ("night", "day"):
-                self.assertTrue((ROOT / "data/looks" / f"{name}-{scheme}.jpg").is_file(), f"the picture of {name}, {scheme}")
+                self.assertTrue(((Path("/usr/share/nexus/looks") if os.environ.get("NEXUS_IN_IMAGE") else ROOT / "data/looks") / f"{name}-{scheme}.jpg").is_file(), f"the picture of {name}, {scheme}")
             if name != "ashref":
                 css = (ROOT / "data/css/looks" / f"{name}.css").read_text()
                 self.assertEqual(css.count("{"), css.count("}"), name)

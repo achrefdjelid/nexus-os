@@ -27,7 +27,7 @@ If you build your own edition, use your own address and key: updates signed with
 4. A newer version is announced: a notification, a button in the taskbar, an entry in the system menu, and in Settings
    the version with what it brings. That text is the first paragraph under the newest heading of `CHANGELOG.md`; the
    build puts it into the package (`Nexus-News`), so the index that you sign carries it.
-5. **Install** in Settings asks for the password, downloads the packages, checks them against the index and installs
+5. **Install** in Settings (which asks for the password only if Settings, Security says so) downloads the packages, checks them against the index and installs
    them (`nexus-update.service`). The desktop then asks for a sign-out or restart; until then the old version keeps
    running. With "Install new versions automatically" on, the daily update job does this step by itself.
 

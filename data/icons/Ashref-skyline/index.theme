@@ -1,6 +1,6 @@
 [Icon Theme]
 Name=Ashref skyline
-Comment=The icons of Ashref OS in the colours of the template skyline
+Comment=The icons of the template skyline of Ashref OS
 Inherits=Ashref,Adwaita,hicolor
 Directories=scalable/apps,scalable/places,scalable/devices,scalable/mimetypes
 

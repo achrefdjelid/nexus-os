@@ -1,16 +1,23 @@
-# Status of Ashref OS 3.1.0
+# Status of Ashref OS 4.0.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 23 December 2026:
 
-    nexus-os-3.1.0-amd64.iso    1636364288 bytes
-    SHA-256  c3109ecd4705aea470262a9c5d45181f37df40054b1cbf6d5c6d8ec5018d7685
+    nexus-os-4.0.0-amd64.iso    1635678208 bytes
+    SHA-256  37c936a5fc148558c584b28a6eccf656cfe3c299687b8c0ff4479501bb3976e2
 
-**The full test run on the 3.1.0 image is not finished, and a new installation from it was not tested.** The numbers in the table
-below are those of 1.2.0, the last version whose installer went through its full test, unless they say otherwise. Done with 3.1.0:
-the unit tests (201, of which 13 were skipped on the build computer), the desktop suite in part (templates, layouts, shell, windows, animations and sessions; 166 checks passed before the run was stopped in the applications section, and the 8 of the session section after it; one check of the lock screen failed because the check itself was wrong, it has been corrected and not run again; files, software installation and several displays were not run), and the update of an installed 3.0.0 with Secure Boot,
-from a copy of the signed channel (16 of 16 checks).
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.0.0: the unit tests (233, 13 of them skipped), the desktop suite (235 of 235 checks), the security suite (58 of 58), the update channel (50 of 50), the update of an installed 3.1.0 (20 of 20), and new installations on an empty drive with Secure Boot and with BIOS, including recovery and safe graphics. After most of these runs only four pictures of the installer were replaced; the installation with BIOS and the motion and application checks ran on the final image.
+
+**Not tested**: any physical computer, and with it Brave on a real graphics card, sleeping and waking, and two monitors of different sizes.
+
+## What is new since 3.1.0
+
+- **Every template is built differently**: icons, applications menu, control center, windows, System Hub, Store, clocks and gauges.
+- **Desktop icons** can be moved, renamed and sized; the top bar can be arranged.
+- **Everyday changes need no password** from an administrator who sits at the computer; accounts, `sudo`, drives and unsigned packages do.
+  Settings, Security brings the question back. Anyone at an unlocked computer can make those changes while it is off.
+- **No locking and no sleep** by themselves unless a time is chosen in Settings, Power.
 
 ## What is new since 3.0.0
 
@@ -82,7 +89,7 @@ What the suites cover, in the words of their checks:
   privilege; a crashing program that asks for a dump leaves none.
 - **Updates** (`updates.py`): the image reads its published channel on GitHub Pages and accepts its
   signature; then a running system joins a channel signed with a test key. The desktop's own check finds a newer version and
-  announces it; a click on the button in the bar opens Settings; Install asks for the password, refuses a wrong one,
+  announces it; a click on the button in the bar opens Settings; with the password question switched on, Install asks for it, refuses a wrong one,
   installs with the right one, and the desktop asks for a restart. The daily job leaves new versions alone until the
   switch allows it, then installs them. A live system refuses to install and says why. A changed package, a changed index, a repository signed with
   another key and one without signature are all refused; the channel cannot replace a Debian package.

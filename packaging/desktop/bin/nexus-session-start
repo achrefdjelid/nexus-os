@@ -3,7 +3,7 @@
 [ -n "$NEXUS_SAFE_GRAPHICS" ] && export LIBGL_ALWAYS_SOFTWARE=1    # "safe graphics": see nexus/session/prepare.py
 : > "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nexus-desktop-up"       # tells nexus-session the compositor got this far
 # PATH: Debian installs games in /usr/games, and an application whose program is not found is left out of every menu.
-dbus-update-activation-environment --systemd PATH WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+dbus-update-activation-environment --systemd PATH XDG_DATA_DIRS WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
   XDG_SESSION_DESKTOP XDG_SESSION_ID QT_QPA_PLATFORM MOZ_ENABLE_WAYLAND ELECTRON_OZONE_PLATFORM_HINT GSK_RENDERER NEXUS_TEST \
   LIBGL_ALWAYS_SOFTWARE NEXUS_SAFE_GRAPHICS
 systemctl --user reset-failed 2>/dev/null

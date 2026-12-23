@@ -14,9 +14,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402,F401
 
-from . import fonts, looks, motion, paths, theme, wfconfig  # noqa: E402
+from . import fonts, forms, looks, motion, paths, theme, wfconfig  # noqa: E402
 from .config import Settings  # noqa: E402
 from .log import setup  # noqa: E402
+from .scroll import smooth  # noqa: E402
 
 log = logging.getLogger("nexus.ui")
 
@@ -80,6 +81,7 @@ class Styler:
         sheet = paths.SHARE / "css/looks" / f"{s.get('appearance.template')}.css"
         self.look.load_from_string(sheet.read_text() if sheet.is_file() and not s.get("appearance.high_contrast") else "")
         Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-icon-theme-name", looks.of(s.get("appearance.template")).icons)
+        Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-decoration-layout", forms.of(s, "controls"))
         # depth.css holds the rules that need a GPU renderer; motion.css() the ones that say what moves, and how fast.
         self.extra.load_from_string((self.extras.get("depth", "") if self.depth else "") + fonts.css(s) + motion.css(s))
         self.set_type()
@@ -209,7 +211,8 @@ class NexusApp(Adw.Application):
         Adw.Application.do_startup(self)
         GLib.set_application_name(self.title())
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
-        self.styler = Styler(self.settings, ["apps.css"], app=True)
+        self.styler = Styler(self.settings, ["apps.css", "forms.css"], app=True)
+        smooth(self, self.settings)
         self.action("quit", lambda: self.quit(), "<Control>q")
         self.action("close-window", lambda: (w := self.get_active_window()) and w.close(), "<Control>w")
         self.setup()

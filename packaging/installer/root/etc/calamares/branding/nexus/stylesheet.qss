@@ -1,5 +1,5 @@
 /* Ashref OS installer: the desktop's slate night palette and teal accent for Qt widgets. */
-* { font-family: "Inter"; }
+* { font-family: "Quicksand"; }
 QWidget { background-color: #1c2c3f; color: #eef4fa; selection-background-color: #3b858c; selection-color: #ffffff; font-size: 10.5pt; }
 QLabel, QCheckBox, QRadioButton { background: transparent; }
 QToolTip { background-color: #24374d; color: #eef4fa; border: 1px solid #3f5872; padding: 4px 8px; }

@@ -6,9 +6,11 @@ its Ashref OS packages change only when someone installs newer ones by hand."""
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 SOURCE = "etc/apt/sources.list.d/nexus.sources"
@@ -18,6 +20,8 @@ STATE = "var/lib/nexus"                                  # written by nexusd and
 CHECKED, CHECK_ERROR, INSTALL_ERROR = "update-checked", "update-check-error", "update-install-error"
 AUTOMATIC = "etc/apt/apt.conf.d/53nexus-automatic"       # exists when new versions install without asking
 UNIT = "nexus-update.service"
+PROGRESS = "update-progress"
+DOWNLOAD = 0.6                                           # the part of the bar that downloading fills; installing fills the rest
 
 
 def fingerprint(key: bytes) -> str:
@@ -127,3 +131,45 @@ def status(root: Path = Path("/")) -> dict:
 
 def grouped(fpr: str) -> str:
     return " ".join(fpr[i:i + 4] for i in range(0, len(fpr), 4))
+
+
+# -- how far an installation is
+def measure(line: str) -> dict | None:
+    """One line of APT's status channel ("dlstatus:1:42.5:text" or "pmstatus:package:80.0:text") as a place on one bar."""
+    kind, _, rest = line.strip().partition(":")
+    parts = rest.split(":", 2)
+    if kind not in ("dlstatus", "pmstatus") or len(parts) < 3:
+        return None
+    try:
+        part = min(100.0, max(0.0, float(parts[1])))
+    except ValueError:
+        return None
+    if kind == "dlstatus":
+        return {"stage": "download", "part": round(part, 1), "percent": round(part * DOWNLOAD, 1)}
+    return {"stage": "install", "part": round(part, 1), "percent": round(100 * DOWNLOAD + part * (1 - DOWNLOAD), 1)}
+
+
+def follow(lines, target: Path) -> None:
+    """Keep a small file up to date with how far the installation is. It never goes back."""
+    best = -1.0
+    for line in lines:
+        found = measure(line)
+        if found and found["percent"] > best:
+            best = found["percent"]
+            tmp = target.with_suffix(".tmp")
+            tmp.write_text(json.dumps(found))
+            tmp.chmod(0o644)
+            tmp.rename(target)
+
+
+def progress(root: Path = Path("/")) -> dict | None:
+    """{'stage': 'download' or 'install', 'part', 'percent'} while an installation reports, else None."""
+    try:
+        found = json.loads((root / STATE / PROGRESS).read_text())
+        return found if isinstance(found.get("percent"), (int, float)) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["follow"]:
+    follow(iter(sys.stdin.readline, ""), Path("/") / STATE / PROGRESS)

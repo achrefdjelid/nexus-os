@@ -172,6 +172,32 @@ def rename(path: Path, name: str) -> Path:
     return target
 
 
+def name_launcher(path: Path, name: str) -> None:
+    """Change the name a .desktop file shows. The file keeps its own name, its owner and whether it may be started."""
+    name = " ".join(name.split())
+    if not name:
+        raise ValueError("The name is empty.")
+    out, inside, written = [], False, False
+    for line in Path(path).read_text("utf-8").splitlines():
+        if line.startswith("["):
+            if inside and not written:
+                out.append(f"Name={name}")
+                written = True
+            inside = line.strip() == "[Desktop Entry]"
+        elif inside and line.split("=", 1)[0].split("[", 1)[0].strip() == "Name":
+            if not written:
+                out.append(f"Name={name}")
+                written = True
+            continue                                     # translations of the old name go
+        out.append(line)
+    if inside and not written:
+        out.append(f"Name={name}")
+        written = True
+    if not written:
+        raise ValueError("This is not a launcher.")
+    Path(path).write_text("\n".join(out) + "\n", "utf-8")
+
+
 def new_folder(parent: Path, name: str = "New folder") -> Path:
     target = unique(Path(parent) / filename(name))
     target.mkdir()

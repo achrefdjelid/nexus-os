@@ -1,10 +1,10 @@
-# Ashref OS boot menu. The fonts are inter15/19.pf2 next to this file, built from Inter SemiBold by build/02-packages.sh;
+# Ashref OS boot menu. The fonts are soft15/19.pf2 next to this file, built from Quicksand Bold by build/02-packages.sh;
 # GRUB's converter names every upright, non-bold face "<family> Regular <size>".
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
 title-text: ""
 + image { left = 50%-60 top = 7% width = 120 height = 120 file = "logo.png" }
 + image { left = 50%-150 top = 23% width = 300 height = 48 file = "name.png" }
-+ boot_menu { left = 50%-240 top = 33% width = 480 height = 42% item_font = "Inter Regular 19" item_color = "#c6d6e5" selected_item_color = "#ffffff" item_height = 36 item_padding = 14 item_spacing = 6 selected_item_pixmap_style = "select_*.png" scrollbar = false }
-+ label { id = "__timeout__" left = 50%-240 top = 80% width = 480 align = "center" color = "#b3c5d7" font = "Inter Regular 15" text = "Starting in %d s. Press any key to choose." }
-+ label { left = 50%-240 top = 86% width = 480 align = "center" color = "#8ba1b6" font = "Inter Regular 15" text = "Arrow keys choose, Enter starts, E edits an entry" }
++ boot_menu { left = 50%-240 top = 33% width = 480 height = 42% item_font = "Quicksand Bold 19" item_color = "#c6d6e5" selected_item_color = "#ffffff" item_height = 36 item_padding = 14 item_spacing = 6 selected_item_pixmap_style = "select_*.png" scrollbar = false }
++ label { id = "__timeout__" left = 50%-240 top = 80% width = 480 align = "center" color = "#b3c5d7" font = "Quicksand Bold 15" text = "Starting in %d s. Press any key to choose." }
++ label { left = 50%-240 top = 86% width = 480 align = "center" color = "#8ba1b6" font = "Quicksand Bold 15" text = "Arrow keys choose, Enter starts, E edits an entry" }

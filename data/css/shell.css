@@ -60,7 +60,7 @@ button.small { padding: 3px 11px; min-height: 26px; }
 .left .mark, .right .mark { min-width: 3px; min-height: 5px; }
 .left .task.several .mark, .right .task.several .mark { min-width: 3px; min-height: 11px; }
 .left .task.active .mark, .right .task.active .mark { min-width: 3px; min-height: 22px; }
-.brand { font-family: "Inter Display", "Inter"; font-weight: 700; letter-spacing: -0.01em; margin-right: 6px; }
+.brand { font-weight: 700; letter-spacing: -0.01em; margin-right: 6px; }
 .bar-part { padding: 0 2px; }
 .full .task-row { background-color: var(--nx-well); border-radius: var(--nx-r-row); margin: 3px 0; }
 .full.left .task-row, .full.right .task-row { margin: 0 3px; }
@@ -81,6 +81,16 @@ button.small { padding: 3px 11px; min-height: 26px; }
 .bar-search label { font-weight: 500; }
 .bar button.bar-search.wide { padding: 7px 34px 7px 12px; }
 .bar button.bar-search:hover { background-color: var(--nx-fill-strong); }
+.bar button.bar-find { padding: 0 14px; border-radius: 99px; }
+.bar button.bar-find.wide { min-width: 280px; padding: 0 18px; }
+.bar button.bar-find:hover { background-color: var(--nx-fill); }
+/* the upper bar in pieces, and without any background */
+.top-pieces .pane.bar-pane, .top-pieces .pane.bar-pane > .glass { border-radius: 99px; }
+.role-top.islands .bar { padding: 0; }
+.role-top.islands .bar button.bar-button { background: none; box-shadow: none; margin: 0; }
+.role-top.islands .bar button.bar-button:hover { background-color: var(--nx-fill); }
+.role-top.islands .piece-brand, .role-top.islands .piece-status, .role-top.islands .piece-clock { padding: 0; }
+.role-top.islands .no-glass { text-shadow: 0 1px 6px var(--nx-halo, rgba(255, 255, 255, 0.55)); }
 .nx-spark image { color: var(--nx-accent-text); }
 .bar button.nx-update { background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); border-radius: 99px; padding: 5px 14px; font-size: 0.9em; font-weight: 700; box-shadow: var(--nx-raise); }
 .bar button.nx-update:hover { filter: brightness(1.12); }
@@ -221,7 +231,12 @@ button.chip { padding: 5px 12px; min-height: 0; border-radius: 999px; font-size:
 button.chip:hover { background: var(--nx-fill-strong, var(--nx-fill)); border-color: var(--nx-accent-text); transform: translateY(-1px); }
 
 /* desktop */
-.nx-icon { padding: 8px 4px; border-radius: var(--nx-r-item); }
+.nx-icon { padding: 6px 3px; border-radius: var(--nx-r-item); transition: background-color 120ms ease; }
+.nx-icon:hover { background-color: rgba(255, 255, 255, 0.12); }
+.nx-icon.small { border-radius: var(--nx-r-key); padding: 5px 2px; }
+.nx-icon.small .di { font-size: 0.86em; }
+.nx-icon.large .di { font-size: 1em; }
+entry.di-edit { min-height: 26px; padding: 0 6px; border-radius: 8px; font-size: 0.92em; background-color: var(--nx-raised); color: var(--nx-fg); }
 .nx-icon:selected { background: color-mix(in srgb, #14304a 62%, transparent); box-shadow: inset 0 0 0 1.5px var(--nx-accent); }
 .nx-icon:selected .di, .on-bright .nx-icon:selected .di { color: #ffffff; text-shadow: 0 1px 3px rgba(8, 18, 30, 0.8); }
 .di { color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); font-weight: 550; font-size: 0.92em; }
@@ -248,3 +263,5 @@ popover.bar-tip > contents { padding: 5px 13px; border-radius: 99px; font-weight
 
 /* the frame pulled over desktop icons */
 .nx-band { background-color: color-mix(in srgb, var(--nx-accent) 22%, transparent); border: 1px solid var(--nx-accent); border-radius: 8px; }
+
+.pane.clear { box-shadow: none; }

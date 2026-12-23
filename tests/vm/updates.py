@@ -38,8 +38,8 @@ NAMES = ("nexus-desktop", "nexus-branding", "nexus-installer")
 ONLY = ("-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/nexus.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0")
 
 
-OFFER = (162, 138)       # the button in Settings > Updates, from the window's right and top edge
-OFFER_IN_BAR = (1045, 16)
+OFFER = (74, 260)       # the button in Settings > Updates, from the window's right and top edge
+OFFER_IN_BAR = (840, 31)
 
 
 class Updates:
@@ -247,7 +247,7 @@ class Updates:
         self.check("the daily job installs Debian's security updates, and new Ashref OS versions only when it is told to",
                    "origin=Ashref OS" not in conf and "label=Debian-Security" in conf, conf)
         self.sh("runuser -u nexus -- env XDG_RUNTIME_DIR=/run/user/$(id -u nexus) systemctl --user restart nexus-shell; sleep 6")   # as after signing in again
-        self.check("the desktop runs from the new packages", "docks" in self.vm.shell(), "")
+        self.check("the desktop runs from the new packages", "bars" in self.vm.shell(), "")
         # 2. A release is published. The computer finds and installs it by itself.
         self.publish(2, extra=True)
         rc, out = self.refresh()
@@ -278,6 +278,9 @@ class Updates:
         self.check("and takes the notification away", not self.notified(self.v(2), "available"), self.vm.shell()["notifications"])
         time.sleep(5)
         self.shot("settings")
+        rc, out = self.daemon("SetAskPassword b true")       # Settings > Security: ask before changes
+        self.check("asking for the password can be switched on", rc == 0 and self.sh("test -s /etc/polkit-1/rules.d/39-nexus-ask.rules")[0] == 0, out)
+        time.sleep(2)
         self.press_offer()
         time.sleep(4)
         self.shot("password")
@@ -285,12 +288,17 @@ class Updates:
         self.vm.type("not-the-password\n")
         time.sleep(5)
         self.check("a wrong password installs nothing", self.versions() == [self.v(1)] * 3 and not self.update()["installing"])
+        self.sh("systemd-run -q --unit=qa-progress sh -c 'while sleep 0.1; do cat /var/lib/nexus/update-progress 2>/dev/null && echo; done > /tmp/progress.log'")
         self.vm.type(demo_password() + "\n")
         self.wait_for("the right password starts the installation", lambda: self.update()["installing"] or self.versions()[0] == self.v(2), 20)
         self.shot("installing")
         self.wait_for("the taskbar says that it is being installed", lambda: self.update()["installing"], 10)
         self.wait_for("all three packages are updated", lambda: self.versions() == [self.v(2)] * 3 and not self.update()["installing"], 180,
                       lambda: self.sh("journalctl -u nexus-update --no-pager | tail -n 20")[1])
+        self.sh("systemctl stop qa-progress")
+        seen = [json.loads(line) for line in self.sh("cat /tmp/progress.log")[1].splitlines() if line.startswith("{") and line.endswith("}")]
+        parts = [s["percent"] for s in seen]
+        self.check("the progress bar was fed all the way, and never went back", len(set(parts)) > 5 and parts == sorted(parts) and parts[-1] > 90, parts[::10])
         self.check("the update finished without an error", self.sh("systemctl show -p Result --value nexus-update")[1].strip() == "success"
                    and self.sh("test -e /var/lib/nexus/update-install-error")[0] != 0)
         self.check("the version on record is the new one", self.sh("cat /usr/share/nexus/VERSION")[1].strip() == self.v(2))
@@ -303,7 +311,7 @@ class Updates:
         self.vm.key("esc")
         self.vm.quit_apps()
         self.sh("runuser -u nexus -- env XDG_RUNTIME_DIR=/run/user/$(id -u nexus) systemctl --user restart nexus-shell; sleep 6")
-        self.check("the desktop starts again on the updated system", self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active" and "docks" in self.vm.shell())
+        self.check("the desktop starts again on the updated system", self.vm.ush("systemctl --user is-active nexus-shell")[1].strip() == "active" and "bars" in self.vm.shell())
         self.check("nothing is offered any more", self.update() == {"offer": "", "waiting": False, "installing": False}, self.update())
         failed = self.sh("systemctl --failed --no-legend")[1].strip()
         self.check("no service failed during the update", failed == "", failed)

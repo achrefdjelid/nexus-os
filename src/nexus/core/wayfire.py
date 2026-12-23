@@ -90,6 +90,9 @@ class Wayfire:
     def fullscreen(self, view: int, state: bool) -> None:
         self.call("wm-actions/set-fullscreen", view_id=view, state=state)
 
+    def place(self, view: int, x: int, y: int, width: int, height: int) -> None:
+        self.call("window-rules/configure-view", id=view, geometry={"x": x, "y": y, "width": width, "height": height})
+
     # -- outputs and workspaces
     def outputs(self) -> list[dict]:
         return self.call("window-rules/list-outputs")

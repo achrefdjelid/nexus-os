@@ -219,7 +219,7 @@ class Readings(Tree):
         self.protected()
         found = self.checks()
         self.assertEqual({k: c.state for k, c in found.items()}, {
-            "firewall": "good", "updates": "good", "channel": "info", "encryption": "good", "secure-boot": "good", "lock": "good",
+            "firewall": "good", "updates": "good", "channel": "info", "encryption": "good", "secure-boot": "good", "lock": "good", "ask": "info",
             "lockout": "good", "account": "good", "apparmor": "good", "kernel": "good"})
         self.assertEqual(security.summary(list(found.values())), (9, 0))
         self.assertIn("After 6 wrong passwords an account refuses sign-in for 5 minutes", found["lockout"].text)
@@ -227,7 +227,7 @@ class Readings(Tree):
         self.assertIn(f"{len(security.HARDENING)} of {len(security.HARDENING)}", found["kernel"].text)
         text = security.as_text(list(found.values()))
         self.assertTrue(text.startswith("9 protections in place\n✓ Firewall: On"), text)
-        self.assertEqual(text.count("\n"), 10)
+        self.assertEqual(text.count("\n"), 11)
 
     def test_whatever_is_missing_is_said(self):
         self.protected()

@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
-"""Small soft three-dimensional pictures for Ashref OS: the figure with the headphones, plants, pots.
+"""Soft three-dimensional shapes for the pictures of Ashref OS (tools/terrace.py draws the wallpaper with them).
 
 Everything is described by distance functions and drawn by walking along each ray until it touches something. Nothing is traced
-from a photograph or taken from another picture. Needs numpy and Pillow.
-
-    clay.py [avatar] [plants] [--quick]"""
+from a photograph or taken from another picture. Needs numpy and Pillow."""
 from __future__ import annotations
 
 import math
-import sys
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parents[1] / "data/pictures"
 F = np.float32
 
 
@@ -242,126 +237,3 @@ def render(make, w, h, view, over=2, workers=4) -> Image.Image:
     img = img.reshape(h, over, w, over, 4).mean((1, 3))
     img[..., :3] /= np.maximum(img[..., 3:], 1e-4)
     return Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
-
-
-# -- the figure
-SKIN, BLUSH, HAIR, INK = "#efb08f", "#e58f7c", "#33272a", "#2b2022"
-HOOD, HOOD2, CORD, CUP, CUP2, BAND = "#35506b", "#2a4159", "#dfe8f1", "#7f9cba", "#c7d6e6", "#5f7d9d"
-
-
-def on(shape, x, y, lift=0.0):
-    """The point of a shape's front at (x, y), raised by `lift`: features of the face are laid on it, not guessed."""
-    z = 2.0
-    for _ in range(60):
-        z -= float(shape(np.array([[x, y, z]], F))[0]) * 0.8
-    return x, y, z + lift
-
-
-def figure():
-    s = Scene()
-
-    def head(p):
-        d = ball(p, (0, 0.10, 0), (0.50, 0.56, 0.49))
-        d = blend(d, ball(p, (0, -0.20, 0.06), (0.36, 0.28, 0.36)), 0.16)
-        d = blend(d, rod(p, (0, -0.35, -0.04), (0, -0.75, -0.06), 0.17, 0.19), 0.08)
-        return blend(d, ball(p, (0, -0.035, 0.505), (0.066, 0.058, 0.066)), 0.045)
-    s.add(SKIN, 0.16, head)
-    for x in (-1, 1):
-        s.add(SKIN, 0.16, lambda p, x=x: ball(p, (0.50 * x, 0.02, -0.02), (0.07, 0.12, 0.09)))
-    # brows, closed eyes, a little red on the cheeks, a small smile
-    for x in (-1, 1):
-        brow = [on(head, a * x, b, 0.004) for a, b in ((0.10, 0.200), (0.15, 0.226), (0.21, 0.236), (0.27, 0.224), (0.32, 0.196))]
-        lid = [on(head, a * x, b, 0.001) for a, b in ((0.100, 0.072), (0.130, 0.049), (0.165, 0.036), (0.205, 0.032), (0.245, 0.040), (0.280, 0.058), (0.304, 0.084))]
-        cheek = on(head, 0.275 * x, -0.085, -0.012)
-        s.add(HAIR, 0.10, lambda p, brow=brow: path(p, brow, [0.013, 0.021, 0.024, 0.020, 0.009]))
-        s.add(INK, 0.25, lambda p, lid=lid: path(p, lid, [0.006, 0.009, 0.011, 0.012, 0.011, 0.009, 0.005]))
-        s.add(BLUSH, 0.05, lambda p, cheek=cheek: ball(p, cheek, (0.082, 0.050, 0.016)))
-    smile = [on(head, a, b, 0.001) for a, b in ((-0.110, -0.176), (-0.075, -0.200), (-0.038, -0.213), (0, -0.217), (0.038, -0.213), (0.075, -0.200), (0.110, -0.176))]
-    s.add("#8f4438", 0.25, lambda p: path(p, smile, [0.006, 0.009, 0.011, 0.012, 0.011, 0.009, 0.006]))
-
-    def hair(p):
-        d = ball(p, (0, 0.24, -0.10), (0.545, 0.50, 0.50))
-        d = cut(d, ball(p, (0, -0.06, 0.40), (0.47, 0.44, 0.52)), 0.05)
-        # locks combed to one side
-        for a, b, c, r in (((-0.34, 0.40, 0.30), (-0.10, 0.66, 0.36), (0.24, 0.62, 0.32), 0.150), ((-0.38, 0.52, 0.12), (-0.08, 0.80, 0.18), (0.32, 0.72, 0.12), 0.165),
-                           ((-0.30, 0.56, -0.14), (0.02, 0.84, -0.06), (0.36, 0.66, -0.12), 0.170), ((0.04, 0.55, 0.38), (0.26, 0.54, 0.38), (0.43, 0.38, 0.28), 0.105),
-                           ((-0.28, 0.38, 0.38), (-0.40, 0.32, 0.30), (-0.46, 0.18, 0.18), 0.082), ((-0.16, 0.74, 0.22), (0.02, 0.92, 0.22), (0.20, 0.93, 0.14), 0.075),
-                           ((-0.02, 0.50, 0.43), (-0.17, 0.46, 0.43), (-0.29, 0.35, 0.40), 0.074)):
-            d = blend(d, path(p, [a, b, c], [r, r * 1.02, r * 0.42]), 0.045)
-        for x in (-1, 1):
-            d = blend(d, rod(p, (0.465 * x, 0.18, 0.10), (0.475 * x, -0.06, 0.12), 0.06, 0.022), 0.05)
-        return d * 0.9
-    s.add(HAIR, 0.42, hair)
-
-    # headphones
-    def band(p):
-        q = p - F((0, 0.12, -0.03))
-        d = np.sqrt((np.sqrt((q[:, 0] / 0.98) ** 2 + (q[:, 1] / 1.30) ** 2) - 0.665) ** 2 + (np.maximum(np.abs(q[:, 2]) - 0.045, 0)) ** 2) - 0.042
-        return np.maximum(d, -q[:, 1] - 0.02) * 0.75
-    s.add(BAND, 0.6, band)
-    for x in (-1, 1):
-        s.add(INK, 0.10, lambda p, x=x: drum(p, (0.545 * x, 0.02, 0.00), 0.205, 0.062, 0.05))
-        s.add(CUP, 0.65, lambda p, x=x: drum(p, (0.655 * x, 0.02, 0.00), 0.215, 0.075, 0.055))
-        s.add(CUP2, 0.8, lambda p, x=x: drum(p, (0.735 * x, 0.02, 0.00), 0.130, 0.028, 0.022))
-
-    # hoodie
-    def body(p):
-        d = ball(p, (0, -1.32, -0.06), (0.80, 0.62, 0.46))
-        for x in (-1, 1):
-            d = blend(d, rod(p, (0.52 * x, -1.02, -0.04), (0.82 * x, -1.62, 0.02), 0.25, 0.27), 0.12)
-        return d
-    s.add(HOOD, 0.10, body)
-
-    def hood(p):
-        q = p - F((0, -0.77, -0.10))
-        c, k = math.cos(0.42), math.sin(0.42)
-        q = np.stack([q[:, 0], q[:, 1] * c - q[:, 2] * k, q[:, 1] * k + q[:, 2] * c], -1)
-        return (np.sqrt((np.sqrt((q[:, 0] / 1.12) ** 2 + (q[:, 2]) ** 2) - 0.330) ** 2 + (q[:, 1] / 1.15) ** 2) - 0.105) * 0.85
-    s.add(HOOD2, 0.10, hood)
-    for x in (-1, 1):
-        s.add(CORD, 0.35, lambda p, x=x: path(p, [(0.115 * x, -0.86, 0.395), (0.135 * x, -1.02, 0.425), (0.125 * x, -1.22, 0.435)], [0.018, 0.018, 0.020]))
-    return s
-
-
-def plant():
-    s = Scene()
-    s.add("#8aa0bb", 0.45, lambda p: pot(p, (0, -0.55, 0), 0.34, 0.34, 0.07))
-    s.add("#4b4a52", 0.0, lambda p: drum(p, (0, -0.33, 0), 0.30, 0.03, 0.02, axis=1))
-    rng = np.random.default_rng(4)
-    for i in range(15):
-        a = i * 2.399 + 0.3
-        out = 0.24 + 0.46 * (i / 14)
-        tip = (math.cos(a) * out * 1.15, 0.72 - 0.62 * (i / 14) ** 1.3 + rng.uniform(-0.04, 0.04), math.sin(a) * out * 0.9)
-        root = (math.cos(a) * 0.05, -0.34, math.sin(a) * 0.05)
-        s.add(("#5b8f86", "#6aa093", "#4d7f7b")[i % 3], 0.30, lambda p, root=root, tip=tip, a=a: leaf(p, root, tip, 0.150, 0.08, -a, 0.03))
-    return s
-
-
-def succulent():
-    s = Scene()
-    s.add("#a9b9cc", 0.45, lambda p: pot(p, (0, -0.42, 0), 0.32, 0.27, 0.10))
-    s.add("#4b4a52", 0.0, lambda p: drum(p, (0, -0.24, 0), 0.29, 0.03, 0.02, axis=1))
-    for ringno, (n, out, up, size) in enumerate(((8, 0.46, 0.06, 0.24), (7, 0.32, 0.24, 0.24), (5, 0.17, 0.36, 0.23))):
-        for i in range(n):
-            a = math.tau * i / n + ringno * 0.4
-            tip = (math.cos(a) * out, up, math.sin(a) * out)
-            s.add(("#6f9f95", "#84b3a5", "#9cc5b4")[ringno], 0.35, lambda p, tip=tip, a=a, size=size: leaf(p, (0, -0.26, 0), tip, size, 0.05, -a, 0.05))
-    return s
-
-
-PICTURES = {"avatar": (figure, 640, 640, (0, -0.12, 2.36, 6.0)), "plant": (plant, 640, 760, (0, -0.07, 1.92, 6.0)), "succulent": (succulent, 520, 440, (0, -0.12, 1.24, 6.0))}
-
-
-def main():
-    quick = "--quick" in sys.argv
-    which = [a for a in sys.argv[1:] if not a.startswith("--")] or list(PICTURES)
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name in which:
-        make, w, h, view = PICTURES[name]
-        img = render(make, w // 2 if quick else w, h // 2 if quick else h, view, 1 if quick else 2)
-        img.save(OUT / f"{name}.png", optimize=True)
-        print("drawn:", name, img.size, flush=True)
-
-
-if __name__ == "__main__":
-    main()

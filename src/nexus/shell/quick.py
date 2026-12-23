@@ -1,7 +1,7 @@
 """The Control Center: connections, sound, brightness of every display, and switches."""
 from __future__ import annotations
 
-from ..core import account, system, ui
+from ..core import account, forms, system, ui
 from ..core.ui import GLib, Gtk, Pango, box, button, label
 from .layer import Overlay
 
@@ -44,11 +44,35 @@ class Slider(Gtk.Box):
 
 
 class Tile(Gtk.Button):
-    def __init__(self, icon: str, title: str, click, more=None):
-        super().__init__(css_classes=["nx-tile"])
+    def __init__(self, icon: str, title: str, click, more=None, form: str = "tiles"):
+        """`form`: how the template builds it. A knob is a picture of a switch: the whole tile is the button."""
+        super().__init__(css_classes=["nx-tile", f"tile-{form}"])
         self.image, self.title = Gtk.Image(icon_name=icon), label(title, "tt", ellipsize=Pango.EllipsizeMode.END)
         self.sub = label(css=("small", "ts"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=14)
-        self.set_child(box(self.image, box(self.title, self.sub, vertical=True, valign=Gtk.Align.CENTER, hexpand=True), spacing=12))
+        C, S, E = Gtk.Align.CENTER, Gtk.Align.START, Gtk.Align.END
+        if form == "pills":                               # one line: picture, name, and what it says at the end
+            self.sub.set_hexpand(True)
+            self.sub.set_xalign(1)
+            self.set_child(box(self.image, self.title, self.sub, spacing=10))
+        else:
+            words = box(self.title, self.sub, vertical=True, valign=C, hexpand=True)
+            self.image.set_halign(C)
+            self.image.set_hexpand(True)
+            sign = box(self.image, css=("tile-sign",), halign=C, valign=C)
+            sign.set_hexpand(False)                       # or the picture in it would push the words away
+            knob = box(box(css=("knob-dot",), halign=S, valign=S), css=("knob",), halign=E, valign=C)
+            if form in ("bubbles", "stack", "round"):     # the picture above, its name below
+                for w in (self.title, self.sub):
+                    w.set_xalign(0.5)
+                    w.set_max_width_chars(9)
+                self.sub.set_visible(form == "stack")
+                self.set_child(box(sign, words, vertical=True, spacing=6, valign=C))
+            elif form == "cards":                         # picture and switch above, words below
+                self.set_child(box(box(sign, box(hexpand=True), knob), words, vertical=True, spacing=8))
+            elif form == "switches":
+                self.set_child(box(sign, words, knob, spacing=10))
+            else:
+                self.set_child(box(sign, words, spacing=12))
         self.connect("clicked", lambda *_: click())
         if more:
             g = Gtk.GestureClick(button=3)
@@ -71,15 +95,21 @@ class Quick(Overlay):
         super().__init__(shell)
         s = shell.settings
         page = shell.settings_page
+        form = self.form = forms.of(s, "quick")
+        self.across = {"bubbles": 4, "round": 4, "stack": 4, "cards": 3}.get(form, 2)
+        self.card.add_css_class(f"quick-{form}")
+
+        def tile(icon, title, click, more=None):
+            return Tile(icon, title, click, more, form)
         self.grid = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True)
-        self.net = Tile("network-wireless-symbolic", "Network", self.toggle_wifi, lambda: page("network"))
-        self.bt = Tile("bluetooth-symbolic", "Bluetooth", lambda: shell.status.set_bluetooth(not shell.status.bluetooth_on()), lambda: page("bluetooth"))
-        self.dark = Tile("weather-clear-night-symbolic", "Dark mode", lambda: shell.do("theme"), lambda: page("appearance"))
-        self.night = Tile("night-light-symbolic", "Night light", lambda: s.set("display.night_light", not s.get("display.night_light")), lambda: page("display"))
-        self.dnd = Tile("notifications-disabled-symbolic", "Do not disturb", lambda: shell.do("dnd"))
-        self.speed = Tile("power-profile-balanced-symbolic", "Performance", self.next_profile, lambda: page("power"))
-        self.shot = Tile("camera-photo-symbolic", "Screenshot", lambda: (self.close_panel(), shell.spawn(["nexus-app", "screenshot"])))
-        self.assist = Tile("nexus-spark-symbolic", "Assistant", lambda: (self.close_panel(), shell.do("assistant")), lambda: page("assistant"))
+        self.net = tile("network-wireless-symbolic", "Network", self.toggle_wifi, lambda: page("network"))
+        self.bt = tile("bluetooth-symbolic", "Bluetooth", lambda: shell.status.set_bluetooth(not shell.status.bluetooth_on()), lambda: page("bluetooth"))
+        self.dark = tile("weather-clear-night-symbolic", "Dark mode", lambda: shell.do("theme"), lambda: page("appearance"))
+        self.night = tile("night-light-symbolic", "Night light", lambda: s.set("display.night_light", not s.get("display.night_light")), lambda: page("display"))
+        self.dnd = tile("notifications-disabled-symbolic", "Do not disturb", lambda: shell.do("dnd"))
+        self.speed = tile("power-profile-balanced-symbolic", "Performance", self.next_profile, lambda: page("power"))
+        self.shot = tile("camera-photo-symbolic", "Screenshot", lambda: (self.close_panel(), shell.spawn(["nexus-app", "screenshot"])))
+        self.assist = tile("nexus-spark-symbolic", "Assistant", lambda: (self.close_panel(), shell.do("assistant")), lambda: page("assistant"))
         self.tiles = [self.net, self.bt, self.dark, self.night, self.dnd, self.speed, self.shot, self.assist]
         # Sound
         self.volume = Slider("audio-volume-high-symbolic", "Volume", system.set_volume, lambda: shell.do("volume-mute"))
@@ -97,8 +127,13 @@ class Quick(Overlay):
         self.head = box(spacing=10)
         self.card.append(box(self.head, self.grid, sound, light, vertical=True, spacing=10, css=("pad",)))
         self.card.set_size_request(392, -1)
-        shell.status.connect("changed", lambda *_: self.is_open() and self.load())
-        s.on_change(lambda *_: self.is_open() and self.load())
+        self.hook = shell.status, shell.status.connect("changed", lambda *_: self.is_open() and self.load())
+        self.off = s.on_change(lambda *_: self.is_open() and self.load())
+
+    def dispose_panel(self):
+        self.hook[0].disconnect(self.hook[1])
+        self.off()
+        self.destroy()
 
     def section(self, title: str, page: str, *rows) -> Gtk.Widget:
         more = button("go-next-symbolic", tip=f"{title} settings", click=lambda: (self.close_panel(), self.shell.settings_page(page)), css=("flat", "circular", "nx-more"))
@@ -119,13 +154,14 @@ class Quick(Overlay):
         tiles = [t for t in self.tiles if t is not self.speed or len(self.shell.status.profiles) > 1]
         for _p, t in self.shell.plugins.call("toggle"):
             try:
-                tile = Tile(str(t.get("icon", "application-x-addon-symbolic")), str(t["title"]), lambda t=t: (t["set"](not t["get"]()), self.load()))
+                tile = Tile(str(t.get("icon", "application-x-addon-symbolic")), str(t["title"]), lambda t=t: (t["set"](not t["get"]()), self.load()), form=self.form)
                 tile.show_state(bool(t["get"]()), "Plugin")
                 tiles.append(tile)
             except Exception:
                 self.shell.log.exception("plugin toggle")
         for i, t in enumerate(tiles):
-            self.grid.attach(t, i % 2, i // 2, 2 if i == len(tiles) - 1 and i % 2 == 0 else 1, 1)
+            n = self.across
+            self.grid.attach(t, i % n, i // n, n - i % n if n < 4 and i == len(tiles) - 1 else 1, 1)
         self.load()
         ui.run_async(lambda: system.audio("source"), self.load_mic)
 

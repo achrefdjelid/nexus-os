@@ -4,10 +4,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ..core import fileops, motion, theme, ui
-from ..core.ui import Gdk, Gio, GLib, Gtk, Pango, box, button, label
+from ..core import fileops, motion, places, theme, ui
+from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, box
 from . import glass, widgets
-from .layer import attach
+from .icons import Field, Icon
+from .layer import Layer, attach
 from .taskbar import popup_menu
 
 TRASH = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "Trash" / "files"
@@ -22,10 +23,12 @@ class Desktop(Gtk.Window):
         self.wall_due = 0
         self.picture = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
         self.layer = Gtk.Overlay(child=self.picture)
-        self.icons = Gtk.FlowBox(orientation=Gtk.Orientation.VERTICAL, homogeneous=True, halign=Gtk.Align.START, selection_mode=Gtk.SelectionMode.MULTIPLE,
-                                 activate_on_single_click=False, column_spacing=4, row_spacing=4, max_children_per_line=40)
-        self.icons.connect("child-activated", lambda _f, c: self.open(c.path))
+        self.icons = Field(shell.settings)
+        self.stale = False
+        self.icons.connect("named", self.named)
+        self.icons.connect("opened", lambda _f, icon: self.open(icon.path))
         self.widgets = box(vertical=True, spacing=12, halign=Gtk.Align.END, valign=Gtk.Align.START)
+        self.icons.others = self.beside_icons
         self.inset()
         self.layer.add_overlay(self.icons)
         self.layer.add_overlay(self.widgets)
@@ -35,10 +38,12 @@ class Desktop(Gtk.Window):
         click.connect("released", self.menu)
         self.layer.add_controller(click)
         self.folder = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP) or Path.home() / "Desktop")
-        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop = Gtk.DropTarget(actions=Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
+        drop.set_gtypes([Gdk.FileList, GObject.TYPE_STRING])
         drop.connect("drop", self.dropped)
         self.layer.add_controller(drop)
         self.watches = []
+        self.naming: Path | None = None
         self.off = shell.settings.on_change(self.on_setting)
         self.load_wallpaper()
         if primary:
@@ -64,16 +69,16 @@ class Desktop(Gtk.Window):
     def calm(self) -> bool:
         """Nothing selected and nothing focused, for as long as the person has not touched the desktop."""
         if self.pristine:
-            self.icons.unselect_all()
+            self.icons.only(None)
             self.set_focus(None)
         return False
 
     def inset(self):
         """Keep icons and widgets clear of the taskbar."""
         room = self.shell.insets(self.monitor)
-        for w in (self.icons, self.widgets):
+        for w, gap in ((self.icons, 6), (self.widgets, 16)):
             for side in ("top", "bottom", "start", "end"):
-                getattr(w, f"set_margin_{side}")(room[side] + 16)
+                getattr(w, f"set_margin_{side}")(room[side] + gap)
 
     def open(self, path: Path | None):
         """Open the trash (None); start a launcher the user trusts (see fileops.trusted_launcher); open anything else in its application."""
@@ -97,9 +102,11 @@ class Desktop(Gtk.Window):
     def on_setting(self, key, _value):
         if key in ("appearance.wallpaper", "appearance.scheme", "appearance.template") and not self.wall_due:
             self.wall_due = GLib.idle_add(self.load_wallpaper)
-        if self.primary and key in ("desktop.icons", "desktop.trash", "desktop.icon_size"):
+        if self.primary and key in ("desktop.icons", "desktop.trash", "desktop.icon_size", "appearance.font_size", "appearance.text_scale"):
             self.load_icons()
-        if self.primary and key in ("desktop.widgets", "plugins.enabled", "panel.clock_24h"):
+        if self.primary and key == "desktop.places":
+            self.icons.settle()
+        if self.primary and key in ("desktop.widgets", "plugins.enabled", "panel.clock_24h", "appearance.template"):
             GLib.idle_add(lambda: self.load_widgets() or False)
 
     def load_wallpaper(self):
@@ -164,7 +171,7 @@ class Desktop(Gtk.Window):
     def empty_at(self, x: float, y: float) -> bool:
         w = self.layer.pick(x, y, Gtk.PickFlags.DEFAULT)
         while w is not None and w is not self.layer:
-            if isinstance(w, Gtk.FlowBoxChild) or w is self.widgets:
+            if isinstance(w, Icon) or w is self.widgets:
                 return False
             w = w.get_parent()
         return True
@@ -174,9 +181,10 @@ class Desktop(Gtk.Window):
             g.set_state(Gtk.EventSequenceState.DENIED)
             return
         more = bool(g.get_current_event_state() & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK))
-        self.kept = self.icons.get_selected_children() if more else []
+        self.kept = self.icons.selected() if more else []
+        self.set_focus(None)                             # a name that is being typed is finished by a click elsewhere
         if not more:
-            self.icons.unselect_all()
+            self.icons.only(None)
 
     def band_update(self, g, dx, dy):
         ok, x, y = g.get_start_point()
@@ -188,33 +196,55 @@ class Desktop(Gtk.Window):
         self.sheet.move(self.band, x0, y0)
         self.band.set_size_request(max(1, round(x1 - x0)), max(1, round(y1 - y0)))
         self.band.set_visible(True)
-        i = 0
-        while child := self.icons.get_child_at_index(i):
-            i += 1
-            ok, b = child.compute_bounds(self.layer)
+        for icon in self.icons.icons:
+            ok, b = icon.compute_bounds(self.layer)
             hit = ok and b.get_x() < x1 and b.get_x() + b.get_width() > x0 and b.get_y() < y1 and b.get_y() + b.get_height() > y0
-            (self.icons.select_child if hit or child in self.kept else self.icons.unselect_child)(child)
+            icon.select(hit or icon in self.kept)
+
+    def icon_places(self) -> list[tuple[Icon, list[int]]]:
+        """Each icon with its place on this display: x, y, width, height."""
+        out = []
+        for i in self.icons.icons:
+            ok, b = i.compute_bounds(self.layer)
+            if ok:
+                out.append((i, [round(b.get_x()), round(b.get_y()), round(b.get_width()), round(b.get_height())]))
+        return out
 
     def selected(self) -> list[Path]:
         """The selected files; the trash is not one."""
-        return [c.path for c in self.icons.get_selected_children() if c.path is not None]
+        return [i.path for i in self.icons.selected() if i.path is not None]
 
     def on_key(self, _c, key, _code, state) -> bool:
         self.pristine = False
-        if key == Gdk.KEY_Delete and (chosen := self.selected()):
+        if any(i.entry for i in self.icons.icons):       # a name is being typed
+            return False
+        chosen = self.selected()
+        arrows = {Gdk.KEY_Left: (-1, 0), Gdk.KEY_Right: (1, 0), Gdk.KEY_Up: (0, -1), Gdk.KEY_Down: (0, 1)}
+        if key == Gdk.KEY_Delete and chosen:
             self.to_trash(chosen)
+        elif key == Gdk.KEY_F2 and chosen:
+            self.rename(chosen[0])
+        elif key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and self.icons.selected():
+            for i in self.icons.selected()[:20]:
+                self.open(i.path)
+        elif key in arrows and not state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SUPER_MASK | Gdk.ModifierType.ALT_MASK):
+            self.icons.step(*arrows[key])
         elif key == Gdk.KEY_Escape:
-            self.icons.unselect_all()
+            self.icons.only(None)
         elif key == Gdk.KEY_a and state & Gdk.ModifierType.CONTROL_MASK:
-            self.icons.select_all()
+            self.icons.all()
         else:
             return False
         return True
 
     # -- icons
     def load_icons(self):
-        before = {c.path for c in self.each_icon()}
-        self.icons.remove_all()
+        if any(i.entry for i in self.icons.icons):       # not while a name is being typed; it is done afterwards
+            self.stale = True
+            return
+        self.stale = False
+        before, chosen = {i.path for i in self.icons.icons}, set(self.selected())
+        self.icons.clear()
         self.arriving = [] if not motion.on(self.shell.settings, "desktop") else None if not before else before
         self.trash_image = None
         entries: list[Path] = []
@@ -239,10 +269,15 @@ class Desktop(Gtk.Window):
             child = self.add_icon(name, icon, p)
             if (Gio.content_type_guess(p.name, None)[0] or "").startswith("image/") and p.is_file():
                 self.preview(p, child.image)
+            child.select(p in chosen)
+        self.icons.settle()
+        if self.naming is not None:                      # a file made a moment ago: its name is asked for at once
+            path, self.naming = self.naming, None
+            GLib.timeout_add(180, lambda: self.rename(path) or False)      # once the menu it was made from has gone
 
     def preview(self, path: Path, image: Gtk.Image):
         """A picture is shown as itself instead of as a sheet of paper."""
-        size = self.shell.settings.get("desktop.icon_size") * 2
+        size = places.SIZES[self.shell.settings.get("desktop.icon_size")][0] * 2
 
         def read():
             from gi.repository import GdkPixbuf
@@ -252,27 +287,57 @@ class Desktop(Gtk.Window):
             return Gdk.Texture.new_for_pixbuf(pix.apply_embedded_orientation() or pix)
         ui.run_async(read, image.set_from_paintable, lambda e: self.shell.log.info("no preview of %s: %s", path.name, e))
 
-    def add_icon(self, name: str, icon: Gio.Icon, path: Path | None) -> Gtk.FlowBoxChild:
-        size = self.shell.settings.get("desktop.icon_size")
-        image = Gtk.Image(gicon=icon, pixel_size=size)
-        tile = box(image, label(name, "di", xalign=0.5, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, lines=2, ellipsize=Pango.EllipsizeMode.END,
-                   justify=Gtk.Justification.CENTER, max_width_chars=12, width_chars=12), vertical=True, spacing=6)
-        child = Gtk.FlowBoxChild(child=tile, css_classes=["nx-icon"])
-        child.path, child.image = path, image
+    def add_icon(self, name: str, icon: Gio.Icon, path: Path | None) -> Icon:
+        child = Icon(self.icons, name, icon, path)
         if self.arriving is None or (self.arriving and path not in self.arriving):
             child.add_css_class("fresh")
-        if path is not None:
-            drag = Gtk.DragSource(actions=Gdk.DragAction.COPY)
-            drag.connect("prepare", lambda *_: Gdk.ContentProvider.new_for_value(Gdk.FileList.new_from_list([Gio.File.new_for_path(str(p)) for p in (self.selected() if child.is_selected() else [path])])))
-            tile.add_controller(drag)
-        self.icons.append(child)
+        drag = Gtk.DragSource(actions=Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
+
+        def prepare(_d, x, y):
+            if child.entry:
+                return None
+            self.icons.grabbed, self.icons.hold = child, (x, y)
+            if path is None:                             # the trash can be moved about, but it is no file
+                return Gdk.ContentProvider.new_for_value(GObject.Value(str, "desktop-icon"))
+            return Gdk.ContentProvider.new_for_value(Gdk.FileList.new_from_list([Gio.File.new_for_path(str(p)) for p in (self.selected() if child.is_selected() else [path])]))
+        drag.connect("prepare", prepare)
+        drag.connect("drag-begin", lambda d, _drag: d.set_icon(Gtk.WidgetPaintable.new(child).get_current_image(), round(self.icons.hold[0]), round(self.icons.hold[1])))
+        drag.connect("drag-end", lambda *_: setattr(self.icons, "grabbed", None))
+        child.add_controller(drag)
+        self.icons.add(child)
         return child
 
-    def each_icon(self):
-        i = 0
-        while child := self.icons.get_child_at_index(i):
-            yield child
-            i += 1
+    # -- names
+    def rename(self, path: Path):
+        """Type the new name of a file in place of the old one."""
+        icon = next((i for i in self.icons.icons if i.path == path), None)
+        if icon is None:
+            return
+        self.icons.only(icon)
+
+        def done(text: str):
+            try:
+                if path.suffix == ".desktop":            # what the desktop shows of a launcher is written inside it
+                    fileops.name_launcher(path, text)
+                    self.load_icons()
+                else:
+                    self.icons.renamed(path.name, fileops.rename(path, text).name)
+            except (OSError, ValueError, GLib.Error) as e:
+                self.shell.notifications.post("That name can't be used", getattr(e, "message", "") or str(e), "dialog-error-symbolic")
+        Layer.set_keyboard_mode(self, Layer.KeyboardMode.EXCLUSIVE)     # a menu that closes leaves the keyboard with nobody
+        icon.edit(done)
+
+    def named(self, _field):
+        Layer.set_keyboard_mode(self, Layer.KeyboardMode.ON_DEMAND)
+        if self.stale:
+            GLib.idle_add(lambda: self.load_icons() or False)
+
+    def make(self, new):
+        """Make a file or folder and ask for its name."""
+        try:
+            self.naming = new(self.folder)
+        except OSError as e:
+            self.shell.notifications.post("Couldn't make it", str(e), "dialog-error-symbolic")
 
     def trash_changed(self):
         """An empty and a full bin look different."""
@@ -290,7 +355,21 @@ class Desktop(Gtk.Window):
     def to_trash(self, paths_: list[Path]):
         ui.run_async(lambda: fileops.trash(paths_), failed=lambda e: self.shell.notifications.post("Couldn't move to trash", str(e), "dialog-error-symbolic"))
 
-    def dropped(self, _t, files, _x, _y):
+    def dropped(self, _t, files, x, y):
+        if self.icons.grabbed is not None:               # one of our own icons: it is moved on the desktop
+            into = self.layer.pick(x, y, Gtk.PickFlags.DEFAULT)
+            while into and not isinstance(into, Icon):
+                into = into.get_parent()
+            if into and into is not self.icons.grabbed and not into.is_selected() and into.path and into.path.is_dir() and isinstance(files, Gdk.FileList):
+                self.icons.grabbed = None                # let go over a folder: into it
+                chosen = [Path(f.get_path()) for f in files.get_files()]
+                ui.run_async(lambda: fileops.move(chosen, into.path), failed=lambda e: self.shell.notifications.post("Couldn't move it", str(e), "dialog-error-symbolic"))
+                return True
+            px, py = self.layer.translate_coordinates(self.icons, x, y) or (x, y)
+            self.icons.shift(px, py)
+            return True
+        if not isinstance(files, Gdk.FileList):
+            return False
         sources = [Path(f.get_path()) for f in files.get_files() if f.get_path()]
         ui.run_async(lambda: fileops.copy([s for s in sources if s.parent != self.folder], self.folder),
                      failed=lambda e: self.shell.notifications.post("Couldn't copy to the desktop", str(e), "dialog-error-symbolic"))
@@ -299,22 +378,23 @@ class Desktop(Gtk.Window):
     # -- context menu
     def menu(self, _g, _n, x, y):
         target = self.layer.pick(x, y, Gtk.PickFlags.DEFAULT)
-        while target and not isinstance(target, Gtk.FlowBoxChild):
+        while target and not isinstance(target, Icon):
             target = target.get_parent()
         sh = self.shell
-        if target is not None and hasattr(target, "path"):
+        if target is not None:
             p = target.path
             many = self.selected()
             if p in many and len(many) > 1:
                 parts = [[(f"Open {len(many)} items", lambda: [self.open(q) for q in many[:20]])], [(f"Move {len(many)} items to trash", lambda: self.to_trash(many))]]
                 return self.show_menu(parts, x, y)
-            self.icons.unselect_all()
-            self.icons.select_child(target)
+            self.icons.only(target)
             parts = [[("Open the trash", lambda: self.open(None))], [("Hide this icon", lambda: sh.settings.set("desktop.trash", False))]] if p is None else \
-                [[("Open", lambda: self.open(p)), ("Show in Files", lambda: sh.spawn(["nexus-app", "files", str(self.folder)]))], [("Move to trash", lambda: self.to_trash([p]))]]
+                [[("Open", lambda: self.open(p)), ("Show in Files", lambda: sh.spawn(["nexus-app", "files", str(self.folder)]))], [("Rename…", lambda: GLib.timeout_add(180, lambda: self.rename(p) or False)), ("Move to trash", lambda: self.to_trash([p]))]]
         else:
-            parts = [[("New folder", lambda: fileops.new_folder(self.folder)), ("New text file", lambda: fileops.new_file(self.folder))],
+            parts = [[("New folder", lambda: self.make(fileops.new_folder)), ("New text file", lambda: self.make(fileops.new_file))],
                      [("Open in Files", lambda: sh.spawn(["nexus-app", "files", str(self.folder)])), ("Open terminal here", lambda: sh.spawn(["nexus-app", "terminal", f"--cwd={self.folder}"]))],
+                     [(f"{'✓ ' if sh.settings.get('desktop.icon_size') == k else ''}{n} icons", lambda k=k: sh.settings.set("desktop.icon_size", k)) for k, n in (("large", "Large"), ("medium", "Medium"), ("small", "Small"))]
+                     + [("Line up the icons", lambda: sh.settings.set("desktop.places", {}))],
                      [("Change wallpaper", lambda: sh.settings_page("appearance")), ("Display settings", lambda: sh.settings_page("display")),
                       ("Icons and widgets", lambda: sh.settings_page("desktop")), ("Taskbar settings", lambda: sh.settings_page("taskbar"))]]
         self.show_menu(parts, x, y)
@@ -342,6 +422,20 @@ class Desktop(Gtk.Window):
         for _p, w in self.shell.plugins.call("widget"):
             if isinstance(w, Gtk.Widget) and w.get_parent() is None:
                 self.widgets.append(self.framed(box(w, css=("w-body",))))
+        self.icons.settle()
+
+    def beside_icons(self) -> list[tuple]:
+        """Where the widgets lie, seen from the icons. Asked before GTK has placed them, so it is worked out from their size."""
+        out, (w, i) = [], (self.widgets, self.icons)
+        x, y = i.area[0] + i.get_margin_end() - w.get_margin_end(), w.get_margin_top() - i.get_margin_top()
+        child = w.get_first_child()
+        wide = w.measure(Gtk.Orientation.HORIZONTAL, -1)[1] - w.get_margin_start() - w.get_margin_end()
+        while child:
+            tall = child.measure(Gtk.Orientation.VERTICAL, wide)[1]
+            out.append((x - wide, y, wide, tall))
+            y += tall + w.get_spacing()
+            child = child.get_next_sibling()
+        return out
 
     def framed(self, content: Gtk.Widget) -> Gtk.Widget:
         """A widget's content on a pane of glass that leans towards the pointer."""

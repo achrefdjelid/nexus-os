@@ -77,14 +77,14 @@ class Motion(Temp):
 
 class Fonts(Temp):
     def test_choices_match_the_settings(self):
-        self.assertEqual({k for k, _t, _f in fonts.FACES}, set(config.SCHEMA["appearance.font"].choices))
+        self.assertEqual({k for k, _t, _f in fonts.FACES}, set(config.SCHEMA["appearance.typeface"].choices))
         self.assertEqual({k for k, _t, _w in fonts.WEIGHTS}, set(config.SCHEMA["appearance.font_weight"].choices))
 
     def test_the_standard_typeface(self):
         s = self.settings()
-        self.assertEqual(fonts.name(s), "Inter Display Medium 11")
-        self.assertIn('"Inter Display"', fonts.css(s))
-        self.assertEqual(fonts.name(self.settings(appearance__font="roboto", appearance__font_weight="regular", appearance__font_size=13)), "Roboto 13")
+        self.assertEqual(fonts.name(s), "Quicksand Medium 11")
+        self.assertIn('"Quicksand"', fonts.css(s))
+        self.assertEqual(fonts.name(self.settings(appearance__typeface="roboto", appearance__font_weight="regular", appearance__font_size=13)), "Roboto 13")
 
     def test_letters_fit_the_pixels_only_where_pixels_are_few(self):
         s = self.settings()

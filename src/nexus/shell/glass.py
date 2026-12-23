@@ -77,12 +77,12 @@ class Pane(Gtk.Box):
     under the mica material, paints the backdrop behind the body."""
     __gtype_name__ = "NexusPane"
 
-    def __init__(self, *kinds: str, monitor=None, origin=None, vertical: bool = True, inlaid: bool = False, **props):
+    def __init__(self, *kinds: str, monitor=None, origin=None, vertical: bool = True, inlaid: bool = False, plain: bool = False, **props):
         """`inlaid` is for a pane that lies on the wallpaper's own surface, where the compositor has nothing to blur:
         such a pane shows the backdrop under the blur material too."""
-        super().__init__(overflow=Gtk.Overflow.HIDDEN, css_classes=["pane", *kinds], **props)
-        self.monitor, self.origin, self.inlaid = monitor, origin, inlaid
-        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, css_classes=["glass"], hexpand=True, vexpand=True)
+        super().__init__(overflow=Gtk.Overflow.HIDDEN, css_classes=["pane", *(["clear"] if plain else []), *kinds], **props)
+        self.monitor, self.origin, self.inlaid, self.plain = monitor, origin, inlaid, plain       # plain: no glass at all, only what is in it
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, css_classes=["no-glass" if plain else "glass"], hexpand=True, vexpand=True)
         Gtk.Box.append(self, self.body)
         panes.add(self)
 
@@ -93,7 +93,7 @@ class Pane(Gtk.Box):
         self.body.prepend(child)
 
     def do_snapshot(self, snapshot: Gtk.Snapshot) -> None:
-        if backdrops and (state.material == "mica" or (self.inlaid and state.material == "blur")):
+        if backdrops and not self.plain and (state.material == "mica" or (self.inlaid and state.material == "blur")):
             name = self.monitor.get_connector() if self.monitor is not None else None
             tex, width, height = backdrops.get(name) or next(iter(backdrops.values()))
             root = self.get_root()

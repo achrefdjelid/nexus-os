@@ -114,8 +114,8 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         for name, base, curve in (("fade", 240, "circle"), ("zoom", 300, "circle"), ("fire", 650, "linear")):
             s["animate"] |= {f"{name}_enabled_for": windows if name == kind else "none", f"{name}_duration": f"{motion.ms(settings, base)}ms {curve}"}
     if fx == "full":  # the glass material: everything translucent shows a blurred, slightly more vivid copy of what is behind it
-        s["blur"] = {"blur_by_default": 'type is "toplevel" | type is "panel" | type is "overlay"', "method": "kawase", "kawase_offset": 3.2,
-                     "kawase_degrade": 3, "kawase_iterations": 3, "saturation": 1.35}
+        s["blur"] = {"blur_by_default": '(type is "toplevel" & !(app_id is "brave-browser")) | type is "panel" | type is "overlay"', "method": "kawase", "kawase_offset": 4.2,
+                     "kawase_degrade": 3, "kawase_iterations": 2, "saturation": 1.35}
     if elastic:
         s["wobbly"] = {"friction": 3.6, "spring_k": 9.5, "grid_resolution": 8}
     for name, o in g("display.outputs").items():

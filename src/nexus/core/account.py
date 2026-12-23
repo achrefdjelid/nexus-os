@@ -5,9 +5,7 @@ import os
 import pwd
 from pathlib import Path
 
-from . import paths
-
-FIGURE = paths.SHARE / "pictures/avatar.png"      # drawn by tools/clay.py
+LOGO = "nexus-logo"                      # what stands for a person who has chosen no picture
 FACE = Path.home() / ".face"            # where Linux desktops and login screens look for it
 
 
@@ -53,16 +51,10 @@ def _texture(path: Path, size: int = 0):
 
 
 def avatar(size: int):
-    """The account's picture, or the figure that stands in for it, as a round widget."""
-    from .ui import Adw
+    """The account's picture as a round widget, or the system's logo while there is none."""
+    from .ui import Adw, Gtk
+    if not picture() or not (t := _texture(FACE, size)):
+        return Gtk.Image(icon_name=LOGO, pixel_size=size, css_classes=["nx-face"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
     a = Adw.Avatar(size=size, text=name(), show_initials=True, css_classes=["nx-face"])
-    a.set_custom_image(_texture(FACE if picture() else FIGURE, size))
+    a.set_custom_image(t)
     return a
-
-
-def figure(size: int):
-    """The same for a place with room to spare: the figure stands free, a picture of one's own is round."""
-    from .ui import Gtk
-    if picture() or not (t := _texture(FIGURE, size)):
-        return avatar(round(size * 0.84))
-    return Gtk.Image(paintable=t, pixel_size=size, halign=Gtk.Align.CENTER)

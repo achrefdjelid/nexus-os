@@ -1,12 +1,12 @@
 /* Aurora: milky glass whose rims carry mint, lilac and peach. */
-.pane { box-shadow: 0 10px 26px var(--nx-shadow); }
+.pane:not(.bar-pane):not(.side-pane) { box-shadow: 0 10px 26px var(--nx-shadow); }
 .pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass {
   border: 1.5px solid color-mix(in srgb, var(--nx-lilac) 62%, transparent); background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0) 50%);
   box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -10px 18px 0 color-mix(in srgb, var(--nx-lilac) 14%, transparent); }
 .role-top .pane.bar-pane > .glass { border-color: color-mix(in srgb, var(--nx-mint) 80%, transparent); box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -8px 14px 0 color-mix(in srgb, var(--nx-mint) 20%, transparent); }
 .pane.nx-widget > .glass { border-color: color-mix(in srgb, var(--nx-ice) 85%, transparent); box-shadow: inset 0 2px 1px 0 var(--nx-edge), inset 0 -12px 20px 0 color-mix(in srgb, var(--nx-ice) 18%, transparent); }
 .task-face { border-radius: 99px; padding: 6px; }
-.bar button.task.active .task-face { background-color: transparent; background-image: var(--nx-pick-fill); box-shadow: var(--nx-pick-shadow); }
+.bar button.task.active .task-face { background-color: transparent; background-image: var(--nx-pick-fill); color: var(--nx-pick-ink); box-shadow: var(--nx-pick-shadow); }
 .role-top .bar button.nx-clock { border-radius: 99px; }
 .nx-tile { box-shadow: var(--nx-key); }
 .nx-tile.on { box-shadow: var(--nx-press); }
@@ -23,3 +23,31 @@ switch > slider { background-color: #ffffff; box-shadow: 0 1px 6px color-mix(in 
 .store-card { box-shadow: var(--nx-raise); }
 .rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
 .pane.side-pane > .glass { background-image: var(--nx-rail-fill); }
+
+/* -- how it is built: single bubbles that float, no panel behind them */
+.nav-bubbles .rail-pane { background-image: none; background-color: transparent; color: var(--nx-fg); }
+.nav-bubbles .rail-pane headerbar, .nav-bubbles .rail-pane button.flat { color: var(--nx-fg); }
+.nav-bubbles .rail-pane .dim, .nav-bubbles .rail-pane .section { color: var(--nx-dim); }
+.nav-bubbles .rail-pane entry { background-color: var(--nx-fill); color: var(--nx-fg); }
+.nav-bubbles .set-rail > row { color: var(--nx-fg); border-radius: 99px; padding: 6px 16px 6px 7px; margin: 4px 6px; background-color: var(--nx-fill); box-shadow: inset 0 1.5px 1px 0 var(--nx-edge), 0 3px 9px var(--nx-lift); }
+.nav-bubbles .set-rail > row .about { font-size: 0; }
+.nav-bubbles .set-rail .sign { min-width: 38px; min-height: 38px; border-radius: 99px; background-image: radial-gradient(circle at 34% 24%, #ffffff, color-mix(in srgb, var(--nx-mint) 72%, white) 52%, color-mix(in srgb, var(--nx-lilac) 72%, white)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85); }
+.nav-bubbles .set-rail > row:nth-child(3n+2) .sign { background-image: radial-gradient(circle at 34% 24%, #ffffff, color-mix(in srgb, var(--nx-ice) 80%, white) 52%, color-mix(in srgb, var(--nx-mint) 80%, white)); }
+.nav-bubbles .set-rail > row:nth-child(3n) .sign { background-image: radial-gradient(circle at 34% 24%, #ffffff, #ffdccb 52%, color-mix(in srgb, var(--nx-lilac) 70%, white)); }
+.nav-bubbles .set-rail .sign image { color: #453a68; }
+.nav-bubbles .rail-pane .who { border-radius: 99px; background: var(--nx-fill); color: var(--nx-fg); }
+window.csd { background-image: radial-gradient(circle at 8% 4%, color-mix(in srgb, var(--nx-mint) 42%, transparent), transparent 42%), radial-gradient(circle at 96% 96%, color-mix(in srgb, var(--nx-lilac) 48%, transparent), transparent 48%), linear-gradient(var(--nx-window), var(--nx-window)); }
+.orbs button.strip-key { padding: 15px; background-image: radial-gradient(circle at 34% 24%, #ffffff, color-mix(in srgb, var(--nx-ice) 70%, white) 55%, color-mix(in srgb, var(--nx-lilac) 70%, white)); color: #453a68; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 6px 14px var(--nx-lift); }
+.orbs button.strip-key:checked { background-image: radial-gradient(circle at 34% 20%, color-mix(in srgb, var(--nx-accent) 45%, white), var(--nx-accent)); color: var(--nx-accent-ink); }
+.nx-tile.tile-bubbles { background: none; box-shadow: none; padding: 4px 2px; }
+.nx-tile.tile-bubbles .tile-sign { min-width: 58px; min-height: 58px; border-radius: 99px; background-image: radial-gradient(circle at 34% 22%, #ffffff, rgba(255, 255, 255, 0.36) 55%, color-mix(in srgb, var(--nx-lilac) 55%, transparent)); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 5px 12px var(--nx-lift); }
+.nx-tile.tile-bubbles image { color: #453a68; -gtk-icon-size: 22px; }
+.nx-tile.tile-bubbles .tt { font-size: 0.86em; }
+.nx-tile.tile-bubbles.on { color: var(--nx-fg); }
+.nx-tile.tile-bubbles.on .tile-sign { background-image: radial-gradient(circle at 34% 20%, color-mix(in srgb, var(--nx-accent) 45%, white), var(--nx-accent)); }
+.nx-tile.tile-bubbles.on image { color: var(--nx-accent-ink); }
+.side-bubbles button.side-place { background-image: radial-gradient(circle at 34% 24%, #ffffff, color-mix(in srgb, var(--nx-ice) 60%, rgba(255, 255, 255, 0.8)) 58%, color-mix(in srgb, var(--nx-lilac) 60%, white)); color: #453a68; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 6px 14px var(--nx-lift); margin: 3px; padding: 15px; }
+.side-bubbles button.side-place image { color: #453a68; }
+.shelf-ball { background-image: radial-gradient(circle at 34% 22%, #ffffff, color-mix(in srgb, var(--nx-mint) 50%, white) 55%, color-mix(in srgb, var(--nx-lilac) 55%, white)); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 8px 18px var(--nx-lift); }
+.store-card { background: none; box-shadow: none; }
+button.set-tab { border-radius: 99px; }

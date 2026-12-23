@@ -2,6 +2,37 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.0.0 (23 December 2026)
+
+Every template is now a system of its own: other icons, another applications menu, another control center, other windows, clocks and cards, not only other colours. Desktop icons can be moved, renamed and sized, and everyday changes no longer ask for the password.
+
+### Templates
+- Seven new sets of icons, each drawn in the material of its template: clear glass, pastel bubbles, moulded clay, smoked amber, small landscapes, neon edges, black and mauve.
+- Settings, the Store and Files are built differently in each: a list at the side, one capsule of words, floating bubbles, standing blocks, a bar of round keys at the foot, tabs above the page, a rail with names, a list that fades out.
+- Each has its own applications menu, control center, System Hub, side panel, application cards, clock, storage gauge and chart, and its own arrangement: Skyline has its bar at the top and no dock, Clay a full bar at the bottom, Clear Glass a dock and separate glass pieces.
+- The design "Ashref" stays as it was.
+
+### Desktop
+- Icons can be **moved** freely and stay where you put them. Settings, or a right click on the desktop: Large, Medium or Small icons. The frame round an icon follows its size, and icons begin close to the edge.
+- Files and folders can be **renamed** on the desktop with F2 or a right click. A new folder or file asks for its name at once.
+- The **top bar** can be one bar, separate boxes, or have no background; logo, name, search, bell and clock can each be chosen, and the bar can hide by itself or be switched off. Right click on it, or Settings, Personal, Dock and taskbar.
+- The bubble with the name no longer appears over the dock and the taskbar.
+- Your own logo stands where the picture of the face and the plants were.
+- One typeface for the whole system, from the boot menu to the applications: Quicksand, wide and round, with Vazirmatn for Arabic.
+- The mouse wheel moves pages smoothly in all windows of the system.
+
+### Passwords, locking and sleep
+- Updates, software from the Store, the firewall, network and clock no longer ask for the password when an administrator of the computer changes them at the computer itself. **Anyone who sits at your unlocked computer can then change them too.** Settings, System, Security, "Ask for the password before changes" brings the question back.
+- Still asked for: accounts and passwords, commands run with `sudo`, formatting drives, and software whose signature is unknown.
+- The screen no longer locks by itself. Sleep and screen-off are choices in Settings, Devices, Power: 5, 10, 15, 30 minutes and more, or Never. Never is the default for sleep.
+
+### Brave
+- Draws directly on the desktop's display protocol and, with a known graphics driver, on the graphics card.
+- No longer asks for the password of the keyring. If your keyring was locked, Brave starts to keep its own key: you may have to sign in to web sites once more, and passwords it had saved under the old key may not be shown.
+
+### Updates
+- A progress bar with the percentage while an update is downloaded and installed. It works from the update after this one on, because the present one is still installed by the old version.
+
 ## 3.1.0 (23 December 2026)
 
 Seven new templates beside the design of 3.0. A template is a whole design: colours, glass, icons, wallpaper, corners, typeface and the arrangement of the desktop. Choose one in Settings, Personal, Templates; it changes at once, without signing out.

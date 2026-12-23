@@ -10,7 +10,7 @@ from pathlib import Path
 
 import psutil
 
-from ..core import calendar, fileops, notes, theme, ui
+from ..core import account, calendar, fileops, forms, gauges, notes, theme, ui
 from ..core.ui import Gdk, Gtk, Pango, box, label
 
 WIDGETS = {"clock": ("Clock", "Hands, time and date"), "performance": ("Performance", "Processor and memory over the last minutes"),
@@ -37,70 +37,93 @@ class Drawing(Gtk.DrawingArea):
         self.set_draw_func(paint)
 
 
+def hands(cr, w, h, fg, accent, _other):
+    now = dt.datetime.now()
+    r = min(w, h) / 2 - 2
+    cr.translate(w / 2, h / 2)
+    for i in range(60):
+        a, big = math.tau * i / 60, i % 5 == 0
+        cr.set_source_rgba(*(accent if i % 15 == 0 else fg), 0.95 if i % 15 == 0 else 0.55 if big else 0.18)
+        cr.set_line_width(2.4 if big else 1.1)
+        cr.move_to(math.sin(a) * (r - (8 if big else 4)), -math.cos(a) * (r - (8 if big else 4)))
+        cr.line_to(math.sin(a) * r, -math.cos(a) * r)
+        cr.stroke()
+    cr.set_line_cap(1)
+    for turn, length, width, color in ((now.hour % 12 / 12 + now.minute / 720, 0.5, 5, fg), (now.minute / 60 + now.second / 3600, 0.76, 3.4, fg)):
+        a = math.tau * turn
+        cr.set_source_rgba(*color, 0.96)
+        cr.set_line_width(width)
+        cr.move_to(-math.sin(a) * r * 0.10, math.cos(a) * r * 0.10)
+        cr.line_to(math.sin(a) * r * length, -math.cos(a) * r * length)
+        cr.stroke()
+    cr.set_source_rgb(*accent)
+    cr.arc(0, 0, 4.4, 0, math.tau)
+    cr.fill()
+
+
+def the_time(desk) -> str:
+    return time.strftime("%H:%M" if desk.shell.settings.get("panel.clock_24h") else "%-I:%M")
+
+
 def clock(desk) -> Gtk.Widget:
-    def face(cr, w, h, fg, accent, _other):
-        now = dt.datetime.now()
-        r = min(w, h) / 2 - 2
-        cr.translate(w / 2, h / 2)
-        for i in range(60):
-            a, big = math.tau * i / 60, i % 5 == 0
-            cr.set_source_rgba(*(accent if i % 15 == 0 else fg), 0.95 if i % 15 == 0 else 0.55 if big else 0.18)
-            cr.set_line_width(2.4 if big else 1.1)
-            cr.move_to(math.sin(a) * (r - (8 if big else 4)), -math.cos(a) * (r - (8 if big else 4)))
-            cr.line_to(math.sin(a) * r, -math.cos(a) * r)
-            cr.stroke()
-        cr.set_line_cap(1)
-        for turn, length, width, color in ((now.hour % 12 / 12 + now.minute / 720, 0.5, 5, fg), (now.minute / 60 + now.second / 3600, 0.76, 3.4, fg)):
-            a = math.tau * turn
-            cr.set_source_rgba(*color, 0.96)
-            cr.set_line_width(width)
-            cr.move_to(-math.sin(a) * r * 0.10, math.cos(a) * r * 0.10)
-            cr.line_to(math.sin(a) * r * length, -math.cos(a) * r * length)
-            cr.stroke()
-        cr.set_source_rgb(*accent)
-        cr.arc(0, 0, 4.4, 0, math.tau)
-        cr.fill()
-    dial = Drawing(desk.shell, 92, 92, face)
-    now, day, date = label(css="w-clock"), label(css="w-day"), label(css=("small", "dim"))
+    """The clock of the template (nexus.core.forms, "clock")."""
+    form, C = forms.of(desk.shell.settings, "clock"), Gtk.Align.CENTER
+    now, day, date = label(css=("w-clock", f"clock-{form}")), label(css="w-day"), label(css=("small", "dim"))
+    redraw = []
 
     def tick():
-        now.set_label(time.strftime("%H:%M" if desk.shell.settings.get("panel.clock_24h") else "%-I:%M"))
+        now.set_label(the_time(desk))
         day.set_label(time.strftime("%A"))
         date.set_label(time.strftime("%-d %B %Y"))
-        dial.queue_draw()
+        for more in redraw:
+            more()
+    if form in ("orb", "halo"):                          # the time inside a ball, or inside a ring of light that closes once an hour
+        def round_face(cr, w, h, fg, accent, other):
+            gauges.KINDS[form](cr, w, h, (dt.datetime.now().minute + 1) / 60 if form == "halo" else 0.42, fg, accent, other)
+        area = Drawing(desk.shell, 168, 168, round_face)
+        redraw.append(area.queue_draw)
+        for w in (now, day, date):
+            w.set_xalign(0.5)
+        over = Gtk.Overlay(child=area, halign=C)
+        over.add_overlay(box(day, now, date, vertical=True, valign=C, halign=C))
+        out = over
+    elif form == "flip":                                 # two blocks with the hour and the minute
+        hour, minute = label(css=("flip", "tnum"), xalign=0.5), label(css=("flip", "tnum"), xalign=0.5)
+
+        def turn():
+            h, m = the_time(desk).split(":")
+            hour.set_label(h.zfill(2))
+            minute.set_label(m)
+        redraw.append(turn)
+        for w in (hour, minute):
+            w.set_hexpand(True)
+        out = box(box(hour, minute, spacing=10, homogeneous=True), box(day, box(hexpand=True), date), vertical=True, spacing=12)
+    elif form == "date":                                 # the day of the month in front, the time beside it
+        number, name = label(css=("date-number", "tnum"), xalign=0.5), label(css="date-month", xalign=0.5)
+        redraw.append(lambda: (number.set_label(time.strftime("%-d")), name.set_label(time.strftime("%b"))))
+        out = box(box(name, number, vertical=True, css=("date-leaf",), valign=C), box(now, day, vertical=True, valign=C), spacing=16)
+    elif form == "welcome":                              # words first: who is here, then the time
+        first = (account.name().split() or [account.login()])[0]
+        hello = label(css="w-hello", ellipsize=Pango.EllipsizeMode.END)
+        redraw.append(lambda: hello.set_markup(f"Welcome, <span foreground='{theme.of(desk.shell.settings)['accent-text']}'>{ui.GLib.markup_escape_text(first)}</span>"))
+        out = box(hello, box(now, box(day, date, vertical=True, valign=C), spacing=14), vertical=True, spacing=6)
+    elif form in ("digits", "thin"):                     # nothing but large figures
+        out = box(day, now, date, vertical=True) if form == "digits" else box(now, box(day, date, spacing=8), vertical=True)
+    else:
+        dial = Drawing(desk.shell, 92, 92, hands)
+        redraw.append(dial.queue_draw)
+        out = box(dial, box(now, day, date, vertical=True, valign=C), spacing=16)
     desk.every(5, tick)
-    return box(dial, box(now, day, date, vertical=True, valign=Gtk.Align.CENTER), spacing=16)
+    return out
 
 
 def performance(desk) -> Gtk.Widget:
     cpu, mem = deque([0.0] * 60, 60), deque([0.0] * 60, 60)
 
+    form = forms.of(desk.shell.settings, "graph")
+
     def graph(cr, w, h, fg, accent, other):
-        cr.set_line_width(1)
-        cr.set_source_rgba(*fg, 0.10)
-        for k in (0.25, 0.5, 0.75):
-            cr.move_to(0, round(h * k) + 0.5)
-            cr.line_to(w, round(h * k) + 0.5)
-            cr.stroke()
-        for values, color, fill in ((mem, other, 0.0), (cpu, accent, 0.26)):
-            pts = [(i * w / 59, h - 2 - (h - 4) * min(v, 100) / 100) for i, v in enumerate(values)]
-            cr.move_to(*pts[0])
-            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-                mid = (x0 + x1) / 2
-                cr.curve_to(mid, y0, mid, y1, x1, y1)
-            cr.set_source_rgba(*color, 0.95)
-            cr.set_line_width(2)
-            if fill:
-                path = cr.copy_path()
-                cr.stroke()
-                cr.append_path(path)
-                cr.line_to(w, h)
-                cr.line_to(0, h)
-                cr.close_path()
-                cr.set_source_rgba(*color, fill)
-                cr.fill()
-            else:
-                cr.stroke()
+        gauges.graph(form, cr, w, h, ((cpu, accent), (mem, other)), fg)
     area = Drawing(desk.shell, 200, 58, graph)
     a, b = label(css=("small", "tnum")), label(css=("small", "tnum", "dim"))
     psutil.cpu_percent()
@@ -119,33 +142,26 @@ def performance(desk) -> Gtk.Widget:
 
 
 def storage(desk) -> Gtk.Widget:
-    state = [0.0]
-
-    def ring(cr, w, h, fg, accent, other):
-        r = min(w, h) / 2 - 6
-        cr.translate(w / 2, h / 2)
-        cr.set_line_cap(1)
-        cr.set_line_width(8)
-        start, sweep = math.pi * 0.75, math.pi * 1.5
-        cr.set_source_rgba(*fg, 0.12)
-        cr.arc(0, 0, r, start, start + sweep)
-        cr.stroke()
-        cr.set_source_rgb(*((1.0, 0.36, 0.28) if state[0] > 0.92 else accent))
-        cr.arc(0, 0, r, start, start + max(0.02, sweep * state[0]))
-        cr.stroke()
-    area = Drawing(desk.shell, 68, 68, ring)
-    pct = label(css=("w-pct", "tnum"), xalign=0.5, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-    dial = Gtk.Overlay(child=area)
-    dial.add_overlay(pct)
-    text = label(css=("small", "dim"))
+    form, state = forms.of(desk.shell.settings, "gauge"), [0.0]
+    wide = form in gauges.WIDE
+    size = (200, 26) if wide else (84, 84)
+    area = Drawing(desk.shell, *size, lambda cr, w, h, fg, _a, other: gauges.gauge(form, cr, w, h, state[0], fg, rgb(theme.of(desk.shell.settings)["accent"]), other))
+    pct, text = label(css=("w-pct", "tnum", f"pct-{form}")), label(css=("small", "dim"))
 
     def tick():
         d = psutil.disk_usage(str(Path.home()))
         state[0] = d.percent / 100
         pct.set_label(f"{d.percent:.0f}%")
-        text.set_label(f"{fileops.human_size(d.free)} free\nof {fileops.human_size(d.total)}")
+        text.set_label(f"{fileops.human_size(d.free)} free{' ' if wide else chr(10)}of {fileops.human_size(d.total)}")
         area.queue_draw()
     desk.every(30, tick)
+    if wide:
+        return box(box(label("Storage", "w-day", hexpand=True), pct), area, text, vertical=True, spacing=7)
+    pct.set_xalign(0.5)
+    pct.set_halign(Gtk.Align.CENTER)
+    pct.set_valign(Gtk.Align.CENTER)
+    dial = Gtk.Overlay(child=area)
+    dial.add_overlay(pct)
     return box(dial, box(label("Storage", "w-day"), text, vertical=True, spacing=2, valign=Gtk.Align.CENTER), spacing=16)
 
 

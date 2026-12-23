@@ -1,0 +1,56 @@
+/* What the forms of the templates share (nexus.core.forms, nexus.core.frame). The sheets in looks/ give each its material. */
+button.strip-key { padding: 8px 16px; min-height: 0; border-radius: 99px; font-weight: 600; color: var(--nx-dim); background: none; box-shadow: none; transition: background-color 150ms ease, color 150ms ease; }
+button.strip-key:hover { color: var(--nx-fg); background-color: var(--nx-fill); }
+button.strip-key:checked { color: var(--nx-pick-ink); background-image: var(--nx-pick-fill); box-shadow: var(--nx-pick-shadow); }
+.strip-line { min-width: 1px; margin: 9px 0; background-color: var(--nx-line); }
+.strip-stack button.strip-key { padding: 9px 6px; border-radius: var(--nx-r-item); font-size: 0.84em; }
+.strip-icon button.strip-key { padding: 12px; }
+.strip image { -gtk-icon-size: 20px; }
+.nav-row { padding: 2px 18px 10px; }
+.nav-row .nav-search { min-width: 210px; }
+.nav-search { margin: 4px 12px 8px; }
+.nav-who { margin: 4px 12px 12px; }
+.nav-row .nav-search, .nav-row .nav-who, .nav-spine .nav-who { margin: 0; }
+.nav-spine { padding: 14px 8px; }
+.nav-spine .nav-who { margin-bottom: 10px; }
+.nav-spine .who label { font-size: 0; }
+.nav-dock { padding: 8px 18px 16px; }
+.set-rail .sign { min-width: 20px; }
+.nav-side .set-rail > row, .nav-fade .set-rail > row { min-height: 26px; }
+.nav-capsule .set-line, .nav-tabs .set-line, .nav-foot .set-line, .nav-rail .set-line, .nav-bubbles .set-line { background: none; }
+.menu-body { padding: 18px; }
+.menu-hello { font-size: 1.7em; font-weight: 700; letter-spacing: -0.02em; }
+.menu-chip { padding: 3px 12px; border-radius: 99px; font-size: 0.82em; font-weight: 650; color: #ffffff; background-color: rgba(10, 16, 28, 0.55); }
+.menu-hero { border-radius: var(--nx-r-card); }
+.menu-words { padding: 34px 20px 16px; background-image: linear-gradient(to top, rgba(8, 14, 26, 0.62), rgba(8, 14, 26, 0)); color: #ffffff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.60); }
+.menu-words .menu-today { color: #ffffff; opacity: 1; }
+.tile-row { padding: 9px 10px; }
+.w-hello { font-size: 1.55em; font-weight: 650; }
+.clock-digits { font-size: 58px; font-weight: 700; }
+.clock-thin { font-size: 60px; font-weight: 300; }
+.clock-orb, .clock-halo { font-size: 36px; }
+.flip { font-size: 46px; font-weight: 750; padding: 12px 4px; border-radius: 14px; }
+.date-leaf { min-width: 78px; padding: 8px 6px 10px; border-radius: 18px; }
+.date-number { font-size: 38px; font-weight: 750; }
+.date-month { font-weight: 650; }
+.pct-ticks { color: #2c3230; }
+.side-tiny { font-size: 0.70em; font-weight: 600; }
+.nx-tile .tile-sign { min-width: 22px; min-height: 22px; }
+.knob { min-width: 38px; min-height: 22px; border-radius: 99px; padding: 3px; background-color: var(--nx-fill-strong); }
+.knob-dot { min-width: 16px; min-height: 16px; border-radius: 99px; background-color: #ffffff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.34); transition: margin 170ms ease; }
+.nx-tile.on .knob { background-image: var(--nx-accent-fill); }
+.nx-tile.on .knob-dot { margin-left: 16px; }
+.hub-middle { padding: 10px 0 4px; }
+.hub-plain { padding: 8px 6px 2px; }
+.hub-plain .hub-hello { font-size: 2.5em; }
+.hub-caption { padding: 20px 24px; color: #ffffff; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55); background-image: linear-gradient(to top, rgba(8, 12, 22, 0.72), rgba(8, 12, 22, 0)); }
+.hub-caption .hub-sub { color: #ffffff; }
+.hub-caption button { text-shadow: none; }
+.hub-poster { padding: 0; }
+.hub-change { margin: 14px; }
+.hub-block { padding: 22px; }
+.hub-orb { padding: 12px; border-radius: 28px; font-weight: 400; }
+.hub-orb .hub-value { font-size: 1.35em; }
+.shelf-ball { padding: 16px; border-radius: 99px; }
+.shelf-poster { padding: 20px 0; }
+.reel-end { min-width: 24px; min-height: 24px; padding: 4px; margin: 4px; border-radius: 99px; }

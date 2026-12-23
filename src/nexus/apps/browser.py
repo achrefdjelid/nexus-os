@@ -238,7 +238,7 @@ class BrowserWindow(Adw.ApplicationWindow):
         dark = self.app.settings.get("appearance.scheme") == "dark"
         bg, fg, card = ("#14181a", "#e9e6df", "#1e2326") if dark else ("#f5f2ec", "#1c1f21", "#ffffff")
         view.load_html(f"""<!doctype html><meta charset=utf-8><title>New tab</title><style>
-            body{{background:{bg};color:{fg};font:15px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;padding-top:16vh}}
+            body{{background:{bg};color:{fg};font:15px Quicksand,sans-serif;display:flex;flex-direction:column;align-items:center;padding-top:16vh}}
             h1{{font-weight:600;font-size:28px;margin:0 0 6px}} .p{{opacity:.65;margin:0 0 26px}}
             div{{display:flex;flex-wrap:wrap;gap:10px;max-width:720px;justify-content:center}}
             a{{background:{card};color:{fg};text-decoration:none;padding:10px 16px;border-radius:10px}} a:focus,a:hover{{outline:2px solid #4f93ff}}</style>
@@ -279,7 +279,7 @@ class BrowserWindow(Adw.ApplicationWindow):
     def on_tls_error(self, view, uri, cert, errors):
         host = GLib.markup_escape_text(urlsplit(uri).hostname or uri)
         view.load_alternate_html(f"""<!doctype html><meta charset=utf-8><title>Connection not secure</title>
-            <body style="font:16px Inter,sans-serif;max-width:640px;margin:14vh auto;padding:0 24px;background:#14181a;color:#e9e6df">
+            <body style="font:16px Quicksand,sans-serif;max-width:640px;margin:14vh auto;padding:0 24px;background:#14181a;color:#e9e6df">
             <h1 style="color:#e5674c">This connection is not secure</h1>
             <p>The certificate that <b>{host}</b> presented could not be verified, so someone may be impersonating the site.
             Ashref OS did not load the page.</p><p style="opacity:.7">There is no option to continue: passwords and other data you enter could be read by others.</p>""", uri, None)
@@ -570,7 +570,7 @@ class Browser(NexusApp):
         self.prepare(self.session)
         self.web_settings = WebKit.Settings(enable_developer_extras=True, enable_smooth_scrolling=True, enable_back_forward_navigation_gestures=True,
                                             javascript_can_open_windows_automatically=False, media_playback_requires_user_gesture=True,
-                                            default_font_family="Inter", monospace_font_family="JetBrains Mono", enable_webrtc=True, enable_media_stream=True)
+                                            default_font_family="Quicksand", monospace_font_family="JetBrains Mono", enable_webrtc=True, enable_media_stream=True)
         self.web_settings.set_user_agent_with_application_details("AshrefOS", "2.0")
         self.content = WebKit.UserContentManager()
         self.history, self.bookmarks = History(data / "history.db"), Bookmarks(data / "bookmarks.json")

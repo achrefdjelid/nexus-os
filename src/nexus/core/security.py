@@ -171,6 +171,15 @@ def sysctl_file() -> str:
 
 
 # -- the whole picture -------------------------------------------------------------------------------------------
+ASK_RULE = "etc/polkit-1/rules.d/39-nexus-ask.rules"      # see nexusd, SetAskPassword
+ASKED = "var/lib/nexus/ask-password"                      # says the same where everyone may read it
+
+
+def asks(root: Path = Path("/")) -> bool:
+    """Whether everyday changes to the system ask for the password."""
+    return (root / ASKED).exists()
+
+
 def checks(lock_after: int | None = None, firewall: dict | None = None, root: Path = Path("/")) -> list[Check]:
     """`lock_after` is the user's idle-lock setting in seconds; `firewall` the reading from the system service."""
     out: list[Check] = []
@@ -205,8 +214,10 @@ def checks(lock_after: int | None = None, firewall: dict | None = None, root: Pa
 
     if lock_after is not None:
         add("lock", "Screen lock", GOOD if lock_after else ATTENTION,
-            f"Locks after {max(1, round(lock_after / 60))} minute{'' if round(lock_after / 60) <= 1 else 's'} without use, and when the computer sleeps" if lock_after
+            f"Locks after {max(1, round(lock_after / 60))} minute{'' if round(lock_after / 60) <= 1 else 's'} without use" if lock_after
             else "Never locks by itself: anyone at the keyboard has your session")
+    add("ask", "Password for changes", GOOD if asks(root) else INFO, "Asked for before updates, software, firewall, network and clock change" if asks(root)
+        else "Only asked for accounts, passwords and running programs as root. Whoever sits at your open session can change the rest.")
     rule = lockout(root)
     add("lockout", "Password guessing", GOOD if rule else ATTENTION,
         (f"After {rule['deny']} wrong passwords an account refuses sign-in " +
