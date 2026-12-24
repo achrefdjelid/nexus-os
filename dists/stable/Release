@@ -1,0 +1,12 @@
+Origin: Ashref OS
+Label: Ashref OS
+Suite: stable
+Codename: stable
+Date: Thu, 24 Dec 2026 16:40:50 GMT
+Architectures: amd64
+Components: main
+Description: Updates for Ashref OS
+SHA256:
+ 6bdeded7c03f5eeaab9077f1de89712341a0dbb09189fb91ed02f34115530d2b 2810 main/binary-amd64/Packages
+ 31c929a32e23a445931257bfb0c06e2eed33f3a0237205efff379399f93d7f72 1375 main/binary-amd64/Packages.gz
+ b16cdd4a69deb75527f7d8d8d4fea11c45c80f9d5e5f09857fa067f81810e05c 1432 main/binary-amd64/Packages.xz
