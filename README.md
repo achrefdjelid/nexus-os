@@ -27,7 +27,7 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 Version 2.0 gave the system its own logo and look, a taskbar and
 applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
 displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, kept the ten best designs, and version 4.3 added control over what applications may reach, snapshots of the system, a clipboard with a memory, a focus mode and many more applications; 4.3.1 added an optional offline assistant (Ollama), NVIDIA's driver with one press, a developer pack and a link to the phone. With 4.4 the name Ashref OS is used everywhere: the project's address, the packages, the commands
-and the image. A computer with an earlier version takes the new names over with its normal update and keeps its files and settings.
+and the image. A computer on 4.4.0 or newer goes on with its normal updates; one on 4.3.1 or earlier needs a new installation, because its update address closed with the old name.
 
 ![Workspace in Atelier, the browser in Aurora, a study space in Onyx and the browser in Ember by night](docs/screenshots/overview.jpg)
 

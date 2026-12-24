@@ -44,7 +44,7 @@ security archive, signed by Debian, on the same daily schedule.
 
 ## Coming from a version before 4.4
 
-Until 4.3.1 the packages and folders had another name, and an installed computer takes only packages of that name from its
+(History: this way was open until 24 December 2026, when the repository took its present name.) Until 4.3.1 the packages and folders had another name, and an installed computer takes only packages of that name from its
 channel. `tools/bridge.py --from OLD_PACKAGES --out DIR` therefore makes one more package under the earlier name. It is the
 published 4.3.1 plus the new packages and a job (`packaging/earlier`) that puts them in its place once nobody is signed in, or
 at the next start. `tools/release.py repo --packages DIR --origin "THE EARLIER NAME" --out DIR` signs it for the earlier address.
