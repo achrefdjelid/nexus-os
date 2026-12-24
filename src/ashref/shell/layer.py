@@ -79,6 +79,7 @@ class Stage(Gtk.Overlay):
     def __init__(self):
         super().__init__()
         self.card, self.grow, self.still = None, True, None
+        self.rise = False                # a page that fills the screen comes up from below instead
         self.glide = motion.Glide(self, self.step)
 
     def step(self, at: float) -> None:
@@ -119,6 +120,12 @@ class Stage(Gtk.Overlay):
         if not self.still:
             return
         texture, place = self.still
+        if self.rise:
+            snapshot.push_opacity(min(1.0, at * 1.5))
+            snapshot.translate(Graphene.Point().init(0, (1 - at) * place.get_height() * 0.34 if self.grow else 0))
+            snapshot.append_texture(texture, place)
+            snapshot.pop()
+            return
         size = self.SMALL + (1 - self.SMALL) * at if self.grow else 1.0
         x, y = place.get_x() + place.get_width() / 2, place.get_y() + place.get_height() / 2
         snapshot.push_opacity(at)
@@ -132,6 +139,7 @@ class Stage(Gtk.Overlay):
 class Overlay(Gtk.Window):
     """A full-screen transparent surface holding one card. Clicking outside the card or pressing Escape closes it."""
     kind = "overlay"
+    layer = "top"
     dim = False
 
     def __init__(self, shell):
@@ -139,7 +147,7 @@ class Overlay(Gtk.Window):
         self.shell, self.monitor = shell, None
         self.aside = False
         self.leaving = 0                 # timer of a panel on its way out: still drawn, but closed for all other purposes
-        attach(self, "overlay" if self.dim else "top", "top bottom left right", self.kind, exclusive=-1, keyboard="exclusive")
+        attach(self, "overlay" if self.dim else self.layer, "top bottom left right", self.kind, exclusive=-1, keyboard="exclusive")
         self.root = Stage()
         backdrop = Gtk.Box(hexpand=True, vexpand=True)
         click = Gtk.GestureClick(button=0)

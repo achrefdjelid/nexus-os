@@ -2,6 +2,23 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.5.1 (24 December 2026)
+
+A page with all applications, and corrections to Liquid Glass after its first use on a real computer.
+
+### All applications on one page
+- Nine dots beside the A in the dock and the taskbar open a page over the whole screen: every application with a large icon, in pages, with a search field on top.
+- Three or four fingers pushed up on a touchpad open it, pulled down they close it. Super + Shift + A does the same. With a mouse, a click beside the icons closes it.
+- An application can be dragged from there to a bar or the desktop, as from the menu. Settings, Personal, Dock and taskbar hides the nine dots.
+- On a touchscreen three fingers up now open this page as well; all windows are still on Super + Tab.
+
+### Corrections
+- Settings, Icons: in Liquid Glass the choice "Ashref OS" changed nothing, the glass icons stayed. Now it shows the icons of Ashref OS there, too.
+- Liquid Glass: the buttons that close, minimise and enlarge a window, and the menu button, were circles within circles. They are small plain squares now.
+- Liquid Glass: the capsule with the tabs of a Settings page was crossed by a line and cut by the page below it, and at its side in a narrow window.
+- Settings, Templates: since the eleventh template each one filled the whole width. They stand in pairs again, and stay in the middle of a large window.
+- Settings opened with the name of a page that doesn't exist showed an empty window; it shows the first page.
+
 ## 4.5.0 (24 December 2026)
 
 A template made of real liquid glass, a password vault, the weather, files to and from the phone, screen recording and voice memos.

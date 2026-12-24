@@ -13,7 +13,7 @@ from . import fonts, looks, motion, paths, recording, theme
 
 DO = "busctl --user call org.ashrefos.Shell /org/ashrefos/Shell org.ashrefos.Shell Do s "
 KEYS = [  # name, binding, shell action or command
-    ("launcher", "<super>", DO + "launcher"), ("quick", "<super> KEY_A", DO + "quick"), ("center", "<super> KEY_N", DO + "center"),
+    ("launcher", "<super>", DO + "launcher"), ("apps", "<super> <shift> KEY_A", DO + "apps"), ("quick", "<super> KEY_A", DO + "quick"), ("center", "<super> KEY_N", DO + "center"),
     ("clipboard", "<super> KEY_V", DO + "clipboard"), ("assistant", "<super> KEY_SPACE", DO + "assistant"),
     ("shortcuts", "<super> KEY_SLASH", DO + "shortcuts"), ("lock", "<super> KEY_L", DO + "lock"),
     ("power", "<ctrl> <alt> KEY_DELETE | KEY_POWER", DO + "power-menu"), ("terminal", "<super> KEY_ENTER", "ashref-app terminal"),
@@ -115,10 +115,10 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         s["command"] |= {f"binding_{name}": binding, f"command_{name}": command}
     for name, binding, command in REPEAT:
         s["command"] |= {f"repeatable_binding_{name}": binding, f"command_{name}": command}
-    if g("input.gestures"):     # three fingers sideways on a touchpad; the "swipe" bindings are for touchscreens, Wayfire has none for touchpads
-        s["core"]["plugins"] += " vswipe"
+    if g("input.gestures"):     # three fingers sideways on a touchpad are for vswipe, up and down for our own plugin; the "swipe" bindings are for touchscreens
+        s["core"]["plugins"] += " vswipe ashref-swipe"
         s["vswipe"] = {"enable_horizontal": "true", "enable_vertical": "false", "fingers": 3, "background": bg, "duration": span("workspaces", 180), "threshold": 0.25, "speed_factor": 256}
-        s["scale"]["toggle"] += " | swipe up 3"
+        s["command"]["binding_apps"] += " | swipe up 3"
         s["expo"]["toggle"] += " | swipe down 3"
     turn = {"rotate_left": "<ctrl> <super> KEY_LEFT", "rotate_right": "<ctrl> <super> KEY_RIGHT"}
     if cube:  # workspaces are the faces of a cube: the same keys turn it, and Ctrl+Alt with a drag spins it freely

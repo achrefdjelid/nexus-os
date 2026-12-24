@@ -1,16 +1,23 @@
-# Status of Ashref OS 4.5.0
+# Status of Ashref OS 4.5.1
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 24 December 2026:
 
-    ashref-os-4.5.0-amd64.iso    1661347840 bytes
-    SHA-256  43b81815b2c27d7bd30fc0bab1457463ce70841983d069301e4356c79fa3ce43
+    ashref-os-4.5.1-amd64.iso    1659901952 bytes
+    SHA-256  3321423aca1a7af9a1d784a57aee90d69ac008cb909fc83e0ecfb31c07f315d6
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.5.0: 393 unit tests (16 of them need the installed system and were skipped) and the update of an installed 4.3.1 (19 of 19 checks). On the build half an hour before, which differs in one line of the control center: the update of an installed 4.4.0 (13 of 13), the new applications (12 of 12), and the sections of the desktop suite for extras, applications, templates and icons (187 of 189; the two others aimed at the place where a slider had been before, and passed by hand afterwards). The whole desktop suite (377 of 380) and the security suite (58 of 58) ran on a build of the day before, prior to the corrections of a code review.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.5.1: 395 unit tests (16 of them need the installed system and were skipped), the update of an installed 4.5.0 (10 of 10 checks), the security suite (58 of 58), and the sections of the desktop suite for the page with all applications, templates, both arrangements of the bars, the shell, extras and icons (148 of 149; the last one failed because of a mistake in the test's own simulated touchpad, and passed once that was corrected). The other sections of the desktop suite were last run with 4.5.0.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.5.0
+
+- **All applications on one page**: opened with its button, the keys and a simulated touchpad with three and four fingers, searched, an application
+  started by mouse and by keyboard; seen in all eleven templates. Not tested: a real touchpad or touchscreen.
+- **Corrections to Liquid Glass**: the icon sets, the buttons of windows, the tabs of Settings and the pairs of templates were seen in QEMU.
+- **Updates**: an installed 4.5.0 was updated to this version with its own updater.
 
 ## What is new since 4.4.0
 

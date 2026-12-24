@@ -403,6 +403,55 @@ class Desktop:
         self.step("and the studio layout comes back", self.vm.until, lambda: self.state()["side"].get(head) and self.state()["bars"][head][1] == "dock", 8, 0.5, "the studio layout")
         time.sleep(1)
 
+    def allapps(self) -> None:
+        """The page with all applications: the nine dots, the keys, fingers on a touchpad, search and starting one."""
+        self.close_all()
+        page = lambda: self.state().get("applications") or {}  # noqa: E731
+        shut = lambda: "apps" not in self.state()["open"]  # noqa: E731
+        opened = lambda: "apps" in self.state()["open"]  # noqa: E731
+        self.vm.key("super+shift+a")
+        self.step("Super + Shift + A opens the page with all applications", self.vm.until, opened, 6, 0.3, "the page")
+        time.sleep(0.8)
+        self.shot("all-applications")
+        have = page()
+        self.check("every application is on it", len(have.get("names", [])) >= 24 and {"Files", "Settings", "Terminal", "Vault"} <= set(have["names"]), have)
+        self.vm.type("calcul")
+        self.step("typing finds one at once", self.vm.until, lambda: page()["names"][:1] == ["Calculator"], 5, 0.3, "Calculator")
+        self.vm.key("ret")
+        self.step("Enter starts it", self.wait_view, "calculator")
+        self.step("and the page is gone", self.vm.until, shut, 4, 0.3, "the page to close")
+        self.close_all()
+        self.vm.shell("apps")
+        self.step("it opens again, with an empty field", self.vm.until, lambda: opened() and len(page()["names"]) == len(have["names"]), 6, 0.3, "the page")
+        time.sleep(0.8)
+        self.vm.click(*page()["first"])
+        self.step("a click starts an application", self.wait_view, page()["names"][0].split()[0])
+        self.close_all()
+        self.vm.shell("apps")
+        self.vm.until(opened, 6, 0.3, "the page")
+        time.sleep(0.8)
+        self.vm.click(20, 780)
+        self.step("a click beside the icons closes it", self.vm.until, shut, 4, 0.3, "the page to close")
+        self.vm.sh("modprobe uinput; cat > /run/touchpad.py", stdin=(ROOT / "tests/vm/touchpad.py").read_text())
+        fingers = lambda n, x, y: self.vm.sh(f"python3 /run/touchpad.py {n} {x} {y}")  # noqa: E731
+        for n in (3, 4):
+            fingers(n, 0, -0.6)
+            self.step(f"{n} fingers pushed up on a touchpad open it", self.vm.until, opened, 5, 0.3, "the page")
+            fingers(n, 0, 0.6)
+            self.step(f"{n} fingers pulled down close it", self.vm.until, shut, 5, 0.3, "the page to close")
+        fingers(3, 0, 0.6)
+        self.check("pulled down once more nothing opens", shut())
+        fingers(3, -0.5, 0)
+        self.check("sideways goes to the next workspace, not to the page", shut() and self.state()["workspace"][1] == 1, self.state()["workspace"])
+        fingers(3, 0.5, 0)
+        self.check("and back", self.state()["workspace"][1] == 0, self.state()["workspace"])
+        had, seen = self.setting("bar.apps"), self.state()["bars"]
+        self.py("from ashref.core.config import Settings\nSettings().set('bar.apps', False)")
+        time.sleep(2)
+        self.shot("without-nine-dots")
+        self.check("the nine dots can be switched off", self.setting("bar.apps") is False and bool(self.state()["bars"]), seen)
+        self.py(f"from ashref.core.config import Settings\nSettings().set('bar.apps', {had!r})")
+
     def icons(self) -> None:
         """The icons on the desktop: names, places and sizes."""
         self.close_all()
@@ -1378,7 +1427,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "allapps", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -1404,7 +1453,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "icons", "allapps", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

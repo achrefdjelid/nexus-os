@@ -86,7 +86,7 @@ class Templates(Page):
         row.add_suffix(modes)
         g.add(row)
         g = self.group("Designs")
-        g.add(Gallery(s))
+        g.add(Gallery(s, 236, across=2, widest=1080))
         g = self.group("This template")
         _row, self.back = action(g, "Start again with it", "Forgets the colours, the wallpaper and the arrangement you chose while it was in use", "Reset", lambda: s.reset(*looks.KEYS))
         action(g, "Colours, wallpaper and text", "Change parts of the template", "Appearance", lambda: self.app.open_page("appearance"))

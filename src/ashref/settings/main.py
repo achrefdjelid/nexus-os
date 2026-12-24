@@ -67,7 +67,7 @@ class SettingsApp(AshrefApp):
         self.heading = label("", "set-title")
         self.tabs = liquid.Row(css=("set-tabs",), spacing=4)
         self.tab_buttons: dict[str, Gtk.ToggleButton] = {}
-        self.tab_scroll = Gtk.ScrolledWindow(child=self.tabs, vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.EXTERNAL, propagate_natural_height=True, css_classes=["set-tabs-view"])
+        self.tab_scroll = Gtk.ScrolledWindow(child=self.tabs, vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.EXTERNAL, propagate_natural_height=True, css_classes=["set-tabs-view"], overflow=Gtk.Overflow.HIDDEN if liquid.state.on else Gtk.Overflow.VISIBLE)
         self.stack = Gtk.Stack(vexpand=True)
         self.results = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
         self.results.connect("row-activated", lambda _l, row: (self.clear_search(), self.open_page(row.ident)))
@@ -157,7 +157,9 @@ class SettingsApp(AshrefApp):
 
     def open_page(self, ident: str):
         ident = ALIASES.get(ident, ident)
-        if ident not in self.info or not self.get_active_window():
+        if ident not in self.info:                        # a name that is not there leads to the first page, not to an empty window
+            ident = self.current or "home"
+        if not self.get_active_window():
             return
         before = self.current
         if before and before != ident:

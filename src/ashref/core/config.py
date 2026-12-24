@@ -115,6 +115,7 @@ SCHEMA: dict[str, Opt] = {
     "top.bell": Opt(True),
     "top.clock": Opt(True),
     "bar.search": Opt(True),
+    "bar.apps": Opt(True),                   # the nine dots beside the A: a page with all applications
     "bar.spaces": Opt(True),
     "bar.assistant": Opt(True),
     "bar.weather": Opt(True),                # shown once a town was chosen

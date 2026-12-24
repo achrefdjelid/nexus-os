@@ -336,5 +336,25 @@ class Brave(Temp):
             self.assertTrue(c["Desktop Entry"]["Exec"].startswith("/usr/lib/ashref/brave"), f.name)
 
 
+class IconSets(unittest.TestCase):
+    """What Settings, Icons calls "Ashref OS" shows the same pictures in every template."""
+    def test_the_icons_of_the_system_are_there_in_every_template(self):
+        root = ROOT / "data/icons"
+        ours = {p.name: p.read_bytes() for p in (root / "Ashref-apps/scalable/apps").glob("*.svg")}
+        self.assertGreater(len(ours), 20)
+        for other in root.glob("Ashref-apps-*"):
+            self.assertEqual({p.name: p.read_bytes() for p in (other / "scalable/apps").glob("*.svg")}, ours, other.name)
+
+
+class Columns(unittest.TestCase):
+    def test_cards_never_stand_one_below_the_other_where_two_fit(self):
+        try:
+            from ashref.core.gallery import columns
+        except (ImportError, ValueError) as e:
+            self.skipTest(str(e))
+        for count in range(2, 40):
+            for width in range(520, 2600, 60):
+                self.assertGreaterEqual(columns(count, width, 250, 14), 2, (count, width))
+
 if __name__ == "__main__":
     unittest.main()

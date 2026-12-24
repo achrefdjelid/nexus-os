@@ -179,6 +179,7 @@ class Taskbar(Page):
         g = self.group("What it shows")
         self.combo(g, "bar.labels", "Window names", [("active", "Beside the active window"), ("always", "Beside every open window"), ("never", "Never")], "On the sides of the screen there is room for icons only")
         self.switch(g, "bar.tips", "Names under the pointer", "A bubble with the name of an icon while the pointer rests on it")
+        self.switch(g, "bar.apps", "All applications", "Nine dots beside the A open a page with every application")
         self.switch(g, "bar.search", "Search")
         self.switch(g, "bar.spaces", "Workspaces")
         self.spin(g, "workspaces.count", "Number of workspaces", 1, 9, 1, "Switch with Super + 1 … 9 or Ctrl + Super + arrow keys")

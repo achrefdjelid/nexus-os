@@ -340,6 +340,19 @@ class Taskbar(Gtk.Window):
         g.connect("released", lambda *_: self.system_menu(self.start))
         self.start.add_controller(g)
         head = box(*([] if brand == "none" else [self.start]), spacing=4, css=("bar-part",), **way)
+        self.nine = None
+        self.opens: dict[str, list[Gtk.Button]] = {}      # the keys that open a panel; while it is open they stay pressed
+        if self.role != "top" and s.get("bar.apps"):       # nine dots: the page with all applications
+            size = round(self.icon_size * (0.94 if self.role == "dock" else 1.0))
+            dots = box(Gtk.Image(icon_name="ashref-nine-symbolic", pixel_size=round(size * 0.52), hexpand=True), css=("nine-face",), halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+            dots.set_size_request(size, size)
+            self.nine = Gtk.Button(child=box(dots, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, css=("task-face",)), css_classes=["task", "nx-nine"], has_frame=False, focus_on_click=False)
+            self.nine.set_hexpand(False)                    # its picture wants the middle of its tile, not a share of the bar
+            self.nine.update_property([Gtk.AccessibleProperty.LABEL], ["All applications"])
+            self.nine.connect("clicked", lambda *_: shell.toggle("apps", self.monitor))
+            hint(self.nine, "All applications", self.at["tip"], s)
+            self.opens["apps"] = [self.nine]
+            head.append(self.nine)
         find = None
         if s.get("bar.search"):
             find = Gtk.Button(css_classes=["bar-find" if self.role == "top" and self.style == "islands" else "bar-search"], has_frame=False, focus_on_click=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, tooltip_text="Search (Super)")
@@ -367,7 +380,6 @@ class Taskbar(Gtk.Window):
             scroller.add_controller(wheel)
         middle = box(scroller, css=("bar-part",), **way)
 
-        self.opens: dict[str, list[Gtk.Button]] = {}      # the keys that open a panel; while it is open they stay pressed
         self.update_text = label()
         self.update = Gtk.Button(child=box(Gtk.Image(icon_name="software-update-available-symbolic"), *([] if upright else [self.update_text]), spacing=6),
                                  css_classes=["nx-update"], visible=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, focus_on_click=False)
@@ -521,10 +533,12 @@ class Taskbar(Gtk.Window):
     def build_dock(self, apps: Gtk.Widget, gap: int):
         """The A button, a thin line and the applications, on a pane as long as they are."""
         way = {"vertical": self.upright}
-        self.start.unparent()
+        for key in (self.start, self.nine):
+            if key and key.get_parent():
+                key.get_parent().remove(key)
         line = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL if self.upright else Gtk.Orientation.VERTICAL, css_classes=["dock-line"])
         pane = glass.Pane("bar-pane", monitor=self.monitor, origin=self.origin, vertical=self.upright)
-        inner = box(self.start, line, apps, spacing=4, css=("bar",), hexpand=True, vexpand=True, **way)
+        inner = box(self.start, *([self.nine] if self.nine else []), line, apps, spacing=4, css=("bar",), hexpand=True, vexpand=True, **way)
         pane.append(inner)
         pane.set_size_request(self.thick if self.upright else -1, -1 if self.upright else self.thick)
         getattr(pane, {"bottom": "set_margin_bottom", "left": "set_margin_start", "right": "set_margin_end"}[self.position])(gap)

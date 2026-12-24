@@ -8,7 +8,6 @@ Usage: tools/appicons.py [--sheet FILE.png]
 from __future__ import annotations
 
 import math
-import re
 import shutil
 import sys
 from pathlib import Path
@@ -541,43 +540,12 @@ def main() -> int:
         at.mkdir(exist_ok=True)
         (at / "index.theme").write_text(f"[Icon Theme]\nName={look} with the icons of Ashref OS\nComment=The applications as Ashref OS draws them, the rest as in {look}\nInherits={look},Ashref,Adwaita,hicolor\n"
                                         "Directories=scalable/apps,scalable/places\n" + "".join(f"\n[scalable/{d}]\nContext={c}\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\n" for d, c in (("apps", "Applications"), ("places", "Places"))))
-        if look == "Ashref-liquid":
-            on_glass(at)
+        if look == "Ashref-liquid":                       # files, not a link: 4.5.0 had a folder here, and dpkg never puts a link in the place of one
+            shutil.copytree(DATA / "Ashref-apps/scalable", at / "scalable")
         elif look != "Ashref":
             (at / "scalable").symlink_to("../Ashref-apps/scalable")
     print(f"{len(APPS)} icons, {len(looks)} themes")
     return 0
-
-
-def on_glass(at: Path) -> None:
-    """The same applications for Liquid Glass: every picture lies in a thick tile of clear glass, which colours of the picture shine out of."""
-    for kind, all_ in (("apps", APPS), ("places", places())):
-        out = at / "scalable" / kind
-        out.mkdir(parents=True, exist_ok=True)
-        for name, draw in all_.items():
-            inner = draw()
-            text = inner.svg() if kind == "apps" else draw().svg()
-            if kind == "places":
-                (out / f"{name}.svg").write_text(text)
-                continue
-            defs = re.search(r"<defs>(.*?)</defs>", text, re.S)
-            body = re.sub(r"<\?xml.*?\?>|<defs>.*?</defs>|</?svg[^>]*>", "", text, flags=re.S)
-            seen = [c for c in re.findall(r'stop-color="(#[0-9a-fA-F]{6})"', text)]
-            glow = max(seen, key=lambda c: max(v := [int(c[i:i + 2], 16) for i in (1, 3, 5)]) - min(v)) if seen else "#7db4ff"
-            t = Icon()
-            tile = "M112 14H288A98 98 0 0 1 386 112V288A98 98 0 0 1 288 386H112A98 98 0 0 1 14 288V112A98 98 0 0 1 112 14Z"
-            edge = "M116 26H284A90 90 0 0 1 374 116V284A90 90 0 0 1 284 374H116A90 90 0 0 1 26 284V116A90 90 0 0 1 116 26Z"
-            t.body.append(f'<path d="{tile}" fill="{t.fill((0, "#ffffff", 0.62), (0.40, "#e6eef8", 0.34), (0.74, "#dbe6f4", 0.32), (1, "#ffffff", 0.60))}"/>')
-            for cx, cy, r, c, o in ((0.5, 0.56, 0.58, glow, 0.46), (0.90, 0.98, 0.46, "#ffab78", 0.62), (0.08, 0.98, 0.42, "#6fb1ff", 0.56), (0.98, 0.52, 0.30, "#ff9cc6", 0.30)):
-                t.n += 1
-                t.defs.append(f'<radialGradient id="g{t.n}" cx="{cx}" cy="{cy}" r="{r}"><stop offset="0" stop-color="{c}" stop-opacity="{o}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>')
-                t.body.append(f'<path d="{tile}" fill="url(#g{t.n})"/>')
-            own = re.sub(r'id="g(\d+)"', r'id="p\1"', defs[1]) if defs else ""
-            t.defs.append(own)
-            t.body.append(f'<g transform="translate(200 200) scale(0.70) translate(-200 -200)">{re.sub(r"#g(?=[0-9]+[)])", "#p", body)}</g>')
-            t.body.append(f'<path d="{edge}" fill="none" stroke="{t.fill((0, "#ffffff", 0.60), (0.5, "#ffffff", 0.10), (1, "#ffffff", 0.46))}" stroke-width="19"/>')
-            t.body.append(f'<path d="{tile}" fill="none" stroke="{t.fill((0, "#ffffff", 1), (0.34, "#ffffff", 0.42), (0.66, "#ffffff", 0.34), (1, "#ffffff", 0.98), way=(0.1, 0, 0.5, 1))}" stroke-width="7"/>')
-            (out / f"{name}.svg").write_text(t.svg())
 
 
 def sheet(to: str) -> int:

@@ -28,7 +28,10 @@ button.strip-key, button.strip-key:hover, button.strip-key:checked, button.set-t
 button.strip-key { color: var(--nx-fg); }
 button.strip-key:checked, button.set-tab:checked { color: var(--nx-pick-ink); font-weight: 650; }
 .strip-line { min-width: 0; margin: 0; background: none; }
-.set-tabs { padding: 5px; border-radius: 99px; background-color: var(--nx-fill); box-shadow: inset 0 1px 0 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-line); }
+/* the capsule is the view, not the row in it: so it is whole while the row is moved sideways, and ends above the page */
+.set-tabs-view { margin: 0 0 8px; border-radius: 24px; background-color: var(--nx-fill); box-shadow: inset 0 1px 0 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-line); }
+.set-tabs-view > viewport > .set-tabs { padding: 5px; }
+.set-line { background: none; }
 button.set-tab { border-radius: 99px; padding: 8px 16px; }
 .reel.foot { padding: 7px; border-radius: 99px; background-color: color-mix(in srgb, var(--nx-popover) 74%, transparent); background-image: var(--nx-key-fill);
   box-shadow: inset 0 1px 0 0 var(--nx-edge), inset 0 -1px 0 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-edge-soft), 0 12px 30px var(--nx-lift); }
@@ -46,7 +49,16 @@ switch > slider { min-width: 30px; min-height: 22px; margin: 3px; border-radius:
 scale > trough > slider { min-width: 28px; min-height: 20px; border-radius: 99px; background-color: rgba(255, 255, 255, 0.94); background-image: linear-gradient(to bottom, #ffffff, rgba(226, 236, 250, 0.90)); box-shadow: inset 0 0 0 1px #ffffff, 0 2px 8px rgba(12, 28, 56, 0.28); }
 check, radio { border-radius: 9px; }
 radio { border-radius: 99px; }
-windowcontrols > button { border-radius: 99px; background-color: var(--nx-fill); box-shadow: var(--nx-key); }
+/* the keys of a window: small, plain, with square corners; no ring and no light of their own */
+windowcontrols { border-spacing: 5px; margin: 6px 0 6px 4px; }
+windowcontrols > button { min-width: 28px; min-height: 24px; padding: 0; margin: 0; border-radius: 8px; background: none; background-color: var(--nx-fill-strong); box-shadow: none; }
+windowcontrols > button > image, windowcontrols > button:hover > image, windowcontrols > button.close:hover > image { padding: 0; background: none; box-shadow: none; transform: none; -gtk-icon-size: 16px; }
+windowcontrols > button:hover { background-color: color-mix(in srgb, var(--nx-fg) 16%, transparent); }
+windowcontrols > button.close:hover { background-color: #cc2f38; color: #ffffff; }
+windowcontrols > button.close:hover > image { color: #ffffff; }
+headerbar button.image-button, headerbar menubutton > button, headerbar menubutton:not(.flat) > button, button.flat.circular, menubutton.circular > button { border-radius: 9px; }
+headerbar menubutton:not(.flat) > button:not(.text-button) { background: none; box-shadow: none; color: var(--nx-fg); }
+headerbar menubutton:not(.flat) > button:not(.text-button):hover, headerbar menubutton:not(.flat) > button:not(.text-button):checked { background-color: var(--nx-fill-strong); }
 
 /* menus and the Control Center */
 flowboxchild, flowboxchild:hover, flowboxchild:selected { background: none; box-shadow: none; border-radius: 24px; }
@@ -96,3 +108,4 @@ window.csd.maximized, window.csd.tiled { box-shadow: none; }
 .hub-over { margin: 14px; }
 .hub-over .hub-banner { border-radius: 28px; background-color: color-mix(in srgb, var(--nx-popover) 74%, transparent); background-image: var(--nx-key-fill); box-shadow: inset 0 1px 0 0 var(--nx-edge), inset 0 0 0 1px var(--nx-edge-soft); }
 .hub-poster { border-radius: 36px; }
+.pane.nx-apps > .glass { background-color: color-mix(in srgb, var(--nx-popover) 52%, transparent); box-shadow: none; }

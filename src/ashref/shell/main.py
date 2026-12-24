@@ -20,6 +20,7 @@ from ..core.ui import Adw, Gdk, Gio, GLib, Gtk
 from .assistant import Assistant
 from .desktop import Desktop
 from .hints import Hints
+from .apps import Apps
 from .launcher import Launcher
 from .notifications import Center, Notifications
 from .dimmer import Dimmer, Number
@@ -49,7 +50,7 @@ XML = f"""<node><interface name="{BUS}">
   <method name="ClipboardChanged"/>
   <method name="State"><arg type="s" direction="out"/></method>
 </interface></node>"""
-PANELS = {"launcher": Launcher, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
+PANELS = {"launcher": Launcher, "apps": Apps, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
           "power-menu": PowerMenu, "shortcuts": Shortcuts}
 WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "display.fast", "power.screen_off_after")
 BAR_IN_PLACE = ("bar.labels", "top.apps", "side.places")      # settings the taskbar takes up without being built again
@@ -453,6 +454,7 @@ class Shell(Adw.Application):
                 "main": (m.get_connector() if (m := self.main_monitor()) else None), "lights": self.lights(), "account": account.name(), "tray": [i.title for i in self.tray.items.values()],
                 "network": self.status.network()["kind"], "audio": self.status.audio, "battery": self.status.battery, "plugins": list(self.plugins.active),
                 "clipboard": len(self.panels["clipboard"].history.items) if "clipboard" in self.panels else None,
+                "applications": self.panels["apps"].now() if "apps" in self.panels else None,
                 "copied": [i["kind"] for i in self.panels["clipboard"].history.items[:5]] if "clipboard" in self.panels else [],
                 "focus": self.settings.get("focus.mode") if self.settings.get("notifications.dnd") else "", "popups": [n.title for n in self.notifications.shown()],
                 "in_use": self.privacy.now if self.privacy else {},
@@ -510,8 +512,9 @@ class Shell(Adw.Application):
                 bar.load_kept() if bar.role == "top" else bar.load_tasks()
             for side in self.sides.values():
                 side.load_places()
-            if "launcher" in self.panels:
-                self.panels["launcher"].fill()
+            for name in ("launcher", "apps"):
+                if name in self.panels:
+                    self.panels[name].fill()
             return False
         if self.apps_timer:
             GLib.source_remove(self.apps_timer)
@@ -535,6 +538,9 @@ class Shell(Adw.Application):
                 new = max(20 if entry["kind"] == "dim" else 1, min(100, entry["level"] + (5 if action.endswith("up") else -5)))
                 ui.run_async(lambda: self.set_light(entry, new))
                 self.osd.flash("display-brightness-symbolic", new)
+        elif action in ("apps-open", "apps-close"):       # fingers pushed up or pulled down on a touchpad
+            if ("apps" in self.panels and self.panels["apps"].is_open()) != (action == "apps-open"):
+                self.toggle("apps")
         elif action == "lock":
             subprocess.Popen(["loginctl", "lock-session"])
         elif action == "update":

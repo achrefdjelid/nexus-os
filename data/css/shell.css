@@ -307,3 +307,13 @@ progressbar > trough.empty > progress { all: unset; }
 .giving { opacity: 0.35; }
 .nx-icon:drop(active) { background-color: var(--nx-fill-strong); }
 .bar-button.kept-app { padding: 2px 5px; min-height: 0; min-width: 0; }
+
+/* the nine dots beside the A, and the page they open */
+.nine-face { border-radius: 26%; background-color: var(--nx-fill-strong); box-shadow: inset 0 0 0 1px var(--nx-line); color: var(--nx-fg); transition: transform 160ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+.nx-nine:hover .nine-face { transform: scale(1.08); }
+.nx-nine:active .nine-face { transform: scale(0.94); }
+.pane.nx-apps, .pane.nx-apps > .glass { border: none; border-radius: 0; box-shadow: none; }
+.pane.nx-apps > .glass { background-image: linear-gradient(color-mix(in srgb, var(--nx-popover) 64%, transparent), color-mix(in srgb, var(--nx-popover) 64%, transparent)); }
+.nx-apps .nx-search { min-height: 46px; font-size: 1.1em; }
+.nx-apps .tile { padding: 12px 8px 6px; }
+.nx-apps .tile label { font-weight: 600; }

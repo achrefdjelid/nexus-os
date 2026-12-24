@@ -6,7 +6,7 @@ from ..core.ui import GLib, Gtk, box, label
 from . import glass
 from .layer import EDGES, Layer, Overlay, attach
 
-SHORTCUTS = [("Super", "Applications menu"), ("Super + A", "Control Center"), ("Super + N", "Notifications and calendar"),
+SHORTCUTS = [("Super", "Applications menu"), ("Super + Shift + A", "All applications on one page"), ("Super + A", "Control Center"), ("Super + N", "Notifications and calendar"),
              ("Super + V", "Everything you copied, to paste again"), ("Super + Space", "Assistant"), ("Super + Return", "Terminal"),
              ("Super + E", "Files"), ("Super + L", "Lock the screen"), ("Super + Tab", "Show all windows"),
              ("Super + W", "Show all workspaces"), ("Super + D", "Show the desktop"), ("Alt + Tab", "Switch windows"),
