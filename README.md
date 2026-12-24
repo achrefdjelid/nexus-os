@@ -56,7 +56,7 @@ Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg))
 ## Try it
 
 Download `ashref-os-4.5.0-amd64.iso` (1.66 GB) and `ashref-os-4.5.0-amd64.iso.sha256` from the
-[4.5.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.5.0), or [build the image yourself](#build-it-yourself). Check the download
+[4.5.0 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.5.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash

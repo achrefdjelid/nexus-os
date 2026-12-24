@@ -12,7 +12,7 @@ The published images follow this channel:
 |---|---|
 | Address | <https://achrefdjelid.github.io/ashref-os> (the `gh-pages` branch of this repository) |
 | Signing key | `FFA2 3B07 524E 7442 A847 B69F 65C4 496E F58D 9C7D` |
-| Images | [Releases](https://github.com/achrefdjelid/nexus-os/releases) |
+| Images | [Releases](https://github.com/achrefdjelid/ashref-os/releases) |
 
 If you build your own edition, use your own address and key: updates signed with another key are refused.
 
