@@ -5,7 +5,7 @@
     clay     a matt key that stands on a foot                     ember    smoked glass with a glowing amber arc
     atelier  a plaster frame around a grey, white or black tile    denim    a key pressed out of a pale sheet, some in blue
     haven    a white card with one warm line of light             monolith a thick slab, white, black or electric blue
-    onyx     a lens of white, black or clear blue glass
+    onyx     a lens of white, black or clear blue glass           liquid   thick clear glass that splits the light at its rim
 
 The signs are the same drawings in lines everywhere, so that an application is found again after a change of template.
 
@@ -62,6 +62,11 @@ SIGNS = {
     "Launcher": ("".join(rect(x, y, 6.4, 6.4, 1.9) for x in (4, 13.6) for y in (4, 13.6)), ""),
     "Welcome": ("M12 3.400l2.300 6.300 6.300 2.300-6.300 2.300-2.300 6.300-2.300-6.300L3.400 12l6.300-2.300z", ""),
     "Hub": ("M3.800 11.200L12 4l8.200 7.200M6 9.500v8.700a1.800 1.800 0 0 0 1.800 1.800h8.400a1.800 1.800 0 0 0 1.800-1.800V9.500M10 20v-4.800h4V20", ""),
+    "Vault": (rect(3.5, 3.5, 17, 17, 3.4) + ring(12, 12, 4.4) + "M12 7.600v2M12 14.400v2M7.600 12h2M14.400 12h2", ring(12, 12, 1.3)),
+    "Weather": ("M7.800 19.500a4.300 4.300 0 0 1-.4-8.600 5.700 5.700 0 0 1 10.900-.8 4.700 4.700 0 0 1 .4 9.400zM8.200 6.200a4 4 0 0 1 5.600-.7M5 7.600L3.600 6.700M8 3.700L7.400 2.200", ""),
+    "Share": ("M12 15.500V4M7.500 8.300L12 3.800l4.500 4.500M5 13v4.500A2.500 2.500 0 0 0 7.500 20h9a2.500 2.500 0 0 0 2.500-2.500V13", ""),
+    "Recorder": (rect(3, 4, 18, 13, 2.6) + "M8.500 20.500h7", ring(12, 10.5, 3)),
+    "Memos": (rect(9, 3, 6, 11, 3) + "M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M9 21h6", ""),
     # folders, drives, files
     "doc": ("M7 3.500h7l4.500 4.500v10.500a2 2 0 0 1-2 2h-9.500a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM8.500 12h7M8.500 16h5", ""),
     "down": ("M12 4v12M7 11.200l5 5 5-5M6 20h12", ""), "music": ("M9 17.500V6l10-2v11.500" + ring(6.6, 17.5, 2.4) + ring(16.6, 15.5, 2.4), ""),
@@ -90,7 +95,7 @@ MIMES = {
     "application-certificate": ("KEY", "key", 2), "application-x-cd-image": ("ISO", "disc", 0), "text-calendar": ("", "Calendar", 3), "text-vcard": ("VCF", "person", 1), "application-x-subrip": ("SRT", "doc", 0),
 }
 SHAPE = {"back": "M5 15a6 6 0 0 1 6-6h11.500a6 6 0 0 1 4.300 1.800l2.500 2.600a6 6 0 0 0 4.300 1.800H53a6 6 0 0 1 6 6V47a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z"}
-HUES = {name: i % 5 for i, name in enumerate(icons.APPS)} | {"Files": 1, "Settings": 0, "Terminal": 0, "Browser": 1, "Store": 2, "Media": 3, "Calendar": 3, "Hub": 1, "Notes": 4, "Images": 2, "Calculator": 0, "Monitor": 2, "Clock": 4}
+HUES = {name: i % 5 for i, name in enumerate(icons.APPS)} | {"Files": 1, "Settings": 0, "Terminal": 0, "Browser": 1, "Store": 2, "Media": 3, "Calendar": 3, "Hub": 1, "Notes": 4, "Images": 2, "Calculator": 0, "Monitor": 2, "Clock": 4, "Vault": 0, "Weather": 1, "Share": 2, "Recorder": 3, "Memos": 4}
 
 
 class Pen(icons.Art):
@@ -452,7 +457,38 @@ class Onyx(Material):
         return ("#0a0f22", "#2b4fb8", "#0a0f22", "#2b4fb8", "#41598f")[hue]
 
 
-SETS = {"clear": Clear, "aurora": Aurora, "clay": Clay, "ember": Ember, 
+class Liquid(Material):
+    """Clear glass, thick at its rim: hardly any colour of its own, bright above, with the light split into colours below."""
+    ink, fold_ink, sheet_ink, line, label = "#17263c", "#ffffff", "#2a4a78", 2.5, "#ffffff"
+    at = (32, 31)
+    TINT = ("#eaf1fa", "#4d9bff", "#dff0f4", "#ffb48a", "#cbbcff")
+
+    def pen(self, hue):
+        return "#ffffff" if hue == 1 else self.ink
+
+    def glass(self, a, d, tint, low=0.42, high=0.78, wide=2.2):
+        a.path(d, "#142238", 'fill-opacity="0.15" transform="translate(0 2.600)"')
+        a.path(d, a.wash((0, "#ffffff", high), (0.42, tint, low), (0.78, tint, low + 0.08), (1, "#ffffff", high)))
+        a.path(d, a.glow(0.80, 1.02, 0.52, (0, "#ffb37c", 0.62), (0.5, "#ff9fc4", 0.24), (1, "#ff9fc4", 0)))
+        a.path(d, a.glow(0.14, 0.98, 0.46, (0, "#74b4ff", 0.55), (1, "#74b4ff", 0)))
+        a.path(d, "none", f'stroke="{a.wash((0, "#ffffff", 0.75), (0.5, "#ffffff", 0.12), (1, "#ffffff", 0.55))}" stroke-width="{wide * 2.2}" stroke-opacity="0.45"')
+        return a.path(d, "none", f'stroke="{a.wash((0, "#ffffff", 1), (0.36, "#ffffff", 0.36), (0.66, "#ffffff", 0.30), (1, "#ffffff", 0.96), x2=0.35)}" stroke-width="1.500"')
+
+    def plate(self, a, hue):
+        self.glass(a, rect(5, 4, 54, 54, 17), self.TINT[hue], 0.80 if hue == 1 else 0.42, 0.72 if hue == 1 else 0.78)
+
+    def folder(self, a):
+        self.glass(a, SHAPE["back"], "#2f86ff", 0.88, 0.70)
+        self.glass(a, rect(4.500, 22, 55, 33, 11), "#5aa8ff", 0.70, 0.62)
+
+    def sheet(self, a, hue):
+        self.glass(a, rect(12, 4, 40, 54, 12), "#f2f6fb", 0.80, 0.94)
+
+    def tag(self, a, hue):
+        return a.wash((0, ("#5a9dff", "#3f8cff", "#3fb6c9", "#ff8a4c", "#8f7bff")[hue], 1), (1, ("#2f7ae6", "#1f6fe0", "#2593a6", "#ec6a2a", "#6f58ea")[hue], 1))
+
+
+SETS = {"liquid": Liquid, "clear": Clear, "aurora": Aurora, "clay": Clay, "ember": Ember, 
         "atelier": Atelier, "denim": Denim, "haven": Haven, "monolith": Monolith, "onyx": Onyx}
 KINDS = {"apps": "Applications", "places": "Places", "devices": "Devices", "mimetypes": "MimeTypes"}
 

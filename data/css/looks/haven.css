@@ -9,7 +9,7 @@
 .nx-search:focus-within, entry:focus-within { box-shadow: var(--nx-raise), 0 0 0 2px #f0a024; outline: none; }
 .calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
 .rail-pane entry { background-color: var(--nx-rail-key); color: var(--nx-rail-fg); }
-switch { background-image: none; background-color: var(--nx-fill-strong); box-shadow: var(--nx-sunk); }
+switch { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--nx-fg) 24%, transparent), color-mix(in srgb, var(--nx-fg) 13%, transparent)); background-color: transparent; box-shadow: none; }
 switch:checked { background-image: linear-gradient(to bottom, #f0a024, #f6bd5a); }
 switch > slider { background-color: #ffffff; }
 scale trough, progressbar trough { min-height: 5px; background-color: color-mix(in srgb, var(--nx-fg) 14%, transparent); }

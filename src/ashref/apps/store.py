@@ -17,7 +17,7 @@ gi.require_version("PackageKitGlib", "1.0")
 from gi.repository import GdkPixbuf  # noqa: E402
 from gi.repository import PackageKitGlib as Pk  # noqa: E402
 
-from ..core import fileops, flathub, forms, makers, system, updates  # noqa: E402
+from ..core import fileops, flathub, forms, launchers, makers, system, updates  # noqa: E402
 from ..core.catalogue import GROUPS, Catalogue, fetch, pictures  # noqa: E402
 from ..core.frame import Frame  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, AshrefApp, Pango, box, button, clear, label, run_async  # noqa: E402
@@ -110,10 +110,12 @@ class Store(AshrefApp):
         self.textures: dict[str, Gdk.Texture | None] = {}
         self.installed_names: set[str] = set()
         self.buttons: dict[str, list[Gtk.Button]] = {}
-        self.busy_with, self.busy_pkg = None, None
+        self.busy_with, self.busy_pkg, self.part = None, None, 0
+        self.queue: list[tuple] = []                      # what waits for the present task: title, package, work, done
         self.trail: list[str] = []
         self.pending: list = []
         self.hub_pending: list[str] = []
+        self.coming: set[str] = set()                     # installed, but their icons are not on the desktop yet
 
         self.search = Gtk.SearchEntry(placeholder_text="Search the Store", search_delay=220)
         self.search.connect("search-changed", lambda *_: self.find())
@@ -129,11 +131,14 @@ class Store(AshrefApp):
         head.pack_start(self.back)
         self.progress = Gtk.ProgressBar(hexpand=True, valign=Gtk.Align.CENTER)
         self.progress_text = label("", "small")
-        self.banner = Gtk.Revealer(child=box(self.progress_text, self.progress, spacing=12, css=("statusbar",)))
+        self.waiting = label("", ("small", "dim"))
+        self.banner = Gtk.Revealer(child=box(self.progress_text, self.progress, self.waiting, spacing=12, css=("statusbar",)))
         self.frame = Frame(self, "Store", box(self.pages, self.banner, vertical=True), head, self.go, self.search, wide=200)
         self.frame.set_items([e[:3] for e in entries] + list(GROUPS), sections={g: "Categories" for g, _t, _i in GROUPS})
         self.settings.on_change(lambda key, _v: key == "appearance.template" and GLib.idle_add(lambda: self.redress() or False))
-        w = self.window(self.frame)
+        w = self.main = self.window(self.frame)
+        w.connect("close-request", lambda *_: self.closing())
+        self.action("quit", w.close, "<Control>q")
         self.action("find", lambda: self.search.grab_focus(), "<Control>f")
         self.action("back", self.go_back, "<Alt>Left")
         self.make_home()
@@ -141,6 +146,18 @@ class Store(AshrefApp):
         self.refresh_installed()
         GLib.timeout_add(1500, lambda: self.load_updates(quiet=True) and False)
         return w
+
+    def closing(self) -> bool:
+        """While something is at work or waits, closing only hides the window: the work goes on, and opening the Store shows it again."""
+        if not self.busy_with and not self.coming:
+            return False
+        self.main.set_visible(False)
+        return True
+
+    def leave(self):
+        """The last of the work is done: a Store whose window was closed meanwhile ends now."""
+        if not self.busy_with and not self.coming and not self.main.get_visible():
+            self.main.destroy()
 
     def page(self, name: str, *children, width: int = 1180, spacing: int = 22) -> Gtk.Widget:
         """Put a scrolling page into the stack under a name, replacing what was there."""
@@ -202,12 +219,12 @@ class Store(AshrefApp):
 
     def dress(self, pkg: str, b: Gtk.Button):
         """Give a button the words and colour that fit the package's present state."""
-        have = pkg in self.installed_names
-        busy = self.busy_pkg == pkg
-        b.set_label("Working…" if busy else "Open" if have else "Install")
+        have, busy, waits = pkg in self.installed_names, self.busy_pkg == pkg, any(j[1] == pkg for j in self.queue)
+        b.set_label((f"{self.part} %" if self.part else "Working…") if busy else "Waiting…" if waits else "Open" if have else "Install")
+        b.set_tooltip_text("Click to take it out of the queue" if waits else None)
         b.set_sensitive(not busy)
         classes = ["pill"] if b.big else []
-        b.set_css_classes(classes + ([] if have else ["suggested-action"]))
+        b.set_css_classes(classes + ([] if have or waits else ["suggested-action"]) + (["busy"] if busy else []))
 
     def dress_all(self):
         for pkg, group in list(self.buttons.items()):
@@ -215,27 +232,30 @@ class Store(AshrefApp):
             for b in group:
                 self.dress(pkg, b)
 
+    def advanced(self, part: float):
+        """How far the present task is, on every button that belongs to it."""
+        now = max(0, min(99, int(part * 100)))
+        if now != self.part and self.busy_pkg:
+            self.part = now
+            for b in self.buttons.get(self.busy_pkg, ()):
+                self.dress(self.busy_pkg, b)
+
     def press(self, pkg: str):
+        if any(j[1] == pkg for j in self.queue):
+            self.queue = [j for j in self.queue if j[1] != pkg]
+            return self.tell_queue()
         if pkg in self.installed_names:
             return self.launch(pkg)
         self.install(pkg)
 
     def launch(self, pkg: str):
         app = self.catalogue.by_pkg.get(pkg, {})
-        if app.get("part") == "flathub":
-            info = next((a for a in Gio.AppInfo.get_all() if a.get_id() in (f"{pkg}.desktop", pkg)), None)      # with the limits of Settings > Privacy, if there are any
-            command = ["gio", "launch", info.get_filename()] if info and info.get_filename() else ["flatpak", "run", "--user", pkg]
-            return subprocess.Popen(command, start_new_session=True)
-        out = subprocess.run(["dpkg-query", "-L", pkg], capture_output=True, text=True).stdout.splitlines()
-        ids = [p.rsplit("/", 1)[1] for p in out if p.startswith("/usr/share/applications/") and p.endswith(".desktop")]
-        ids.sort(key=lambda i: i.removesuffix(".desktop") != app.get("id"))
-        for i in [app.get("id", "") + ".desktop", *ids]:
-            try:
-                info = Gio.DesktopAppInfo.new(i)
-            except TypeError:
-                continue
-            if info and info.should_show():
-                return subprocess.Popen(["gio", "launch", info.get_filename()], start_new_session=True)
+        hub = app.get("part") == "flathub"
+        info = next(iter(launchers.of_package(pkg, app.get("id", ""), hub)), None)      # with the limits of Settings > Privacy, if there are any
+        if info and info.get_filename():
+            return subprocess.Popen(["gio", "launch", info.get_filename()], start_new_session=True)
+        if hub:
+            return subprocess.Popen(["flatpak", "run", "--user", pkg], start_new_session=True)
         self.toast("Open it from the applications menu")
 
     def paint(self, widget: Gtk.Widget, app: dict):
@@ -524,7 +544,7 @@ class Store(AshrefApp):
     def refresh_installed(self):
         def work():
             out = subprocess.run(["dpkg-query", "-W", "-f", "${Package}\t${db:Status-Status}\n"], capture_output=True, text=True).stdout
-            return {line.split("\t")[0] for line in out.splitlines() if line.endswith("\tinstalled")} | set(flathub.installed())
+            return {line.split("\t")[0] for line in out.splitlines() if line.endswith(("\tinstalled", "\ttriggers-awaited", "\ttriggers-pending"))} | set(flathub.installed())
 
         def done(names):
             self.installed_names = names
@@ -603,7 +623,7 @@ class Store(AshrefApp):
                 self.hub_pending = flathub.pending()
             except GLib.Error as e:
                 self.log.info("updates from Flathub: %s", e)
-            return self.task.get_updates(self.flt("none"), None, lambda *_: None, None).get_package_array()
+            return Pk.Task().get_updates(self.flt("none"), None, lambda *_: None, None).get_package_array()    # not the one that installs: it may be at work
 
         def done(pkgs):
             self.pending = pkgs
@@ -664,38 +684,64 @@ class Store(AshrefApp):
 
     def progress_cb(self, progress, _kind, _data=None):
         pct = progress.get_percentage()
-        status = Pk.status_enum_to_string(progress.get_status()).replace("-", " ").capitalize()
-        GLib.idle_add(lambda: (self.progress.set_fraction(pct / 100) if 0 <= pct <= 100 else self.progress.pulse(),
-                               self.progress_text.set_label(f"{self.busy_with}: {status.lower()}" if self.busy_with else status)) and False)
+        status = Pk.status_enum_to_string(progress.get_status()).replace("-", " ").lower()
+        GLib.idle_add(lambda: self.show_progress(pct / 100 if 0 <= pct <= 100 else None, status) or False)
 
     def hub_progress(self, part: float, text: str):
         """Called from the thread that installs."""
-        GLib.idle_add(lambda: (self.progress.set_fraction(part), self.progress_text.set_label(f"{self.busy_with}: {text}")) and False)
+        GLib.idle_add(lambda: self.show_progress(part, text) or False)
+
+    def show_progress(self, part: float | None, text: str):
+        if part is None:
+            self.progress.pulse()
+        else:
+            self.progress.set_fraction(part)
+            self.advanced(part)
+        self.progress_text.set_label(f"{self.busy_with}: {text}" if self.busy_with else text)
 
     def query(self, work, done, what="Couldn't reach the package service"):
         run_async(work, done, lambda e: self.error(what, e))
 
     def change(self, title: str, pkg: str | None, work, done):
-        """Run one install, removal or update at a time and show its progress."""
+        """Run one install, removal or update at a time and show its progress. What is asked for meanwhile waits for its turn."""
         if self.busy_with:
-            return self.toast("Wait for the current task to finish")
-        self.busy_with, self.busy_pkg = title, pkg
+            if (title, pkg) != (self.busy_with, self.busy_pkg) and not any(j[:2] == (title, pkg) for j in self.queue):
+                self.queue.append((title, pkg, work, done))
+            return self.tell_queue()
+        self.busy_with, self.busy_pkg, self.part = title, pkg, 0
         self.progress.set_fraction(0)
         self.progress_text.set_label(title)
         self.banner.set_reveal_child(True)
-        self.dress_all()
+        self.tell_queue()
 
         def finish(result):
             self.busy_with = self.busy_pkg = None
-            self.banner.set_reveal_child(False)
-            self.dress_all()
-            if isinstance(result, Exception):
-                msg = result.message if isinstance(result, GLib.Error) else str(result)
-                if "not authorized" not in msg.lower() and "cancel" not in msg.lower():
-                    self.error(f"{title} didn't finish", msg)
-            else:
-                done(result)
+            following = self.queue.pop(0) if self.queue else None
+            self.banner.set_reveal_child(following is not None)
+            try:
+                if isinstance(result, Exception):
+                    msg = result.message if isinstance(result, GLib.Error) else str(result)
+                    if "not authorized" in msg.lower() or "cancel" in msg.lower():
+                        self.toast(f"{title}: stopped, nothing was changed")
+                    else:
+                        if not self.main.get_visible():  # it was closed meanwhile, and this has to be seen
+                            self.main.present()
+                        self.error(f"{title} didn't finish", msg)
+                else:
+                    if pkg is not None:                  # at once, not after the next look at the package list
+                        (self.installed_names.discard if title.startswith("Removing") else self.installed_names.add)(pkg)
+                    done(result)
+            finally:
+                self.dress_all()
+                if following:
+                    self.change(*following)
+                else:
+                    self.leave()
         run_async(work, finish, finish)
+
+    def tell_queue(self):
+        self.waiting.set_label(f"{len(self.queue)} waiting" if self.queue else "")
+        self.dress_all()
 
     def install(self, pkg: str):
         app = self.catalogue.by_pkg.get(pkg, {})
@@ -713,19 +759,42 @@ class Store(AshrefApp):
             if found is None:
                 raise RuntimeError(f"{name} isn't in the package lists of this computer. Check the internet connection and try again.")
             return self.task.install_packages_sync([found.get_id()], None, self.progress_cb, None)
-        self.change(f"Installing {name}", pkg, work, lambda _r: (self.toast(f"{name} is installed", "Open", lambda: self.launch(pkg)), self.after_change()))
+
+        def done(_r):
+            self.toast(f"{name} is installed", "Open", lambda: self.launch(pkg))
+            self.after_change()
+            self.coming.add(pkg)
+            GLib.timeout_add(700, lambda: self.to_desktop(pkg) or False)       # the list of applications hears of it a moment later
+        self.change(f"Installing {name}", pkg, work, done)
+
+    def to_desktop(self, pkg: str, again: int = 6):
+        """The application's icon comes to the desktop by itself (Settings, Desktop)."""
+        try:
+            if self.settings.get("desktop.new_apps"):
+                app = self.catalogue.by_pkg.get(pkg, {})
+                found = launchers.of_package(pkg, app.get("id", ""), app.get("part") == "flathub")
+                if not found and again:
+                    GLib.timeout_add(900, lambda: self.to_desktop(pkg, again - 1) or False)
+                    return
+                if found:
+                    launchers.put(found[0])
+        except (OSError, TypeError, UnicodeDecodeError) as e:
+            self.log.warning("no icon on the desktop for %s: %s", pkg, e)
+        self.coming.discard(pkg)
+        self.leave()
 
     def remove(self, pkg: str, name: str):
-        part = self.catalogue.by_pkg.get(pkg, {}).get("part")
+        part, names = self.catalogue.by_pkg.get(pkg, {}).get("part"), []
 
         def work():
+            names.extend(a.get_id() for a in launchers.of_package(pkg, "", part == "flathub" or pkg in flathub.installed()))
             if part == "flathub" or part is None and pkg in flathub.installed():
                 return flathub.remove(pkg, self.hub_progress)
             self.task.remove_packages_sync([self.resolve(pkg).get_id()], False, True, None, self.progress_cb, None)
             if part in makers.MAKERS:
                 system.ashrefd("SetMaker", "sb", part, False)
         self.confirm(f"Remove {name}?", "The application is removed; your documents and its settings in your home folder stay.", "Remove",
-                     lambda: self.change(f"Removing {name}", pkg, work, lambda _r: (self.toast(f"{name} was removed"), self.after_change())))
+                     lambda: self.change(f"Removing {name}", pkg, work, lambda _r: (launchers.take(names), self.toast(f"{name} was removed"), self.after_change())))
 
     def after_change(self):
         self.refresh_installed()

@@ -71,7 +71,9 @@ class Welcome(AshrefApp):
             b.connect("toggled", lambda b, key=key: b.get_active() and s.set("appearance.accent", key))
             swatches.append(b)
         s.on_change(lambda key, _v: key == "appearance.scheme" and self.modes[s.get(key)].set_active(True))      # a template may bring its own
-        self.carousel.append(self.page("Choose a design", "Every design has a night and a day. The desktop changes at once, and you can change it again in Settings.", modes, Gallery(s, 88, about=False, across=5)))
+        # Scrolls on a low display: the highest page decides how high the window is, and its keys have to stay on the screen.
+        self.carousel.append(Gtk.ScrolledWindow(child=self.page("Choose a design", "Every design has a night and a day. The desktop changes at once, and you can change it again in Settings.", modes, Gallery(s, 72, about=False, across=5)),
+                                                hexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
         self.carousel.append(self.page("Make it yours", "Pick another accent colour if you like, or keep the one that comes with the design.", swatches))
 
         if not live:

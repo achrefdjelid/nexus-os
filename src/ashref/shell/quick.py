@@ -4,10 +4,10 @@ from __future__ import annotations
 import time
 
 from ..core import account, focus, forms, radios, system, ui
-from ..core.ui import GLib, Gtk, Pango, box, button, label
+from ..core.ui import Gdk, GLib, Gtk, Pango, box, button, label
 from .layer import Overlay
 
-UPRIGHT = ("wells", "capsules", "lenses")         # templates whose sliders stand: thick columns that fill from below
+UPRIGHT = ("wells", "capsules", "lenses", "drops")         # templates whose sliders stand: thick columns that fill from below
 
 
 class Slider(Gtk.Box):
@@ -83,10 +83,10 @@ class Tile(Gtk.Button):
         sign = box(self.image, css=("tile-sign",), halign=C, valign=C)
         sign.set_hexpand(False)                       # or the picture in it would push the words away
         knob = box(box(css=("knob-dot",), halign=S, valign=S), css=("knob",), halign=E, valign=C)
+        knob.set_visible(title not in ("Screenshot", "Assistant", "Clipboard", "Quick Share", "Record"))      # nothing to switch there
         if form == "devices":                         # a card for a device: what it does in bold, what it is under it, a small switch
             self.sub.remove_css_class("small")
             self.sub.set_max_width_chars(16)
-            knob.set_visible(title not in ("Screenshot", "Assistant", "Clipboard"))      # nothing to switch there
             self.set_child(box(box(sign, box(hexpand=True), knob), box(self.sub, self.title, vertical=True), vertical=True, spacing=6))
         elif form == "slabs":                         # one slab for each, with a pill at its end that says how it is
             self.title.set_hexpand(True)
@@ -129,13 +129,13 @@ class Quick(Overlay):
         s = shell.settings
         page = shell.settings_page
         form = self.form = forms.of(s, "quick")
-        self.across = {"bubbles": 4, "cards": 3, "slabs": 1}.get(form, 2)
+        self.across = {"bubbles": 4, "drops": 4, "cards": 3, "slabs": 1}.get(form, 2)
         stands = form in UPRIGHT
-        few = {"capsules": "pad", "lenses": "lens"}.get(form, form)       # these two mix round keys with wide switches
+        few = {"capsules": "pad", "lenses": "lens", "drops": "bubbles"}.get(form, form)       # these two mix round keys with wide switches
         self.card.add_css_class(f"quick-{form}")
 
         def tile(icon, title, click, more=None):
-            return Tile(icon, title, click, more, "dial" if form == "capsules" and title == "Dark mode" else few)
+            return Tile(icon, title, click, more, "dial" if form == "capsules" and title == "Dark mode" else "pill" if form == "drops" and title in ("Network", "Bluetooth") else few)
         self.grid = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True)
         self.net = tile("network-wireless-symbolic", "Network", self.toggle_wifi, lambda: page("network"))
         self.bt = tile("bluetooth-symbolic", "Bluetooth", lambda: shell.status.set_bluetooth(not shell.status.bluetooth_on()), lambda: page("bluetooth"))
@@ -145,8 +145,10 @@ class Quick(Overlay):
         self.copies = tile("edit-paste-symbolic", "Clipboard", lambda: shell.do("clipboard"), lambda: page("search"))
         self.speed = tile("power-profile-balanced-symbolic", "Performance", self.next_profile, lambda: page("power"))
         self.shot = tile("camera-photo-symbolic", "Screenshot", lambda: (self.close_panel(), shell.spawn(["ashref-app", "screenshot"])))
+        self.send = tile("ashref-share-symbolic", "Quick Share", lambda: (self.close_panel(), shell.spawn(["ashref-app", "share"])))
+        self.film = tile("media-record-symbolic", "Record", lambda: (self.close_panel(), shell.do("record")))
         self.assist = tile("ashref-spark-symbolic", "Assistant", lambda: (self.close_panel(), shell.do("assistant")), lambda: page("assistant"))
-        self.tiles = [self.net, self.bt, self.dark, self.night, self.dnd, self.speed, self.shot, self.copies, self.assist]
+        self.tiles = [self.net, self.bt, self.dark, self.night, self.dnd, self.speed, self.shot, self.copies, self.send, self.film, self.assist]
         # Sound
         self.volume = Slider("audio-volume-high-symbolic", "Volume", system.set_volume, lambda: shell.do("volume-mute"), upright=stands)
         self.mic = Slider("audio-input-microphone-symbolic", "Microphone", lambda v: system.set_volume(v, "source"), lambda: shell.do("mic-mute"), upright=stands)
@@ -161,7 +163,7 @@ class Quick(Overlay):
         else:
             parts = [self.section("Sound", "sound", self.volume, self.device, self.mic, self.silent), self.section("Brightness", "display", self.lights)]
         self.light_rows: dict[str, tuple] = {}
-        self.battery = label(css=("small", "dim"), hexpand=True)
+        self.battery = label(self.beneath(), ("small", "dim"), hexpand=True)
         self.head = box(spacing=10)
         self.now, self.day = label("", "now-time"), label("", "now-day")
         self.plate = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True, row_homogeneous=True, css_classes=["cc-plate"])
@@ -170,7 +172,9 @@ class Quick(Overlay):
         if form == "lenses":
             self.beside.append(box(label("Today", "now-word"), self.day, box(vexpand=True), self.now, vertical=True, css=("cc-now",), vexpand=True))
         self.grid.add_css_class("cc-grid")
-        self.card.append(box(self.head, *middle, self.grid, *parts, vertical=True, spacing=10, css=("pad",)))
+        # On a low display it is higher than the room between the bars, and can be scrolled.
+        self.scroll = Gtk.ScrolledWindow(child=box(self.head, *middle, self.grid, *parts, vertical=True, spacing=10, css=("pad",)), propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.card.append(self.scroll)
         self.card.set_size_request(404 if stands else 392, -1)
         self.hook = shell.status, shell.status.connect("changed", lambda *_: self.is_open() and self.load())
         self.off = s.on_change(lambda *_: self.is_open() and self.load())
@@ -184,8 +188,20 @@ class Quick(Overlay):
         more = button("go-next-symbolic", tip=f"{title} settings", click=lambda: (self.close_panel(), self.shell.settings_page(page)), css=("flat", "circular", "nx-more"))
         return box(box(label(title, "section", hexpand=True), more), *rows, vertical=True, spacing=4, css=("cc-section",))
 
+    def beneath(self) -> str:
+        """What stands under the name of the account: the battery, where there is one."""
+        b = self.shell.status.battery
+        if not b:
+            return "Local account"
+        secs = b["to_full"] if b["charging"] else b["to_empty"]
+        left = f", {secs // 3600}:{secs % 3600 // 60:02d} {'until full' if b['charging'] else 'left'}" if secs else ""
+        return f"Battery {b['percent']}%{left}"
+
     def refresh(self):
         self.place("end")
+        room, screen = self.shell.insets(self.monitor), self.monitor or Gdk.Display.get_default().get_monitors().get_item(0)
+        self.scroll.set_max_content_height(max(260, screen.get_geometry().height - room["top"] - room["bottom"] - 24))
+        self.scroll.get_vadjustment().set_value(0)
         page = self.shell.settings_page
         ui.clear(self.head)
         who = Gtk.Button(css_classes=["hub-account"], has_frame=False, hexpand=True, tooltip_text="Your account",
@@ -204,7 +220,7 @@ class Quick(Overlay):
         tiles = [t for t in self.tiles if t is not self.speed or len(self.shell.status.profiles) > 1]
         for _p, t in self.shell.plugins.call("toggle"):
             try:
-                tile = Tile(str(t.get("icon", "application-x-addon-symbolic")), str(t["title"]), lambda t=t: (t["set"](not t["get"]()), self.load()), form={"capsules": "pad", "lenses": "lens"}.get(self.form, self.form))
+                tile = Tile(str(t.get("icon", "application-x-addon-symbolic")), str(t["title"]), lambda t=t: (t["set"](not t["get"]()), self.load()), form={"capsules": "pad", "lenses": "lens", "drops": "bubbles"}.get(self.form, self.form))
                 tile.show_state(bool(t["get"]()), "Plugin")
                 tiles.append(tile)
             except Exception:
@@ -219,9 +235,15 @@ class Quick(Overlay):
             for t in wide:
                 self.beside.append(t)
             tiles = [t for t in tiles if t not in first and t not in wide]
-            self.across = max(2, min(4, len(tiles)))
+            self.across = 5 if len(tiles) == 5 else max(2, min(4, len(tiles)))      # five fit in one row, and a sixth begins a second
             self.day.set_label(time.strftime("%A\n%-d %B"))
             self.now.set_label(time.strftime("%H:%M" if self.shell.settings.get("panel.clock_24h") else "%-I:%M"))
+        if self.form == "drops":                          # two long drops on top, round ones under them
+            for i, t in enumerate((self.net, self.bt)):
+                self.grid.attach(t, i * 2, 0, 2, 1)
+            for i, t in enumerate(t for t in tiles if t not in (self.net, self.bt)):
+                self.grid.attach(t, i % 4, 1 + i // 4, 1, 1)
+            tiles = []
         for i, t in enumerate(tiles):
             n = self.across
             self.grid.attach(t, i % n, i // n, n - i % n if n < 4 and i == len(tiles) - 1 else 1, 1)
@@ -296,6 +318,8 @@ class Quick(Overlay):
         self.speed.show_state(st.profile == "performance", {"performance": "Full speed", "balanced": "Balanced", "power-saver": "Saves power"}.get(st.profile, ""),
                               f"power-profile-{st.profile}-symbolic" if st.profile else None)
         self.shot.show_state(False, "Capture")
+        self.send.show_state(False, "To a phone")
+        self.film.show_state(bool(self.shell.recorder.now), "Stop" if self.shell.recorder.now else "The screen")
         self.assist.show_state(False, "Ask something")
         a = st.audio
         for w in (self.volume, self.device):
@@ -312,10 +336,4 @@ class Quick(Overlay):
                 self.device.set_selected(at)
             self.device.set_visible(len(self.devices) > 1)
         self.load_lights()
-        b = st.battery
-        if b:
-            secs = b["to_full"] if b["charging"] else b["to_empty"]
-            left = f", {secs // 3600}:{secs % 3600 // 60:02d} {'until full' if b['charging'] else 'left'}" if secs else ""
-            self.battery.set_label(f"Battery {b['percent']}%{left}")
-        else:
-            self.battery.set_label("Local account")
+        self.battery.set_label(self.beneath())

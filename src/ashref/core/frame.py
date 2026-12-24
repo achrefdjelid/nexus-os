@@ -14,7 +14,7 @@ The template decides what the places look like and where they are (ashref.core.f
 The parts of the application (page, header, search field, account) are handed in once. They are taken along when the template changes."""
 from __future__ import annotations
 
-from . import forms, ui
+from . import forms, liquid, ui
 from .ui import Adw, GLib, GObject, Gtk, Pango, box, label
 
 LISTS = ("side", "bubbles", "blocks", "tray", "slabs")
@@ -27,6 +27,11 @@ class Strip(Gtk.Box):
     def __init__(self, picked, show: str = "text", vertical: bool = False, css=(), spacing: int = 4, across: int = 0):
         super().__init__(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=spacing, css_classes=["strip", f"strip-{show}", *css])
         self.picked, self.show, self.keys, self.busy, self.across = picked, show, {}, False, across
+        self.drop = liquid.Drop(self, lambda: self.keys.values(), hover=True)
+        self.set_overflow(Gtk.Overflow.VISIBLE)
+
+    def do_snapshot(self, snapshot):
+        self.drop.draw(snapshot)
 
     def fill(self, items, extras=None):
         ui.clear(self)
@@ -68,6 +73,13 @@ class Strip(Gtk.Box):
                     more.set_valign(Gtk.Align.START)
                     cell.add_overlay(more)
                 grid.attach(cell, n % self.across, n // self.across, 1, 1)
+                continue
+            if more and self.has_css_class("stream"):     # at the end of the same row
+                cell = Gtk.Overlay(child=b)
+                more.set_halign(Gtk.Align.END)
+                more.set_valign(Gtk.Align.CENTER)
+                cell.add_overlay(more)
+                self.append(cell)
                 continue
             self.append(b)
             if more:
@@ -248,8 +260,12 @@ class Frame(Adw.Bin):
         self.set_child(getattr(self, f"as_{self.form}", self.as_list)(page, header))
         self.fill()
 
-    def as_list(self, page, header):
-        self.nav = List(self.picked, css=(f"list-{self.form}",))
+    def as_stream(self, page, header):
+        """Liquid glass: a column of keys the drop runs along."""
+        return self.as_list(page, header, Strip(self.picked, "both", vertical=True, css=("stream",), spacing=3))
+
+    def as_list(self, page, header, keys=None):
+        self.nav = keys or List(self.picked, css=(f"list-{self.form}",))
         inner = box(self.slot("search", css_classes=["nav-search"]), Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), self.slot("foot", css_classes=["nav-who"]), vertical=True)
         for name in ("search", "foot"):
             if self.parts[name] is not None:

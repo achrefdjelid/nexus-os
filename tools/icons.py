@@ -476,9 +476,42 @@ def package():
     return archive()
 
 
+def vault():
+    a = Art().ground()
+    a.block(7, 7, 50, 50, 12, "#74869f", "#3c4a61").rect(15.5, 15.5, 33, 33, 16.5, a.tone(*MILK)).rect(25, 25, 14, 14, 7, a.tone("#f0c25e", "#c08a1f"))
+    for x, y in ((32, 18.5), (32, 45.5), (18.5, 32), (45.5, 32)):
+        a.rect(x - 1.6, y - 1.6, 3.2, 3.2, 1.6, "#7c8ea6")
+    return a
+
+
+def weather():
+    a = Art().ground()
+    a.block(6, 7, 52, 50, 13, "#74b4ee", "#2f6fc4").rect(31.5, 13.5, 19, 19, 9.5, a.tone("#ffe189", "#f3a62c"))
+    return a.path("M21 49a9 9 0 0 1-1-17.900a12 12 0 0 1 22.800-1.600a9.800 9.800 0 0 1 .7 19.500z", a.tone(*MILK))
+
+
+def share():
+    a = Art().ground()
+    a.block(6, 7, 52, 50, 13, "#62c4bd", "#1f7f88")
+    return a.line("M32 41V19M22.500 28L32 18.500 41.500 28", "#ffffff", 5).line("M20 47.500h24", "#ffffff", 4.6)
+
+
+def recorder():
+    a = Art().ground()
+    a.block(5, 10, 54, 38, 8, "#5f7089", "#2f3c50").block(22, 50, 20, 6, 3, *SLATE)
+    return a.rect(20, 17, 24, 24, 12, a.tone(*MILK)).rect(24, 21, 16, 16, 8, a.tone("#ef6a67", "#c2313c"))
+
+
+def memos():
+    a = Art().ground()
+    a.block(6, 7, 52, 50, 13, "#ee8587", "#bf3f56").rect(25.5, 14, 13, 24, 6.5, a.tone(*MILK))
+    return a.line("M19.500 31a12.500 12.500 0 0 0 25 0M32 43.500V50M26 50.500h12", "#ffffff", 3.4)
+
+
 APPS = {"Files": files, "Settings": settings, "Terminal": terminal, "Browser": browser, "Store": store, "Editor": editor, "Media": media, "Notes": notes,
         "Calendar": calendar, "Calculator": calculator, "Images": images, "Monitor": monitor, "Archive": archive, "Backup": backup, "Screenshot": screenshot,
-        "Clock": clock, "Reader": reader, "Security": security, "Installer": installer, "Launcher": launcher, "Welcome": welcome, "Hub": hub, "Workspace": workspace}
+        "Clock": clock, "Reader": reader, "Security": security, "Installer": installer, "Launcher": launcher, "Welcome": welcome, "Hub": hub, "Workspace": workspace,
+        "Vault": vault, "Weather": weather, "Share": share, "Recorder": recorder, "Memos": memos}
 PLACES = {"folder": files, "folder-documents": sign(s_doc), "folder-download": sign(s_down), "folder-music": sign(s_music), "folder-pictures": sign(s_pic),
           "folder-videos": sign(s_video), "folder-publicshare": sign(s_share), "folder-templates": sign(s_template), "user-home": sign(s_home),
           "user-desktop": sign(s_desk), "user-trash": trash(False), "user-trash-full": trash(True)}

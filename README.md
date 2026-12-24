@@ -18,7 +18,7 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 | Kernel, drivers, firmware, package archive | Debian 13 (Linux 6.12), signed packages, security updates |
 | Compositor | Wayfire (Wayland), configured entirely by Ashref OS |
 | Desktop shell | Ashref OS: a top bar, side panel and dock (or one taskbar on any edge), applications menu and search, control center, notifications with a focus mode, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
-| Applications | Ashref OS: System Hub, Workspace, Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Settings, Welcome. The Brave browser is included and opens web pages |
+| Applications | Ashref OS: System Hub, Workspace, Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Vault, Weather, Quick Share, Screen Recorder, Voice Memos, Settings, Welcome. The Brave browser is included and opens web pages |
 | System service | Ashref OS `ashrefd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
 | Installer, boot, recovery | Calamares with Ashref OS configuration and steps; themed boot menu and splash; a recovery mode |
 | Privacy and safety | Per-application limits for camera, microphone, files and internet, enforced by a container; snapshots of the system before every update |
@@ -35,6 +35,10 @@ and the image. A computer with an earlier version takes the new names over with 
 
 New in 4.3: everything you copied (Super + V), what each application may reach, VS Code and many others in the Store, and a focus mode.
 
+![Liquid Glass by day, the password vault, Quick Share with a phone, and Voice Memos](docs/screenshots/new-4.5.jpg)
+
+New in 4.5: a template of real liquid glass, a password vault, the weather, files to and from the phone, screen recording and voice memos.
+
 ![The new icons in Atelier and in Onyx, the apps menu, and the Store](docs/screenshots/new-4.4.jpg)
 
 New in 4.4: one set of icons for every template, which you can change as a whole or one by one, USB sticks that announce themselves and open, Wi-Fi and Bluetooth pages that search by themselves, and calmer movements. [Everything that changed](CHANGELOG.md).
@@ -43,20 +47,20 @@ New in 4.4: one set of icons for every template, which you can change as a whole
 
 New in 4.3.1: an optional assistant that works without internet and never runs a command without your yes, developer tools with one press, a short tour, and a link to the phone. [Everything that changed](CHANGELOG.md).
 
-**Ten templates**, each with its own icons, menus, windows and arrangement, by night and by day: Settings, Personal, Templates.
+**Eleven templates**, each with its own icons, menus, windows and arrangement, by night and by day: Settings, Personal, Templates.
 
-![The ten templates by night and by day](docs/screenshots/templates.jpg)
+![The templates by night and by day](docs/screenshots/templates.jpg)
 
 Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg)).
 
 ## Try it
 
-Download `ashref-os-4.4.0-amd64.iso` (1.65 GB) and `ashref-os-4.4.0-amd64.iso.sha256` from the
-[4.4.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.4.0), or [build the image yourself](#build-it-yourself). Check the download
+Download `ashref-os-4.5.0-amd64.iso` (1.66 GB) and `ashref-os-4.5.0-amd64.iso.sha256` from the
+[4.5.0 release](https://github.com/achrefdjelid/nexus-os/releases/tag/v4.5.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c ashref-os-4.4.0-amd64.iso.sha256
+sha256sum -c ashref-os-4.5.0-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -69,7 +73,7 @@ qemu-img create -f qcow2 ashref.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.4.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.5.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -77,7 +81,7 @@ surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with 
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.4.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.5.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `ashref` and its password is `live` (asked for by

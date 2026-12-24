@@ -7,7 +7,7 @@ import math
 
 TAU = math.tau
 FULL = (0.93, 0.34, 0.27)                 # a drive that is nearly full
-WIDE = ("tube", "trough", "slide", "vial")            # these are lines; the others are round
+WIDE = ("tube", "trough", "slide", "vial", "fluid")   # these are lines; the others are round
 
 
 def rounded(cr, x, y, w, h, r):
@@ -258,8 +258,42 @@ def vial(cr, w, h, at, fg, accent, other):
     cr.stroke()
 
 
+def fluid(cr, w, h, at, _fg, accent, _other):
+    """A tube of clear glass, as full of coloured water as the figure says."""
+    import cairo
+    t = min(h - 4, 18)
+    y, x, long = (h - t) / 2, 1.5, w - 3
+    rounded(cr, x, y, long, t, t / 2)
+    g = cairo.LinearGradient(0, y, 0, y + t)
+    g.add_color_stop_rgba(0, 0.36, 0.44, 0.58, 0.30)
+    g.add_color_stop_rgba(0.35, 1, 1, 1, 0.20)
+    g.add_color_stop_rgba(1, 1, 1, 1, 0.46)
+    cr.set_source(g)
+    cr.fill()
+    if at >= 0.01:                                        # nothing in it is nothing: no end piece at 0 %
+        full = max(t - 5, (long - 5) * at)
+        cr.save()
+        rounded(cr, x + 2.5, y + 2.5, full, t - 5, (t - 5) / 2)
+        cr.clip()
+        g = cairo.LinearGradient(0, y, 0, y + t)
+        g.add_color_stop_rgb(0, *(c + (1 - c) * 0.42 for c in accent))
+        g.add_color_stop_rgb(0.5, *accent)
+        g.add_color_stop_rgb(1, *(c + (1 - c) * 0.24 for c in accent))
+        cr.set_source(g)
+        cr.paint()
+        if full > t:                                      # light on the water
+            rounded(cr, x + t * 0.42, y + 4, full - t * 0.62, 2.4, 1.2)
+            cr.set_source_rgba(1, 1, 1, 0.55)
+            cr.fill()
+        cr.restore()
+    rounded(cr, x, y, long, t, t / 2)
+    cr.set_line_width(1.2)
+    cr.set_source_rgba(1, 1, 1, 0.85)
+    cr.stroke()
+
+
 KINDS = {"ring": ring, "tube": tube, "orb": orb, "ticks": ticks, "knob": knob,
-         "cell": cell, "trough": trough, "slide": slide, "donut": donut, "vial": vial}
+         "cell": cell, "trough": trough, "slide": slide, "donut": donut, "vial": vial, "fluid": fluid}
 
 
 def gauge(kind, cr, w, h, at, fg, accent, other):
@@ -279,6 +313,8 @@ def graph(kind, cr, w, h, rows, fg):
             rounded(cr, x, 0, wide, h, 4)
             cr.set_source_rgba(*fg, 0.10)
             cr.fill()
+            if sum(part) / len(part) < 1:                 # nothing is drawn as nothing, not as a dot at the foot
+                continue
             rounded(cr, x + 1.5, h - tall - 1.5, wide - 3, tall, 3)
             cr.set_source_rgba(*(color if i == n - 1 else fg), 1 if i == n - 1 else 0.44)
             cr.fill()
@@ -294,6 +330,8 @@ def graph(kind, cr, w, h, rows, fg):
             rounded(cr, x, 0, wide, h, wide / 2 if kind == "pills" else 4)
             cr.set_source_rgba(*fg, 0.09)
             cr.fill()
+            if v < 1:
+                continue
             if kind == "bars":
                 rounded(cr, x, h - tall, wide, tall, 4)
                 cr.set_source_rgba(*(c * 0.62 for c in color), 1)

@@ -28,7 +28,7 @@ import gi
 gi.require_version("WebKit", "6.0")
 from gi.repository import WebKit  # noqa: E402
 
-from ..core import account, fileops, fonts, forms, spaces, startpage, theme, wfconfig  # noqa: E402
+from ..core import account, fileops, fonts, forms, liquid, spaces, startpage, theme, wfconfig  # noqa: E402
 from ..core import paths  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, AshrefApp, Pango, box, button, fit, label  # noqa: E402
 
@@ -114,6 +114,7 @@ class TabStrip(Gtk.Box):
                          accessible_role=Gtk.AccessibleRole.TAB_LIST)
         self.window, self.tabs, self.column, self.small, self.wide, self.keys, self.links = window, window.tabs, column, small, wide, {}, []
         self.update_property([Gtk.AccessibleProperty.LABEL], ["Tabs"])
+        self.drop_ = liquid.Drop(self, lambda: self.keys.values(), hover=True, chosen=lambda k: k.has_css_class("on"))
         self.view = Gtk.ScrolledWindow(child=self, propagate_natural_width=True, propagate_natural_height=True, hexpand=True, vexpand=column, css_classes=["btabs-view", f"btabs-view-{form}"],
                                        hscrollbar_policy=Gtk.PolicyType.NEVER if column else Gtk.PolicyType.EXTERNAL, vscrollbar_policy=Gtk.PolicyType.EXTERNAL if column else Gtk.PolicyType.NEVER)
         if not column:                                    # the wheel moves a row, too
@@ -127,6 +128,9 @@ class TabStrip(Gtk.Box):
         for i in range(self.tabs.get_n_pages()):
             self.add(self.tabs.get_nth_page(i), i)
         self.choose()
+
+    def do_snapshot(self, snapshot):
+        self.drop_.draw(snapshot)
 
     def link(self, thing, signal, run):
         self.links.append((thing, thing.connect(signal, run)))
@@ -415,6 +419,12 @@ class BrowserWindow(Adw.ApplicationWindow):
         view.set_hexpand(False)
         top = self.bar(None, box(hexpand=True), view, box(self.b_new, valign=Gtk.Align.CENTER), box(hexpand=True))
         return box(top, self.row(self.go_keys(), self.url, self.page_keys()), self.page(), vertical=True)
+
+    def as_stream(self):
+        """The tabs are drops in a trough of glass; under them one long field in the middle."""
+        self.url.set_size_request(320, -1)
+        return box(self.bar(self.go_keys(), self.tabs_as(), box(self.b_new, valign=Gtk.Align.CENTER), end=self.page_keys()),
+                   self.row(Adw.Clamp(child=self.url, maximum_size=760, hexpand=True)), self.page(), vertical=True)
 
     def as_capsule(self):
         view = self.tabs_as()

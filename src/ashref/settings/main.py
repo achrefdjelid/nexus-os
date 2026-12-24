@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sys
 
-from ..core import account, motion
+from ..core import account, liquid, motion
 from ..core.frame import Frame
 from ..core.search import PAGES
 from ..core.ui import Adw, Gio, GLib, Gtk, AshrefApp, Pango, box, label
@@ -65,7 +65,7 @@ class SettingsApp(AshrefApp):
         self.load_account()
 
         self.heading = label("", "set-title")
-        self.tabs = Gtk.Box(css_classes=["set-tabs"], spacing=4)
+        self.tabs = liquid.Row(css=("set-tabs",), spacing=4)
         self.tab_buttons: dict[str, Gtk.ToggleButton] = {}
         self.tab_scroll = Gtk.ScrolledWindow(child=self.tabs, vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.EXTERNAL, propagate_natural_height=True, css_classes=["set-tabs-view"])
         self.stack = Gtk.Stack(vexpand=True)

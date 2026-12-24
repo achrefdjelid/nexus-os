@@ -8,6 +8,7 @@ Usage: tools/appicons.py [--sheet FILE.png]
 from __future__ import annotations
 
 import math
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -415,9 +416,64 @@ def security() -> Icon:
     return i.line("M138 204L183 248 268 158", i.across(0, 150, 0, 250, "#ffffff", "#d8f6ec"), 24)
 
 
+def vault() -> Icon:
+    i = tile(Icon(), 28, 28, 344, 344, 74, "#5d6c86", "#2c3547", more=("#445069",))
+    i.shade(r_(62, 62, 276, 276, 44), 4, 6, 0.4).rect(62, 62, 276, 276, 44, i.fill("#dfe6f0", "#a9b5c7", "#8995aa", way=(0, 0, 1, 1)))
+    i.rect(65, 65, 270, 270, 42, "none", f'stroke="{i.fill((0, "#ffffff", 0.9), (1, "#ffffff", 0.1))}" stroke-width="4"')
+    for y in (122, 246):
+        i.rect(40, y, 34, 40, 10, i.fill("#c5cfdd", "#6f7c92"))
+    i.shade('<circle cx="206" cy="200" r="92"/>', 7, 8, 0.4).disc(206, 200, 92, i.fill("#4d5b74", "#222a39")).disc(206, 200, 88, "none", 'stroke="#ffffff" stroke-opacity="0.22" stroke-width="3"')
+    for n in range(24):
+        a = math.radians(n * 15)
+        r1, r2 = 80, 66 if n % 3 == 0 else 72
+        i.line(f"M{206 + r1 * math.sin(a):.1f} {200 - r1 * math.cos(a):.1f}L{206 + r2 * math.sin(a):.1f} {200 - r2 * math.cos(a):.1f}", "#c9d4e4" if n % 3 == 0 else "#7f8ca3", 4 if n % 3 == 0 else 3)
+    i.shade('<circle cx="206" cy="200" r="46"/>', 5, 6, 0.5).disc(206, 200, 46, i.fill("#ffd884", "#eda52f", "#c67a12", way=(0.2, 0, 0.8, 1))).disc(206, 200, 43, "none", 'stroke="#fff3cf" stroke-opacity="0.7" stroke-width="3"')
+    return i.disc(206, 190, 12, "#5b3503").path("M199 194h14l5 30h-24z", "#5b3503")
+
+
+def cloud(x, y, k) -> str:
+    return f'<path transform="translate({x} {y}) scale({k})" d="M58 118C26 118 0 95 0 65S24 13 55 13C67-14 96-31 129-31 171-31 206-1 212 39 239 42 260 62 260 80 260 103 241 118 214 118Z"/>'
+
+
+def weather() -> Icon:
+    i = tile(Icon(), 28, 28, 344, 344, 74, "#57b3fb", "#1c5fd6", more=("#338bee",))
+    i.disc(250, 142, 104, i.round((0, "#fff2b8", 0.75), (1, "#fff2b8", 0)))
+    i.disc(250, 142, 66, i.fill("#fff0a0", "#ffc935", "#ff9d1c", way=(0.2, 0, 0.8, 1))).disc(250, 142, 63, "none", 'stroke="#fff8d8" stroke-opacity="0.7" stroke-width="3"')
+    i.add(f'<g opacity="0.35" transform="translate(0 10)" {i.soft(9)} fill="#0a2f78">{cloud(74, 196, 0.98)}</g>')
+    i.add(f'<g fill="{i.fill("#ffffff", "#eaf3ff", "#b9d4f8")}">{cloud(74, 196, 0.98)}</g>')
+    return i.line("M137 206C148 184 172 172 200 172", "#ffffff", 6, 'opacity="0.9"')
+
+
+def share() -> Icon:
+    i = tile(Icon(), 28, 28, 344, 344, 74, "#6fe0d2", "#0d8f9d", more=("#2fbcb8",))
+    for r, o in ((132, 0.22), (98, 0.36)):
+        i.add(f'<circle cx="200" cy="222" r="{r}" fill="none" stroke="#ffffff" stroke-opacity="{o}" stroke-width="15"/>')
+    d = "M200 78L272 158C280 167 274 180 262 180H230V262C230 272 222 280 212 280H188C178 280 170 272 170 262V180H138C126 180 120 167 128 158Z"
+    i.shade(p_(d), 9, 9, 0.4).path(d, i.fill("#ffffff", "#e6fbf8", "#b4ece6")).path(d, "none", 'stroke="#ffffff" stroke-width="3" stroke-linejoin="round"')
+    return i.rect(132, 306, 136, 20, 10, i.fill("#ffffff", "#c8f2ee"))
+
+
+def recorder() -> Icon:
+    i = tile(Icon(), 28, 28, 344, 344, 74, "#4a5365", "#191e29", more=("#2f3746",))
+    i.shade(r_(64, 88, 272, 190, 30), 5, 7, 0.5).rect(64, 88, 272, 190, 30, i.fill("#7fb6ff", "#4a7bf0", "#5b4bd6", way=(0, 0, 1, 1))).path("M64 200C130 150 190 250 336 170V248A30 30 0 0 1 306 278H94A30 30 0 0 1 64 248Z", "#ffffff", 'opacity="0.16"')
+    i.rect(66, 90, 268, 186, 28, "none", 'stroke="#ffffff" stroke-opacity="0.45" stroke-width="3.5"').rect(140, 304, 120, 18, 9, i.fill("#aab5c8", "#6b778d")).rect(184, 278, 32, 30, 2, i.fill("#8793a8", "#5d687c"))
+    i.shade('<circle cx="200" cy="183" r="62"/>', 6, 8, 0.45).disc(200, 183, 62, i.fill("#ffffff", "#dbe2ee"))
+    return i.disc(200, 183, 44, i.fill("#ff8078", "#ee3440", "#c2172c", way=(0.2, 0, 0.8, 1))).add('<ellipse cx="187" cy="162" rx="18" ry="10" fill="#ffffff" fill-opacity="0.45" transform="rotate(-28 187 162)"/>')
+
+
+def memos() -> Icon:
+    i = tile(Icon(), 28, 28, 344, 344, 74, "#ff8f8a", "#d92b57", more=("#f4566b",))
+    for x, h in ((74, 34), (104, 74), (134, 44), (266, 48), (296, 84), (326, 36)):
+        i.line(f"M{x} {184 - h}V{184 + h}", "#ffffff", 14, 'opacity="0.62"')
+    i.shade(r_(160, 74, 80, 158, 40), 8, 8, 0.4).rect(160, 74, 80, 158, 40, i.fill("#ffffff", "#ffeef0", "#ffc4cd", way=(0, 0, 1, 1)))
+    for y in (112, 138, 164):
+        i.line(f"M182 {y}h36", "#e0637a", 7)
+    return i.line("M132 186C132 232 162 262 200 262S268 232 268 186M200 262V308M160 312H240", i.across(0, 180, 0, 312, "#ffffff", "#ffd5db"), 16)
+
+
 APPS = {"Archive": archive, "Backup": backup, "Calculator": calculator, "Calendar": calendar, "Clock": clock, "Files": files, "Images": images, "Media": media, "Notes": notes, "Reader": reader,
         "Screenshot": screenshot, "Settings": settings, "Store": store, "Hub": hub, "Monitor": monitor, "Terminal": terminal, "Editor": editor, "Browser": browser, "Workspace": workspace, "Welcome": welcome,
-        "Installer": installer, "Security": security}
+        "Installer": installer, "Security": security, "Vault": vault, "Weather": weather, "Share": share, "Recorder": recorder, "Memos": memos}
 
 
 def folder(sign) -> Icon:
@@ -485,10 +541,43 @@ def main() -> int:
         at.mkdir(exist_ok=True)
         (at / "index.theme").write_text(f"[Icon Theme]\nName={look} with the icons of Ashref OS\nComment=The applications as Ashref OS draws them, the rest as in {look}\nInherits={look},Ashref,Adwaita,hicolor\n"
                                         "Directories=scalable/apps,scalable/places\n" + "".join(f"\n[scalable/{d}]\nContext={c}\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\n" for d, c in (("apps", "Applications"), ("places", "Places"))))
-        if look != "Ashref":
+        if look == "Ashref-liquid":
+            on_glass(at)
+        elif look != "Ashref":
             (at / "scalable").symlink_to("../Ashref-apps/scalable")
     print(f"{len(APPS)} icons, {len(looks)} themes")
     return 0
+
+
+def on_glass(at: Path) -> None:
+    """The same applications for Liquid Glass: every picture lies in a thick tile of clear glass, which colours of the picture shine out of."""
+    for kind, all_ in (("apps", APPS), ("places", places())):
+        out = at / "scalable" / kind
+        out.mkdir(parents=True, exist_ok=True)
+        for name, draw in all_.items():
+            inner = draw()
+            text = inner.svg() if kind == "apps" else draw().svg()
+            if kind == "places":
+                (out / f"{name}.svg").write_text(text)
+                continue
+            defs = re.search(r"<defs>(.*?)</defs>", text, re.S)
+            body = re.sub(r"<\?xml.*?\?>|<defs>.*?</defs>|</?svg[^>]*>", "", text, flags=re.S)
+            seen = [c for c in re.findall(r'stop-color="(#[0-9a-fA-F]{6})"', text)]
+            glow = max(seen, key=lambda c: max(v := [int(c[i:i + 2], 16) for i in (1, 3, 5)]) - min(v)) if seen else "#7db4ff"
+            t = Icon()
+            tile = "M112 14H288A98 98 0 0 1 386 112V288A98 98 0 0 1 288 386H112A98 98 0 0 1 14 288V112A98 98 0 0 1 112 14Z"
+            edge = "M116 26H284A90 90 0 0 1 374 116V284A90 90 0 0 1 284 374H116A90 90 0 0 1 26 284V116A90 90 0 0 1 116 26Z"
+            t.body.append(f'<path d="{tile}" fill="{t.fill((0, "#ffffff", 0.62), (0.40, "#e6eef8", 0.34), (0.74, "#dbe6f4", 0.32), (1, "#ffffff", 0.60))}"/>')
+            for cx, cy, r, c, o in ((0.5, 0.56, 0.58, glow, 0.46), (0.90, 0.98, 0.46, "#ffab78", 0.62), (0.08, 0.98, 0.42, "#6fb1ff", 0.56), (0.98, 0.52, 0.30, "#ff9cc6", 0.30)):
+                t.n += 1
+                t.defs.append(f'<radialGradient id="g{t.n}" cx="{cx}" cy="{cy}" r="{r}"><stop offset="0" stop-color="{c}" stop-opacity="{o}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>')
+                t.body.append(f'<path d="{tile}" fill="url(#g{t.n})"/>')
+            own = re.sub(r'id="g(\d+)"', r'id="p\1"', defs[1]) if defs else ""
+            t.defs.append(own)
+            t.body.append(f'<g transform="translate(200 200) scale(0.70) translate(-200 -200)">{re.sub(r"#g(?=[0-9]+[)])", "#p", body)}</g>')
+            t.body.append(f'<path d="{edge}" fill="none" stroke="{t.fill((0, "#ffffff", 0.60), (0.5, "#ffffff", 0.10), (1, "#ffffff", 0.46))}" stroke-width="19"/>')
+            t.body.append(f'<path d="{tile}" fill="none" stroke="{t.fill((0, "#ffffff", 1), (0.34, "#ffffff", 0.42), (0.66, "#ffffff", 0.34), (1, "#ffffff", 0.98), way=(0.1, 0, 0.5, 1))}" stroke-width="7"/>')
+            (out / f"{name}.svg").write_text(t.svg())
 
 
 def sheet(to: str) -> int:

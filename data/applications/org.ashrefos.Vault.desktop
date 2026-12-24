@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Vault
+Comment=Passwords and API keys, encrypted on this computer
+Exec=ashref-app vault
+Icon=org.ashrefos.Vault
+Categories=Utility;Security;
+Keywords=password;key;secret;api;login;
+StartupWMClass=org.ashrefos.Vault
+Terminal=false

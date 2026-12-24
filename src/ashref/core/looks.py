@@ -35,6 +35,10 @@ class Look:
     title: tuple = ("#2b4159", "#4a617a")             # title bars that the compositor draws; it writes on them in white
     series_night: tuple = ()                          # the same by night, where the ones by day would be lost in the dark
 
+    liquid: bool = False                              # a drop of glass runs over the keys (ashref.core.liquid)
+    window_alpha: float = 0.88                        # how dense the windows of the system's applications are where the compositor blurs
+    optics: dict = field(default_factory=dict)        # how the glass bends the light, see src/wayfire/glass.cpp; nothing here: frosted only
+
     @property
     def defaults(self) -> dict:
         return {"appearance.accent": self.accent} | self.start
@@ -277,6 +281,35 @@ LOOKS: dict[str, Look] = {
          "window-fill": "linear-gradient(135deg, #f1e4d9, #ecddd1 45%, #ecd6c6)", "rail-key": "rgba(26,14,8,0.26)", "rail-raise": "none", "toast": "#3c2b22", "toast-ink": "#fff7f0"},
         {"mica": {"dark": (0.66, 0.82), "light": (0.62, 0.84)}, "blur": {"dark": (0.58, 0.76), "light": (0.58, 0.80)}},
         ("#f07a4e", "#5fa899", "#c99a7c", "#f6c9b0", "#a08a7c"), "Ashref-ember", ("ember-night.jpg", "ember-day.jpg"), ("#4b372c", "#75594a")),
+    # thick clear glass that is bent by the compositor: what lies behind it shows through, thrown about and split into colours at the rim
+    "liquid": Look("Liquid Glass", "Thick clear glass that bends what is behind it, and a drop that flows from key to key", "crystal",
+        {"appearance.scheme": "light", "bar.layout": "studio", "side.show": "rail", "side.side": "left", "bar.size": 68, "bar.labels": "never", "top.style": "pieces", "top.search_at": "end"},
+        _corners(36, 34, 28, 26, 22, 20, 99),
+        _night(window="#121a28", view="#0e1522", header="#172132", raised="#26344a", popover="#1b2638", fg="#f6f9fe", dim="#c0cbdb", glass="26,36,54",
+               pill="#ffffff", pill_low="#e3ecf8", pill_ink="#0c1626", rail="#1e2a3e", rail_low="#152033", rail_fg="#f6f9fe", rail_dim="#c0cbdb",
+               line="rgba(255,255,255,0.13)", fill="rgba(255,255,255,0.09)", edge="rgba(255,255,255,0.62)", shadow="rgba(0,4,14,0.085)", lift="rgba(0,4,14,0.26)",
+               mint="#8fe0d2", ice="#dfeafb", sky="#8dbcff", lilac="#c6b9ff", **{"fill-strong": "rgba(255,255,255,0.17)", "edge-soft": "rgba(255,255,255,0.24)"}),
+        _day(window="#e9eff7", view="#f4f8fc", header="#dfe7f1", raised="#ffffff", popover="#f0f5fb", fg="#0a1424", dim="#3a4860", glass="240,245,252",
+             pill="#ffffff", pill_low="#eaf1fa", pill_ink="#0a1424", rail="#eef3fa", rail_low="#e2eaf4", rail_fg="#0a1424", rail_dim="#3a4860",
+             line="rgba(12,28,56,0.10)", fill="rgba(255,255,255,0.34)", edge="rgba(255,255,255,0.98)", shadow="rgba(16,34,66,0.085)", lift="rgba(16,34,66,0.15)",
+             mint="#b9ece2", ice="#ffffff", sky="#a9ccff", lilac="#d9d0ff", **{"fill-strong": "rgba(255,255,255,0.60)", "edge-soft": "rgba(255,255,255,0.66)"}),
+        {"raise": "inset 0 1px 0 0 rgba(255,255,255,0.46), inset 0 -1px 0 0 rgba(255,255,255,0.22), inset 0 0 0 1px rgba(255,255,255,0.09)",
+         "key": "inset 0 1px 0 0 rgba(255,255,255,0.58), inset 0 -1px 0 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.11)",
+         "press": "inset 0 1px 0 0 rgba(255,255,255,0.74), inset 0 -1px 0 0 rgba(255,255,255,0.42), 0 5px 14px rgba(43,124,242,0.42)",
+         "key-fill": "linear-gradient(to bottom, rgba(255,255,255,0.15), rgba(255,255,255,0.03) 48%, rgba(255,255,255,0.10))",
+         "tab-fill": "linear-gradient(to bottom, #2a6fe0, #1b60d2 55%, #276bdc)", "tab-ink": "#ffffff", "tab-shadow": "inset 0 1px 0 0 rgba(255,255,255,0.74), inset 0 -1px 0 0 rgba(255,255,255,0.42), 0 5px 14px rgba(43,124,242,0.42)",
+         "pick-fill": "linear-gradient(to bottom, rgba(255,255,255,0.30), rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.24))", "pick-ink": "#ffffff", "pick-icon": "#a9ccff", "pick-dim": "#d3deee",
+         "pick-shadow": "inset 0 1px 0 0 rgba(255,255,255,0.80), inset 0 -1px 0 0 rgba(255,255,255,0.44), inset 0 0 0 1px rgba(255,255,255,0.16)", "toast": "#22304a", "toast-ink": "#f6f9fe"},
+        {"raise": "inset 0 1px 0 0 #ffffff, inset 0 -1px 0 0 rgba(255,255,255,0.86), inset 0 0 0 1px rgba(255,255,255,0.46), 0 4px 12px rgba(16,34,66,0.09)",
+         "key": "inset 0 1.5px 0 0 #ffffff, inset 0 -1px 0 0 rgba(255,255,255,0.92), inset 0 0 0 1px rgba(255,255,255,0.56), 0 3px 9px rgba(16,34,66,0.12)",
+         "press": "inset 0 1px 0 0 rgba(255,255,255,0.80), inset 0 -1px 0 0 rgba(255,255,255,0.50), 0 5px 14px rgba(43,124,242,0.34)",
+         "key-fill": "linear-gradient(to bottom, rgba(255,255,255,0.62), rgba(255,255,255,0.18) 48%, rgba(255,255,255,0.46))",
+         "tab-fill": "linear-gradient(to bottom, #2a6fe0, #1b60d2 55%, #276bdc)", "tab-ink": "#ffffff", "tab-shadow": "inset 0 1px 0 0 rgba(255,255,255,0.80), inset 0 -1px 0 0 rgba(255,255,255,0.50), 0 5px 14px rgba(43,124,242,0.34)",
+         "pick-fill": "linear-gradient(to bottom, rgba(255,255,255,0.92), rgba(255,255,255,0.56) 50%, rgba(255,255,255,0.86))", "pick-ink": "#0a1424", "pick-icon": "#1c63cf", "pick-dim": "#3a4860",
+         "pick-shadow": "inset 0 1px 0 0 #ffffff, inset 0 -1px 0 0 #ffffff, inset 0 0 0 1px rgba(255,255,255,0.70), 0 4px 12px rgba(16,34,66,0.16)", "toast": "#1b2638", "toast-ink": "#f6f9fe"},
+        {"mica": {"dark": (0.34, 0.66), "light": (0.30, 0.62)}, "blur": {"dark": (0.34, 0.60), "light": (0.26, 0.54)}},
+        ("#2b7cf2", "#ff9a62", "#8f7bff", "#3fc0cf", "#93a4bb"), "Ashref-liquid", ("liquid-night.jpg", "liquid-day.jpg"), ("#22304a", "#51688c"),
+        liquid=True, window_alpha=0.60, optics={"bend": 30, "split": 0.18, "light": 0.55, "rim": 1.35, "degrade": 2, "offset": 2.0, "saturation": 1.30}),
 }
 
 

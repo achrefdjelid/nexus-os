@@ -54,7 +54,11 @@ def give_back():
 
 
 class Strut(Gtk.Window):
-    """Nothing to see: it keeps windows a little away from an edge where no panel lies, so that a maximised one has the same margin all round."""
+    """Nothing to see: it keeps windows a little away from an edge where no panel lies, so that a maximised one has the same margin all round.
+
+    It has to draw something all the same (the faintest colour there is, see .nx-strut in shell.css). A surface without a picture counts as
+    not open: Wayfire then answers each of its commits by arranging every panel anew, each panel answers with a commit, and so on, some
+    fifty times a second for as long as the desktop runs."""
 
     def __init__(self, shell, monitor, edge: str, width: int):
         super().__init__(application=shell, css_classes=["nx-strut"])
@@ -133,6 +137,7 @@ class Overlay(Gtk.Window):
     def __init__(self, shell):
         super().__init__(application=shell, css_classes=["nx-overlay"] + (["nx-shaded"] if self.dim else []))
         self.shell, self.monitor = shell, None
+        self.aside = False
         self.leaving = 0                 # timer of a panel on its way out: still drawn, but closed for all other purposes
         attach(self, "overlay" if self.dim else "top", "top bottom left right", self.kind, exclusive=-1, keyboard="exclusive")
         self.root = Stage()
@@ -185,6 +190,7 @@ class Overlay(Gtk.Window):
             self.card.monitor = self.monitor = monitor
         if self.leaving:
             GLib.source_remove(self.leaving)
+        if self.leaving or self.aside:
             self.gone()
         self.refresh()
         self.present()
@@ -200,7 +206,20 @@ class Overlay(Gtk.Window):
         self.root.play(1.0 if on else 0.0, motion.ms(s, motion.PANEL if on else motion.PANEL_OUT) if motion.on(s, "panels") else 0, s.get("motion.windows") != "fade")
 
     def is_open(self) -> bool:
-        return self.get_visible() and not self.leaving
+        return self.get_visible() and not self.leaving and not self.aside
+
+    def step_aside(self) -> None:
+        """Out of sight and out of the way while something is pulled out of the card. The surface has to stay, and to keep the keyboard:
+        the compositor ends the pull when either of them goes."""
+        self.aside = True
+        self.shell.panel_shown(self, False)
+        if surface := self.get_surface():
+            surface.set_input_region(cairo.Region())
+        self.lit(False)
+
+    def step_out(self) -> None:
+        if self.aside:
+            self.gone()
 
     def close_panel(self) -> None:
         if not self.is_open():
@@ -216,7 +235,7 @@ class Overlay(Gtk.Window):
         self.lit(False)
 
     def gone(self) -> bool:
-        self.leaving = 0
+        self.leaving, self.aside = 0, False
         self.set_visible(False)
         self.remove_css_class("shown")
         self.root.glide.stop()

@@ -2,6 +2,35 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.5.0 (24 December 2026)
+
+A template made of real liquid glass, a password vault, the weather, files to and from the phone, screen recording and voice memos.
+
+### Liquid Glass (Settings, Personal, Templates)
+- An eleventh template. Panels and the dock are drawn as pieces of glass by the graphics card: they bend, magnify and brighten what lies behind them, split its colours at the rim, and carry a light that follows the pointer.
+- The mark on what is chosen is a drop. It flows from icon to icon, from application to application and from tab to tab, stretches on the way and settles.
+- Without 3D acceleration, or with "Transparency and blur" on Reduced, the same shapes are drawn without the bending.
+
+### New applications
+- **Vault**: passwords and API keys, encrypted on this computer (AES-256-GCM, the key made from your password with scrypt). Makes strong passwords, warns of weak and repeated ones, takes over the list a browser saves (CSV), makes encrypted copies. What you copy leaves the clipboard after 30 seconds. **Nobody can open a vault without its password, so there is no way back if you forget it.**
+- **Weather**: now, the next 24 hours and the week, with a sky that shows it. Also as a widget on the desktop and in the bar. What you type in the search and the position of the town you choose go to Open-Meteo, without an account; nothing is asked before that.
+- **Quick Share**: files, photos and text between this computer and a phone on the same network. The phone needs no app: point its camera at the code. The door is open only while the window is, and only for the local network. **It isn't encrypted on the way**, so use it in networks you trust.
+- **Screen Recorder**: the whole screen or a part of it, with the sound of the computer, the microphone, or both. A red sign in the bar shows the time and ends it. Super + Shift + R.
+- **Voice Memos**: record, listen, rename.
+
+### Better
+- An application that was installed in the Store puts its icon on the desktop by itself. It can be switched off in Settings.
+- Applications can be dragged to the dock, the side panel and the top bar, from the menu, the desktop or another bar. When a bar is full, the new one takes the place of the one it is dropped on.
+- The desktop needs much less of the processor when nothing happens, and windows open sooner: an invisible part of the desktop kept all panels being arranged again and again.
+
+### Fixed
+- "Install" in the Store sometimes did nothing, or didn't show that it was working.
+- Progress bars and meters showed small pieces at their beginning and end, also at 0 %.
+- The rectangle with lines at its four sides while an icon was dragged over a bar.
+- Shadows, edges and corners in several templates.
+- On a low display the last desktop widget was cut off; now the least important one is left out.
+- The Welcome window could be higher than the screen, with its buttons below the edge.
+
 ## 4.4.0 (23 December 2026)
 
 New icons for every application, the name Ashref OS everywhere, USB sticks that announce themselves, smoother panels, and Wi-Fi and Bluetooth that answer at once.

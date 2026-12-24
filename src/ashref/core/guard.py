@@ -59,6 +59,18 @@ def user_entries() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or paths.HOME / ".local/share") / "applications"
 
 
+OWN_START = {"/usr/lib/ashref/brave": ("brave-browser", "brave-browser-stable")}
+
+
+def started_our_way(argv: list[str]) -> list[str]:
+    """The same command through the starter this system has for the program. Copies of a menu entry on the desktop and the web
+    applications that Brave installs name the program itself; without its starter it asks for the password of the keyring."""
+    for starter, names in OWN_START.items():
+        if argv and argv[0].startswith("/") and argv[0].rsplit("/", 1)[1] in names and os.access(starter, os.X_OK):
+            return [starter, *argv[1:]]
+    return argv
+
+
 def original(ident: str) -> Path | None:
     """The menu entry the application came with: the first one that is not a copy of ours."""
     folders = [user_entries().parent, *(Path(p) for p in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if p)]
@@ -301,7 +313,7 @@ def main(argv: list[str]) -> int:
     rest = os.environ.pop("PYTHONPATH", "").partition(":")[2]
     if rest:
         os.environ["PYTHONPATH"] = rest
-    ident, command = argv[0], argv[2:]
+    ident, command = argv[0], started_our_way(argv[2:])
     rules = rules_of(Settings(), ident)
     if rules == ALL:
         os.execvp(command[0], command)

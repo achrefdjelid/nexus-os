@@ -26,6 +26,7 @@ FORMS = {
     "clear": {"nav": "capsule", "menu": "sheet", "quick": "switches", "clock": "digits", "gauge": "tube", "graph": "area", "hub": "capsule", "shelf": "row", "side": "pieces", "controls": LEFT, "spaces": "rows", "browser": "capsule"},
     "aurora": {"nav": "bubbles", "menu": "bubbles", "quick": "bubbles", "clock": "orb", "gauge": "orb", "graph": "pills", "hub": "orbs", "shelf": "orb", "side": "bubbles", "spaces": "orbs", "browser": "bubbles"},
     "clay": {"nav": "blocks", "menu": "blocks", "quick": "keys", "clock": "flip", "gauge": "ticks", "graph": "bars", "hub": "blocks", "shelf": "row", "side": "blocks", "spaces": "shelf", "browser": "blocks"},
+    "liquid": {"nav": "stream", "menu": "stream", "quick": "drops", "clock": "filled", "gauge": "fluid", "graph": "area", "hub": "glass", "shelf": "orb", "side": "panel", "controls": LEFT, "spaces": "orbs", "browser": "stream"},
     "ember": {"nav": "foot", "menu": "column", "quick": "cards", "clock": "thin", "gauge": "knob", "graph": "line", "hub": "rooms", "shelf": "card", "side": "bubbles", "spaces": "cards", "browser": "foot"},
 }
 

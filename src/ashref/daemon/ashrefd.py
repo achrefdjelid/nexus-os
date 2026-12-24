@@ -6,6 +6,7 @@ to /var/log/ashref/audit.log. It exits after a few idle minutes.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -43,10 +44,12 @@ ACTIONS = {
     "check-updates": "org.ashrefos.system.check-updates", "login-look": "org.ashrefos.system.login-look", "install-update": "org.ashrefos.system.install-update",
     "ask-more": "org.ashrefos.system.ask-more", "ask-less": "org.ashrefos.system.ask-less", "repair": "org.ashrefos.system.repair", "audit": "org.ashrefos.system.audit",
     "snapshots": "org.ashrefos.system.snapshots", "devices": "org.ashrefos.system.devices", "makers": "org.ashrefos.system.makers",
-    "sets": "org.ashrefos.system.sets", "containers": "org.ashrefos.system.containers",
+    "sets": "org.ashrefos.system.sets", "share": "org.ashrefos.system.share", "containers": "org.ashrefos.system.containers",
 }
 XML = f"""<node><interface name="{IFACE}">
   <method name="GetFirewall"><arg type="s" direction="out"/></method>
+  <method name="OpenShare"/>
+  <method name="CloseShare"/>
   <method name="SetFirewallEnabled"><arg type="b" direction="in"/></method>
   <method name="AddFirewallRule"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
   <method name="DeleteFirewallRule"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
@@ -140,6 +143,23 @@ class Service:
     def DeleteFirewallRule(self, uid, port, proto, action):
         port, proto, action = validate.firewall_rule(port, proto, action)
         run(["ufw", "--force", "delete", action, f"{port}/{proto}"])
+
+    # -- Quick Share: one port, for the local network only, and only while its window is open
+    def OpenShare(self, uid):
+        """The rules go straight into ufw's own chain and into no file: whatever happens, they are gone after a restart."""
+        if "Status: active" not in run(["ufw", "status"]):
+            return
+        self.CloseShare(uid)
+        try:
+            for tool, rule in sets.share_rules():
+                run([tool, "-I", *rule])
+        except Exception:                                # half a door is none
+            self.CloseShare(uid)
+            raise
+
+    def CloseShare(self, uid):
+        for tool, rule in sets.share_rules():
+            subprocess.run([tool, "-D", *rule], capture_output=True, timeout=20)      # fails when there is none, which is just as well
 
     # -- users
     @staticmethod
@@ -407,6 +427,8 @@ def action_for(method: str, uid: int, args: tuple) -> str | None:
         return ACTIONS["containers"]
     if method == "SetMaker":
         return ACTIONS["makers"]
+    if method in ("OpenShare", "CloseShare"):
+        return ACTIONS["share"]
     if "Firewall" in method:
         return ACTIONS["firewall"]
     if method == "GetAuditLog":
@@ -428,12 +450,18 @@ class Daemon:
     def __init__(self, bus_type=Gio.BusType.SYSTEM):
         self.service, self.loop, self.last, self.busy = Service(), GLib.MainLoop(), time.monotonic(), 0
         self.lock, self.checking = threading.Lock(), threading.Lock()
+        self.door = threading.Lock()                       # for the firewall's rules and self.sharing; taken after self.lock, never before
+        self.sharing: dict[str, int] = {}                  # who has the door of Quick Share open -> the watch on their connection
+        try:                                               # a door from before a restart, which nobody watches any more
+            self.service.CloseShare(0)
+        except (OSError, subprocess.SubprocessError) as e:
+            log.warning("the door of Quick Share was not checked: %s", e)
         self.owner = Gio.bus_own_name(bus_type, NAME, Gio.BusNameOwnerFlags.NONE, self.acquired, None,
                                       lambda *_: self.loop.quit())
         GLib.timeout_add_seconds(30, self.idle)
 
     def idle(self):
-        if not self.busy and time.monotonic() - self.last > IDLE_EXIT:
+        if not self.busy and not self.sharing and time.monotonic() - self.last > IDLE_EXIT:
             self.loop.quit()
         return True
 
@@ -447,6 +475,36 @@ class Daemon:
         self.last = time.monotonic()
         self.busy += 1
         threading.Thread(target=self.handle, args=(sender, method, params.unpack(), invocation), daemon=True).start()
+
+    def open_share(self, sender: str, uid: int) -> None:
+        """The door closes when the program that opened it ends, however it ends."""
+        with self.door:
+            self.service.OpenShare(uid)
+            if sender not in self.sharing:
+                self.sharing[sender] = Gio.bus_watch_name_on_connection(self.conn, sender, Gio.BusNameWatcherFlags.NONE, None, self.share_left)
+
+    def close_share(self, sender: str, uid: int) -> None:
+        """The door stays open as long as somebody else needs it."""
+        with self.door:
+            if watch := self.sharing.pop(sender, 0):
+                Gio.bus_unwatch_name(watch)
+            if not self.sharing:
+                self.service.CloseShare(uid)
+
+    def share_left(self, _conn, sender):
+        self.last = time.monotonic()
+        threading.Thread(target=self.close_share, args=(sender, 0), daemon=True).start()     # may have to wait for the firewall
+
+    def perform(self, sender: str, method: str, uid: int, args: tuple):
+        """Do it, one thing after the other. Quick Share doesn't wait for a snapshot or a repair, which can take many minutes."""
+        if method == "OpenShare":
+            return self.open_share(sender, uid)
+        if method == "CloseShare":
+            return self.close_share(sender, uid)
+        with self.checking if method in ALONGSIDE else self.lock:
+            keep_a_way_back(method)
+            with self.door if method in WEIGHTY and "Firewall" in method else contextlib.nullcontext():      # ufw writes the chains anew that the door is in
+                return getattr(self.service, method)(uid, *args)
 
     def caller_uid(self, sender: str) -> int:
         return self.conn.call_sync("org.freedesktop.DBus", "/", "org.freedesktop.DBus", "GetConnectionUnixUser",
@@ -462,9 +520,7 @@ class Daemon:
                 if not result.get_is_authorized():
                     audit(uid, method, redact(method, args), "denied")
                     return self.fail(invocation, "NotAuthorized", "This action wasn't authorized.")
-            with self.checking if method in ALONGSIDE else self.lock:
-                keep_a_way_back(method)
-                value = getattr(self.service, method)(uid, *args)
+            value = self.perform(sender, method, uid, args)
             if changed:
                 audit(uid, method, redact(method, args), "ok")
             kind = {str: "(s)", bool: "(b)", Size: "(t)"}.get(type(value))

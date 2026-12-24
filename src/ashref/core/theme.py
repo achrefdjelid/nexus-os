@@ -36,12 +36,11 @@ HUES = {"mint": "#8fc6c1", "ice": "#d3e7f1", "sky": "#9dbbdb", "lilac": "#b0aed6
 SERIES = ("#4a8cc4", "#4aa3a2", "#8a7fc4", "#9ec4d8", "#7f93a6")
 GNOME_ACCENT = {"lagoon": "teal", "violet": "purple", "copper": "orange", "verdigris": "teal", "cobalt": "blue", "orchid": "purple", "moss": "green", "slate": "slate", "rose": "pink",
                 "azure": "blue", "lilac": "purple", "sage": "green", "flame": "orange", "sky": "blue", "electric": "blue", "mauve": "purple",
-                "graphite": "slate", "denim": "blue", "amber": "orange", "ultramarine": "blue", "periwinkle": "blue"}
+                "graphite": "slate", "denim": "blue", "amber": "orange", "ultramarine": "blue", "periwinkle": "blue", "crystal": "blue"}
 MATERIALS = ("blur", "mica", "solid")
 # (thin surfaces such as the taskbar, surfaces that carry text) for each material
 ALPHA = {"blur": {"dark": (0.56, 0.74), "light": (0.56, 0.78)}, "mica": {"dark": (0.60, 0.78), "light": (0.60, 0.82)},
          "solid": {"dark": (1.0, 1.0), "light": (1.0, 1.0)}}
-WINDOW_ALPHA = 0.88   # application windows under the blur material
 
 
 def wallpaper(scheme: str, look: str = "ashref"):
@@ -164,15 +163,16 @@ def css_variables(scheme="dark", accent="lagoon", high_contrast=False, material=
         parts |= design.night_css if scheme == "dark" else design.day_css
     own |= {f"--nx-{k}": v for k, v in parts.items()} | {f"--nx-r-{k}": f"{v}px" for k, v in design.corners.items()}
     see = app and material == "blur"
-    win = rgba(t["window"], WINDOW_ALPHA) if see else t["window"]
+    clear = design.window_alpha
+    win = rgba(t["window"], clear) if see else t["window"]
     if see and parts["window-fill"] != "none":       # the gradient lies over the colour: together they are as opaque as the colour alone
         win = rgba(t["window"], 0.30)
-        own["--nx-window-fill"] = re.sub(r"#[0-9a-f]{6}", lambda m: rgba(m[0], 1 - (1 - WINDOW_ALPHA) / 0.70), parts["window-fill"])
+        own["--nx-window-fill"] = re.sub(r"#[0-9a-f]{6}", lambda m: rgba(m[0], max(0.0, 1 - (1 - clear) / 0.70)), parts["window-fill"])
     through = parts["window-fill"] != "none"          # the window has a gradient of its own, so its bars let it show
     side = rgba(t["header"], 0.0) if see or through else t["header"]
     head = rgba(t["header"], 0.35 if see else 0.0) if see or through else t["header"]
-    card = rgba(t["raised"], 0.62) if see else t["raised"]
-    view = rgba(t["view"], 0.78) if see else t["view"]
+    card = rgba(t["raised"], 0.62 if not design.liquid else 0.34) if see else t["raised"]
+    view = rgba(t["view"], 0.78 if not design.liquid else 0.50) if see else t["view"]
     adw = {"accent-bg-color": t["accent"], "accent-fg-color": t["accent-ink"], "accent-color": t["accent-text"],
            "window-bg-color": win, "window-fg-color": t["fg"], "view-bg-color": view, "view-fg-color": t["fg"],
            "headerbar-bg-color": head, "headerbar-fg-color": t["fg"], "headerbar-backdrop-color": head,

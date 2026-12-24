@@ -32,7 +32,8 @@ cp "$ROOT"/data/applications/*.desktop "$D/usr/share/applications/"
 mkdir -p "$D/usr/share/ashref/overrides/applications"; cp "$P"/overrides/*.desktop "$D/usr/share/ashref/overrides/applications/"   # come before the entries of the same name
 [ -x "$WORK/llama/llama-server" ] || "$ROOT/build/engine.sh"
 cp -a "$WORK/llama" "$D/usr/lib/ashref/"        # the engine of the built-in assistant
-"$ROOT/build/steady.sh"; install -Dm644 "$WORK/steady/libashref-steady.so" "$D/usr/lib/x86_64-linux-gnu/wayfire/libashref-steady.so"
+"$ROOT/build/steady.sh"; mkdir -p "$D/usr/lib/x86_64-linux-gnu/wayfire" "$D/usr/share/wayfire/metadata"
+install -m644 "$WORK"/steady/libashref-*.so "$D/usr/lib/x86_64-linux-gnu/wayfire/"; install -m644 "$ROOT"/src/wayfire/*.xml "$D/usr/share/wayfire/metadata/"
 cp -r "$ROOT"/data/{css,looks,wallpapers,plugins,brand,store,styles} "$D/usr/share/ashref/"; cp -r "$ROOT"/data/icons/{hicolor,Ashref*} "$D/usr/share/icons/"
 I="$(mktemp -d)"; mv "$D"/usr/share/icons/* "$I/"      # in a short folder: the library that reads SVG does not take long paths
 python3 "$ROOT/tools/icon_sizes.py" "$I"; mv "$I"/* "$D/usr/share/icons/"; rmdir "$I"
@@ -82,7 +83,7 @@ if [ -n "${ASHREF_UPDATE_URL:-}" ]; then
 else
   log "no update channel in this build (ASHREF_UPDATE_URL is not set)"
 fi
-deps="python3, libglib2.0-bin, python3-gi, python3-gi-cairo, python3-psutil, python3-icalendar, python3-dateutil, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-gtk4layershell-1.0, gir1.2-webkit-6.0, gir1.2-gtksource-5, gir1.2-vte-3.91, gir1.2-nm-1.0, gir1.2-packagekitglib-1.0, gir1.2-poppler-0.18, gir1.2-secret-1, gir1.2-polkit-1.0, wayfire, cage, greetd, gtklock, swayidle, wlr-randr, wl-clipboard, grim, slurp, brightnessctl, ddcutil, wlsunset, pipewire-pulse, pulseaudio-utils, network-manager, bluez, upower, udisks2, eject, packagekit, ufw, polkitd, bubblewrap, xdg-dbus-proxy, flatpak, gir1.2-flatpak-1.0, wtype, wireplumber, libarchive-tools, 7zip, rsync, plymouth, fonts-quicksand, fonts-vazirmatn-variable, fonts-inter, fonts-roboto-unhinted, fonts-manrope, fonts-open-sans, fonts-jetbrains-mono, librsvg2-common, adwaita-icon-theme, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, systemd"
+deps="python3, libglib2.0-bin, python3-gi, python3-gi-cairo, python3-psutil, python3-icalendar, python3-dateutil, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-gtk4layershell-1.0, gir1.2-webkit-6.0, gir1.2-gtksource-5, gir1.2-vte-3.91, gir1.2-nm-1.0, gir1.2-packagekitglib-1.0, gir1.2-poppler-0.18, gir1.2-secret-1, gir1.2-polkit-1.0, wayfire, cage, greetd, gtklock, swayidle, wlr-randr, wl-clipboard, grim, slurp, wf-recorder, python3-cryptography, libqrencode4, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, brightnessctl, ddcutil, wlsunset, pipewire-pulse, pulseaudio-utils, network-manager, bluez, upower, udisks2, eject, packagekit, ufw, polkitd, bubblewrap, xdg-dbus-proxy, flatpak, gir1.2-flatpak-1.0, wtype, wireplumber, libarchive-tools, 7zip, rsync, plymouth, fonts-quicksand, fonts-vazirmatn-variable, fonts-inter, fonts-roboto-unhinted, fonts-manrope, fonts-open-sans, fonts-jetbrains-mono, librsvg2-common, adwaita-icon-theme, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, systemd"
 control() { printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: Ashref OS <packages@ashref-os.invalid>\nSection: misc\nPriority: optional\n%sDescription: %s\n' "$1" "$VERSION" "$2" "$3" "$4"; }
 # What this version brings, in a sentence or two: the first paragraph under the newest heading of CHANGELOG.md. It travels
 # in the signed package list, so that a computer can show it before anything is installed.

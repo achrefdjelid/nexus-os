@@ -11,9 +11,9 @@ import time
 
 import cairo
 
-from ..core import focus, motion, ui
+from ..core import focus, liquid, motion, recording, ui, weather
 from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, Pango, box, label
-from . import glass
+from . import glass, pins
 from .glass import Graphene, Gsk
 from .layer import EDGES, Layer, attach
 from .tray import Menu
@@ -115,7 +115,8 @@ class AppIcon(Gtk.Widget):
 
     def do_snapshot(self, snapshot):
         s = self.size
-        factor = (1 + (self.GROW - 1) * self.grow) * (1 - 0.12 * self.press)
+        more = 0.06 if liquid.state.on else self.GROW - 1        # there the drop of glass shows where the pointer is
+        factor = (1 + more * self.grow) * (1 - 0.12 * self.press)
         lift = -math.sin(self.hop * math.pi) * s * 0.26
         if factor == 1 and lift == 0:
             self.rest.snapshot(snapshot, s, s)
@@ -208,11 +209,16 @@ class Task(Gtk.Button):
             g = Gtk.GestureClick(button=n)
             g.connect("released", lambda _g, _n, _x, _y, fn=fn: fn())
             self.add_controller(g)
-        drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
-        drag.connect("prepare", lambda *_: Gdk.ContentProvider.new_for_value(GObject.Value(str, f"task:{self.app_id}")))
-        drag.connect("drag-begin", lambda d, _drag: d.set_icon(self.icon.large, bar.icon_size // 2, bar.icon_size // 2))
-        self.add_controller(drag)
+        if info is not None:
+            pins.draggable(self, bar.shell, info.get_id(), "bar", lambda: self.add_css_class("lifted"), self.let_down, bar.icon_size)
         self.update(views)
+
+    def let_down(self, landed: str):
+        """After it was carried: let go away from the bar, it no longer has a place there."""
+        self.remove_css_class("lifted")
+        s = self.bar.shell.settings
+        if landed != "bar" and self.info.get_id() in (have := [i.get_id() for p in s.get("panel.pinned") if (i := ui.find_app(p))]):
+            s.set("panel.pinned", [i for i in have if i != self.info.get_id()])
 
     def name(self) -> str:
         return self.info.get_display_name() if self.info else (self.views[0]["title"] if self.views else self.app_id)
@@ -289,7 +295,7 @@ class Taskbar(Gtk.Window):
         self.build(gap)
         tasks = [(shell.windows, "changed", self.load_tasks)]
         rest = [(shell.windows, "workspace", self.load_spaces), (shell.status, "changed", self.load_status), (shell.tray, "changed", self.load_tray),
-                (shell.notifications, "changed", self.load_badge), (shell.updates, "changed", self.load_update)]
+                (shell.notifications, "changed", self.load_badge), (shell.updates, "changed", self.load_update), (shell.weather, "changed", self.load_sky), (shell.recorder, "changed", self.load_film)]
         wanted = tasks if role == "dock" else rest if role == "top" else tasks + rest
         self.hooks = [(o, o.connect(sig, lambda *_, fn=fn: fn())) for o, sig, fn in wanted]
         self.off = s.on_change(self.on_setting)
@@ -298,6 +304,11 @@ class Taskbar(Gtk.Window):
             f()
         if role != "dock":
             self.tick()
+        if role == "top":
+            self.landing = pins.Landing(self, self.kept, False, "top", lambda: list(self.kept_apps.items()), self.take_top, lambda: monitor.get_geometry().width * 0.22, 30)
+            self.load_kept()
+        else:
+            self.landing = pins.Landing(self, self.row, self.upright, "bar", lambda: [(t.info.get_id() if t.info else k, t) for k in self.order if (t := self.tasks.get(k))], self.take, self.most, self.icon_size)
         self.connect("realize", lambda *_: GLib.idle_add(self.shape))
         self.connect("notify::default-width", lambda *_: GLib.idle_add(self.shape))
         if self.style in ("islands", "dock"):
@@ -339,11 +350,14 @@ class Taskbar(Gtk.Window):
             find.connect("clicked", lambda *_: shell.toggle("launcher", self.monitor))
             if self.role != "top":
                 head.append(find)
-        self.spaces = box(spacing=0, css=("spaces",), halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, **way)
+        self.spaces = liquid.Row(chosen=lambda k: k.has_css_class("on"), grow=2, spacing=0, css=("spaces",), halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, **way)
         self.spaces.set_visible(False)
         head.append(self.spaces)
+        self.kept, self.kept_apps = liquid.Row(hover=True, radius=12, spacing=2, css=("kept",), valign=Gtk.Align.CENTER), {}      # what was dropped on the bar along the top
+        if self.role == "top":
+            head.append(self.kept)
 
-        self.row = box(spacing=2, **way)
+        self.row = liquid.Row(hover=True, radius=20, face=lambda k: k.icon.get_parent() if hasattr(k, "icon") else k, spacing=2, **way)
         scroller = Gtk.ScrolledWindow(child=self.row, propagate_natural_width=not upright, propagate_natural_height=upright, css_classes=["task-row"],
                                       hscrollbar_policy=Gtk.PolicyType.NEVER if upright else Gtk.PolicyType.EXTERNAL,
                                       vscrollbar_policy=Gtk.PolicyType.EXTERNAL if upright else Gtk.PolicyType.NEVER)
@@ -351,9 +365,6 @@ class Taskbar(Gtk.Window):
             wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
             wheel.connect("scroll", lambda _c, _x, y: scroller.get_hadjustment().set_value(scroller.get_hadjustment().get_value() + y * 60) or True)
             scroller.add_controller(wheel)
-        drop = Gtk.DropTarget.new(str, Gdk.DragAction.MOVE)
-        drop.connect("drop", lambda _t, value, x, y: self.dropped(value, y if upright else x))
-        self.row.add_controller(drop)
         middle = box(scroller, css=("bar-part",), **way)
 
         self.opens: dict[str, list[Gtk.Button]] = {}      # the keys that open a panel; while it is open they stay pressed
@@ -361,13 +372,22 @@ class Taskbar(Gtk.Window):
         self.update = Gtk.Button(child=box(Gtk.Image(icon_name="software-update-available-symbolic"), *([] if upright else [self.update_text]), spacing=6),
                                  css_classes=["nx-update"], visible=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, focus_on_click=False)
         self.update.connect("clicked", lambda *_: shell.do("update"))
-        self.tray = box(spacing=0, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, **way)
-        tail = box(self.update, self.tray, spacing=2, css=("bar-part",), **way)
+        self.film = Gtk.Button(child=box(Gtk.Image(icon_name="media-record-symbolic"), *([] if upright else [label("0:00", ("small", "tnum"), width_chars=5, xalign=0.5)]), spacing=4), css_classes=["nx-film"], visible=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER,
+                               focus_on_click=False, tooltip_text="The screen is being recorded. Click to end it")
+        self.film.connect("clicked", lambda *_: recording.stop())
+        for pill in (self.update, self.film):                # inside the round end of the glass, not over its edge
+            for side, room in ((pill.set_margin_top, 9), (pill.set_margin_bottom, 4)) if upright else ((pill.set_margin_start, 9), (pill.set_margin_end, 4)):
+                side(room)
+        self.tray = liquid.Row(hover=True, spacing=0, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, **way)
+        tail = box(self.update, self.film, self.tray, spacing=2, css=("bar-part",), **way)
         if s.get("bar.assistant"):
             spark = Gtk.Button(icon_name="ashref-spark-symbolic", css_classes=["bar-button", "nx-spark"], has_frame=False, focus_on_click=False, tooltip_text="Assistant (Super + Space)")
             spark.connect("clicked", lambda *_: shell.toggle("assistant", self.monitor))
             self.opens["assistant"] = [spark]
             tail.append(spark)
+        self.sky = Gtk.Button(child=box(spacing=6, valign=Gtk.Align.CENTER, **way), css_classes=["bar-button", "nx-sky"], has_frame=False, focus_on_click=False, visible=False)
+        self.sky.connect("clicked", lambda *_: shell.spawn(["ashref-app", "weather"]))
+        tail.append(self.sky)
         self.status = box(spacing=9, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, **way)
         quick = Gtk.Button(child=self.status, css_classes=["bar-button", "nx-status"], has_frame=False, focus_on_click=False, tooltip_text="Control Center (Super + A)")
         quick.connect("clicked", lambda *_: shell.toggle("quick", self.monitor))
@@ -403,6 +423,7 @@ class Taskbar(Gtk.Window):
             quiet(self, s)
             return
         parts = (head, middle, tail)
+        self.ends = (head, tail)
         if self.style == "islands":
             self.panes = []
             for i, part in enumerate(parts):
@@ -473,6 +494,9 @@ class Taskbar(Gtk.Window):
             spaces = piece("spaces", (head.remove(self.spaces), self.spaces)[1])
             self.spaces.bind_property("visible", spaces, "visible", GObject.BindingFlags.SYNC_CREATE)
             first.append(spaces)
+            kept = piece("kept", (head.remove(self.kept), self.kept)[1])
+            self.kept.bind_property("visible", kept, "visible", GObject.BindingFlags.SYNC_CREATE)
+            first.append(kept)
             seek = piece("search", middle) if find else None
             if seek and where != "center":
                 (first if where == "start" else last).append(seek)
@@ -537,10 +561,15 @@ class Taskbar(Gtk.Window):
         if key in ("panel.pinned", "bar.labels"):
             if self.role != "top":
                 self.load_tasks()
+        elif key == "top.apps":
+            if self.role == "top":
+                self.load_kept()
         elif key == "workspaces.count" and self.role != "dock":
             GLib.timeout_add(400, lambda: self.shell.windows.reload() or self.load_spaces() or False)
         elif key == "panel.clock_24h" and self.role != "dock":
             self.tick()
+        elif key == "bar.weather" and self.role != "dock":
+            self.load_sky()
         elif key.startswith(("notifications.", "display.night_light")) and self.role != "dock":
             self.load_status()
 
@@ -549,7 +578,7 @@ class Taskbar(Gtk.Window):
         surface = self.get_surface()
         if surface is None or self.style == "full" or self.auto:
             return False
-        rects = []
+        rects = [(0, 0, max(1, self.get_width()), max(1, self.get_height()))] if self.shell.carrying else []       # all of the bar can take what is carried
         for p in self.panes:
             ok, b = p.compute_bounds(self)
             if ok and b.get_width() > 1:
@@ -585,7 +614,7 @@ class Taskbar(Gtk.Window):
 
     def conceal(self) -> bool:
         self.hide_timer = 0
-        if self.auto and not self.held and not self.pointer.contains_pointer() and not any(p.is_open() for p in self.shell.panels.values()):
+        if self.auto and not self.held and not self.shell.carrying and not self.pointer.contains_pointer() and not any(p.is_open() for p in self.shell.panels.values()):
             self.glide(self.room - 2)
         return False
 
@@ -690,25 +719,69 @@ class Taskbar(Gtk.Window):
         if t := self.tasks.get(info.get_id()):
             t.icon.start_hopping()
 
-    def dropped(self, value: str, at: float) -> bool:
-        """Dragging an icon along the bar changes the order, and keeps a running application there."""
-        if not value.startswith("task:"):
-            return False
-        moved = self.tasks.get(value.removeprefix("task:"))
-        if moved is None or moved.info is None:
-            return False
-        pinned = [p for p in self.shell.settings.get("panel.pinned") if ui.find_app(p)]
-        ids = [ui.find_app(p).get_id() for p in pinned]
-        ident, place = moved.info.get_id(), 0
-        for key in self.order:
-            t = self.tasks[key]
-            ok, b = t.compute_bounds(self.row)
-            if ok and t is not moved and key in ids and at > (b.get_y() + b.get_height() / 2 if self.upright else b.get_x() + b.get_width() / 2):
-                place += 1
-        ids = [i for i in ids if i != ident]
-        ids.insert(place, ident)
-        self.shell.settings.set("panel.pinned", ids)
-        return True
+    def most(self) -> float:
+        """How long the row of icons may get before it has to move under the pointer."""
+        geo = self.monitor.get_geometry()
+        if self.role == "dock":
+            return (geo.height if self.upright else geo.width) * 0.62
+        rest = sum((p.get_height() if self.upright else p.get_width()) for p in self.ends)
+        return (self.get_height() if self.upright else self.get_width()) - rest - 40
+
+    def take(self, ident: str, place: int, instead: str | None) -> None:
+        """Keep an application at a place of the bar. The place counts running applications too, which are not kept."""
+        have = [i.get_id() for p in self.shell.settings.get("panel.pinned") if (i := ui.find_app(p))]
+        shown = [t.info.get_id() if t.info else k for k in self.order if (t := self.tasks.get(k))]
+        self.shell.settings.set("panel.pinned", pins.among(have, shown, ident, place, instead))
+
+    def take_top(self, ident: str, place: int, instead: str | None) -> None:
+        self.shell.settings.set("top.apps", pins.placed([i for i in self.shell.settings.get("top.apps") if ui.find_app(i)], ident, place, instead))
+
+    def load_kept(self):
+        """The applications on the bar along the top, as small icons after the workspaces."""
+        for b in self.kept_apps.values():
+            self.kept.remove(b)
+        self.kept_apps = {}
+        s = self.shell.settings
+        for ident in s.get("top.apps"):
+            info = ui.find_app(ident)
+            if info is None:
+                continue
+            icon = AppIcon(ui.icon_for(info.get_id()), max(18, round(self.thick * 0.56)), self.monitor, s)
+            b = Gtk.Button(child=icon, css_classes=["bar-button", "kept-app"], has_frame=False, focus_on_click=False, valign=Gtk.Align.CENTER, tooltip_text=info.get_display_name())
+            lively(b, icon)
+            b.connect("clicked", lambda _b, info=info: self.front_or_start(info))
+
+            def off(landed="", ident=ident):
+                if landed != "top":
+                    s.set("top.apps", [i for i in s.get("top.apps") if i != ident])
+
+            def down(landed, b=b, off=off):
+                b.remove_css_class("lifted")
+                off(landed)
+            g = Gtk.GestureClick(button=3)
+            g.connect("released", lambda _g, _n, _x, _y, b=b, info=info, off=off: self.hold(popup_menu(b, [[("Open", lambda: self.shell.launch(info))], [("Remove from the top bar", off)]], self.at["tip"])))
+            b.add_controller(g)
+            pins.draggable(b, self.shell, info.get_id(), "top", lambda b=b: b.add_css_class("lifted"), down, 32)
+            self.kept.append(b)
+            self.kept_apps[info.get_id()] = b
+        self.kept.set_visible(bool(self.kept_apps))
+        quiet(self.kept, s)
+        GLib.idle_add(self.shape)
+
+    def front_or_start(self, info):
+        views = next((v for g, v in self.shell.windows.by_app().items() if (i := ui.find_app(g)) and i.get_id() == info.get_id()), [])
+        self.shell.windows.click(views) if views else self.shell.launch(info)
+
+    def carry(self, on: bool):
+        """Something is being carried: the whole bar listens, also where it shows nothing."""
+        if self.role == "top":
+            self.kept.set_visible(on or bool(self.kept_apps))
+        self.region = None
+        self.shape()
+        if self.auto:                                     # one that hides by itself stays in view meanwhile
+            self.reveal() if on else self.later()
+        if not on:
+            self.landing.close(at_once=True)
 
     def load_spaces(self):
         """The desktops as dots; after them the name of the space the person is in, and what is left on its focus timer."""
@@ -781,6 +854,23 @@ class Taskbar(Gtk.Window):
         if s.battery:
             self.status.append(box(Gtk.Image(icon_name=s.battery["icon"]), label(f"{s.battery['percent']}%", "small"), spacing=4, vertical=self.upright))
         quiet(self.status, self.shell.settings)
+
+    def load_film(self):
+        now = self.shell.recorder.now
+        self.film.set_visible(bool(now))
+        if now and (text := self.film.get_child().get_first_child().get_next_sibling()):
+            text.set_label(self.shell.recorder.time)
+
+    def load_sky(self):
+        """The weather beside the buttons, once a town was chosen."""
+        now, inner = self.shell.weather.now, self.sky.get_child()
+        self.sky.set_visible(bool(now) and self.shell.settings.get("bar.weather"))
+        if now:
+            ui.clear(inner)
+            inner.append(Gtk.Image(icon_name=weather.icon(now["now"]["code"], now["now"]["day"])))
+            inner.append(label(weather.degrees(now["now"]["temp"]), ("small", "tnum"), xalign=0.5))
+            self.sky.set_tooltip_text(f"{now['place']['name']}: {weather.words(now['now']['code'])}, {weather.degrees(now['now']['temp'])}")
+            quiet(inner, self.shell.settings)
 
     def load_tray(self):
         ui.clear(self.tray)

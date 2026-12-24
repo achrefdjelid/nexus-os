@@ -17,7 +17,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango  # noqa: E402,F401
 
-from . import fonts, forms, iconset, motion, paths, theme, wfconfig  # noqa: E402
+from . import fonts, forms, iconset, liquid, motion, paths, theme, wfconfig  # noqa: E402
 from .config import Settings  # noqa: E402
 from .log import setup  # noqa: E402
 from .scroll import smooth  # noqa: E402
@@ -85,6 +85,7 @@ class Styler:
         Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-decoration-layout", forms.of(s, "controls"))
         self.extra.load_from_string(fonts.css(s) + motion.css(s))
         self.set_type()
+        liquid.prepare(s)
         if self.app:
             Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-enable-animations", motion.on(s, "pages"))
 
@@ -184,18 +185,6 @@ def find_app(app_id: str):
                 _apps.setdefault(wm.lower(), a)
     key = app_id.lower().removesuffix(".desktop")
     return _apps.get(key) or next((a for k, a in _apps.items() if k.rsplit(".", 1)[-1] == key), None)
-
-
-OWN_START = {"/usr/lib/ashref/brave": ("brave-browser", "brave-browser-stable")}
-
-
-def started_our_way(argv: list[str]) -> list[str]:
-    """The same command through the starter this system has for the program. Copies of a menu entry on the desktop and the web
-    applications that Brave installs name the program itself; without its starter it asks for the password of the keyring."""
-    for starter, names in OWN_START.items():
-        if argv and argv[0].startswith("/") and argv[0].rsplit("/", 1)[1] in names and os.access(starter, os.X_OK):
-            return [starter, *argv[1:]]
-    return argv
 
 
 def fit(width: int, height: int) -> tuple[int, int]:

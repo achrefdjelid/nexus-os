@@ -96,6 +96,11 @@ def main() -> int:
         layout, variant = system_keyboard()
         s.update({"input.kb_layout": layout, "input.kb_variant": variant})
     keep_model(s)
+    mark = wfconfig.glass_mark()                 # the compositor that starts now knows the glass plugin, if it is there
+    try:
+        mark.touch() if wfconfig.GLASS.is_file() else mark.unlink(missing_ok=True)
+    except OSError:
+        pass
     wfconfig.write(s, software or safe, testing=paths.testing())
     return 0
 

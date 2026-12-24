@@ -4,9 +4,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ..core import fileops, motion, places, theme, ui
-from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, box
-from . import glass, widgets
+from ..core import fileops, launchers, looks, motion, places, theme, ui
+from ..core.ui import Gdk, Gio, GLib, Gtk, box
+from . import glass, pins, widgets
 from .icons import Field, Icon
 from .layer import Layer, attach
 from .taskbar import popup_menu
@@ -20,7 +20,7 @@ class Desktop(Gtk.Window):
         self.shell, self.monitor, self.primary = shell, monitor, primary
         self.timers: list[int] = []
         attach(self, "background", "top bottom left right", "desktop", monitor, exclusive=-1, keyboard="demand")
-        self.wall_due = 0
+        self.wall_due = self.room_due = 0
         self.picture = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
         self.layer = Gtk.Overlay(child=self.picture)
         self.icons = Field(shell.settings)
@@ -39,12 +39,13 @@ class Desktop(Gtk.Window):
         self.layer.add_controller(click)
         self.folder = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP) or Path.home() / "Desktop")
         drop = Gtk.DropTarget(actions=Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
-        drop.set_gtypes([Gdk.FileList, GObject.TYPE_STRING])
+        drop.set_gtypes([Gdk.FileList, pins.Carried])
         drop.connect("drop", self.dropped)
         self.layer.add_controller(drop)
         self.watches = []
         self.naming: Path | None = None
         self.off = shell.settings.on_change(self.on_setting)
+        self.resized = monitor.connect("notify::geometry", lambda *_: self.look_again())
         self.load_wallpaper()
         if primary:
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -79,6 +80,7 @@ class Desktop(Gtk.Window):
         for w, gap in ((self.icons, 6), (self.widgets, 16)):
             for side in ("top", "bottom", "start", "end"):
                 getattr(w, f"set_margin_{side}")(room[side] + gap)
+        self.look_again()
 
     def open(self, path: Path | None):
         """Open the trash (None); start a launcher the user trusts (see fileops.trusted_launcher); open anything else in its application."""
@@ -94,6 +96,10 @@ class Desktop(Gtk.Window):
 
     def dispose_desktop(self):
         self.off()
+        self.monitor.disconnect(self.resized)
+        if self.room_due:
+            GLib.source_remove(self.room_due)
+            self.room_due = 0
         self.stop_timers()
         for w in self.watches:
             w.cancel()
@@ -104,6 +110,8 @@ class Desktop(Gtk.Window):
             self.wall_due = GLib.idle_add(self.load_wallpaper)
         if self.primary and key in ("desktop.icons", "desktop.trash", "desktop.icon_size", "appearance.font_size", "appearance.text_scale"):
             self.load_icons()
+        if key in ("appearance.font_size", "appearance.text_scale"):
+            self.look_again()
         if self.primary and key == "desktop.places":
             self.icons.settle()
         if self.primary and key in ("desktop.widgets", "plugins.enabled", "panel.clock_24h", "appearance.template"):
@@ -125,7 +133,7 @@ class Desktop(Gtk.Window):
                         _f, w, h = GdkPixbuf.Pixbuf.get_file_info(str(p))
                         k = max(want[0] / w, want[1] / h)
                         picture = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), round(w * min(k, 1)), round(h * min(k, 1)), True)
-                        soft = glass.frosted(picture, geo.width, geo.height)
+                        soft = glass.frosted(picture, geo.width, geo.height, 9 if looks.of(self.shell.settings.get("appearance.template")).liquid else 48)
                         return picture, soft, glass.brightness(soft)
                     except (GLib.Error, ZeroDivisionError) as e:
                         self.shell.log.warning("wallpaper %s: %s", p, e)
@@ -298,14 +306,19 @@ class Desktop(Gtk.Window):
                 return None
             self.icons.grabbed, self.icons.hold = child, (x, y)
             if path is None:                             # the trash can be moved about, but it is no file
-                return Gdk.ContentProvider.new_for_value(GObject.Value(str, "desktop-icon"))
+                return pins.provider(pins.Carried("", "trash"))
             return Gdk.ContentProvider.new_for_value(Gdk.FileList.new_from_list([Gio.File.new_for_path(str(p)) for p in (self.selected() if child.is_selected() else [path])]))
         drag.connect("prepare", prepare)
-        drag.connect("drag-begin", lambda d, _drag: d.set_icon(Gtk.WidgetPaintable.new(child).get_current_image(), round(self.icons.hold[0]), round(self.icons.hold[1])))
-        drag.connect("drag-end", lambda *_: setattr(self.icons, "grabbed", None))
+        drag.connect("drag-begin", lambda d, _drag: self.shell.carry(path is not None and path.suffix == ".desktop") or self.picture_of(d, child))
+        drag.connect("drag-end", lambda *_: self.shell.carry(False) or setattr(self.icons, "grabbed", None))
         child.add_controller(drag)
         self.icons.add(child)
         return child
+
+    def picture_of(self, drag, child):
+        """What hangs on the pointer: the picture alone. Several icons that are carried together show the one that was taken hold of."""
+        size = child.image.get_width(), child.image.get_height()
+        drag.set_icon(Gtk.WidgetPaintable.new(child.image).get_current_image(), size[0] // 2, size[1] // 2)
 
     # -- names
     def rename(self, path: Path):
@@ -368,6 +381,18 @@ class Desktop(Gtk.Window):
             px, py = self.layer.translate_coordinates(self.icons, x, y) or (x, y)
             self.icons.shift(px, py)
             return True
+        if isinstance(files, pins.Carried):              # an application: out of the menu it comes here, off a bar it is only taken away
+            info = ui.find_app(files.ident) if files.source == "menu" else None
+            if info is None:
+                return False
+            try:
+                launchers.put(info, self.folder)
+            except (OSError, TypeError) as e:
+                self.shell.notifications.post("Couldn't add it to the desktop", str(e), "dialog-error-symbolic")
+            px, py = self.layer.translate_coordinates(self.icons, x, y) or (x, y)
+            self.icons.expect(Path(info.get_filename()).name, px, py)
+            files.landed = "desktop"
+            return True
         if not isinstance(files, Gdk.FileList):
             return False
         sources = [Path(f.get_path()) for f in files.get_files() if f.get_path()]
@@ -422,7 +447,44 @@ class Desktop(Gtk.Window):
         for _p, w in self.shell.plugins.call("widget"):
             if isinstance(w, Gtk.Widget) and w.get_parent() is None:
                 self.widgets.append(self.framed(box(w, css=("w-body",))))
+        self.leave_out()
         self.icons.settle()
+
+    def look_again(self):
+        """The display, the bars or the letters have another size: see which widgets have room now. A moment later, once GTK has the new
+        letters, and once for several changes."""
+        if not self.primary:
+            return
+        if self.room_due:
+            GLib.source_remove(self.room_due)
+        self.room_due = GLib.timeout_add(300, self.make_room)
+
+    def make_room(self) -> bool:
+        self.room_due = 0
+        self.leave_out()
+        self.icons.settle()
+        return False
+
+    def leave_out(self):
+        """On a low display the widgets that say least are left out, so that none is cut off at the edge."""
+        names = [n for n in self.shell.settings.get("desktop.widgets") if n in widgets.BUILD]
+        some, child = [], self.widgets.get_first_child()
+        while child:
+            some.append(child)
+            child.set_visible(True)                      # one that was left out before measures nothing
+            child = child.get_next_sibling()
+        by_name = dict(zip(names, some))
+        # A taskbar at the bottom spans the display; the dock of the studio stands in the middle, beside the widgets. `tall` counts one gap too many.
+        below = self.widgets.get_margin_bottom() - self.widgets.get_spacing() if self.shell.settings.get("bar.layout") == "taskbar" else 8
+        room = self.monitor.get_geometry().height - self.widgets.get_margin_top() - below
+        wide = self.widgets.measure(Gtk.Orientation.HORIZONTAL, -1)[1] - self.widgets.get_margin_start() - self.widgets.get_margin_end()
+        tall = sum(w.measure(Gtk.Orientation.VERTICAL, wide)[1] + self.widgets.get_spacing() for w in some)
+        for w in [*(by_name[n] for n in ("storage", "system", "performance") if n in by_name), *reversed(some)]:
+            if tall <= room or len(some) == 1:
+                break
+            if w.get_visible():
+                tall -= w.measure(Gtk.Orientation.VERTICAL, wide)[1] + self.widgets.get_spacing()
+                w.set_visible(False)
 
     def beside_icons(self) -> list[tuple]:
         """Where the widgets lie, seen from the icons. Asked before GTK has placed them, so it is worked out from their size."""
@@ -431,6 +493,9 @@ class Desktop(Gtk.Window):
         child = w.get_first_child()
         wide = w.measure(Gtk.Orientation.HORIZONTAL, -1)[1] - w.get_margin_start() - w.get_margin_end()
         while child:
+            if not child.get_visible():
+                child = child.get_next_sibling()
+                continue
             tall = child.measure(Gtk.Orientation.VERTICAL, wide)[1]
             out.append((x - wide, y, wide, tall))
             y += tall + w.get_spacing()
@@ -439,10 +504,10 @@ class Desktop(Gtk.Window):
 
     def framed(self, content: Gtk.Widget) -> Gtk.Widget:
         """A widget's content on a pane of glass that leans towards the pointer."""
-        pane = glass.Pane("nx-widget", monitor=self.monitor, inlaid=True)
+        pane = glass.Pane("nx-widget", monitor=self.monitor, inlaid=True, radius=looks.of(self.shell.settings.get("appearance.template")).corners["bar"])
         pane.append(content)
         pane.set_hexpand(True)
-        return glass.Tilt(pane, angle=0, radius=20)
+        return glass.Tilt(pane, angle=0, radius=looks.of(self.shell.settings.get("appearance.template")).corners["bar"])
 
     def every(self, seconds: int, fn):
         fn()

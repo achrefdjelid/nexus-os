@@ -138,6 +138,18 @@ section i { width: 10px; height: 10px; border-radius: 50%; }
 .f-blocks .tile i { width: 38px; height: 38px; border-radius: 11px; font-size: 18px; box-shadow: none; background: var(--nx-accent-fill); color: var(--nx-accent-ink); }
 .f-blocks .tile i:has(img) { background: var(--nx-pill); }
 
+/* Liquid Glass: panes of clear glass with a bright edge on the picture, the sites in cubes of glass */
+.f-stream main { grid-template-columns: minmax(300px, 780px); gap: 20px; }
+.f-stream header, .f-stream nav, .f-stream section, .f-stream form { background: linear-gradient(168deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.04) 40%, rgba(255, 255, 255, 0.02) 70%, rgba(255, 255, 255, 0.24)), color-mix(in srgb, var(--nx-window) 80%, transparent); box-shadow: inset 0 1px 0 0 var(--nx-edge), inset 0 0 0 1px var(--nx-edge-soft), 0 14px 34px var(--nx-lift); }
+.f-stream header { border-radius: 44px; padding: 20px 38px 22px; justify-content: space-between; }
+.f-stream .hello { text-align: right; }
+.f-stream .clock { font-size: 82px; font-weight: 700; letter-spacing: -0.04em; background: linear-gradient(to bottom, var(--nx-fg) 34%, var(--nx-accent-text) 78%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.f-stream form { border-radius: 99px; }
+.f-stream nav { border-radius: 40px; padding: 18px; }
+.f-stream .tile { border-radius: 28px; }
+.f-stream .tile i { border-radius: 19px; color: var(--nx-fg); background: linear-gradient(168deg, rgba(255, 255, 255, 0.70), rgba(255, 255, 255, 0.12) 46%, rgba(255, 255, 255, 0.44)); box-shadow: inset 0 1.5px 0 0 var(--nx-edge), inset 0 0 0 1px var(--nx-edge-soft), inset -5px -7px 12px -5px rgba(255, 154, 98, 0.40), inset 6px -7px 12px -5px rgba(90, 160, 255, 0.46), 0 7px 14px var(--nx-lift); }
+.f-stream section { border-radius: 99px; padding: 12px 24px; }
+
 /* Ember: thin figures large on the picture's foot, the sites as a row of cards */
 .f-foot main { grid-template-columns: minmax(300px, 900px); align-content: end; gap: 16px; padding-bottom: 40px; }
 .f-foot header { justify-self: start; border-radius: 40px; padding: 22px 36px 24px; gap: 30px; }

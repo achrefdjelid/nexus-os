@@ -1,9 +1,14 @@
 """The link to a phone. KDE Connect does the work (ashref-phone.service); this talks to it over the session bus."""
 from __future__ import annotations
 
-from . import system
+import contextlib
+import re
+import subprocess
+
+from . import paths, system
 
 NAME, ROOT = "org.kde.kdeconnect", "/modules/kdeconnect"
+KEPT = paths.CONFIG.parent / "kdeconnect"        # its own settings
 
 
 def _call(path: str, interface: str, method: str, signature: str = "", *args):
@@ -41,6 +46,9 @@ def look() -> None:
 def device(ident: str, method: str) -> None:
     if method not in ("requestPairing", "acceptPairing", "cancelPairing", "unpair"):
         raise ValueError(method)
+    if method in ("requestPairing", "acceptPairing"):
+        with contextlib.suppress(OSError, ValueError):
+            _no_secrets(ident)                              # before the pairing, which is when KDE Connect reads it
     _call(f"{ROOT}/devices/{ident}", f"{NAME}.device", method)
 
 
@@ -55,3 +63,34 @@ def clipboard(ident: str) -> None:
 def send(ident: str, uris: list[str]) -> None:
     for uri in uris:
         _call(f"{ROOT}/devices/{ident}/share", f"{NAME}.device.share", "shareUrl", "s", uri)
+
+
+# -- copied passwords stay on this computer
+def paired() -> list[str]:
+    """The ids of the phones that were paired, from KDE Connect's own list; it needn't run."""
+    try:
+        return re.findall(r"^\[([\w-]+)\]\s*$", (KEPT / "trusted_devices").read_text("utf-8", "replace"), re.M | re.A)
+    except OSError:
+        return []
+
+
+def _no_secrets(ident: str) -> bool:
+    """KDE Connect shares the clipboard, and also what is marked as a password unless it is told not to. True when that was written now;
+    a choice that is there already stays."""
+    if not re.fullmatch(r"[\w-]+", ident, re.A):
+        raise ValueError(ident)
+    at = KEPT / ident / "kdeconnect_clipboard" / "config"
+    lines = at.read_text().splitlines() if at.exists() else []
+    if any(x.split("=", 1)[0].strip() == "sendPassword" for x in lines):
+        return False
+    if "[General]" not in lines:
+        lines.insert(0, "[General]")
+    lines.insert(lines.index("[General]") + 1, "sendPassword=false")
+    paths.atomic_write(at, "\n".join(lines) + "\n")
+    return True
+
+
+def keep_secrets() -> None:
+    """For every paired phone. The link starts again when something was written, because it reads its settings only then. Not on the main loop."""
+    if any([_no_secrets(i) for i in paired()]):
+        subprocess.run(["systemctl", "--user", "try-restart", "ashref-phone.service"], capture_output=True, timeout=60, check=False)

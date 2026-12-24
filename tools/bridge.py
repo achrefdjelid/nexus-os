@@ -61,7 +61,7 @@ def main() -> None:
         assert line in text
         pre.write_text(text.replace(line, "").replace("nexus-extras.timer nexus-restore.service >", "nexus-extras.timer nexus-restore.service nexus-to-ashref.service >"))
         subprocess.run(["chmod", "-R", "u+rwX,go+rX,go-w", str(d)], check=True)
-        subprocess.run(["dpkg-deb", "--root-owner-group", "-Zzstd", "--build", str(d), str(a.out / f"nexus-desktop_{version}.deb")], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-Zxz", "-z9", "--build", str(d), str(a.out / f"nexus-desktop_{version}.deb")], check=True, stdout=subprocess.DEVNULL)
     shutil.copy2(next(a.old.rglob("nexus-branding_*.deb")), a.out)
     print(*(f"{p.name}  {p.stat().st_size / 1e6:.0f} MB" for p in sorted(a.out.iterdir())), sep="\n")
 

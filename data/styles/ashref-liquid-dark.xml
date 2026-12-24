@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="ashref-liquid-dark" name="Liquid Glass dark" parent-scheme="Adwaita-dark" version="1.0">
+  <style name="text" foreground="#f6f9fe" background="#0e1522"/>
+  <style name="selection" foreground="#10202f" background="#4089f4"/>
+  <style name="cursor" foreground="#649ff6"/>
+  <style name="current-line" background="#1e2531"/>
+  <style name="current-line-number" foreground="#f6f9fe" background="#1e2531" bold="true"/>
+  <style name="line-numbers" foreground="#828790" background="#0e1522"/>
+</style-scheme>

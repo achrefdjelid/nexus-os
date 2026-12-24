@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Quick Share
+Comment=Files and text between this computer and a phone nearby
+Exec=ashref-app share %F
+Icon=org.ashrefos.Share
+Categories=Network;FileTransfer;
+Keywords=phone;send;receive;airdrop;qr;
+StartupWMClass=org.ashrefos.Share
+Terminal=false

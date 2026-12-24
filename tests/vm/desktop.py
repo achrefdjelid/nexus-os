@@ -53,7 +53,7 @@ print(sorted(n for n in names if not theme.has_icon(n)))
 '''
 ALLOW, DECLINE = (907, 605), (972, 605)   # the keys of the assistant's question, right above its field (Atelier, 1280 x 800)
 APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "notes", "images", "media", "monitor", "store", "archive", "backup",
-        "clock", "reader", "screenshot", "welcome", "hub", "workspace", "settings"]
+        "clock", "reader", "screenshot", "welcome", "hub", "workspace", "vault", "weather", "share", "recorder", "memos", "settings"]
 
 
 def settings_pages() -> list[str]:
@@ -658,6 +658,7 @@ class Desktop:
                 "for n in range(3): x.move_to(40, 80); x.set_font_size(24); x.show_text(f'Page {n + 1}'); x.show_page()\nc.finish()\n")
         arguments = {"browser": [f"file://{home}/qa/page.html"], "editor": [f"{home}/qa/notes.txt"], "images": [f"{home}/qa/swatch.png"],
                      "archive": [f"{home}/qa/bundle.zip"], "media": [f"{home}/qa/tone.wav"], "files": [f"{home}/qa"], "reader": [f"{home}/qa/paper.pdf"]}
+        room = self.output()["workarea"]["height"]
         for app in APPS:
             started = time.time()
             self.ush(f"rm -f /tmp/app-{app}.log")
@@ -690,6 +691,8 @@ class Desktop:
             log = self.ush(f"cat /tmp/app-{app}.log 2>/dev/null")
             if "Traceback" in log or "CRITICAL" in log:
                 extra = log[-400:]
+            elif self.geo(app)[3] > room:
+                extra = f"higher than the room on the screen: {self.geo(app)} > {room}"
             self.check(f"{app} opens a window ({took:.1f} s) without errors", extra == "", extra)
             self.shot(f"app-{app}")
             self.py(f"from ashref.core.wayfire import Wayfire\nw = Wayfire()\n[w.close_view(v['id']) for v in w.views() if v['id'] == {v['id']}]")
@@ -1239,6 +1242,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.shot("welcome")
         self.py(put + "s.set('session.welcomed', False)")
         x, y, w, h = self.settle("welcome")
+        self.check("the welcome window fits on the screen", h <= self.output()["workarea"]["height"], (x, y, w, h))
         self.vm.click(x + 60, y + h - 34)
         self.step("the tour can be skipped", self.wait_gone, "welcome", 8)
         self.check("and does not come back by itself", self.setting("session.welcomed") is True)
@@ -1281,6 +1285,52 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.vm.shell("assistant", user=USER)
         self.ush("rm -f ~/made-by-the-assistant; pkill -f /tmp/model.py; true")
         self.py(put + "s.update({'ai.provider': 'local-commands', 'ai.ollama_model': '', 'ai.ollama_url': 'http://127.0.0.1:11434'})")
+
+    def daily(self) -> None:
+        """The vault, the weather, Quick Share, a recording and a voice memo."""
+        self.close_all()
+        code = lambda text: self.py("import sys; sys.path.insert(0, '/usr/lib/ashref')\n" + text)
+        rules = lambda: self.vm.sh("iptables -S ufw-user-input | grep -c ashref-share; ip6tables -S ufw6-user-input | grep -c ashref-share")[1].split()
+        # Quick Share: a door for the time of the window
+        self.check("the door for Quick Share is closed", rules() == ["0", "0"], rules())
+        self.launch("share")
+        self.step("Quick Share opens its door", self.vm.until, lambda: rules()[0] != "0", 10, 0.5, "the firewall rules")
+        address = self.ush("ip -4 -o addr show scope global | head -1 | awk '{print $4}' | cut -d/ -f1")
+        self.check("the page for the phone answers", "Quick Share" in self.ush(f"curl -s -m 8 http://{address}:47115/"), address)
+        self.check("without the key there is nothing", self.ush(f"curl -s -m 8 -o /dev/null -w '%{{http_code}}' http://{address}:47115/abc/list") == "404")
+        self.ush("pkill -9 -f '[a]shref[.]apps[.]share'")
+        self.step("the door closes, also when the application dies", self.vm.until, lambda: rules() == ["0", "0"], 10, 0.5, "the rules to go")
+        # A recording: sign in the bar's state, a film, nothing left over
+        self.ush("rm -rf ~/qa-film")
+        home = self.ush("echo $HOME")
+        code(f"from ashref.core import recording as r\nr.start({{'output': '', 'area': '', 'sound': 'both', 'rate': 30, 'folder': '{home}/qa-film'}})")
+        time.sleep(6)
+        busy = code("from ashref.core import recording as r\nprint(bool(r.state()))")
+        self.check("the screen is being recorded", busy.endswith("True"), busy)
+        self.shot("recording")
+        code("from ashref.core import recording as r\nr.stop()")
+        self.step("the film is saved", self.vm.until, lambda: "mp4" in self.ush("cat $XDG_RUNTIME_DIR/ashref-recorded.json"), 15, 0.5, "the film")
+        self.check("the film has a size, and no sound mixer is left", int(self.ush("stat -c %s ~/qa-film/*.mp4") or 0) > 5000 and self.ush("pactl list short modules | grep -c ashref_recording") == "0", self.ush("ls -l ~/qa-film; pactl list short modules | tail -4"))
+        # A memo
+        self.launch("memos")
+        time.sleep(1.5)
+        self.vm.key("ctrl+r")
+        time.sleep(3)
+        self.vm.key("ctrl+r")
+        self.step("a voice memo is kept", self.vm.until, lambda: int(self.ush("cat ~/Music/'Voice Memos'/*.ogg 2>/dev/null | wc -c") or 0) > 300, 10, 0.5, "the memo")
+        self.close_all()
+        # The vault: made with the keyboard, nothing readable in the file
+        self.launch("vault")
+        time.sleep(1.5)
+        for _ in range(2):
+            self.vm.type("Blue-Harbor-Kettle-71")
+            self.vm.key("ret")
+            time.sleep(0.5)
+        self.step("a vault is made", self.vm.until, lambda: self.ush("stat -c %a ~/.local/share/ashref/vault.json 2>/dev/null") == "600", 10, 0.5, "the vault's file")
+        self.shot("vault")
+        self.close_all()
+        # No town, no request
+        self.check("the weather asks nothing before a town is chosen", self.setting("weather.place") == {} and self.ush("ls ~/.cache/ashref/weather.json 2>/dev/null") == "")
 
     def session(self) -> None:
         self.close_all()
@@ -1328,7 +1378,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -1354,7 +1404,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "icons", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

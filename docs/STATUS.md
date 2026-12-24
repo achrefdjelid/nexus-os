@@ -1,16 +1,30 @@
-# Status of Ashref OS 4.4.0
+# Status of Ashref OS 4.5.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
-The image of this version, built on 23 December 2026:
+The image of this version, built on 24 December 2026:
 
-    ashref-os-4.4.0-amd64.iso    1654351872 bytes
-    SHA-256  8cecdeb6f394a4f63b84abc8901eec48aa16c9c9575f87df22d67c16712e3b36
+    ashref-os-4.5.0-amd64.iso    1661347840 bytes
+    SHA-256  43b81815b2c27d7bd30fc0bab1457463ce70841983d069301e4356c79fa3ce43
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.4.0: 310 unit tests (13 of them need the installed system and were skipped); the desktop suite, 350 of 355 checks, where the five failures came from the update address that does not exist yet, were corrected, and passed on this image; the update of an installed 4.3.1, 19 of 19; going back to 4.3.1, 6 of 6. The complete desktop suite ran on the build before that correction.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.5.0: 393 unit tests (16 of them need the installed system and were skipped) and the update of an installed 4.3.1 (19 of 19 checks). On the build half an hour before, which differs in one line of the control center: the update of an installed 4.4.0 (13 of 13), the new applications (12 of 12), and the sections of the desktop suite for extras, applications, templates and icons (187 of 189; the two others aimed at the place where a slider had been before, and passed by hand afterwards). The whole desktop suite (377 of 380) and the security suite (58 of 58) ran on a build of the day before, prior to the corrections of a code review.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.4.0
+
+- **Liquid Glass**: seen by night and by day in QEMU with 3D acceleration, with the usual applications, panels, both arrangements of
+  the bars, and while the mark flows. Not tested: a real graphics card, so how fluid it is on one isn't known from a measurement.
+- **Vault**: made, filled, locked, opened again, refused with a wrong password; the file holds none of the words that were put in. The
+  encryption comes from a well-known library (python3-cryptography); the vault itself was not checked by anybody independent.
+- **Quick Share**: a file, a link and a list went both ways with a browser and a command-line program in the place of the phone; wrong keys,
+  other websites and addresses from outside are refused; the firewall closes again when the application is killed. Not tested: a real phone.
+- **Recording**: the whole screen with the sound of the computer and the microphone, for half a minute; the film was read back. Not tested:
+  long recordings, several displays, the encoder's speed on a real computer.
+- **Voice memos**: recorded and played with a tone in the place of a voice. Not tested: a real microphone.
+- **Weather**: asked for one town. The service (Open-Meteo) is run by others and may be out of reach.
+- **Updates**: an installed 4.4.0 and an installed 4.3.1 were each updated to this version with their own updaters.
 
 ## What is new since 4.3.1
 

@@ -277,7 +277,7 @@ class FilesWindow:
         elif chosen:
             section(("Open", "open"), ("Open with…", "open-with"))
             section(("Cut", "cut"), ("Copy", "copy"), ("Rename…", "rename"), ("Move to trash", "trash"))
-            section(("Extract here", "extract") if len(chosen) == 1 and archive.is_archive(chosen[0].get_name()) else ("Compress…", "compress"))
+            section(("Extract here", "extract") if len(chosen) == 1 and archive.is_archive(chosen[0].get_name()) else ("Compress…", "compress"), *([("Send to a phone…", "share")] if all(i.get_file_type() == Gio.FileType.REGULAR for i in chosen) else []))
             section(("Properties", "properties"),)
         else:
             section(("New folder", "new-folder"), ("New file", "new-file"), ("Paste", "paste"))
@@ -520,7 +520,7 @@ class FilesWindow:
         except OSError:
             self.free.set_label("")
         for name, on in (("open", chosen), ("open-with", len(chosen) == 1), ("cut", chosen and p), ("copy", chosen), ("rename", len(chosen) == 1 and p),
-                         ("trash", chosen and p), ("delete", chosen), ("compress", chosen and p), ("extract", len(chosen) == 1 and p),
+                         ("trash", chosen and p), ("delete", chosen), ("compress", chosen and p), ("share", chosen and p), ("extract", len(chosen) == 1 and p),
                          ("paste", p is not None), ("new-folder", p is not None), ("new-file", p is not None), ("terminal", p is not None),
                          ("restore", chosen and self.in_trash()), ("empty-trash", self.in_trash() and n)):
             self.win.lookup_action(name).set_enabled(bool(on))
@@ -588,7 +588,7 @@ class FilesWindow:
         add("open", lambda: [self.open_item(i) for i in self.selected()[:12]]); add("open-with", self.open_with)
         add("cut", lambda: self.copy(True), "<Control>x"); add("copy", lambda: self.copy(False), "<Control>c"); add("paste", self.paste, "<Control>v")
         add("rename", self.rename, "F2"); add("trash", self.trash, "Delete"); add("delete", self.delete, "<Shift>Delete")
-        add("new-folder", self.new_folder, "<Control><Shift>n"); add("new-file", self.new_file); add("compress", self.compress)
+        add("new-folder", self.new_folder, "<Control><Shift>n"); add("new-file", self.new_file); add("compress", self.compress); add("share", lambda: GLib.spawn_async(["/usr/bin/ashref-app", "share", *(str(p) for p in self.selected_paths())]))
         add("extract", self.extract); add("properties", self.properties, "<Alt>Return"); add("terminal", self.terminal)
         add("select-all", lambda: self.selection.select_all(), "<Control>a"); add("refresh", lambda: self.go(self.folder, record=False), "F5", "<Control>r")
         add("back", self.go_back, "<Alt>Left"); add("forward", self.go_forward, "<Alt>Right"); add("up", self.go_up, "<Alt>Up", "BackSpace")

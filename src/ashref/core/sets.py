@@ -51,6 +51,12 @@ DEVELOPER = [k for k, s in SETS.items() if s.group == "developer"]
 PHONE_PORTS = "1714:1764"
 NEARBY = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fe80::/10", "fc00::/7")
 
+def share_rules() -> list[tuple[str, list[str]]]:
+    """The door of Quick Share, as arguments for iptables: one port (core/share.py), open to the same addresses."""
+    return [("ip6tables" if ":" in net else "iptables", ["ufw6-user-input" if ":" in net else "ufw-user-input", "-p", "tcp", "-s", net, "--dport", "47115", "-m", "comment", "--comment", "ashref-share", "-j", "ACCEPT"])
+            for net in NEARBY]
+
+
 # -- NVIDIA
 NV_SOURCE, NV_OPTIONS, NV_KEY = Path("/etc/apt/sources.list.d/ashref-nvidia.sources"), Path("/etc/modprobe.d/ashref-nvidia.conf"), Path("/var/lib/dkms/mok.pub")
 NV_SOURCE_TEXT = """# Added by Ashref OS for NVIDIA's own driver, which Debian keeps in its "non-free" section.

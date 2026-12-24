@@ -10,11 +10,11 @@
 .nx-search:focus-within, entry:focus-within { box-shadow: var(--nx-sunk), 0 0 0 2px var(--nx-accent-text); outline: none; }
 .calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
 .rail-pane entry { background-color: transparent; color: var(--nx-rail-fg); }
-switch { background-image: none; background-color: transparent; box-shadow: var(--nx-sunk); }
-switch:checked { box-shadow: inset 3px 3px 6px rgba(20, 40, 84, 0.46); }
+switch { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--nx-fg) 24%, transparent), color-mix(in srgb, var(--nx-fg) 13%, transparent)); background-color: transparent; box-shadow: none; }
+switch:checked { background-image: var(--nx-tab-fill); box-shadow: none; }
 switch > slider { background-color: #f1f5fa; box-shadow: 2px 3px 6px rgba(20, 40, 84, 0.40); }
-scale trough, progressbar trough { min-height: 12px; background-color: transparent; box-shadow: var(--nx-sunk); }
-scale highlight, progressbar progress { min-height: 12px; }
+scale trough, progressbar trough, levelbar trough { min-height: 12px; }
+scale highlight, progressbar progress, levelbar block { min-height: 12px; }
 .hub-stat, .hub-stat.hue-mint, .hub-stat.hue-ice, .hub-stat.hue-sky, .hub-stat.hue-lilac { color: var(--nx-fg); background-image: none; background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
 .hub-stat .hub-under { color: var(--nx-dim); }
 .hub-stat.hue-ice { color: #ffffff; background-image: linear-gradient(to bottom, #54719f, #4c6896); }

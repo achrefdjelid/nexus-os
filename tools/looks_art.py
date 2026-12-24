@@ -2,7 +2,7 @@
 """The wallpapers of the templates (ashref.core.looks), one for the day and one for the night each. Everything is computed or drawn
 here; no photograph and no other picture goes into them. Needs numpy, pycairo and Pillow.
 
-    looks_art.py [clear aurora clay ember atelier denim haven monolith onyx] [--quick]"""
+    looks_art.py [clear aurora clay ember atelier denim haven monolith onyx liquid] [--quick]"""
 import math
 import sys
 from pathlib import Path
@@ -349,9 +349,52 @@ def onyx():
         save(f"onyx-{'night' if night else 'day'}", img, 0.005)
 
 
+# -- 13: sheets of clear glass that flow over each other; each bends what lies under it and splits the light at its edge
+def at(img, x, y):
+    """The picture at other places than its own, between the pixels."""
+    px, py = np.clip(x * H + W / 2 - 0.5, 0, W - 1.001), np.clip(y * H + H / 2 - 0.5, 0, H - 1.001)
+    i, j = px.astype(np.int32), py.astype(np.int32)
+    u, v = (px - i)[..., None], (py - j)[..., None]
+    return (img[j, i] * (1 - u) + img[j, i + 1] * u) * (1 - v) + (img[j + 1, i] * (1 - u) + img[j + 1, i + 1] * u) * v
+
+
+def liquid():
+    x, y = grid()
+    # place of the crest, height of the wave, its length, where it starts, how thick the glass is, the colour of the light it lets through
+    sheets = [(-0.40, 0.17, 1.9, 0.4, 0.26, "#ffb07a"), (-0.16, 0.20, 1.5, 2.3, 0.24, "#7db4ff"), (0.06, 0.15, 2.1, 4.1, 0.22, "#ff9fc0"), (0.26, 0.18, 1.6, 5.6, 0.25, "#79d6e6"), (0.46, 0.12, 2.3, 1.2, 0.24, "#a9a0ff")]
+    for night in (True, False):
+        img = ramp([(0, "#2b3b56"), (0.45, "#141d2e"), (1, "#080c15")] if night else [(0, "#f1f5fa"), (0.5, "#c9d5e4"), (1, "#9fb2ca")], np.clip(0.42 + x * 0.24 + y * 0.62, 0, 1))
+        for cx, cy, size, color, much in ((-0.62, -0.30, 0.34, "#5b9dff", 0.55), (0.66, 0.30, 0.36, "#ff9a62", 0.50), (0.30, -0.42, 0.26, "#c79bff", 0.40), (-0.30, 0.44, 0.30, "#4cc8dc", 0.40)):
+            img = mix(img, rgb(color), np.exp(-((x - cx) ** 2 + (y - cy) ** 2) / size ** 2) * much * (0.62 if night else 0.80))
+        for crest, high, long, start, thick, color in sheets:
+            wave = crest + high * np.sin(x * long * 2.1 + start) + high * 0.30 * np.sin(x * long * 4.7 + start * 1.7)
+            slope = high * long * 2.1 * np.cos(x * long * 2.1 + start) + high * 0.30 * long * 4.7 * np.cos(x * long * 4.7 + start * 1.7)
+            k = 1 / np.sqrt(1 + slope ** 2)
+            d = (y - wave) * k                                        # how deep in the sheet, its upper edge is at 0
+            low = d - thick * (0.75 + 0.25 * np.sin(x * 2.2 + start))    # its lower edge
+            nx, ny = slope * k, -k                                    # towards the upper edge
+            inside = smooth(-0.0010, 0.0010, d) * (1 - smooth(-0.0010, 0.0010, low))
+            up, down = np.exp(-np.maximum(d, 0) / 0.030), np.exp(np.minimum(low, 0) / 0.036)
+            push = 0.085 * up - 0.110 * down                          # thick at both edges: what is behind is thrown inwards there
+            seen = np.stack([at(img, x - nx * push * s, y - ny * push * s)[..., c] for c, s in enumerate((0.80, 1.0, 1.22))], -1)
+            fall = np.exp(-np.maximum(low, 0) / 0.050) * smooth(-0.001, 0.001, low)
+            img = img * (1 - fall * (0.40 if night else 0.17))[..., None]
+            img = mix(img, rgb(color), np.exp(-((low - 0.030) / 0.026) ** 2) * (0.24 if night else 0.42))      # the light that came through
+            glass_ = mix(seen, F([1, 1, 1]), (0.035 if night else 0.15) + (0.10 if night else 0.24) * up)
+            glass_ = mix(glass_, rgb(color), (0.10 + 0.34 * down) * (0.55 if night else 0.62))
+            lit = np.clip(0.55 - nx * 0.75, 0.15, 1)
+            glass_ = mix(glass_, F([1, 1, 1]), bell(d - 0.0036, 0.0022) * lit * (0.80 if night else 0.98))
+            glass_ = mix(glass_, F([1, 1, 1]), bell(d - 0.020, 0.0085) * lit * (0.18 if night else 0.44))
+            glass_ = mix(glass_, F([1, 1, 1]), bell(low + 0.0034, 0.0020) * (0.42 if night else 0.80))
+            for n, c in enumerate(("#ff8f5a", "#ffd37a", "#7fe0d0", "#6aa6ff")):                               # the rainbow along the lower edge
+                glass_ = mix(glass_, rgb(c), bell(low + 0.012 + n * 0.0052, 0.0034) * np.clip(0.35 + nx * 0.9, 0, 1) * (0.42 if night else 0.55))
+            img = img + (glass_ - img) * inside[..., None]
+        save(f"liquid-{'night' if night else 'day'}", img, 0.003)
+
+
 if __name__ == "__main__":
     if "--quick" in sys.argv:
         W, H = 1280, 720
-    every = {f.__name__: f for f in (clear, aurora, clay, ember, atelier, denim, haven, monolith, onyx)}
+    every = {f.__name__: f for f in (clear, aurora, clay, ember, atelier, denim, haven, monolith, onyx, liquid)}
     for name in [a for a in sys.argv[1:] if a in every] or every:
         every[name]()

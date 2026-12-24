@@ -147,7 +147,9 @@ class Field(Gtk.Widget):
         self.queue_allocate()
 
     def remember(self, now: dict):
-        self.settings.set("desktop.places", {k: list(v) for k, v in now.items()})
+        """Keep these places. Those of icons that are not shown at present stay as they were."""
+        kept = places.cells(self.settings.get("desktop.places"))
+        self.settings.set("desktop.places", {k: list(v) for k, v in {**kept, **now}.items()})
         self.settle()
 
     def shift(self, x: float, y: float):
@@ -161,10 +163,20 @@ class Field(Gtk.Widget):
         if by != (0, 0):
             self.remember(places.move(self.now, [i.key for i in (self.selected() if icon.is_selected() else [icon])], by, self.grid(), self.closed()))
 
+    def expect(self, key: str, x: float, y: float):
+        """An icon with this name is about to come: it belongs into the cell at x, y, if that is free."""
+        if not self.settings.get("desktop.icons") or not getattr(self.get_root(), "primary", True):
+            return                                       # it is not going to be seen here: only the main display shows the files
+        columns, rows = self.grid()
+        at = min(max(0, int(x // self.cell[0])), columns - 1), min(max(0, int(y // self.cell[1])), rows - 1)
+        if key not in self.now and at not in self.now.values() and at not in self.closed():
+            self.remember({**self.now, key: at})
+
     def renamed(self, old: str, new: str):
         """An icon with a new name stays where it is."""
         if self.settings.get("desktop.places") and old in self.now:
-            self.settings.set("desktop.places", {(new if k == old else k): list(v) for k, v in self.now.items()})
+            kept = {**places.cells(self.settings.get("desktop.places")), **self.now, new: self.now[old]}
+            self.settings.set("desktop.places", {k: list(v) for k, v in kept.items() if k != old})
 
     # -- selection
     def selected(self) -> list[Icon]:

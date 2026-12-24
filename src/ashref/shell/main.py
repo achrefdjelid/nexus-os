@@ -12,7 +12,7 @@ import psutil
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, focus, fonts, forms, glprobe, guard, iconset, localai, motion, paths, plugins, rates, snapshots, system, ui, usage, wfconfig
+from ..core import account, brightness, focus, fonts, forms, glprobe, guard, iconset, localai, motion, paths, plugins, rates, recording, snapshots, system, ui, usage, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -38,7 +38,9 @@ from .spaces import Keeper
 from .layer import Strut
 from .taskbar import GAP, Taskbar, dock_edge
 from .tray import Tray
+from .recorder import Recorder
 from .updates import Updates
+from .weather import Weather
 from .windows import Windows
 
 BUS = "org.ashrefos.Shell"
@@ -50,7 +52,7 @@ XML = f"""<node><interface name="{BUS}">
 PANELS = {"launcher": Launcher, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
           "power-menu": PowerMenu, "shortcuts": Shortcuts}
 WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "display.fast", "power.screen_off_after")
-BAR_IN_PLACE = ("bar.labels",)      # settings the taskbar takes up without being built again
+BAR_IN_PLACE = ("bar.labels", "top.apps", "side.places")      # settings the taskbar takes up without being built again
 SIGNOUT = "ashref-session.target"
 
 
@@ -63,6 +65,7 @@ class Shell(Adw.Application):
         self.privacy: Privacy | None = None
         self.panels: dict[str, layer.Overlay] = {}
         self.bars: dict = {}
+        self.carrying = False            # see shell/pins.py
         self.hints = Hints()
         self.apps_timer = 0
         self.app_monitor = ui.Gio.AppInfoMonitor.get()
@@ -89,6 +92,8 @@ class Shell(Adw.Application):
         self.plugins.sync(self.settings.get("plugins.enabled"), plugins.discover())
         self.notifications = Notifications(self)
         self.updates = Updates(self)
+        self.weather = Weather(self)
+        self.recorder = Recorder(self)
         self.osd = Osd(self)
         self.agent = Agent(self)
         self.agent.start()
@@ -480,10 +485,19 @@ class Shell(Adw.Application):
     def panel_shown(self, panel, on: bool):
         """The key in the bar that opens a panel stays pressed while the panel is there."""
         name = next((k for k, p in self.panels.items() if p is panel), "")
+        if on and name == "quick" and self.notifications.popups:
+            self.notifications.popups.clear()                   # they would lie on the panel, and it lists them anyway
         for monitor, bars in self.bars.items():
             for bar in bars:
                 if hasattr(bar, "show_open"):
                     bar.show_open(name, on and (panel.monitor is None or bar.monitor is panel.monitor))
+
+    def carry(self, on: bool):
+        """An application is on its way with the pointer: every bar makes itself ready to take it."""
+        if on != self.carrying:
+            self.carrying = on
+            for part in [*(b for bars in self.bars.values() for b in bars), *self.sides.values()]:
+                part.carry(on)
 
     def apps_changed(self, *_):
         """Applications came or went. A package's menu entry is unpacked before its program, and an entry without its program
@@ -492,8 +506,10 @@ class Shell(Adw.Application):
             self.apps_timer = 0
             ui.refresh_apps()
             ui.run_async(lambda: guard.refresh(self.settings))
-            for bars in self.bars.values():
-                bars[-1].load_tasks()
+            for bar in (b for bars in self.bars.values() for b in bars):
+                bar.load_kept() if bar.role == "top" else bar.load_tasks()
+            for side in self.sides.values():
+                side.load_places()
             if "launcher" in self.panels:
                 self.panels["launcher"].fill()
             return False
@@ -551,6 +567,8 @@ class Shell(Adw.Application):
         elif action.startswith("focus-"):       # "focus-work", or "focus-work 25" for that many minutes
             name, _, minutes = action.removeprefix("focus-").partition(" ")
             focus.begin(s, name, int(minutes) if minutes.isdigit() else s.get("focus.length"))
+        elif action == "record":                # a key that starts the recorder, and ends a recording
+            recording.stop() if self.recorder.now else self.spawn(["ashref-app", "recorder"])
         elif action in ("screenshot", "screenshot-area"):
             self.screenshot(action.endswith("area"))
         else:
@@ -642,7 +660,7 @@ class Shell(Adw.Application):
             argv = [a.replace("%%", "%") for a in shlex.split(line) if a not in ("%f", "%F", "%u", "%U", "%i", "%c", "%k", "%d", "%D", "%n", "%N", "%v", "%m")]
         except ValueError:
             argv = []
-        argv = ui.started_our_way(argv)
+        argv = guard.started_our_way(argv)
         # The menu learns of a new limit a moment after it was set; the limit counts at once.
         ident = info.get_id() or ""
         if argv and guard.STARTER not in argv and guard.rules_of(self.settings, ident) != guard.ALL and not (hasattr(info, "get_string") and info.get_string("X-Flatpak")):

@@ -8,6 +8,12 @@
     <icon_name>security-high-symbolic</icon_name>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>
+  <action id="org.ashrefos.system.share">
+    <description>Let devices of the local network reach Quick Share while it is open</description>
+    <message>Authentication is required to open Quick Share to the local network.</message>
+    <icon_name>security-high-symbolic</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
   <action id="org.ashrefos.system.users">
     <description>Manage user accounts</description>
     <message>Authentication is required to manage user accounts.</message>

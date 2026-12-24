@@ -10,10 +10,11 @@ from pathlib import Path
 
 import psutil
 
-from ..core import calendar, fileops, forms, gauges, notes, theme, ui
+from ..core import calendar, fileops, forms, gauges, looks, notes, theme, ui, weather
+from ..core.sky import Sky
 from ..core.ui import Gdk, Gtk, Pango, box, label
 
-WIDGETS = {"clock": ("Clock", "Hands, time and date"), "performance": ("Performance", "Processor and memory over the last minutes"),
+WIDGETS = {"clock": ("Clock", "Hands, time and date"), "weather": ("Weather", "Now and today, for the town you chose in Weather"), "performance": ("Performance", "Processor and memory over the last minutes"),
            "storage": ("Storage", "How full the drive is"), "calendar": ("Calendar", "This month and what comes next"),
            "system": ("System load", "Processor, memory and disk as bars"), "agenda": ("Agenda", "Events of the next seven days"), "notes": ("Pinned note", "The note you pinned in Notes")}
 WIDTH = 226
@@ -151,6 +152,52 @@ def lens(cr, w, h, _fg, _accent, _other):
         cr.stroke()
 
 
+def filled(cr, w, h, fg, accent, text):
+    """The time in figures of glass; the colour in them stands as high as the minute is."""
+    import cairo
+    from gi.repository import PangoCairo
+    words = PangoCairo.create_layout(cr)
+    font = Pango.FontDescription("Quicksand Bold")
+    font.set_absolute_size(h * 0.98 * Pango.SCALE)
+    words.set_font_description(font)
+    words.set_text(text, -1)
+    ink, _all = words.get_pixel_extents()
+    k = min(1.0, (w - 6) / max(1, ink.width), (h - 7) / max(1, ink.height))
+    cr.translate(3 - ink.x * k, (h - ink.height * k) / 2 - ink.y * k)
+    cr.scale(k, k)
+    top, tall = ink.y, ink.height
+    PangoCairo.layout_path(cr, words)
+    path = cr.copy_path()
+    cr.set_source_rgba(*fg, 0.82)
+    cr.fill()
+    level = top + tall * (1 - max(0.10, dt.datetime.now().minute / 60))
+    cr.save()
+    cr.append_path(path)
+    cr.clip()
+    cr.move_to(ink.x - 2, top + tall + 2)                 # the surface is not quite still
+    cr.line_to(ink.x - 2, level)
+    for i in range(41):
+        cr.line_to(ink.x + ink.width * i / 40, level + math.sin(i / 40 * math.tau * 2.2) * 1.6)
+    cr.line_to(ink.x + ink.width + 2, top + tall + 2)
+    cr.close_path()
+    g = cairo.LinearGradient(0, level, 0, top + tall)
+    g.add_color_stop_rgba(0, *(c + (1 - c) * 0.28 for c in accent), 1)
+    g.add_color_stop_rgba(1, *accent, 1)
+    cr.set_source(g)
+    cr.fill()
+    g = cairo.LinearGradient(0, top, 0, top + tall)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.30)
+    g.add_color_stop_rgba(0.45, 1, 1, 1, 0.0)
+    cr.append_path(path)
+    cr.set_source(g)
+    cr.fill()
+    cr.append_path(path)
+    cr.set_line_width(2.2)
+    cr.set_source_rgba(1, 1, 1, 0.55)
+    cr.stroke()
+    cr.restore()
+
+
 def the_time(desk) -> str:
     return time.strftime("%H:%M" if desk.shell.settings.get("panel.clock_24h") else "%-I:%M")
 
@@ -224,6 +271,13 @@ def clock(desk) -> Gtk.Widget:
         glass = Drawing(desk.shell, 92, 92, lens)
         redraw.append(lambda: (glass.queue_draw(), day.set_label(time.strftime("%A").upper()), date.set_label(time.strftime("%-d %B"))))
         out = box(glass, box(now, day, date, vertical=True, valign=C), spacing=14)
+    elif form == "filled":                               # figures of glass that fill up while the hour goes by
+        glass = Drawing(desk.shell, 190, 62, lambda cr, w, h, fg, _a, other: filled(cr, w, h, fg, rgb(theme.of(desk.shell.settings)["accent"]), the_time(desk)))
+        glass.set_halign(ui.Gtk.Align.START)
+        glass.update_property([ui.Gtk.AccessibleProperty.LABEL], ["Clock"])
+        redraw.append(glass.queue_draw)
+        now.set_visible(False)
+        out = box(day, glass, now, date, vertical=True, spacing=1)
     elif form in ("digits", "thin"):                     # nothing but large figures
         out = box(day, now, date, vertical=True) if form == "digits" else box(now, box(day, date, spacing=8), vertical=True)
     else:
@@ -365,9 +419,37 @@ def note(desk) -> Gtk.Widget:
     return text
 
 
-BUILD = {"clock": clock, "performance": performance, "storage": storage, "calendar": month, "system": system, "agenda": agenda, "notes": note}
+def outlook(desk) -> Gtk.Widget:
+    """The weather on a picture of its sky."""
+    s = desk.shell.settings
+    sky = Sky(radius=max(8, looks.of(s.get("appearance.template")).corners["bar"] - 8))
+    where, big, what = label("", ("small", "heading"), ellipsize=Pango.EllipsizeMode.END), label("", css=("wx-mid",)), label("", "small", ellipsize=Pango.EllipsizeMode.END)
+    icon = Gtk.Image(pixel_size=30, hexpand=True, halign=Gtk.Align.END, valign=Gtk.Align.START)
+    over = Gtk.Overlay(child=sky, css_classes=["wx-widget"])
+    words = box(box(box(where, big, vertical=True), icon), what, vertical=True, spacing=2, css=("wx-hero",), margin_top=10, margin_bottom=10, margin_start=14, margin_end=14)
+    over.add_overlay(words)
+    over.set_measure_overlay(words, True)
+    shown = [None]
+
+    def tick():
+        now, chosen = desk.shell.weather.now, desk.shell.weather.place
+        if (now, chosen) == shown[0]:
+            return
+        shown[0] = now, chosen
+        n, d = (now["now"], now["days"][0]) if now else ({"code": 1, "day": 7 <= dt.datetime.now().hour < 19}, None)
+        sky.show(weather.scene(n["code"]), n["day"])
+        icon.set_from_icon_name(weather.icon(n["code"], n["day"]))
+        icon.set_visible(weather.scene(n["code"]) not in ("clear", "few"))           # there the sky has a sun or a moon in the same corner
+        where.set_label(chosen["name"] if chosen else "Weather")
+        big.set_label(weather.degrees(n["temp"]) if now else "–")
+        what.set_label(f"{weather.words(n['code'])}   {weather.degrees(d['high'])} / {weather.degrees(d['low'])}" if now else "No answer yet" if chosen else "Click to choose your town")
+    desk.every(3, tick)
+    return over
+
+
+BUILD = {"clock": clock, "weather": outlook, "performance": performance, "storage": storage, "calendar": month, "system": system, "agenda": agenda, "notes": note}
 # A click on a widget opens the application behind it.
-OPENS = {"clock": ["clock"], "performance": ["monitor"], "storage": ["settings", "--page=storage"], "calendar": ["calendar"], "system": ["monitor"], "agenda": ["calendar"], "notes": ["notes"]}
+OPENS = {"clock": ["clock"], "weather": ["weather"], "performance": ["monitor"], "storage": ["settings", "--page=storage"], "calendar": ["calendar"], "system": ["monitor"], "agenda": ["calendar"], "notes": ["notes"]}
 
 
 def build(desk, name: str) -> Gtk.Widget:

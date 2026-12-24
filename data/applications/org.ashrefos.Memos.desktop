@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Voice Memos
+Comment=Record what you say
+Exec=ashref-app memos
+Icon=org.ashrefos.Memos
+Categories=AudioVideo;Audio;Recorder;
+Keywords=record;voice;audio;microphone;
+StartupWMClass=org.ashrefos.Memos
+Terminal=false

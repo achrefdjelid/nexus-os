@@ -317,14 +317,14 @@ class Brave(Temp):
         """An icon copied to the desktop and the web applications Brave installs name the program itself."""
         from unittest import mock
 
-        from ashref.core import ui
-        with mock.patch.object(ui.os, "access", return_value=True):
-            self.assertEqual(ui.started_our_way(["/usr/bin/brave-browser-stable", "--app-id=abc"]), ["/usr/lib/ashref/brave", "--app-id=abc"])
-            self.assertEqual(ui.started_our_way(["/opt/brave.com/brave/brave-browser", "https://a.b"]), ["/usr/lib/ashref/brave", "https://a.b"])
+        from ashref.core import guard
+        with mock.patch.object(guard.os, "access", return_value=True):
+            self.assertEqual(guard.started_our_way(["/usr/bin/brave-browser-stable", "--app-id=abc"]), ["/usr/lib/ashref/brave", "--app-id=abc"])
+            self.assertEqual(guard.started_our_way(["/opt/brave.com/brave/brave-browser", "https://a.b"]), ["/usr/lib/ashref/brave", "https://a.b"])
             for other in (["/usr/bin/gimp", "brave-browser"], ["brave-browser"], []):
-                self.assertEqual(ui.started_our_way(other), other)
-        with mock.patch.object(ui.os, "access", return_value=False):       # without the starter nothing changes
-            self.assertEqual(ui.started_our_way(["/usr/bin/brave-browser"]), ["/usr/bin/brave-browser"])
+                self.assertEqual(guard.started_our_way(other), other)
+        with mock.patch.object(guard.os, "access", return_value=False):       # without the starter nothing changes
+            self.assertEqual(guard.started_our_way(["/usr/bin/brave-browser"]), ["/usr/bin/brave-browser"])
 
     def test_the_menu_entries_use_it(self):
         found = list((ROOT / "packaging/desktop/overrides").glob("*.desktop"))

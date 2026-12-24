@@ -285,6 +285,10 @@ button.btab-off:hover, button.btab-off:focus-visible { opacity: 1; }
 .btabs-capsule .btab.on { box-shadow: inset 0 1px 0 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-line); }
 .btabs-capsule button.btab-press, .btabs-capsule button.btab-press:hover { padding: 5px 4px 5px 12px; }
 .web-bubbles .web-column { padding: 0 10px 12px 0; }
+.btabs-view-stream { border-radius: 99px; background-color: var(--nx-fill); box-shadow: inset 0 1px 0 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-line); }
+.btabs-stream { padding: 4px; }
+.btabs-stream .btab { border-radius: 99px; }
+.btabs-stream button.btab-press, .btabs-stream button.btab-press:hover { padding: 6px 4px 6px 13px; }
 .web-bubbles .btabs { padding: 6px 8px 12px; }
 .btabs-bubbles .btab { border-radius: 99px; background-color: var(--nx-fill-strong); box-shadow: var(--nx-key); margin-bottom: 3px; }
 .btabs-bubbles .btab.on { box-shadow: var(--nx-pick-shadow); }
@@ -304,3 +308,26 @@ button.btab-off:hover, button.btab-off:focus-visible { opacity: 1; }
 .btabs-foot .btab.on { color: #2a1a11; background-image: linear-gradient(to bottom, #ffffff, #fbf4ee); box-shadow: none; }
 .btabs-foot button.btab-press, .btabs-foot button.btab-press:hover { padding: 9px; }
 .btabs-foot .btab.on button.btab-press { padding: 9px 4px 9px 15px; }
+
+/* Bars that show how far something is. They are too thin for a soft shadow inside: the renderer draws such a shadow in pieces, and the
+   pieces at both ends show. The groove is a gradient and a hard edge instead, the same in every template. */
+progressbar > trough, levelbar > trough, scale > trough { border: none; box-shadow: none; outline: none; border-radius: 99px;
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--nx-fg) 20%, transparent), color-mix(in srgb, var(--nx-fg) 12%, transparent)); background-color: transparent; }
+progressbar > trough, levelbar > trough { min-height: 7px; padding: 0; }
+progressbar > trough > progress, levelbar > trough > block { min-height: 7px; border: none; border-radius: 99px; margin: 0; box-shadow: none; }
+progressbar > trough > progress.left, progressbar > trough > progress.right { border-radius: 99px; }
+levelbar > trough > block.empty { background: none; }
+progressbar > trough.empty > progress { all: unset; }
+
+/* ---- Weather, Quick Share, Voice Memos ---- */
+.wx-hero, .wx-hero label { color: #ffffff; text-shadow: 0 1px 6px rgba(10, 25, 55, 0.5); }
+.wx-now { font-size: 78px; font-weight: 500; line-height: 1; font-feature-settings: "tnum"; }
+.wx-fact { padding: 14px 16px; }
+.wx-span { background-color: var(--nx-fill-strong); border-radius: 99px; }
+.wx-warm { background-image: linear-gradient(to right, #58a6f0, #f7b955); border-radius: 99px; }
+.share-code { padding: 22px 24px; min-width: 250px; }
+.qr { border-radius: 16px; }
+.memo-top { padding: 24px; }
+.memo-key { min-width: 72px; min-height: 72px; padding: 0; }
+.memo-key.destructive-action { background-image: none; background-color: #d92d3a; color: #ffffff; }
+.memo-key.destructive-action image { color: #ffffff; }

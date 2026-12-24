@@ -45,12 +45,12 @@ ACCENTS = {  # every accent is a pair: surfaces that glow blend from the first c
     "verdigris": "#12b5a2", "moss": "#5fae3a", "slate": "#64748b",
     # the colours that belong to the templates
     "azure": "#7ba5dc", "lilac": "#b3a4f0", "sage": "#547459", "flame": "#f4764a", "sky": "#5cc6fa", "electric": "#1d6ad0", "mauve": "#935c8c",
-    "graphite": "#3f4042", "denim": "#5a78a8", "amber": "#f0a024", "ultramarine": "#2f35f0", "periwinkle": "#2b4fb8",
+    "graphite": "#3f4042", "denim": "#5a78a8", "amber": "#f0a024", "ultramarine": "#2f35f0", "periwinkle": "#2b4fb8", "crystal": "#2b7cf2",
 }
 ACCENT_PAIRS = {"lagoon": "#4a7fb0", "violet": "#9d5cf8", "cobalt": "#8b5cf6", "orchid": "#ec4899", "rose": "#fb923c", "copper": "#f0447a",
                 "verdigris": "#3b82f6", "moss": "#12b5a2", "slate": "#94a3b8",
                 "azure": "#9cc3ee", "lilac": "#a6dccb", "sage": "#4c6d7a", "flame": "#f6a35c", "sky": "#8fb4f8", "electric": "#5a5fd8", "mauve": "#6f5f9c",
-                "graphite": "#5c5e61", "denim": "#6c88b6", "amber": "#f6bd5a", "ultramarine": "#5a3cf0", "periwinkle": "#4a6fd6"}
+                "graphite": "#5c5e61", "denim": "#6c88b6", "amber": "#f6bd5a", "ultramarine": "#5a3cf0", "periwinkle": "#4a6fd6", "crystal": "#5a78ee"}
 
 SCHEMA: dict[str, Opt] = {
     "appearance.template": Opt(looks.DEFAULT, tuple(looks.LOOKS)),        # a whole design; it decides the start values of looks.KEYS
@@ -117,13 +117,24 @@ SCHEMA: dict[str, Opt] = {
     "bar.search": Opt(True),
     "bar.spaces": Opt(True),
     "bar.assistant": Opt(True),
+    "bar.weather": Opt(True),                # shown once a town was chosen
+    "weather.place": Opt({}),                # {"name", "region", "lat", "lon"}: the town that is shown
+    "weather.places": Opt([]),
+    "weather.unit": Opt("celsius", ("celsius", "fahrenheit")),
+    "record.sound": Opt("computer", ("none", "computer", "microphone", "both")),
+    "record.rate": Opt(30, (30, 60)),
+    "record.wait": Opt(True),
+    "vault.stay": Opt(True),                 # the vault asks once after signing in; else every time
     "bar.date": Opt(True),
     "panel.clock_24h": Opt(True),
     "desktop.icons": Opt(True),
     "desktop.icon_size": Opt("medium", ("small", "medium", "large")),
     "desktop.places": Opt({}),               # icon -> [column, row], once the person has moved one (core/places.py)
     "desktop.trash": Opt(True),
-    "desktop.widgets": Opt(["clock", "performance", "storage", "calendar"]),
+    "desktop.new_apps": Opt(True),           # what the Store installs gets its icon on the desktop
+    "side.places": Opt([]),                  # the entries of the side panel, once the person has changed them (shell/side.py)
+    "top.apps": Opt([]),                     # applications that were dropped on the bar along the top
+    "desktop.widgets": Opt(["clock", "weather", "performance", "storage", "calendar"]),
     "workspaces.count": Opt(4, lo=1, hi=9),
     "input.kb_layout": Opt("us"),
     "input.kb_variant": Opt(""),

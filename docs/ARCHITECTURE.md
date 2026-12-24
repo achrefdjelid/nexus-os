@@ -45,10 +45,12 @@ ships it and kept updatable. Everything a person sees and operates is Ashref OS'
    and lock handler, the clipboard service and the file indexer. Applications run in their own systemd scopes, so
    one misbehaving app can be stopped without touching the rest.
 
-One plugin of our own is loaded into Wayfire: `src/wayfire/steady.cpp`, about fifty lines of C++. GTK 4.18 asks to leave full screen
+Two plugins of our own are loaded into Wayfire. The first is `src/wayfire/steady.cpp`, about fifty lines of C++. GTK 4.18 asks to leave full screen
 right before every move of a window, and Wayfire 0.9 answered that by putting the window back to an older place, so it
 jumped away from the pointer. The plugin says "done" when there is no full screen to leave. `build/steady.sh` compiles it with
 Debian's compiler in a throw-away copy of the base system.
+The second, `src/wayfire/glass.cpp`, belongs to the template Liquid Glass and works only with 3D acceleration: a shader that bends
+and lights what lies behind a panel, along the panel's own outline.
 
 ## Processes and privileges
 
@@ -251,6 +253,19 @@ read what you can read, as on any conventional desktop; what it can no longer do
 memory. Plugins are the same (see [PLUGINS.md](PLUGINS.md)). There is no antivirus and no mandatory per-app
 permission system. The pause after wrong passwords slows guessing at the keyboard; it does nothing against someone
 who takes the drive out, which is what disk encryption is for.
+
+## Vault, sharing, recording, weather
+
+- **Vault** (`ashref.core.vault`): one file, `~/.local/share/ashref/vault.json`, mode 0600. A random key encrypts the entries with
+  AES-256-GCM; scrypt (N = 2^17) makes the key that encrypts this key from the password. With "Stay open until I sign out" the key lies in
+  the session's keyring, in memory only: a program running as you could then ask for it. Off, the vault asks every time and locks itself
+  after five quiet minutes.
+- **Quick Share** (`ashref.core.share`): a small HTTP server on port 47115 that lives as long as its window. An address holds a random key,
+  or six digits are typed, which change after eight wrong tries. Requests from outside the local network, or sent by another website, are
+  refused. `ashrefd` opens the firewall for local addresses only, and closes it when the application leaves the bus, also after a crash.
+  The transfer is **not encrypted**: whoever can listen in on the network can read it.
+- **Recording** (`ashref.core.recording`): a caretaker process runs `wf-recorder`; the shell shows it for as long as it runs.
+- **Weather** (`ashref.core.weather`): asks api.open-meteo.com for the position of the chosen town, at most every half hour. No town, no forecast request; the search sends what is typed to geocoding-api.open-meteo.com.
 
 ## The assistant
 

@@ -60,10 +60,11 @@ class VM:
             raise VMError(f"VM '{self.name}' is already running")
         self.dir.mkdir(parents=True, exist_ok=True)
         self.run.mkdir(parents=True, exist_ok=True, mode=0o700)
-        for f in (self.run / "qmp.sock", self.run / "qga.sock", self.dir / "serial.log"):
+        for f in (self.run / "qmp.sock", self.run / "vnc.sock", self.run / "qga.sock", self.dir / "serial.log"):
             f.unlink(missing_ok=True)
         d, r = self.dir, self.run
         cmd = ["qemu-system-x86_64", "-name", f"ashref-{self.name}", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", str(cpus), "-m", str(memory),
+               "-vnc", f"unix:{r}/vnc.sock",              # for watching: only a socket in the folder of this user
                "-daemonize", "-pidfile", str(r / "pid"), "-qmp", f"unix:{r}/qmp.sock,server=on,wait=off", "-serial", f"file:{d}/serial.log",
                "-chardev", f"socket,path={r}/qga.sock,server=on,wait=off,id=qga0", "-device", "virtio-serial-pci",
                "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
@@ -269,7 +270,8 @@ class VM:
     def ush(self, command: str, user: str = "ashref", **kw) -> tuple[int, str]:
         """Run a shell command as the desktop user, inside their graphical session."""
         env = USER_ENV.format(user=user)
-        script = f"cd ~; export {env} PYTHONPATH=/usr/lib/ashref; export WAYFIRE_SOCKET=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^WAYFIRE_SOCKET=//p')\n{command}\n"
+        session = "eval \"$(systemctl --user show-environment 2>/dev/null | sed -nE 's/^((WAYFIRE_SOCKET|XDG_DATA_DIRS)=.*)/export \\1/p')\""
+        script = f"cd ~; export {env} PYTHONPATH=/usr/lib/ashref; {session}\n{command}\n"
         return self.sh(f"runuser -u {user} -- bash -s", stdin=script, **kw)
 
     def app(self, name: str, *args: str) -> None:

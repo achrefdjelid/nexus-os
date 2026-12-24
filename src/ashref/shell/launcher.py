@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..core import account, forms, search, ui
+from ..core import account, forms, launchers, liquid, search, ui
 from ..core.frame import Reel, Strip
 from ..core.index import Index
 from ..core.recent import recent_files
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, Pango, box, button, label
+from . import pins
 from .layer import Overlay
 
 GROUPS = [  # id, title, icon, the freedesktop categories it takes
@@ -29,7 +30,7 @@ class Launcher(Overlay):
     def __init__(self, shell):
         super().__init__(shell)
         self.form = forms.of(shell.settings, "menu")
-        self.columns = {"panel": 5, "sheet": 7, "bubbles": 6, "blocks": 3, "column": 4,
+        self.columns = {"panel": 5, "stream": 5, "sheet": 7, "bubbles": 6, "blocks": 3, "column": 4,
                         "desk": 4, "pads": 5, "rooms": 3, "stack": 1, "lens": 4}[self.form]
         self.index: Index | None = None
         self.results: list[search.Result] = []
@@ -95,6 +96,10 @@ class Launcher(Overlay):
             strip.set_halign(C)
             foot = box(self.who, box(hexpand=True), power, css=("menu-foot",))
             size, body = (900, 620), box(self.entry, strip, self.stack, foot, vertical=True, spacing=14, css=("menu-body",))
+        elif form == "stream":                    # liquid glass: a wide field, under it a column of keys the drop runs along
+            left = box(self.groups("both", vertical=True, css=("stream",), spacing=3), box(vexpand=True), power, vertical=True, spacing=8, css=("menu-stream-side",))
+            left.set_size_request(190, -1)
+            size, body = (860, 640), box(box(self.entry, self.who, spacing=12), box(left, box(self.stack, vertical=True, hexpand=True, css=("menu-page",)), spacing=14, vexpand=True), vertical=True, spacing=14, css=("menu-body",))
         elif form == "bubbles":                   # aurora: round keys on top, the field at the foot
             strip = Reel(self.groups("icon", css=("orbs",), spacing=12))
             strip.set_halign(C)
@@ -144,7 +149,7 @@ class Launcher(Overlay):
         return body
 
     def flow(self) -> Gtk.FlowBox:
-        f = Gtk.FlowBox(max_children_per_line=self.columns, min_children_per_line=self.columns, homogeneous=True, valign=Gtk.Align.START,
+        f = liquid.Grid(max_children_per_line=self.columns, min_children_per_line=self.columns, homogeneous=True, valign=Gtk.Align.START,
                         selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True, row_spacing=2, column_spacing=2)
         f.connect("child-activated", lambda _g, c: self.launch(c.info))
         return f
@@ -215,6 +220,8 @@ class Launcher(Overlay):
         g = Gtk.GestureClick(button=3)
         g.connect("released", lambda _g, _n, _x, _y: self.tile_menu(a, child))
         child.add_controller(g)
+        if a.get_id():                                    # it can be pulled onto a bar or the desktop; the menu steps aside meanwhile
+            pins.draggable(child, self.shell, a.get_id(), "menu", began=self.step_aside, ended=lambda _landed: self.step_out())
         return child
 
     def tile_menu(self, app, parent):
@@ -228,13 +235,8 @@ class Launcher(Overlay):
         popup_menu(parent, parts, Gtk.PositionType.BOTTOM)
 
     def to_desktop(self, app):
-        import shutil
-        folder = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP) or Path.home() / "Desktop")
         try:
-            folder.mkdir(parents=True, exist_ok=True)
-            target = folder / Path(app.get_filename()).name
-            shutil.copyfile(app.get_filename(), target)
-            target.chmod(0o755)                           # a launcher is started from the desktop only when it is marked so
+            launchers.put(app)
         except (OSError, TypeError) as e:
             self.shell.notifications.post("Couldn't add it to the desktop", str(e), "dialog-error-symbolic")
 

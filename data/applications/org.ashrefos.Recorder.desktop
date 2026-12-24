@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Recorder
+Comment=Make a film of the screen, with sound
+Exec=ashref-app recorder
+Icon=org.ashrefos.Recorder
+Categories=AudioVideo;Recorder;
+Keywords=record;video;film;screencast;
+StartupWMClass=org.ashrefos.Recorder
+Terminal=false

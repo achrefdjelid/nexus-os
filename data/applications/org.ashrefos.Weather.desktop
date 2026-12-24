@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Weather
+Comment=Now, the next hours and the week
+Exec=ashref-app weather
+Icon=org.ashrefos.Weather
+Categories=Utility;
+Keywords=forecast;rain;sun;temperature;
+StartupWMClass=org.ashrefos.Weather
+Terminal=false

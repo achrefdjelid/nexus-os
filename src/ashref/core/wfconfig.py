@@ -5,10 +5,11 @@ Wayfire reloads it live. Personal additions go to ~/.config/ashref/wayfire-extra
 """
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
-from . import fonts, looks, motion, paths, theme
+from . import fonts, looks, motion, paths, recording, theme
 
 DO = "busctl --user call org.ashrefos.Shell /org/ashrefos/Shell org.ashrefos.Shell Do s "
 KEYS = [  # name, binding, shell action or command
@@ -17,7 +18,7 @@ KEYS = [  # name, binding, shell action or command
     ("shortcuts", "<super> KEY_SLASH", DO + "shortcuts"), ("lock", "<super> KEY_L", DO + "lock"),
     ("power", "<ctrl> <alt> KEY_DELETE | KEY_POWER", DO + "power-menu"), ("terminal", "<super> KEY_ENTER", "ashref-app terminal"),
     ("files", "<super> KEY_E", "ashref-app files"), ("settings", "<super> KEY_I", "ashref-app settings"),
-    ("displays", "<super> KEY_P | KEY_SWITCHVIDEOMODE", "ashref-app settings --page display"), ("monitor", "<ctrl> <shift> KEY_ESC", "ashref-app monitor"), ("shot", "KEY_SYSRQ", DO + "screenshot"), ("shotapp", "<super> <shift> KEY_S", "ashref-app screenshot"),
+    ("displays", "<super> KEY_P | KEY_SWITCHVIDEOMODE", "ashref-app settings --page display"), ("monitor", "<ctrl> <shift> KEY_ESC", "ashref-app monitor"), ("shot", "KEY_SYSRQ", DO + "screenshot"), ("shotapp", "<super> <shift> KEY_S", "ashref-app screenshot"), ("record", "<super> <shift> KEY_R", DO + "record"),
     ("shotarea", "<shift> KEY_SYSRQ", DO + "screenshot-area"), ("mute", "KEY_MUTE", DO + "volume-mute"),
     ("micmute", "KEY_MICMUTE", DO + "mic-mute"),
 ]
@@ -30,6 +31,19 @@ TRANSFORMS = ("normal", "90", "180", "270", "flipped", "90_flipped", "180_flippe
 
 def _safe(value: str) -> str:
     return value if SAFE.fullmatch(value) else ""
+
+
+GLASS = Path("/usr/share/wayfire/metadata/ashref-glass.xml")
+
+
+def glass_mark() -> Path:
+    return Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "ashref-glass"
+
+
+def bends() -> bool:
+    """Whether the compositor that runs knows the glass plugin. It learns the names of options once, when it starts; right after an update
+    an older one may still be running. ashref.session.prepare leaves the mark before it starts the compositor."""
+    return glass_mark().exists()
 
 
 def effects(setting: str, software: bool) -> str:
@@ -52,11 +66,12 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
 
     def span(kind: str, base: int, still: int = 1) -> str:
         return f"{motion.ms(settings, base) if motion.on(settings, kind) else still}ms circle"
+    bent = fx == "full" and bends()
     elastic = fx == "full" and g("motion.on") and g("appearance.elastic")
     cube = fx == "full" and motion.on(settings, "workspaces") and g("appearance.cube") and g("workspaces.count") >= 3  # a cube needs at least three faces
     plugins = ("ashref-steady autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
                "oswitch session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
-    plugins += (["animate"] if g("motion.on") else []) + (["blur"] if fx == "full" else []) + (["wobbly"] if elastic else [])
+    plugins += (["animate"] if g("motion.on") else []) + (["blur"] if fx == "full" else []) + (["ashref-glass"] if bent else []) + (["wobbly"] if elastic else [])
     plugins += (["cube"] if cube else []) + (["stipc"] if testing else [])
     bg, bars = _color(t["view"]), looks.of(g("appearance.template")).title
     # Ashref OS apps draw their own title bars and say so. Programs that leave the choice open (Qt, some X11 ones) get
@@ -72,7 +87,7 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
                   "tap_to_click": yes("input.tap_to_click"), "disable_touchpad_while_typing": str(not g("input.touchpad_while_typing")).lower(),
                   "cursor_theme": "Adwaita", "cursor_size": g("appearance.cursor_size"), "modifier_binding_timeout": 300},
         "autostart": {"autostart_wf_shell": "false", "session": "ashref-session-start"},
-        "idle": {"screensaver_timeout": -1, "dpms_timeout": g("power.screen_off_after") or -1},
+        "idle": {"screensaver_timeout": -1, "dpms_timeout": -1 if recording.state() else g("power.screen_off_after") or -1},
         # Wayfire writes the titles in white whatever the colour, so these bars are dark by day as well.
         "decoration": {"active_color": _color(bars[0]), "inactive_color": _color(bars[1]), "font": fonts.family(settings), "title_height": 26, "border_size": 1,
                        "button_order": "minimize maximize close"},
@@ -119,8 +134,14 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         for name, base, curve in (("fade", 240, "circle"), ("zoom", 300, "circle"), ("fire", 650, "linear")):
             s["animate"] |= {f"{name}_enabled_for": windows if name == kind else "none", f"{name}_duration": f"{motion.ms(settings, base)}ms {curve}"}
     if fx == "full":  # the glass material: everything translucent shows a blurred, slightly more vivid copy of what is behind it
-        s["blur"] = {"blur_by_default": '(type is "toplevel" & !(app_id is "brave-browser")) | type is "panel" | type is "overlay"', "method": "kawase", "kawase_offset": 4.2,
+        # The sheet that darkens a display and the one of slurp, to choose a part of the screen, are to be seen through.
+        panes = 'type is "panel" | (type is "overlay" & !(app_id is "ashref-dimmer") & !(app_id is "selection"))'
+        own = f'(type is "toplevel" & app_id contains "ashrefos") | {panes}'
+        foreign = 'type is "toplevel" & !(app_id is "brave-browser")'
+        s["blur"] = {"blur_by_default": f'{foreign} & !(app_id contains "ashrefos")' if bent else f'({foreign}) | {panes}', "method": "kawase", "kawase_offset": 4.2,
                      "kawase_degrade": 3, "kawase_iterations": 2, "saturation": 1.35}
+    if bent:          # the desktop's own surfaces go through its own glass (src/wayfire/glass.cpp), which knows where they end
+        s["ashref-glass"] = {"views": own, "bend": 0, "split": 0, "light": 0, "rim": 1.0, "degrade": 3, "offset": 4.2, "iterations": 2, "saturation": 1.35} | looks.of(g("appearance.template")).optics
     if elastic:
         s["wobbly"] = {"friction": 3.6, "spring_k": 9.5, "grid_resolution": 8}
     outputs, fast = g("display.outputs"), g("display.fast") if g("display.fastest") else {}

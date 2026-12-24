@@ -15,6 +15,8 @@ gi.require_version("Graphene", "1.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Gdk, GdkPixbuf, Graphene, Gsk, Gtk  # noqa: E402
 
+from ..core import liquid  # noqa: E402
+
 
 class State:
     material = "mica"   # blur | mica | solid
@@ -23,19 +25,20 @@ class State:
 
 
 state = State()
+RIM, STEPS = 34.0, 12     # how far the round edge of liquid glass throws the light, and in how many steps it is drawn
 backdrops: dict[str, tuple[Gdk.Texture, int, int]] = {}   # monitor connector -> blurred wallpaper, screen width and height
 panes: "weakref.WeakSet[Pane]" = weakref.WeakSet()
 
 
-def frosted(pixbuf: GdkPixbuf.Pixbuf, width: int, height: int) -> GdkPixbuf.Pixbuf:
+def frosted(pixbuf: GdkPixbuf.Pixbuf, width: int, height: int, soft: int = 48) -> GdkPixbuf.Pixbuf:
     """A blurred, slightly more vivid copy of a picture as a width x height screen shows it with 'cover' fitting.
 
-    The blur is a shrink to a few dozen pixels followed by repeated doubling, which costs a few milliseconds once."""
+    `soft`: how many pixels become one on the way. The blur is a shrink to a few dozen pixels followed by repeated doubling, which costs a few milliseconds once."""
     iw, ih = pixbuf.get_width(), pixbuf.get_height()
     k = max(width / iw, height / ih)
     cw, ch = max(1, min(iw, round(width / k))), max(1, min(ih, round(height / k)))
     crop = pixbuf.new_subpixbuf((iw - cw) // 2, (ih - ch) // 2, cw, ch)
-    w, h = max(8, width // 48), max(8, height // 48)
+    w, h = max(8, width // soft), max(8, height // soft)
     small = crop.scale_simple(w, h, GdkPixbuf.InterpType.BILINEAR)
     for _ in range(3):
         w, h = w * 2, h * 2
@@ -77,10 +80,11 @@ class Pane(Gtk.Box):
     under the mica material, paints the backdrop behind the body."""
     __gtype_name__ = "AshrefPane"
 
-    def __init__(self, *kinds: str, monitor=None, origin=None, vertical: bool = True, inlaid: bool = False, plain: bool = False, **props):
+    def __init__(self, *kinds: str, monitor=None, origin=None, vertical: bool = True, inlaid: bool = False, plain: bool = False, radius: float = 0, **props):
         """`inlaid` is for a pane that lies on the wallpaper's own surface, where the compositor has nothing to blur:
         such a pane shows the backdrop under the blur material too."""
         super().__init__(overflow=Gtk.Overflow.HIDDEN, css_classes=["pane", *(["clear"] if plain else []), *kinds], **props)
+        self.radius = radius
         self.monitor, self.origin, self.inlaid, self.plain = monitor, origin, inlaid, plain       # plain: no glass at all, only what is in it
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, css_classes=["no-glass" if plain else "glass"], hexpand=True, vexpand=True)
         Gtk.Box.append(self, self.body)
@@ -100,14 +104,39 @@ class Pane(Gtk.Box):
             ok, at = self.compute_point(root, Graphene.Point()) if root is not None else (False, None)
             if ok:
                 ox, oy = self.origin() if self.origin else (0, 0)
-                snapshot.append_texture(tex, Graphene.Rect().init(-(at.x + ox), -(at.y + oy), width, height))
+                lies = Graphene.Rect().init(-(at.x + ox), -(at.y + oy), width, height)
+                if liquid.state.on and self.radius:
+                    self.bent(snapshot, tex, lies)
+                else:
+                    snapshot.append_texture(tex, lies)
         self.snapshot_child(self.body, snapshot)
+
+
+    def bent(self, snapshot, tex, lies) -> None:
+        """The backdrop as a thick pane with a round edge shows it: the nearer to the edge, the further in lies what is seen there."""
+        w, h, r = self.get_width(), self.get_height(), self.radius
+        wide = min(RIM * 0.62, min(w, h) / 3)
+        for i in range(STEPS + 1):
+            inset, throw = wide * i / STEPS, min(RIM, min(w, h) / 3) * (1 - i / STEPS) ** 2
+            shape = Gsk.RoundedRect()
+            shape.init_from_rect(Graphene.Rect().init(inset, inset, w - 2 * inset, h - 2 * inset), max(2, r - inset))
+            snapshot.push_rounded_clip(shape)
+            snapshot.save()
+            snapshot.translate(Graphene.Point().init(w / 2, h / 2))
+            snapshot.scale(w / (w - 2 * throw), h / (h - 2 * throw))
+            snapshot.translate(Graphene.Point().init(-w / 2, -h / 2))
+            snapshot.append_texture(tex, lies)
+            snapshot.restore()
+            snapshot.pop()
 
 
 def _stop(offset: float, alpha: float) -> Gsk.ColorStop:
     stop = Gsk.ColorStop()
     stop.offset = offset
-    stop.color = Gdk.RGBA(red=1, green=1, blue=1, alpha=alpha)
+    white = Gdk.RGBA()                             # its constructor takes no values here
+    white.red = white.green = white.blue = 1.0
+    white.alpha = alpha
+    stop.color = white
     return stop
 
 
@@ -147,10 +176,11 @@ class Tilt(Gtk.Box):
         k = 1 - math.exp(-(min(0.05, now - self.last) if self.last else 0.016) * 12)
         self.last = now
         self.lean = [a + (b - a) * k for a, b in zip(self.lean, self.goal)]
-        self.glow += ((1.0 if self.inside else 0.0) - self.glow) * k
+        aim = 1.0 if self.inside else 0.0
+        self.glow += (aim - self.glow) * k
         self.queue_draw()
-        if not self.inside and max(abs(v) for v in self.lean) < 0.004 and self.glow < 0.01:
-            self.lean, self.glow, self.tick = [0.0, 0.0], 0.0, 0
+        if max(abs(a - b) for a, b in zip(self.lean, self.goal)) < 0.004 and abs(aim - self.glow) < 0.01:      # arrived; point() starts it again
+            self.lean, self.glow, self.tick = list(self.goal), aim, 0
             return False
         return True
 

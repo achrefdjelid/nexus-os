@@ -121,6 +121,8 @@ class Hub(AshrefApp):
             words.set_hexpand(False)
             words.set_size_request(290, -1)
             parts = [box(words, stats, spacing=16), charts, box(self.poster(None, 150), files, spacing=16, homogeneous=True)]
+        elif form == "glass":                    # the greeting on a pane of glass that lies on the picture
+            parts = [self.poster(box(words, css=("hub-over",), hexpand=True), 250), self.stats(4), charts, files]
         elif form == "capsule":
             parts = [words, charts, self.stats(4), lower]
         else:

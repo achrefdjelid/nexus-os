@@ -183,6 +183,7 @@ class Taskbar(Page):
         self.switch(g, "bar.spaces", "Workspaces")
         self.spin(g, "workspaces.count", "Number of workspaces", 1, 9, 1, "Switch with Super + 1 … 9 or Ctrl + Super + arrow keys")
         self.switch(g, "bar.assistant", "Assistant")
+        self.switch(g, "bar.weather", "Weather", "Shown once you have chosen your town in Weather")
         self.switch(g, "bar.date", "Date under the clock")
         self.switch(g, "panel.clock_24h", "24-hour clock")
         self.pins = Rows(self.group("Kept in the dock", "Drag the icons there to change their order. To add one, right-click it in the applications menu."))
@@ -243,7 +244,7 @@ class Taskbar(Page):
 
 
 class Desktop(Page):
-    WIDGETS = [("clock", "Clock", "Hands, time and date"), ("performance", "Performance", "Processor and memory over the last minutes"), ("storage", "Storage", "How full the drive is"),
+    WIDGETS = [("clock", "Clock", "Hands, time and date"), ("weather", "Weather", "Now and today, for the town you chose in Weather"), ("performance", "Performance", "Processor and memory over the last minutes"), ("storage", "Storage", "How full the drive is"),
                ("calendar", "Calendar", "This month and what comes next"), ("system", "System load", "Processor, memory and disk as bars"), ("agenda", "Agenda", "Events of the next seven days"),
                ("notes", "Pinned note", "The note you pinned in Notes")]
 
@@ -252,6 +253,7 @@ class Desktop(Page):
         g = self.group("Icons")
         self.switch(g, "desktop.icons", "Files on the desktop", "What is in your Desktop folder")
         self.switch(g, "desktop.trash", "Trash", "Drop files on it to throw them away")
+        self.switch(g, "desktop.new_apps", "New applications", "What you install from the Store gets its icon here")
         self.choice(g, "desktop.icon_size", "Icon size", [("small", "Small"), ("medium", "Medium"), ("large", "Large")])
         action(g, "Places of the icons", "Pull an icon to where you want it. This puts them back in a line.", "Line up", lambda: (s.set("desktop.places", {}), self.app.toast("The icons are in line again")))
         g = self.group("Widgets", "They sit at the right of the desktop, in this order. A click on one opens its application.")
