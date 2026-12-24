@@ -123,7 +123,8 @@ SCHEMA: dict[str, Opt] = {
     "weather.places": Opt([]),
     "weather.unit": Opt("celsius", ("celsius", "fahrenheit")),
     "record.sound": Opt("computer", ("none", "computer", "microphone", "both")),
-    "record.rate": Opt(30, (30, 60)),
+    "record.rate": Opt(60, (30, 60, 120)),
+    "record.quality": Opt("good", ("small", "good", "best")),
     "record.wait": Opt(True),
     "vault.stay": Opt(True),                 # the vault asks once after signing in; else every time
     "bar.date": Opt(True),

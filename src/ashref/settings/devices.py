@@ -627,7 +627,7 @@ class Mouse(Page):
         self.slider(g, "Scrolling speed", 0.2, 4.0, 0.1, s.get("input.touchpad_scroll_speed"), lambda v: s.set("input.touchpad_scroll_speed", round(v, 1)), marks={0.2: "Slow", 1.0: "Default", 4.0: "Fast"})
         self.switch(g, "input.tap_to_click", "Tap to click")
         self.switch(g, "input.natural_scroll", "Reverse scrolling", "The page follows your fingers, as on a phone")
-        self.switch(g, "input.gestures", "Three-finger gestures", "Sideways moves between workspaces, up shows all applications and down closes them. On a touchscreen, down shows all workspaces")
+        self.switch(g, "input.gestures", "Gestures with three and four fingers", "Three: sideways moves between workspaces, up shows all applications. Four: up shows the open windows side by side. Down closes either. On a touchscreen, three down shows all workspaces")
         self.switch(g, "input.touchpad_while_typing", "Keep it on while typing", "Off avoids accidental touches")
         g = self.group("Try it")
         pad = Gtk.Label(label="Click, double-click or scroll here", css_classes=["card", "try-pad", "own-wheel"], height_request=96)

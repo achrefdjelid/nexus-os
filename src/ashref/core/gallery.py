@@ -20,8 +20,8 @@ def columns(count: int, width: int, least: int, gap: int, fewest: int = 1) -> in
 
 
 class Cards(Gtk.LayoutManager):
-    """Equal cards that always fill the whole width. A last row with fewer of them is stretched, so nothing stays empty.
-    With `widest` they grow to that width together and stay in the middle, and in the last row they keep their size."""
+    """Equal cards that fill the whole width together. In a last row with fewer of them they keep their size.
+    With `widest` they grow to that width at most and stay in the middle, and so does the last row."""
     __gtype_name__ = "AshrefCards"
 
     def __init__(self, least: int = 250, gap: int = 14, fewest: int = 1, most: int = 99, widest: int = 0):
@@ -51,9 +51,10 @@ class Cards(Gtk.LayoutManager):
         left, width = (max(0, width - self.widest) // 2, min(width, self.widest)) if self.widest else (0, width)
         rows = self.rows(w, width)
         for row in rows:
-            if self.widest and len(row) < len(rows[0]):              # the last one: as wide as the others, in the middle
+            if len(row) < len(rows[0]):              # the last one: as wide as the others
                 wide = (width - self.gap * (len(rows[0]) - 1)) // len(rows[0])
-                left += (width - wide * len(row) - self.gap * (len(row) - 1)) // 2
+                if self.widest:
+                    left += (width - wide * len(row) - self.gap * (len(row) - 1)) // 2
                 width = wide * len(row) + self.gap * (len(row) - 1)
             free = width - self.gap * (len(row) - 1)
             edges = [round(free * i / len(row)) + self.gap * i for i in range(len(row) + 1)]

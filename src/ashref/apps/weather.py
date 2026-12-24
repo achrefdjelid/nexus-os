@@ -31,8 +31,9 @@ class Weather(AshrefApp):
             self.unit.append(t)
         self.head.pack_end(self.unit)
         self.pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
-        none = Adw.StatusPage(icon_name="org.ashrefos.Weather", title="Where are you?", description="Choose your town. This computer never looks up where it is. What you type in the search and the position of the town you choose are sent to the weather service, Open-Meteo.")
-        none.set_child(button(label="Choose a town", click=self.search, css=("pill", "suggested-action")))
+        none = Adw.StatusPage(icon_name="org.ashrefos.Weather", title="Where are you?", description="Choose your town, or let this computer find it. What you type in the search and the position of the town you choose are sent to the weather service, Open-Meteo. “Use my location” asks geojs.io which town your internet address belongs to, and only when you press it.")
+        self.locate = button(label="Use my location", click=lambda: self.find_me(self.locate), css=("pill",))
+        none.set_child(box(button(label="Choose a town", click=self.search, css=("pill", "suggested-action")), self.locate, spacing=12))
         none.get_child().set_halign(Gtk.Align.CENTER)
         self.pages.add_named(none, "none")
         self.trouble = Adw.StatusPage(icon_name="network-offline-symbolic", title="No weather", child=button(label="Try again", click=lambda: self.load(True), css=("pill",)))
@@ -112,6 +113,22 @@ class Weather(AshrefApp):
         self.settings.set("weather.place", place)
         self.load()
 
+    def find_me(self, key: Gtk.Button, then=None):
+        """The town of this internet address. It is only asked for here, by a press."""
+        key.set_sensitive(False)
+
+        def found(place):
+            key.set_sensitive(True)
+            if then:
+                then()
+            self.choose(place)
+            self.toast(f"{place['name']}. If that is not quite right, search for your town.")
+
+        def failed(e):
+            key.set_sensitive(True)
+            self.toast(str(e))
+        run_async(weather.here, found, failed)
+
     def forget(self, place: dict):
         left = [p for p in self.settings.get("weather.places") if p != place]
         self.settings.set("weather.places", left)
@@ -136,7 +153,9 @@ class Weather(AshrefApp):
     def search(self):
         entry, found, note = Gtk.SearchEntry(placeholder_text="Name of a town", hexpand=True, search_delay=350), Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE, visible=False), label("", "dim", xalign=0.5, wrap=True)
         d, turn = Adw.Dialog(title="Find a town", content_width=440, content_height=460), [0]
-        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box(entry, note, found, vertical=True, spacing=14, margin_top=8, margin_bottom=20, margin_start=18, margin_end=18), hscrollbar_policy=Gtk.PolicyType.NEVER))
+        me = Gtk.Button(child=box(Gtk.Image(icon_name="find-location-symbolic"), label("Use my location"), spacing=8, halign=Gtk.Align.CENTER), tooltip_text="Asks geojs.io which town your internet address belongs to")
+        me.connect("clicked", lambda *_: self.find_me(me, d.close))
+        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box(entry, me, note, found, vertical=True, spacing=14, margin_top=8, margin_bottom=20, margin_start=18, margin_end=18), hscrollbar_policy=Gtk.PolicyType.NEVER))
         view.add_top_bar(Adw.HeaderBar())
         d.set_child(view)
 

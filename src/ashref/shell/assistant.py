@@ -520,7 +520,7 @@ class Assistant(Overlay):
 
     def confirm(self, tool: ai.Tool, args: dict) -> bool:
         """Called on the worker thread. Shows an Allow/Decline card and waits for the answer."""
-        done, answer = threading.Event(), {"ok": False}
+        done, answer, shown = threading.Event(), {"ok": False}, []
 
         def ask():
             if tool.name == "run_command":         # the whole command, exactly as it would run
@@ -539,9 +539,11 @@ class Assistant(Overlay):
             card.append(box(button(label="Allow", click=lambda: reply(True), css=("suggested-action", "small")),
                             button(label="Decline", click=lambda: reply(False), css=("small",)), spacing=6))
             self.log.append(card)
+            shown.append(card)
             return False
         GLib.idle_add(ask)
         while not done.wait(0.2):
-            if self.stop.is_set():
+            if self.stop.is_set():                       # the question goes with it: a yes would no longer do anything
+                GLib.idle_add(lambda: [self.log.remove(c) for c in shown if c.get_parent()] and False)
                 return False
         return answer["ok"]

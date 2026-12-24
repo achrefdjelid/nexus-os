@@ -38,13 +38,19 @@ NAMES = ("ashref-desktop", "ashref-branding", "ashref-installer")
 ONLY = ("-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ashref.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0")
 
 
-OFFER = (74, 260)       # the button in Settings > Updates, from the window's right and top edge
+VBOX = bool(os.environ.get("ASHREF_VBOX"))        # the machine tools/vbox.py speaks to: switched on from the host, freshly started with the image
+OFFER = (74, 264)       # the button in Settings > Updates, from the window's right and top edge
 OFFER_IN_BAR = (840, 31)
 
 
 class Updates:
     def __init__(self):
-        self.vm, self.failed, self.count, self.requests = VM("updates"), [], 0, []
+        if VBOX:
+            from vbox import VBox
+            self.vm = VBox("live")
+        else:
+            self.vm = VM("updates")
+        self.failed, self.count, self.requests = [], 0, []
         self.iso = sorted((ROOT / "out").glob("ashref-os-*.iso"))[-1]
         self.base = (ROOT / "VERSION").read_text().strip()
         self.site, self.key, self.other = T / "site", T / "key", T / "other-key"
@@ -67,7 +73,7 @@ class Updates:
                 release.make_key(home)
         (T / "keyring.gpg").write_bytes(release.public_key(self.key))
         with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
+            s.bind(("127.0.0.1", 9002 if VBOX else 0))
             self.port = s.getsockname()[1]
         self.url = f"http://10.0.2.2:{self.port}/repo"       # 10.0.2.2 is this computer as the virtual machine sees it
         env = os.environ | {"ASHREF_OUT": str(T / "build"), "ASHREF_VERSION": self.v(1), "ASHREF_UPDATE_URL": self.url,
@@ -89,7 +95,7 @@ class Updates:
             def log_message(self, fmt, *args):
                 log.append(fmt % args)
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        self.server = http.server.ThreadingHTTPServer(("0.0.0.0" if VBOX else "127.0.0.1", self.port), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def v(self, n: int) -> str:
@@ -202,8 +208,9 @@ class Updates:
         print(f"image: {self.iso.name}; packages under test: {self.base}", flush=True)
         self.prepare()
         fpr = release.fingerprint(self.key)
-        self.vm.stop(force=True)
-        self.vm.start(self.iso, memory=2200)
+        if not VBOX:
+            self.vm.stop(force=True)
+            self.vm.start(self.iso, memory=2200)
         try:
             self.vm.wait(240)
             self.vm.until(lambda: self.vm.ush("systemctl --user is-active ashref-shell")[1].strip() == "active", 120, 1, "the desktop")
@@ -211,7 +218,8 @@ class Updates:
         except VMError as e:
             self.check("the test ran to its end", False, e)
         finally:
-            self.vm.stop(force=True)
+            if not VBOX:
+                self.vm.stop(force=True)
             self.server.shutdown()
             for home in (self.key, self.other):
                 subprocess.run(["gpgconf", "--homedir", str(home), "--kill", "all"], capture_output=True)

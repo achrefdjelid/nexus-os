@@ -80,9 +80,12 @@ button.small { padding: 3px 11px; min-height: 26px; }
 .bar-search label { font-weight: 500; }
 .bar button.bar-search.wide { padding: 7px 34px 7px 12px; }
 .bar button.bar-search:hover { background-color: var(--nx-fill-strong); }
-.bar button.bar-find { padding: 0 14px; border-radius: 99px; }
+.role-top.islands .piece-search, .role-top.islands .piece-search .bar { padding: 0; }
+.bar button.bar-find { padding: 0 16px; margin: 0; border-radius: 99px; }
 .bar button.bar-find.wide { min-width: 280px; padding: 0 18px; }
-.bar button.bar-find:hover { background-color: var(--nx-fill); }
+.bar button.bar-find:hover, .bar button.bar-search.wide:hover { background-color: color-mix(in srgb, var(--nx-accent) 13%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--nx-accent) 62%, transparent); }
+.bar button.bar-find:active, .bar button.bar-search.wide:active { background-color: color-mix(in srgb, var(--nx-accent) 24%, transparent); }
+.nx-search { transition: box-shadow 130ms ease, background-color 130ms ease; }
 /* the upper bar in pieces, and without any background */
 .top-pieces .pane.bar-pane, .top-pieces .pane.bar-pane > .glass { border-radius: 99px; }
 .role-top.islands .bar { padding: 0; }
@@ -175,7 +178,7 @@ flowboxchild:selected { background: var(--nx-fill-strong); color: var(--nx-fg); 
 .tile label { font-size: 0.94em; }
 .tile image { transition: transform 200ms cubic-bezier(0.2, 1.4, 0.4, 1); }
 flowboxchild:hover .tile image { transform: translateY(-3px); }
-flowboxchild:active .tile image { transform: scale(0.94); }
+flowboxchild:active .tile image { opacity: 0.72; }                /* not made smaller: some graphics drivers fail at drawing a picture anew at another size, and GTK then shows a pink square */
 .hub-files flowboxchild { padding: 7px 9px; }
 .nx-results { background: transparent; padding: 0 4px 12px; }
 .nx-results > row { border-radius: var(--nx-r-row); padding: 7px 10px; color: var(--nx-fg); transition: background-color 120ms ease; }
@@ -284,7 +287,7 @@ popover.bar-tip > contents { padding: 5px 13px; border-radius: 99px; font-weight
 .identify .n { font-size: 96px; font-weight: 800; }
 
 /* the frame pulled over desktop icons */
-.nx-band { background-color: color-mix(in srgb, var(--nx-accent) 22%, transparent); border: 1px solid var(--nx-accent); border-radius: 8px; }
+.nx-band { color: var(--nx-accent); }
 
 .pane.clear { box-shadow: none; }
 

@@ -264,8 +264,8 @@ who takes the drive out, which is what disk encryption is for.
   or six digits are typed, which change after eight wrong tries. Requests from outside the local network, or sent by another website, are
   refused. `ashrefd` opens the firewall for local addresses only, and closes it when the application leaves the bus, also after a crash.
   The transfer is **not encrypted**: whoever can listen in on the network can read it.
-- **Recording** (`ashref.core.recording`): a caretaker process runs `wf-recorder`; the shell shows it for as long as it runs.
-- **Weather** (`ashref.core.weather`): asks api.open-meteo.com for the position of the chosen town, at most every half hour. No town, no forecast request; the search sends what is typed to geocoding-api.open-meteo.com.
+- **Recording** (`ashref.core.recording`): a caretaker process runs `wf-recorder`, first with the video encoder of the graphics chip (VA-API) and, when that ends at once, with the processor; the shell shows it for as long as it runs.
+- **Weather** (`ashref.core.weather`): asks api.open-meteo.com for the position of the chosen town, at most every half hour. No town, no forecast request; the search sends what is typed to geocoding-api.open-meteo.com. "Use my location" asks get.geojs.io for the town of the internet address, only when it is pressed.
 
 ## The assistant
 

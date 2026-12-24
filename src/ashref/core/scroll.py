@@ -45,8 +45,8 @@ class Ride:
         self.goal = min(max(self.goal + by, self.adj.get_lower()), max(end, self.adj.get_lower()))
 
     def frame(self, _w, clock) -> bool:
-        now = clock.get_frame_time()
-        seconds = min(0.05, (now - self.last) / 1e6) if self.last else 1 / 60
+        now = motion.pace(clock, self.last)
+        seconds = min(0.05, now - self.last) if self.last else 1 / 60
         self.last = now
         if abs(self.adj.get_value() - self.set) > 2:     # somebody else moved the page: the scrollbar, the keyboard, the program
             return self.stop()

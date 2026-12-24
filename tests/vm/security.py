@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -26,7 +27,7 @@ from desktop import USER, demo_password  # noqa: E402
 from vm import VM, VMError, WORK  # noqa: E402
 
 SHOTS = WORK / "test-shots"
-T = "/run/ashref-test"                     # in the guest: root only
+T = "/run/ashref-probes"                    # in the guest: root only
 CONF = "/etc/security/ashref-faillock.conf"
 PROBE = "probe"
 AUTH_ERR, SUCCESS = 7, 0
@@ -396,10 +397,14 @@ def main() -> int:
     if not isos:
         print("no ISO in out/: run the build first", file=sys.stderr)
         return 2
-    vm = VM(a.name)
-    vm.stop(force=True)
+    if os.environ.get("ASHREF_VBOX"):                    # the machine tools/vbox.py speaks to: switched on from the host, freshly started with the image
+        from vbox import VBox
+        vm, a.keep = VBox("live"), True
+    else:
+        vm = VM(a.name)
+        vm.stop(force=True)
+        vm.start(isos[-1])
     print(f"image: {isos[-1].name}", flush=True)
-    vm.start(isos[-1])
     try:
         vm.wait(240)
         vm.until(lambda: vm.ush("systemctl --user is-active ashref-shell", user=USER)[1].strip() == "active", 120, 1, "the desktop")

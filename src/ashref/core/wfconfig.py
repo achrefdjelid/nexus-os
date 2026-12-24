@@ -115,11 +115,12 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         s["command"] |= {f"binding_{name}": binding, f"command_{name}": command}
     for name, binding, command in REPEAT:
         s["command"] |= {f"repeatable_binding_{name}": binding, f"command_{name}": command}
-    if g("input.gestures"):     # three fingers sideways on a touchpad are for vswipe, up and down for our own plugin; the "swipe" bindings are for touchscreens
+    if g("input.gestures"):     # on a touchpad three fingers sideways are for vswipe, three and four up and down for our own plugin; the "swipe" bindings are for touchscreens
         s["core"]["plugins"] += " vswipe ashref-swipe"
         s["vswipe"] = {"enable_horizontal": "true", "enable_vertical": "false", "fingers": 3, "background": bg, "duration": span("workspaces", 180), "threshold": 0.25, "speed_factor": 256}
         s["command"]["binding_apps"] += " | swipe up 3"
         s["expo"]["toggle"] += " | swipe down 3"
+        s["scale"]["toggle"] += " | swipe up 4"
     turn = {"rotate_left": "<ctrl> <super> KEY_LEFT", "rotate_right": "<ctrl> <super> KEY_RIGHT"}
     if cube:  # workspaces are the faces of a cube: the same keys turn it, and Ctrl+Alt with a drag spins it freely
         s["cube"] = turn | {"activate": "<ctrl> <alt> BTN_LEFT", "background_mode": "simple", "background": _color(theme._mix(t["view"], "#000000", 0.55)),

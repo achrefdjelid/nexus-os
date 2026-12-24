@@ -5,6 +5,7 @@ the shell does that and counts the time (ashref.shell.spaces), this window is wh
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import json
 import sys
 import time
@@ -71,9 +72,12 @@ class Workspace(AshrefApp):
         def do():
             self.due = 0
             was, self.now = self.now, spaces.read_now()
-            if self.anew or {k: was[k] for k in ("open", "current")} != {k: self.now[k] for k in ("open", "current")} or bool(was["timer"]) != bool(self.now["timer"]):
+            if self.anew or {k: was[k] for k in ("open", "current")} != {k: self.now[k] for k in ("open", "current")}:
                 self.anew = False
                 self.open_page(self.at)
+            elif was["timer"] != self.now["timer"] and self.clock is not None:
+                self.say_keys()                           # only the card of the timer: the page stays as it is
+                self.say_time()
             return False
         self.due = self.due or GLib.timeout_add(120, do)
 
@@ -287,6 +291,9 @@ class Workspace(AshrefApp):
             setattr(s, key, value)
         self.space = s
         self.save(s, page)
+        if self.clock is not None and {"focus", "rest"} & set(what):
+            self.say_keys()
+            self.say_time()
         if "name" in what or "icon" in what:
             self.items()
             self.frame.choose(self.at)
@@ -364,13 +371,20 @@ class Workspace(AshrefApp):
         """A list of applications to tick; what is ticked is added."""
         listbox, ticks = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE, valign=START), {}
         search = Gtk.SearchEntry(placeholder_text="Search", hexpand=True)
-        for ident, name, icon in rows:
+        def one(ident, name, icon):
             tick = Gtk.CheckButton(active=ident in chosen, valign=CENTER)
             row = Adw.ActionRow(title=GLib.markup_escape_text(name), activatable_widget=tick)
             row.add_prefix(Gtk.Image(gicon=icon, pixel_size=28))
             row.add_suffix(tick)
             ticks[ident] = tick
             listbox.append(row)
+        left = iter(rows)
+
+        def some(n: int = 4) -> bool:
+            """A few at a time: the window comes at once, and the rows below its edge while it moves."""
+            for r in itertools.islice(left, n):
+                one(*r)
+            return len(ticks) < len(rows) and d.get_parent() is not None
         listbox.set_filter_func(lambda row: search.get_text().strip().casefold() in row.get_title().casefold())
         search.connect("search-changed", lambda *_: listbox.invalidate_filter())
         d = Adw.Dialog(title=title, content_width=440, content_height=min(600, 190 + 56 * len(rows)))
@@ -384,15 +398,23 @@ class Workspace(AshrefApp):
         view = Adw.ToolbarView(content=body)
         view.add_top_bar(Adw.HeaderBar())
         d.set_child(view)
+        some(9)
         d.present(self.get_active_window())
+        GLib.timeout_add(16, some)
+
+    def have(self) -> set[str]:
+        """What belongs to the space already, by the names the applications have here."""
+        return {info.get_id() for x in self.space.apps if (info := find_app(x))} | set(self.space.apps)
 
     def add_app(self):
+        have = self.have()
         rows = [(a.get_id(), a.get_display_name(), a.get_icon() or Gio.ThemedIcon.new("application-x-executable")) for a in Gio.AppInfo.get_all()
-                if a.should_show() and a.get_id() and a.get_id() not in self.space.apps and a.get_id().lower() != f"{OWN}.desktop"]
+                if a.should_show() and a.get_id() and a.get_id() not in have and a.get_id().lower() != f"{OWN}.desktop"]
         self.pick_apps("Add applications", sorted(rows, key=lambda r: r[1].casefold()), set())
 
     def add_open(self):
         """The applications that have a window now."""
+        have = self.have()
         try:
             got = Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(*SHELL, "State", None, None, Gio.DBusCallFlags.NONE, 5000, None)
             windows = json.loads(got.unpack()[0])["windows"]
@@ -402,7 +424,7 @@ class Workspace(AshrefApp):
         rows = {}
         for w in windows:
             info = find_app(w["app"]) if w["app"].lower() != OWN else None
-            if info and info.get_id() not in self.space.apps:
+            if info and info.get_id() not in have:
                 rows[info.get_id()] = (info.get_id(), info.get_display_name(), info.get_icon() or Gio.ThemedIcon.new("application-x-executable"))
         if rows:
             self.pick_apps("Open now", list(rows.values()), set(rows))
@@ -411,8 +433,7 @@ class Workspace(AshrefApp):
 
     # the timer
     def focus_card(self, s) -> Gtk.Widget:
-        kind, t = forms.of(self.settings, "gauge"), self.now["timer"]
-        mine = t if t and t["space"] == s.id else None
+        kind = forms.of(self.settings, "gauge")
         size = (300, 34) if kind in gauges.WIDE else (150, 150)
 
         def draw(cr, w, h, tokens, _paint):
@@ -422,12 +443,20 @@ class Workspace(AshrefApp):
         self.dial = Chart(self, *size, draw)
         self.dial.set_halign(FILL if kind in gauges.WIDE else CENTER)
         self.clock, self.what = label("", ("sp-clock", "tnum"), xalign=0.5), label("", "hub-under", xalign=0.5)
-        if mine:
+        self.keys = box(spacing=10, halign=CENTER)
+        self.say_keys()
+        self.say_time()
+        return self.card("Focus", self.dial, self.clock, self.what, self.keys)
+
+    def say_keys(self):
+        t, s = self.now["timer"], self.space
+        if t and t["space"] == s.id:
             keys = [button(label="Stop", css=("hub-act",), click=lambda: self.ask("space-stop"))]
         else:
             keys = [button(label=f"Focus {s.focus} min", css=("suggested-action", "hub-act"), click=lambda: self.ask(f"space-focus {s.id}")), button(label=f"Rest {s.rest} min", css=("hub-act",), click=lambda: self.ask(f"space-rest {s.id}"))]
-        self.say_time()
-        return self.card("Focus", self.dial, self.clock, self.what, box(*keys, spacing=10, halign=CENTER))
+        clear(self.keys)
+        for k in keys:
+            self.keys.append(k)
 
     def say_time(self):
         t, s = self.now["timer"], self.space

@@ -4,6 +4,8 @@ Movements are measured in time, never in frames: they take equally long on a 60 
 """
 from __future__ import annotations
 
+import time
+
 PANEL, PANEL_OUT = 300, 200           # menus and the Control Center move as applications do: see "zoom" in wfconfig.py
 SPEEDS = (("slow", 1.7), ("normal", 1.0), ("fast", 0.6))     # how long a movement takes compared with normal
 
@@ -54,6 +56,15 @@ def css(settings) -> str:
     return "\n".join(out) + "\n"
 
 
+def pace(clock, last: float) -> float:
+    """The time of this frame in seconds, for something that moves; `last` is that of the frame before. A frame that shows nothing new does not
+    wait for the display, so GTK begins the next one at once and keeps a processor busy: such a one waits here until 3.5 milliseconds are over."""
+    now = clock.get_frame_time() / 1e6
+    if 0 < (left := last + 0.0035 - now) <= 0.0035:
+        time.sleep(left)
+    return now
+
+
 class Glide:
     """Moves one number to a target and hands every step to `apply`. A new target takes over smoothly from where it is."""
     LONGEST = 0.034                  # seconds a single frame counts for: after one that came late the movement goes on where it was, and does not jump
@@ -80,7 +91,7 @@ class Glide:
             self.tick = 0
 
     def _step(self, _w, clock) -> bool:
-        now = clock.get_frame_time() / 1e6
+        now = pace(clock, self.last)
         self.gone += min(self.LONGEST, now - (self.last or now))
         self.last = now
         t = min(1.0, self.gone / self.length)

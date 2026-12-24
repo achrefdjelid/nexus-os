@@ -10,6 +10,8 @@ mkdir -p "$D"/{DEBIAN,usr/bin,usr/sbin,usr/lib/ashref,usr/lib/systemd/{user,syst
 cp -r "$ROOT/src/ashref" "$D/usr/lib/ashref/"; find "$D" -name __pycache__ -prune -exec rm -rf {} +
 if compgen -G "$WORK/wheels/*.whl" >/dev/null; then
   mkdir -p "$D/usr/lib/ashref/vendor"; for w in "$WORK"/wheels/*.whl; do unzip -qo "$w" -d "$D/usr/lib/ashref/vendor"; done
+elif [ -d "$WORK/vendor/anthropic" ]; then cp -r "$WORK/vendor" "$D/usr/lib/ashref/vendor"
+else die "the assistant's library is missing: put the wheels of build/requirements.txt into $WORK/wheels, or run build/vendor.sh"
 fi
 cp "$P"/bin/* "$D/usr/bin/"; mv "$D/usr/bin/ashref-recovery" "$D/usr/sbin/"
 cp "$P"/misc/{greeter-session,recovery-gate,refresh-bootloader,no-display,faillock-tally,ashref-update,ashref-extras,brave,ashref-guard} "$D/usr/lib/ashref/"; cp "$P/misc/greetd.toml" "$D/usr/share/ashref/"
@@ -113,7 +115,7 @@ install -Dm755 "$ROOT/packaging/branding/25_ashref_recovery" "$B/etc/grub.d/25_a
 control ashref-branding all "Depends: ashref-desktop"$'\n'"Conflicts: nexus-branding"$'\n'"Replaces: nexus-branding"$'\n' "Ashref OS name, boot menu theme and recovery entry" > "$B/DEBIAN/control"
 cp "$ROOT/packaging/branding/postinst" "$ROOT/packaging/branding/postrm" "$B/DEBIAN/"; chmod 755 "$B"/DEBIAN/post*
 I="$S/ashref-installer"; mkdir -p "$I/DEBIAN"
-[ -d "$ROOT/packaging/installer/root" ] && cp -r "$ROOT/packaging/installer/root/." "$I/"
+[ -d "$ROOT/packaging/installer/root" ] && { cp -r "$ROOT/packaging/installer/root/." "$I/"; find "$I" -name __pycache__ -prune -exec rm -rf {} +; }
 control ashref-installer all "Depends: calamares, squashfs-tools, ashref-desktop"$'\n' "Ashref OS installer configuration (live system only)" > "$I/DEBIAN/control"
 sed -i "s/@VERSION@/$VERSION/g" "$I/etc/calamares/branding/ashref/branding.desc"
 cp "$ROOT/packaging/installer/postinst" "$ROOT/packaging/installer/postrm" "$I/DEBIAN/"; chmod 755 "$I"/DEBIAN/post* "$I"/usr/lib/ashref/{installer-target,live-setup,start-installer} "$I"/usr/lib/ashref/installer-bin/*

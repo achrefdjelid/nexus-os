@@ -17,12 +17,14 @@
 #include <functional>
 #include <list>
 #include <memory>
+#include <vector>
 #include <glm/ext/matrix_transform.hpp>
 #include <wayfire/core.hpp>
 #include <wayfire/geometry.hpp>
 #include <wayfire/matcher.hpp>
 #include <wayfire/opengl.hpp>
 #include <wayfire/output.hpp>
+#include <wayfire/output-layout.hpp>
 #include <wayfire/plugin.hpp>
 #include <wayfire/region.hpp>
 #include <wayfire/render-manager.hpp>
@@ -46,14 +48,17 @@ static const char *down_fragment = R"(
 #version 100
 precision highp float;
 uniform vec2 hop;
+uniform vec2 filled;       /* the part of the picture that is in use, and the last point in it */
+uniform vec2 last;
 uniform sampler2D picture;
 varying highp vec2 uv;
+vec4 look(vec2 at) { return texture2D(picture, min(at * filled, last)); }
 void main() {
-    vec4 sum = texture2D(picture, uv) * 4.0;
-    sum += texture2D(picture, uv - hop);
-    sum += texture2D(picture, uv + hop);
-    sum += texture2D(picture, uv + vec2(hop.x, -hop.y));
-    sum += texture2D(picture, uv - vec2(hop.x, -hop.y));
+    vec4 sum = look(uv) * 4.0;
+    sum += look(uv - hop);
+    sum += look(uv + hop);
+    sum += look(uv + vec2(hop.x, -hop.y));
+    sum += look(uv - vec2(hop.x, -hop.y));
     gl_FragColor = sum / 8.0;
 })";
 
@@ -61,17 +66,20 @@ static const char *up_fragment = R"(
 #version 100
 precision highp float;
 uniform vec2 hop;
+uniform vec2 filled;
+uniform vec2 last;
 uniform sampler2D picture;
 varying highp vec2 uv;
+vec4 look(vec2 at) { return texture2D(picture, min(at * filled, last)); }
 void main() {
-    vec4 sum = texture2D(picture, uv + vec2(-hop.x * 2.0, 0.0));
-    sum += texture2D(picture, uv + vec2(-hop.x, hop.y)) * 2.0;
-    sum += texture2D(picture, uv + vec2(0.0, hop.y * 2.0));
-    sum += texture2D(picture, uv + vec2(hop.x, hop.y)) * 2.0;
-    sum += texture2D(picture, uv + vec2(hop.x * 2.0, 0.0));
-    sum += texture2D(picture, uv + vec2(hop.x, -hop.y)) * 2.0;
-    sum += texture2D(picture, uv + vec2(0.0, -hop.y * 2.0));
-    sum += texture2D(picture, uv + vec2(-hop.x, -hop.y)) * 2.0;
+    vec4 sum = look(uv + vec2(-hop.x * 2.0, 0.0));
+    sum += look(uv + vec2(-hop.x, hop.y)) * 2.0;
+    sum += look(uv + vec2(0.0, hop.y * 2.0));
+    sum += look(uv + vec2(hop.x, hop.y)) * 2.0;
+    sum += look(uv + vec2(hop.x * 2.0, 0.0));
+    sum += look(uv + vec2(hop.x, -hop.y)) * 2.0;
+    sum += look(uv + vec2(0.0, -hop.y * 2.0));
+    sum += look(uv + vec2(-hop.x, -hop.y)) * 2.0;
     gl_FragColor = sum / 12.0;
 })";
 
@@ -126,7 +134,12 @@ uniform float light;
 uniform sampler2D soft;
 uniform sampler2D sharp;
 uniform sampler2D shape;
+uniform vec4 soft_part;    /* how much of these pictures is in use, and the last point in it */
+uniform vec4 sharp_part;
 varying highp vec2 uvpos;
+
+vec3 milky(vec2 at) { return texture2D(soft, min(at * soft_part.xy, soft_part.zw)).rgb; }
+vec3 clear_at(vec2 at) { return texture2D(sharp, min(at * sharp_part.xy, sharp_part.zw)).rgb; }
 
 vec2 place(vec2 at) { return (behind * vec4(at - 0.5, 0.0, 1.0)).xy + 0.5; }
 
@@ -139,6 +152,12 @@ void main()
         return;
     }
     float here = texture2D(shape, uvpos).r;
+    if (here > 0.985) {        /* flat glass, which is most of a pane: nothing is bent here */
+        vec3 flat_ = milky(place(uvpos));
+        flat_ = mix(vec3(dot(flat_, vec3(0.2126, 0.7152, 0.0722))), flat_, sat);
+        gl_FragColor = pane + (1.0 - pane.a) * inside * vec4(clamp(flat_, 0.0, 1.0), 1.0);
+        return;
+    }
     /* which way it is to the edge: wide steps, as the shape is a small picture */
     vec2 slope = vec2(texture2D(shape, uvpos - vec2(mask_dot.x * 1.5, 0.0)).r - texture2D(shape, uvpos + vec2(mask_dot.x * 1.5, 0.0)).r,
                       texture2D(shape, uvpos - vec2(0.0, mask_dot.y * 1.5)).r - texture2D(shape, uvpos + vec2(0.0, mask_dot.y * 1.5)).r);
@@ -150,8 +169,8 @@ void main()
     vec2 way = -out_ * throw_ * pixel;
 
     vec2 r = place(uvpos + way * (1.0 - split)), g = place(uvpos + way), b = place(uvpos + way * (1.0 + split));
-    vec3 clear_ = vec3(texture2D(sharp, r).r, texture2D(sharp, g).g, texture2D(sharp, b).b);
-    vec3 milk = vec3(texture2D(soft, r).r, texture2D(soft, g).g, texture2D(soft, b).b);
+    vec3 clear_ = vec3(clear_at(r).r, clear_at(g).g, clear_at(b).b);
+    vec3 milk = vec3(milky(r).r, milky(g).g, milky(b).b);
     vec3 seen = mix(milk, clear_, smoothstep(0.10, 0.75, round_) * 0.72);
     float grey = dot(seen, vec3(0.2126, 0.7152, 0.0722));
     seen = mix(vec3(grey), seen, sat);
@@ -214,42 +233,71 @@ static wf::pointf_t center(wf::geometry_t g)
 
 class glass_t
 {
-    wf::framebuffer_t soft[2], sharp;
+    /* The pictures the glass is made with. They are shared by all panes and only ever grow: making a new one for every pane and every
+     * frame is what a graphics driver is slowest at. So a picture is mostly larger than what is in it. */
+    static const int LEVELS = 6;
+    wf::framebuffer_t work[LEVELS][2], sharp;
     wf::geometry_t taken{0, 0, 1, 1};
+    int soft_w = 1, soft_h = 1;
     OpenGL::program_t down, up, shape, blend;
 
-    void pass(OpenGL::program_t& program, wf::framebuffer_t& in, wf::framebuffer_t& out, int w, int h, float offset, int from_w, int from_h,
-        const wf::region_t *part)
+    static void room(wf::framebuffer_t& fb, int w, int h)
     {
-        w = std::max(w, 1);
-        h = std::max(h, 1);
-        out.allocate(w, h);
+        if ((fb.viewport_width < w) || (fb.viewport_height < h))
+        {
+            fb.allocate(std::max(fb.viewport_width, round_up(w, 64)), std::max(fb.viewport_height, round_up(h, 64)));
+        }
+    }
+
+    void pass(OpenGL::program_t& program, wf::framebuffer_t& in, int from_w, int from_h, wf::framebuffer_t& out, int w, int h, float offset,
+        int level, const wf::region_t *part)
+    {
         out.bind();
+        GL_CALL(glViewport(0, 0, w, h));
         program.uniform2f("hop", offset * 0.5f / std::max(from_w, 1), offset * 0.5f / std::max(from_h, 1));
+        program.uniform2f("filled", 1.0f * from_w / in.viewport_width, 1.0f * from_h / in.viewport_height);
+        program.uniform2f("last", (from_w - 0.5f) / in.viewport_width, (from_h - 0.5f) / in.viewport_height);
         GL_CALL(glBindTexture(GL_TEXTURE_2D, in.tex));
         if (!part)
         {
+            GL_CALL(glDisable(GL_SCISSOR_TEST));
             GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
             return;
         }
 
-        for (auto& b : *part)
+        GL_CALL(glEnable(GL_SCISSOR_TEST));
+        for (auto& b : *part * (1.0 / (1 << level)))
         {
-            out.scissor(wlr_box_from_pixman_box(b));
+            GL_CALL(glScissor(b.x1, h - b.y2, b.x2 - b.x1, b.y2 - b.y1));
             GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
         }
+
+        GL_CALL(glDisable(GL_SCISSOR_TEST));
     }
 
-    /* Dual kawase: shrink, then grow again. The result is in fb[0]. */
-    void blur(wf::framebuffer_t *fb, int w, int h, int times, float offset, const wf::region_t *part)
+    /* Dual kawase: shrink, then grow again. It starts from work[0][0] and ends there too, or in `result`, which has just that size. */
+    void blur(int w, int h, int times, float offset, const wf::region_t *part, wf::framebuffer_t *result = nullptr)
     {
+        times = std::max(1, std::min(times, LEVELS));
+        auto wide = [=] (int i) { return std::max(1, w >> i); };
+        auto high = [=] (int i) { return std::max(1, h >> i); };
+        for (int i = 0; i < times; i++)
+        {
+            room(work[i][0], wide(i), high(i));
+            room(work[i][1], wide(i), high(i));
+        }
+
         GL_CALL(glDisable(GL_BLEND));
+        wf::framebuffer_t *in = &work[0][0];
+        int from = 0;
         down.use(wf::TEXTURE_TYPE_RGBA);
         down.attrib_pointer("position", 2, 0, whole);
         for (int i = 0; i < times; i++)
         {
-            wf::region_t some = part ? *part * (1.0 / (1 << i)) : wf::region_t{};
-            pass(down, fb[i % 2], fb[1 - i % 2], w / (1 << i), h / (1 << i), offset, w / (1 << i), h / (1 << i), part ? &some : nullptr);
+            auto out = &work[i][i ? 0 : 1];
+            pass(down, *in, wide(from), high(from), *out, wide(i), high(i), offset, i, part);
+            in   = out;
+            from = i;
         }
 
         down.deactivate();
@@ -257,8 +305,10 @@ class glass_t
         up.attrib_pointer("position", 2, 0, whole);
         for (int i = times - 1; i >= 0; i--)
         {
-            wf::region_t some = part ? *part * (1.0 / (1 << i)) : wf::region_t{};
-            pass(up, fb[1 - i % 2], fb[i % 2], w / (1 << i), h / (1 << i), offset, w / (1 << i), h / (1 << i), part ? &some : nullptr);
+            auto out = i ? &work[i][1] : result ? result : &work[0][0];
+            pass(up, *in, wide(from), high(from), *out, wide(i), high(i), offset, i, part);
+            in   = out;
+            from = i;
         }
 
         up.deactivate();
@@ -269,7 +319,7 @@ class glass_t
 
     static void copy(const wf::render_target_t& from, wf::framebuffer_t& to, wf::geometry_t box, int w, int h)
     {
-        to.allocate(w, h);
+        room(to, w, h);
         GL_CALL(glBindFramebuffer(GL_READ_FRAMEBUFFER, from.fb));
         GL_CALL(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, to.fb));
         GL_CALL(glBlitFramebuffer(box.x, from.viewport_height - box.y - box.height, box.x + box.width, from.viewport_height - box.y,
@@ -292,10 +342,13 @@ class glass_t
     ~glass_t()
     {
         OpenGL::render_begin();
-        for (auto fb : {&soft[0], &soft[1], &sharp})
+        for (auto& level : work)
         {
-            fb->release();
+            level[0].release();
+            level[1].release();
         }
+
+        sharp.release();
 
         for (auto program : {&down, &up, &shape, &blend})
         {
@@ -337,20 +390,30 @@ class glass_t
         part += -wf::point_t{box.x, box.y};
         part *= 1.0 / degrade;
         OpenGL::render_begin(target);
-        copy(target, soft[0], box, w, h);
+        copy(target, work[0][0], box, w, h);
         copy(target, sharp, box, box.width, box.height);
-        blur(soft, w, h, look.iterations, look.offset, &part);
+        blur(w, h, look.iterations, look.offset, &part);
         OpenGL::render_end();
-        taken = box;
+        taken  = box;
+        soft_w = w;
+        soft_h = h;
     }
 
-    /* The soft copy of the shape of a pane: mask[0]. */
-    void outline(wf::texture_t pane, wlr_box box, float scale, wf::framebuffer_t *mask)
+    /* The soft copy of the shape of a pane. It is made before the picture behind the pane is, as both use the same buffers; and only
+     * when the pane itself has changed: what moves behind it does not change its shape. */
+    void outline(wf::texture_t pane, wlr_box box, float scale, wf::framebuffer_t& mask, bool changed)
     {
         int w = std::max(1, int(box.width * scale / 4)), h = std::max(1, int(box.height * scale / 4));
+        if (!changed && (mask.viewport_width == w) && (mask.viewport_height == h))
+        {
+            return;
+        }
+
         OpenGL::render_begin();
-        mask[0].allocate(w, h);
-        mask[0].bind();
+        mask.allocate(w, h);
+        room(work[0][0], w, h);
+        work[0][0].bind();
+        GL_CALL(glViewport(0, 0, w, h));
         GL_CALL(glDisable(GL_BLEND));
         shape.use(pane.type);
         shape.attrib_pointer("position", 2, 0, whole);
@@ -359,11 +422,11 @@ class glass_t
         shape.set_active_texture(pane);
         GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
         shape.deactivate();
-        blur(mask, w, h, 2, look.rim * scale, nullptr);
+        blur(w, h, 2, look.rim * scale, nullptr, &mask);
         OpenGL::render_end();
     }
 
-    void render(wf::texture_t pane, wlr_box box, const wf::region_t& damage, const wf::render_target_t& target, wf::framebuffer_t *mask)
+    void render(wf::texture_t pane, wlr_box box, const wf::region_t& damage, const wf::render_target_t& target, wf::framebuffer_t& mask)
     {
         OpenGL::render_begin(target);
         blend.use(pane.type);
@@ -384,16 +447,21 @@ class glass_t
         blend.uniformMatrix4f("behind", scale * shift * target.transform);
         blend.uniformMatrix4f("mvp", target.get_orthographic_projection());
         blend.uniform2f("pixel", 1.0f / box.width, 1.0f / box.height);
-        blend.uniform2f("mask_dot", 1.0f / mask[0].viewport_width, 1.0f / mask[0].viewport_height);
+        blend.uniform2f("mask_dot", 1.0f / mask.viewport_width, 1.0f / mask.viewport_height);
         blend.uniform1i("soft", 1);
         blend.uniform1i("sharp", 2);
         blend.uniform1i("shape", 3);
+        auto& soft = work[0][0];
+        blend.uniform4f("soft_part", {1.0f * soft_w / soft.viewport_width, 1.0f * soft_h / soft.viewport_height,
+            (soft_w - 0.5f) / soft.viewport_width, (soft_h - 0.5f) / soft.viewport_height});
+        blend.uniform4f("sharp_part", {1.0f * taken.width / sharp.viewport_width, 1.0f * taken.height / sharp.viewport_height,
+            (taken.width - 0.5f) / sharp.viewport_width, (taken.height - 0.5f) / sharp.viewport_height});
         blend.uniform1f("sat", look.saturation);
         blend.uniform1f("bend", look.bend);
         blend.uniform1f("split", look.split);
         blend.uniform1f("light", look.light);
         blend.set_active_texture(pane);
-        GLuint pictures[] = {soft[0].tex, sharp.tex, mask[0].tex};
+        GLuint pictures[] = {soft.tex, sharp.tex, mask.tex};
         for (int i = 0; i < 3; i++)
         {
             GL_CALL(glActiveTexture(GL_TEXTURE1 + i));
@@ -439,12 +507,14 @@ class glass_node_t : public transformer_base_node_t
 {
   public:
     std::function<glass_t*()> glass;
-    wf::framebuffer_t mask[2];
+    wf::framebuffer_t mask;
+    bool changed = true;                  /* the pane has another picture than when its shape was read */
 
     struct saved_t
     {
         wf::framebuffer_t pixels;
         wf::region_t region;
+        wf::point_t from{0, 0};           /* where on the screen the first of the pixels belongs */
         bool taken = false;
     };
 
@@ -461,8 +531,7 @@ class glass_node_t : public transformer_base_node_t
             s.pixels.release();
         }
 
-        mask[0].release();
-        mask[1].release();
+        mask.release();
         OpenGL::render_end();
     }
 
@@ -510,7 +579,16 @@ class glass_instance_t : public transformer_render_instance_t<glass_node_t>
     }
 
   public:
-    using transformer_render_instance_t::transformer_render_instance_t;
+    glass_instance_t(glass_node_t *self, damage_callback push_damage, wf::output_t *shown_on) :
+        transformer_render_instance_t<glass_node_t>(self, push_damage, shown_on)
+    {
+        self->changed = true;             /* nobody was told what it did while it was not shown */
+    }
+
+    void transform_damage_region(wf::region_t& damage) override
+    {
+        self->changed = true;
+    }
 
     void schedule_instructions(std::vector<render_instruction_t>& instructions, const wf::render_target_t& target, wf::region_t& damage) override
     {
@@ -538,13 +616,20 @@ class glass_instance_t : public transformer_render_instance_t<glass_node_t>
         damage |= padded;
 
         OpenGL::render_begin();
-        kept->pixels.allocate(target.viewport_width, target.viewport_height);
+        auto all = wlr_box_from_pixman_box(kept->region.get_extents());
+        kept->from = {all.x, all.y};
+        if ((kept->pixels.viewport_width < all.width) || (kept->pixels.viewport_height < all.height))
+        {
+            kept->pixels.allocate(std::max(kept->pixels.viewport_width, round_up(all.width, 64)),
+                std::max(kept->pixels.viewport_height, round_up(all.height, 64)));
+        }
+
         kept->pixels.bind();
         GL_CALL(glBindFramebuffer(GL_READ_FRAMEBUFFER, target.fb));
         for (const auto& b : kept->region)
         {
-            GL_CALL(glBlitFramebuffer(b.x1, target.viewport_height - b.y2, b.x2, target.viewport_height - b.y1, b.x1, b.y1, b.x2, b.y2,
-                GL_COLOR_BUFFER_BIT, GL_LINEAR));
+            GL_CALL(glBlitFramebuffer(b.x1, target.viewport_height - b.y2, b.x2, target.viewport_height - b.y1,
+                b.x1 - all.x, b.y1 - all.y, b.x2 - all.x, b.y2 - all.y, GL_COLOR_BUFFER_BIT, GL_LINEAR));
         }
 
         OpenGL::render_end();
@@ -559,8 +644,9 @@ class glass_instance_t : public transformer_render_instance_t<glass_node_t>
         {
             auto glass  = self->glass();
             auto behind = damage ^ opaque(padding_for(target, *glass));
+            glass->outline(pane, bbox, target.scale, self->mask, self->changed);
+            self->changed = false;
             glass->prepare(target, behind);
-            glass->outline(pane, bbox, target.scale, self->mask);
             glass->render(pane, bbox, damage, target, self->mask);
         }
 
@@ -568,8 +654,8 @@ class glass_instance_t : public transformer_render_instance_t<glass_node_t>
         GL_CALL(glBindFramebuffer(GL_READ_FRAMEBUFFER, kept->pixels.fb));
         for (const auto& b : kept->region)
         {
-            GL_CALL(glBlitFramebuffer(b.x1, b.y1, b.x2, b.y2, b.x1, target.viewport_height - b.y2, b.x2, target.viewport_height - b.y1,
-                GL_COLOR_BUFFER_BIT, GL_LINEAR));
+            GL_CALL(glBlitFramebuffer(b.x1 - kept->from.x, b.y1 - kept->from.y, b.x2 - kept->from.x, b.y2 - kept->from.y,
+                b.x1, target.viewport_height - b.y2, b.x2, target.viewport_height - b.y1, GL_COLOR_BUFFER_BIT, GL_LINEAR));
         }
 
         kept->region.clear();
@@ -599,10 +685,48 @@ class ashref_glass_t : public wf::plugin_interface_t
 {
     std::unique_ptr<glass_t> glass;
     wf::view_matcher_t of{"ashref-glass/views"};
+    std::vector<std::weak_ptr<wf::scene::transform_manager_node_t>> panes;
 
     wf::signal::connection_t<wf::scene::render_pass_begin_signal> on_pass = [=] (wf::scene::render_pass_begin_signal *ev)
     {
-        ev->damage.expand_edges(padding_for(ev->target, *glass));
+        /* What changes behind a pane changes the glass for some way around. Elsewhere on the screen nothing more has to be drawn. */
+        auto wide = ev->damage;
+        wide.expand_edges(padding_for(ev->target, *glass));
+        wide &= ev->target.geometry;
+        wf::region_t more;
+        for (auto it = panes.begin(); it != panes.end();)
+        {
+            auto node = it->lock();
+            if (!node)
+            {
+                it = panes.erase(it);
+                continue;
+            }
+
+            ++it;
+            auto own = node->get_transformer<wf::scene::glass_node_t>();
+            if (!own)
+            {
+                continue;
+            }
+
+            /* Where it lies depends on who asks: on its workspace, on the whole layout, or in a picture of its own while it is moved
+             * about as one. All of them are taken: too much is only drawn in vain. */
+            for (auto box : {node->get_bounding_box(), own->get_bounding_box()})
+            {
+                more |= wide & box;
+                for (auto& output : wf::get_core().output_layout->get_outputs())
+                {
+                    auto at = output->get_layout_geometry();
+                    if (at.x || at.y)
+                    {
+                        more |= wide & (box + wf::point_t{at.x, at.y});
+                    }
+                }
+            }
+        }
+
+        ev->damage |= more;
         ev->damage &= ev->target.geometry;
     };
 
@@ -617,6 +741,7 @@ class ashref_glass_t : public wf::plugin_interface_t
         if (of.matches(view) && !nodes->get_transformer<wf::scene::glass_node_t>())
         {
             nodes->add_transformer(std::make_shared<wf::scene::glass_node_t>([=] () { return glass.get(); }), wf::TRANSFORMER_BLUR);
+            panes.push_back(nodes);
         }
     }
 
@@ -656,6 +781,7 @@ class ashref_glass_t : public wf::plugin_interface_t
             view->get_transformed_node()->rem_transformer<wf::scene::glass_node_t>();
         }
 
+        panes.clear();
         glass = nullptr;
         again();
     }

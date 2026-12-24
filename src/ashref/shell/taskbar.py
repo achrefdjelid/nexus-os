@@ -292,6 +292,9 @@ class Taskbar(Gtk.Window):
         self.tasks: dict[str, Task] = {}
         self.order: list[str] = []
         self.region, self.held, self.timers, self.hide_timer, self.hint_timer = None, set(), [], 0, 0
+        self.long = 0
+        if role == "dock":
+            self.connect("realize", lambda *_: self.get_frame_clock().connect_after("layout", self.fit))
         self.build(gap)
         tasks = [(shell.windows, "changed", self.load_tasks)]
         rest = [(shell.windows, "workspace", self.load_spaces), (shell.status, "changed", self.load_status), (shell.tray, "changed", self.load_tray),
@@ -355,7 +358,7 @@ class Taskbar(Gtk.Window):
             head.append(self.nine)
         find = None
         if s.get("bar.search"):
-            find = Gtk.Button(css_classes=["bar-find" if self.role == "top" and self.style == "islands" else "bar-search"], has_frame=False, focus_on_click=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, tooltip_text="Search (Super)")
+            find = Gtk.Button(css_classes=["bar-find" if self.role == "top" and self.style == "islands" else "bar-search"], has_frame=False, focus_on_click=False, valign=Gtk.Align.FILL if self.role == "top" and self.style == "islands" else Gtk.Align.CENTER, halign=Gtk.Align.CENTER, tooltip_text="Search (Super)")
             wide = not upright and (self.role != "top" or s.get("top.search") == "field") and self.monitor.get_geometry().width >= (1000 if self.role == "top" else 1200)
             find.set_child(box(Gtk.Image(icon_name="system-search-symbolic"), *([label("Search apps, files, settings…" if self.role == "top" else "Search", "dim")] if wide else []), spacing=9))
             if wide:
@@ -543,7 +546,7 @@ class Taskbar(Gtk.Window):
         pane.set_size_request(self.thick if self.upright else -1, -1 if self.upright else self.thick)
         getattr(pane, {"bottom": "set_margin_bottom", "left": "set_margin_start", "right": "set_margin_end"}[self.position])(gap)
         geo = self.monitor.get_geometry()
-        apps.get_first_child().set_property("max-content-height" if self.upright else "max-content-width", round((geo.height if self.upright else geo.width) * 0.62))
+        apps.get_first_child().set_property("max-content-height" if self.upright else "max-content-width", round(geo.height * 0.7 if self.upright else geo.width * 0.62))
         self.panes = [pane]
         self.set_child(pane)
         g = Gtk.GestureClick(button=3)
@@ -586,6 +589,15 @@ class Taskbar(Gtk.Window):
             self.load_sky()
         elif key.startswith(("notifications.", "display.night_light")) and self.role != "dock":
             self.load_status()
+
+    def fit(self, *_) -> None:
+        """A dock is as long as what it holds. The layer shell library asks for a window's length when it appears and when its default size is
+        set, not when its content changes, so it is told here; the measures are remembered by GTK and cost nothing while nothing changed."""
+        along = Gtk.Orientation.VERTICAL if self.upright else Gtk.Orientation.HORIZONTAL
+        long = self.panes[0].measure(along, -1)[1] if self.panes else 0
+        if long > 0 and long != self.long:
+            self.long = long
+            self.set_default_size(-1 if self.upright else long, long if self.upright else -1)
 
     # -- the surface spans the edge, but only the glass takes clicks
     def shape(self) -> bool:

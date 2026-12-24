@@ -141,7 +141,16 @@ button.set-tab:checked { color: var(--nx-tab-ink); background-image: var(--nx-ta
 .hero { padding: 6px 2px 14px; }
 .section-card { padding: 16px 18px; border-radius: var(--nx-r-tile); font-weight: 400; background: var(--card-bg-color); border: none; box-shadow: var(--nx-raise); }
 .section-card:hover { background: color-mix(in srgb, var(--card-bg-color) 82%, white); }
-preferencespage list.boxed-list > row { padding: 3px 4px; }
+preferencespage list.boxed-list > row { padding: 6px 6px; }
+/* the words of a row: read from a chair, not from the glass */
+preferencesgroup row .title { font-size: 1.12em; font-weight: 600; }
+preferencesgroup row .subtitle, preferencesgroup .description, preferencesgroup .header .dim-label { font-size: 1em; font-weight: 450; opacity: 0.8; }
+preferencesgroup row .prefixes image { -gtk-icon-size: 22px; }
+.set-rail > row { font-size: 1.06em; }
+/* a large window: larger words and more air, in every application */
+window.roomy { font-size: 1.14em; }
+window.roomy preferencespage list.boxed-list > row { padding: 9px 9px; }
+window.roomy button.set-tab { padding: 9px 20px; }
 preferencesgroup > box > box.header .heading { font-size: 1.06em; font-weight: 650; }
 .number { min-width: 28px; min-height: 28px; border-radius: 99px; background-image: var(--nx-accent-fill); color: var(--nx-accent-ink); font-weight: 700; }
 .arrangement { background: var(--nx-well); border: none; border-radius: var(--nx-r-card); }

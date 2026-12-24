@@ -21,6 +21,8 @@ NOTE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "ashref-recording.json"
 LAST = NOTE.with_name("ashref-recorded.json")
 SOUNDS = {"none": "No sound", "computer": "Computer", "microphone": "Microphone", "both": "Both"}
 MIX = "ashref_recording"
+RATES = (30, 60, 120)
+QUALITY = {"small": (28, 30), "good": (22, 24), "best": (16, 18)}          # what the processor and the graphics chip are told; less is better
 SPARE = 300 * 1024 * 1024                        # stop before the drive is full
 PATIENCE = 90                                    # seconds to finish the film. On a still screen wf-recorder ends with the next change, and a clock changes every minute
 
@@ -45,13 +47,37 @@ def length(seconds: float) -> str:
     return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
-def command(asked: dict, target: Path, device: str) -> list[str]:
-    """`asked`: {"output": connector or "", "area": "x,y wxh" or "", "sound", "rate"}"""
-    rate = asked.get("rate") if asked.get("rate") in (24, 30, 60) else 30
-    argv = ["wf-recorder", "-f", str(target), "-c", "libx264", "-x", "yuv420p", "-r", str(rate), "-p", "preset=veryfast", "-p", "crf=21",
-            "-F", "crop=trunc(iw/2)*2:trunc(ih/2)*2"]                 # H.264 wants even numbers
+def rates(display: float) -> list[int]:
+    """What a screen with that many pictures a second can be filmed with."""
+    return [r for r in RATES if r <= 60 or r <= display + 1]
+
+
+def chip() -> str:
+    """The graphics chip that can make the film itself, so that the processor stays free; "" without one."""
+    return next((str(p) for p in sorted(Path("/dev/dri").glob("renderD*")) if os.access(p, os.R_OK | os.W_OK)), "")
+
+
+def even(area: str) -> str:
+    """"x,y wxh" with an even width and height, which H.264 wants."""
+    try:
+        at, size = area.split()
+        w, h = (max(2, int(v) // 2 * 2) for v in size.split("x"))
+    except ValueError:
+        return area
+    return f"{at} {w}x{h}"
+
+
+def command(asked: dict, target: Path, device: str, card: str = "") -> list[str]:
+    """`asked`: {"output": connector or "", "area": "x,y wxh" or "", "sound", "rate", "quality"}; `card` makes the film when it is given."""
+    rate = asked.get("rate") if asked.get("rate") in RATES else 30
+    crf, qp = QUALITY.get(asked.get("quality"), QUALITY["good"])
+    argv = ["wf-recorder", "-f", str(target), "-r", str(rate)]
+    if card:                                         # the picture never leaves the graphics memory
+        argv += ["-c", "h264_vaapi", "-d", card, "-p", f"qp={qp}"]
+    else:
+        argv += ["-c", "libx264", "-x", "yuv420p", "-p", f"preset={'superfast' if rate <= 60 else 'ultrafast'}", "-p", f"crf={crf}", "-F", "crop=trunc(iw/2)*2:trunc(ih/2)*2"]
     if asked.get("area"):
-        argv += ["-g", asked["area"]]
+        argv += ["-g", even(asked["area"])]
     elif asked.get("output"):
         argv += ["-o", asked["output"]]
     if device:
@@ -109,6 +135,12 @@ def main(asked: dict) -> int:
         return record(asked)
 
 
+def roll(asked: dict, target: Path, device: str, card: str) -> subprocess.Popen:
+    film = subprocess.Popen(command(asked, target, device, card), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+    os.set_blocking(film.stderr.fileno(), False)
+    return film
+
+
 def record(asked: dict) -> int:
     folder = Path(asked.get("folder") or Path.home() / "Videos")
     ended, modules, film, target, problem = [], [], None, folder / time.strftime("Recording %Y-%m-%d %H.%M.%S.mp4"), ""
@@ -118,11 +150,17 @@ def record(asked: dict) -> int:
     try:
         folder.mkdir(parents=True, exist_ok=True)
         device, modules = sound(asked.get("sound", "none"))
-        film = subprocess.Popen(command(asked, target, device), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
-        os.set_blocking(film.stderr.fileno(), False)
+        film = roll(asked, target, device, card := chip())
         said = b""
-        paths.atomic_write(NOTE, json.dumps({"pid": os.getpid(), "since": time.time(), "file": str(target)}))
-        while film.poll() is None and not ended:
+        begun = time.time()
+        paths.atomic_write(NOTE, json.dumps({"pid": os.getpid(), "since": begun, "file": str(target)}))
+        while not ended:
+            if film.poll() is not None:
+                if not card or time.time() - begun > 4:
+                    break
+                card, said = "", b""                                  # this graphics chip can't do it: the processor does
+                target.unlink(missing_ok=True)
+                film = roll(asked, target, device, card)
             time.sleep(0.2)
             said = (said + (film.stderr.read() or b""))[-3000:]        # read all the time, or the pipe fills up and the film stops
             space = os.statvfs(folder)

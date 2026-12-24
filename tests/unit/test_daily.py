@@ -175,6 +175,17 @@ class Recording(unittest.TestCase):
         part = recording.command({"output": "", "area": "1,2 30x40", "rate": 999}, Path("/x/a.mp4"), "mic")
         self.assertEqual((part[part.index("-g") + 1], part[part.index("-r") + 1], "--audio=mic" in part, "-o" in part), ("1,2 30x40", "30", True, False))
 
+    def test_speed_quality_and_who_makes_the_film(self):
+        self.assertEqual([recording.rates(r) for r in (59.94, 60, 119.9, 144, 200)], [[30, 60], [30, 60], [30, 60, 120], [30, 60, 120], [30, 60, 120]])
+        told = lambda card="", **k: recording.command({"output": "", "area": ""} | k, Path("/x/a.mp4"), "", card)  # noqa: E731
+        crf = [int(next(a for a in told(quality=q) if a.startswith("crf=")).split("=")[1]) for q in ("small", "good", "best")]
+        self.assertEqual(crf, sorted(crf, reverse=True))
+        self.assertIn("120", told(rate=120))
+        chip = told("/dev/dri/renderD128", rate=120, quality="best")
+        self.assertIn("h264_vaapi", chip)
+        self.assertNotIn("-F", chip)                      # the picture would have to leave the graphics memory for that
+        self.assertEqual(recording.even("5,6 31x41"), "5,6 30x40")
+
     def test_the_note_of_a_program_that_is_gone(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(recording, "NOTE", Path(d) / "n.json"):
             self.assertIsNone(recording.state())

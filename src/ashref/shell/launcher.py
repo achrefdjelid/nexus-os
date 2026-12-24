@@ -49,6 +49,7 @@ class Launcher(Overlay):
             spacing=4, halign=Gtk.Align.CENTER, css=("hub-power",))
         # The pages
         self.pinned, self.grid = self.flow(), self.flow()
+        self.built = None                                 # the list of applications the grid was made from
         two = 1 if self.form in ("column", "blocks", "stack") else 3 if self.form == "sheet" else 2
         self.files = Gtk.FlowBox(max_children_per_line=two, min_children_per_line=two, homogeneous=True, selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True,
                                  row_spacing=4, column_spacing=6, css_classes=["hub-files"])
@@ -249,10 +250,15 @@ class Launcher(Overlay):
 
     def show_group(self, group: str):
         self.title.set_label(next(t for i, t, _ic, _w in GROUPS if i == group))
-        self.grid.remove_all()
-        for a in self.known:
-            if group in ("all", self.group_of(a)):
-                self.grid.append(self.tile(a))
+        if self.built is not self.known:                  # they are built once; a group only hides the others
+            self.built = self.known
+            self.grid.remove_all()
+            for a in self.known:
+                child = self.tile(a)
+                child.group = self.group_of(a)
+                self.grid.append(child)
+        self.grid.unselect_all()
+        self.grid.set_filter_func(None if group == "all" else lambda c: c.group == group)
 
     def load_files(self):
         def show(files):

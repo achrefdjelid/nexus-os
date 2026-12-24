@@ -323,7 +323,15 @@ class VM:
         raise VMError(f"timed out waiting for {what} (last: {last!r})")
 
 
+if os.environ.get("ASHREF_VBOX") and __name__ != "__main__":
+    from vbox import VBox as VM  # noqa: E402,F811
+
+
 def main() -> int:
+    global VM
+    if os.environ.get("ASHREF_VBOX"):
+        sys.modules["vm"] = sys.modules["__main__"]
+        from vbox import VBox as VM
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--name", default="dev")
     sub = p.add_subparsers(dest="cmd", required=True)

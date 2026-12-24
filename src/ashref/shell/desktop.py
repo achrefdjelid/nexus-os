@@ -5,13 +5,40 @@ import os
 from pathlib import Path
 
 from ..core import fileops, launchers, looks, motion, places, theme, ui
-from ..core.ui import Gdk, Gio, GLib, Gtk, box
+from ..core.ui import Gdk, Gio, GLib, Graphene, Gsk, Gtk, box
 from . import glass, pins, widgets
 from .icons import Field, Icon
 from .layer import Layer, attach
 from .taskbar import popup_menu
 
 TRASH = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "Trash" / "files"
+
+
+class Band(Gtk.Widget):
+    """The frame that is pulled up to select icons. It is only drawn: nothing on the desktop is laid out anew while it grows."""
+    __gtype_name__ = "AshrefBand"
+
+    def __init__(self):
+        super().__init__(can_target=False, hexpand=True, vexpand=True, css_classes=["nx-band"])
+        self.at = None                                   # x, y, width, height
+
+    def show_at(self, at):
+        if at != self.at:
+            self.at = at
+            self.queue_draw()
+
+    def do_snapshot(self, snapshot):
+        if self.at is None:
+            return
+        line = self.get_color()                          # the style sheet gives the colour of the template
+        fill = line.copy()
+        fill.alpha *= 0.22
+        shape = Gsk.RoundedRect()
+        shape.init_from_rect(Graphene.Rect().init(*self.at), min(8, self.at[2] / 2, self.at[3] / 2))
+        snapshot.push_rounded_clip(shape)
+        snapshot.append_color(fill, shape.bounds)
+        snapshot.pop()
+        snapshot.append_border(shape, [1] * 4, [line] * 4)
 
 
 class Desktop(Gtk.Window):
@@ -151,7 +178,7 @@ class Desktop(Gtk.Window):
         """The new wallpaper fades in over the old one."""
         s, old = self.shell.settings, self.picture.get_visible_child()
         new = Gtk.Picture(paintable=texture, content_fit=Gtk.ContentFit.COVER, can_shrink=True)
-        length = motion.ms(s, 700) if old is not None and motion.on(s, "wallpaper") else 0
+        length = motion.ms(s, 340) if old is not None and motion.on(s, "wallpaper") else 0
         self.picture.add_child(new)
         self.picture.set_transition_duration(length)
         self.picture.set_visible_child(new)
@@ -164,15 +191,13 @@ class Desktop(Gtk.Window):
 
     # -- selecting with a frame: press on an empty spot and pull
     def band_setup(self):
-        self.band = Gtk.Box(css_classes=["nx-band"], visible=False)
-        self.sheet = Gtk.Fixed(can_target=False)
-        self.sheet.put(self.band, 0, 0)
-        self.layer.add_overlay(self.sheet)
+        self.band = Band()
+        self.layer.add_overlay(self.band)
         pull = Gtk.GestureDrag(button=1, propagation_phase=Gtk.PropagationPhase.CAPTURE)
         pull.connect("drag-begin", self.band_begin)
         pull.connect("drag-update", self.band_update)
         for sig in ("drag-end", "cancel"):
-            pull.connect(sig, lambda *_: self.band.set_visible(False))
+            pull.connect(sig, lambda *_: self.band.show_at(None))
         self.layer.add_controller(pull)
         self.kept: list = []
 
@@ -190,24 +215,23 @@ class Desktop(Gtk.Window):
             return
         more = bool(g.get_current_event_state() & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK))
         self.kept = self.icons.selected() if more else []
+        self.lying = self.icon_places()                  # they do not move while the frame is drawn
         self.set_focus(None)                             # a name that is being typed is finished by a click elsewhere
         if not more:
             self.icons.only(None)
 
     def band_update(self, g, dx, dy):
         ok, x, y = g.get_start_point()
-        if not ok or (not self.band.get_visible() and abs(dx) + abs(dy) < 5):
+        if not ok or (self.band.at is None and abs(dx) + abs(dy) < 5):
             return
         g.set_state(Gtk.EventSequenceState.CLAIMED)
         x0, x1 = sorted((min(max(0, x), self.layer.get_width()), min(max(0, x + dx), self.layer.get_width())))
         y0, y1 = sorted((min(max(0, y), self.layer.get_height()), min(max(0, y + dy), self.layer.get_height())))
-        self.sheet.move(self.band, x0, y0)
-        self.band.set_size_request(max(1, round(x1 - x0)), max(1, round(y1 - y0)))
-        self.band.set_visible(True)
-        for icon in self.icons.icons:
-            ok, b = icon.compute_bounds(self.layer)
-            hit = ok and b.get_x() < x1 and b.get_x() + b.get_width() > x0 and b.get_y() < y1 and b.get_y() + b.get_height() > y0
-            icon.select(hit or icon in self.kept)
+        self.band.show_at((round(x0), round(y0), max(1, round(x1 - x0)), max(1, round(y1 - y0))))
+        for icon, (ix, iy, iw, ih) in self.lying:
+            on = ix < x1 and ix + iw > x0 and iy < y1 and iy + ih > y0 or icon in self.kept
+            if on != icon.is_selected():
+                icon.select(on)
 
     def icon_places(self) -> list[tuple[Icon, list[int]]]:
         """Each icon with its place on this display: x, y, width, height."""

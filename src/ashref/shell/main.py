@@ -469,10 +469,12 @@ class Shell(Adw.Application):
         return self.panels[name]
 
     def ready_panels(self) -> bool:
-        """The two that are opened most are built before anybody asks for them, one at a time."""
-        name = next((n for n in ("quick", "launcher") if n not in self.panels), None)
+        """Those that are opened most are built before anybody asks for them, one at a time."""
+        name = next((n for n in ("quick", "launcher", "apps") if n not in self.panels), None)
         if name:
-            self.panel(name)
+            panel = self.panel(name)
+            if name == "apps" and (monitor := self.focused_monitor()):
+                panel.prepare(monitor)
         return name is not None
 
     def toggle(self, name: str, monitor=None):

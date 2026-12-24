@@ -28,7 +28,7 @@ class Temp(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
-        for name, value in (("NOTE", self.dir / "note.json"), ("LAST", self.dir / "last.json"), ("SPARE", 0), ("PATIENCE", 0.5)):
+        for name, value in (("NOTE", self.dir / "note.json"), ("LAST", self.dir / "last.json"), ("SPARE", 0), ("PATIENCE", 0.5), ("chip", lambda: "")):
             p = mock.patch.object(recording, name, value)
             p.start()
             self.addCleanup(p.stop)
@@ -54,6 +54,12 @@ class Caretaker(Temp):
                 self.addCleanup(t.cancel)
             code = recording.main({"folder": str(self.dir / "films"), "sound": sound})
         return code, json.loads(recording.LAST.read_text())
+
+    def test_a_graphics_chip_that_cannot_do_it_is_not_the_end(self):
+        self.program("wf-recorder", "case \"$*\" in *vaapi*) echo no such encoder >&2; exit 1;; esac\ntrap 'exit 0' INT\nhead -c 5000 /dev/zero > \"$2\"\nsleep 20 & wait\n")
+        with mock.patch.object(recording, "chip", lambda: "/dev/dri/renderD128"):
+            code, last = self.run_it(stop=1.2)
+        self.assertEqual((code, last["problem"], last["whole"]), (0, "", True))
 
     def test_a_film_that_had_to_be_cut_is_not_called_good(self):
         self.program("wf-recorder", "trap '' INT\nhead -c 5000 /dev/zero > \"$2\"\nexec sleep 20\n")

@@ -2,6 +2,33 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.6.0 (24 December 2026)
+
+Everything moves more easily, Settings can be read from a chair, and the screen recorder has a speed and a quality to choose.
+
+### Lighter and smoother
+- A blinking cursor in a search field made GTK draw the whole window without a pause, about 450 times a second in the test machine. In Settings, the menu and the page with all applications nothing is drawn any more while nothing moves. The cursor stands still for that.
+- Day and night: Settings answered two or three tenths of a second late each time, because the pages out of sight were restyled, too. They are not any more, and the new wallpaper fades in within a third of a second.
+- The menu and the page with all applications are built once and kept, not anew at every opening.
+- Settings prepares the other pages of an area while nobody waits, so that going from tab to tab only shows them.
+- Liquid Glass: the glass reuses its pictures, draws only what has changed, and has a shorter way where it is flat. The drop follows the pointer faster, keeps its size on the page with all applications, and goes along when a window is resized.
+- The frame for selecting on the desktop is drawn by itself and no longer lays out the desktop for every movement.
+
+### New
+- Screen Recorder: 30, 60 or, on a display that shows as many, 120 frames per second, and a quality: small file, good or best. A graphics chip with a video encoder makes the film where its driver allows it; otherwise the processor does, with less work than before.
+- Weather: "Use my location" finds the town of your internet address. geojs.io is asked for it, and only when you press the button.
+- Touchpad: three fingers up show all applications, four fingers up show the open windows side by side.
+
+### Corrections
+- Settings: larger words, pictures and rows; in a large window every application shows them larger still.
+- The search field in the bar lights up as a whole.
+- Control Center: the tiles say what is on: Light mode or Dark mode; Performance, Balanced or Power saver.
+- Templates and Wallpapers: the cards of the last row are as large as the others.
+- Workspace: starting and stopping the focus timer no longer builds the page anew, another length shows at once, and the list of applications to add opens at once.
+- Assistant: when it is stopped while it waits for your yes, its question goes away as well. Pressing Allow there did nothing, but said "Allowed".
+- Dock: it stayed as long as it was when it appeared, so the icon of an application that is not pinned was hidden behind its end. It grows and shrinks with its icons now.
+- A pressed application on the page with all applications no longer shrinks. A pink square was reported there in Haven; it did not appear in the test machine, and what was drawn at that moment is gone.
+
 ## 4.5.1 (24 December 2026)
 
 A page with all applications, and corrections to Liquid Glass after its first use on a real computer.

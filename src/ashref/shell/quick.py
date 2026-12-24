@@ -310,12 +310,15 @@ class Quick(Overlay):
         there = st.adapter() is not None or radios.has_bluetooth()
         self.bt.show_state(on, "No adapter" if not there else ("Turning on…" if on else "Turning off…") if busy else "On" if on else "Off", usable=there)
         dark = s.get("appearance.scheme") == "dark"
-        self.dark.show_state(dark, "On" if dark else "Off")
+        self.dark.title.set_label("Dark mode" if dark else "Light mode")         # the tile says what is on now, not what it could do
+        self.dark.show_state(dark, "Night" if dark else "Day", "weather-clear-night-symbolic" if dark else "weather-clear-symbolic")
         self.night.show_state(s.get("display.night_light"), f"{s.get('display.night_temperature')} K" if s.get("display.night_light") else "Off")
         now, on = focus.mode(s), s.get("notifications.dnd")
         self.dnd.show_state(on, (focus.left(s) or now.name) if on else "Off", now.icon)
         self.copies.show_state(False, "Super + V")
-        self.speed.show_state(st.profile == "performance", {"performance": "Full speed", "balanced": "Balanced", "power-saver": "Saves power"}.get(st.profile, ""),
+        name, about = {"performance": ("Performance", "Full speed"), "balanced": ("Balanced", "Normal speed"), "power-saver": ("Power saver", "Lasts longer")}.get(st.profile, ("Power mode", ""))
+        self.speed.title.set_label(name)
+        self.speed.show_state(st.profile == "performance", about,
                               f"power-profile-{st.profile}-symbolic" if st.profile else None)
         self.shot.show_state(False, "Capture")
         self.send.show_state(False, "To a phone")

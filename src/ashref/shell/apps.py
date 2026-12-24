@@ -1,6 +1,6 @@
 """The page with all applications: it slides up over the whole screen, with a search field above pages of large icons.
 
-The nine-dot key beside the A opens it, three or four fingers pushed up on a touchpad (src/wayfire/swipe.cpp), and Super + Shift + A."""
+The nine-dot key beside the A opens it, three fingers pushed up on a touchpad (src/wayfire/swipe.cpp), and Super + Shift + A."""
 from __future__ import annotations
 
 from ..core import liquid, search, ui
@@ -27,7 +27,9 @@ class Apps(Overlay):
         self.root.rise = True
         self.known: list = []
         self.found: list = []
+        self.flows: list = []
         self.size: tuple = ()
+        self.laid, self.tiles = None, {}                  # what the pages show now, and the tiles by application
         self.entry = Gtk.Entry(placeholder_text="Search applications", css_classes=["nx-search"], primary_icon_name="system-search-symbolic", width_request=440, halign=Gtk.Align.CENTER)
         self.entry.connect("changed", lambda *_: self.show_apps())
         self.entry.connect("activate", lambda *_: self.found and self.entry.get_text().strip() and self.launch(self.found[0]))
@@ -68,21 +70,31 @@ class Apps(Overlay):
 
     def fill(self):
         self.known = self.apps()
+        self.laid, self.tiles = None, {}
         self.show_apps()
 
+    def prepare(self, monitor):
+        """Build the pages before anybody asks for them, so that they are there with the first push of the fingers."""
+        self.fit(monitor.get_geometry())
+
     def refresh(self):
-        geo = self.monitor.get_geometry() if self.monitor else None
+        self.fit(self.monitor.get_geometry() if self.monitor else None)
+        if self.entry.get_text():
+            self.entry.set_text("")
+        elif self.pages.get_n_pages():
+            self.pages.scroll_to(self.pages.get_nth_page(0), False)
+        for flow in self.flows:
+            flow.unselect_all()
+        self.entry.grab_focus()
+
+    def fit(self, geo):
         if geo and self.size != (geo.width, geo.height):
             self.size = geo.width, geo.height
             self.page.set_margin_top(round(geo.height * 0.055))
             self.page.set_margin_bottom(round(geo.height * 0.035))
             self.page.set_spacing(round(geo.height * 0.028))
+            self.laid, self.tiles = None, {}
             self.show_apps()
-        if self.entry.get_text():
-            self.entry.set_text("")
-        elif self.pages.get_n_pages():
-            self.pages.scroll_to(self.pages.get_nth_page(0), False)
-        self.entry.grab_focus()
 
     def matching(self, text: str) -> list:
         if not text:
@@ -97,6 +109,13 @@ class Apps(Overlay):
         if not self.size:                                 # it is filled when it opens and knows its screen
             return
         self.found = self.matching(self.entry.get_text().strip())
+        names = [a.get_id() or a.get_name() for a in self.found]
+        if self.laid == names:
+            return
+        self.laid = names
+        for flow in self.flows:
+            flow.remove_all()                             # the tiles are used again
+        self.flows = []
         while self.pages.get_n_pages():
             self.pages.remove(self.pages.get_nth_page(0))
         across, down, k = grid_size(*self.size)
@@ -105,7 +124,10 @@ class Apps(Overlay):
                                selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True, row_spacing=2, column_spacing=6)
             flow.connect("child-activated", lambda _g, c: self.launch(c.info))
             for a in self.found[i:i + across * down]:
-                flow.append(self.tile(a, k))
+                key = a.get_id() or a.get_name()
+                self.tiles[key] = self.tiles.get(key) or self.tile(a, k)
+                flow.append(self.tiles[key])
+            self.flows.append(flow)
             self.pages.append(box(flow, vertical=True, hexpand=True))
         self.dots.set_opacity(1 if self.pages.get_n_pages() > 1 else 0)
         self.stack.set_visible_child_name("pages" if self.found else "none")

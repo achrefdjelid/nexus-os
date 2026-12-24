@@ -1,5 +1,5 @@
 """The weather, from Open-Meteo (open-meteo.com): no account, no key. What is typed in the search is sent there, and the place that was
-chosen, rounded to about a kilometre; this computer never looks up where it is. The application, the bar and the widget share one answer,
+chosen, rounded to about a kilometre. Where the computer is gets looked up only by `here()`, when somebody presses "Use my location". The application, the bar and the widget share one answer,
 kept for half an hour."""
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from . import paths
 
 FILE = paths.CACHE / "weather.json"
 FORECAST, PLACES = "https://api.open-meteo.com/v1/forecast", "https://geocoding-api.open-meteo.com/v1/search"
+HERE = "https://get.geojs.io/v1/ip/geo.json"
 AGENT = {"User-Agent": "AshrefOS"}
 FRESH, OLD = 1800, 6 * 3600                    # seconds: when to ask again; when an answer is too old to be shown
 MOST = 2_000_000
@@ -67,6 +68,22 @@ def places(name: str) -> list[dict]:
         region = ", ".join(dict.fromkeys(x for x in (r.get("admin1"), r.get("country")) if x and x != r["name"]))
         out.append({"name": str(r["name"]), "region": region, "lat": round(float(r["latitude"]), 2), "lon": round(float(r["longitude"]), 2)})
     return out
+
+
+def here() -> dict:
+    """The town this internet address belongs to, as geojs.io knows it. It is the town of the provider's line, so it can be the next one."""
+    try:
+        found = _get(HERE, {})
+    except NoAnswer as e:
+        raise NoAnswer("Your location can't be looked up now. Type the name of your town instead.") from e
+    try:
+        lat, lon = round(float(found["latitude"]), 2), round(float(found["longitude"]), 2)
+    except (KeyError, TypeError, ValueError) as e:
+        raise NoAnswer("Your location wasn't found. Type the name of your town instead.") from e
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise NoAnswer("Your location wasn't found. Type the name of your town instead.")
+    name = str(found.get("city") or found.get("region") or found.get("country") or "Here")[:80]
+    return {"name": name, "region": ", ".join(dict.fromkeys(str(x)[:80] for x in (found.get("region"), found.get("country")) if x and x != name)), "lat": lat, "lon": lon}
 
 
 def understand(raw: dict, place: dict, unit: str) -> dict:

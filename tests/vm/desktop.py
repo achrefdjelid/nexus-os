@@ -285,10 +285,13 @@ class Desktop:
         self.vm.shell("theme", user=USER)
         self.vm.until(lambda: self.setting("appearance.scheme") == before, 6, 0.3, "the theme to switch back")
         # Volume.
-        vol = self.state()["audio"]["volume"]
-        self.vm.shell("volume-up", user=USER)
-        self.step("the volume key raises the volume", self.vm.until, lambda: self.state()["audio"]["volume"] == min(100, vol + 5), 6, 0.3, "the volume")
-        self.vm.shell("volume-down", user=USER)
+        if self.state()["audio"]:
+            vol = self.state()["audio"]["volume"]
+            self.vm.shell("volume-up", user=USER)
+            self.step("the volume key raises the volume", self.vm.until, lambda: self.state()["audio"]["volume"] == min(100, vol + 5), 6, 0.3, "the volume")
+            self.vm.shell("volume-down", user=USER)
+        else:
+            print("SKIP  the volume key: this machine has no sound device", flush=True)
         # Screenshot.
         n = int(self.ush("ls ~/Pictures/Screenshots 2>/dev/null | wc -l"))
         self.vm.key("sysrq")
@@ -348,6 +351,9 @@ class Desktop:
         """The two arrangements of the desktop, the side panel, and System Hub."""
         self.close_all()
         put = "from ashref.core.config import Settings; s = Settings(); "
+        self.py(put + "s.set('side.side', 'left')")           # Atelier has its panel at the right
+        self.vm.until(lambda: self.output()["workarea"]["x"] > 60, 8, 0.4, "the panel at the left")
+        time.sleep(1)
         out, s = self.output()["geometry"], self.state()
         head = s["main"]
         self.check("the desktop starts in the studio layout", s["layout"] == "studio" and s["side"].get(head) in ("rail", "wide") and s["bars"][head][1] == "dock", s)
@@ -360,6 +366,19 @@ class Desktop:
                    x > 60 and y > 50 and out["width"] - x - w == 8 and out["height"] - y - h > 60, (x, y, w, h, out))
         self.shot("studio-maximised")
         self.close_all()
+        # The dock is as long as what it holds: the icon of an application that isn't pinned makes it longer, and goes with it.
+        def dock_end() -> int:
+            time.sleep(1.2)
+            row = Image.open(self.shot("dock-length")).convert("L").crop((0, out["height"] - 40, out["width"], out["height"] - 39))
+            line = list(row.getdata())
+            steps = [i for i in range(out["width"] // 2, out["width"] - 100) if abs(line[i] - line[i - 1]) > 14]
+            return steps[-1] if steps else 0
+        short = dock_end()
+        self.launch("editor")
+        long = dock_end()
+        self.close_all()
+        again = dock_end()
+        self.check("the dock grows with an application that isn't pinned and shrinks after it", long > short + 20 and abs(again - short) < 4, (short, long, again))
         # The side panel: its first entry opens System Hub, and is lit while that is in front.
         places = self.state()["places"][head]
         self.vm.click(*places["System Hub"])
@@ -434,11 +453,21 @@ class Desktop:
         self.step("a click beside the icons closes it", self.vm.until, shut, 4, 0.3, "the page to close")
         self.vm.sh("modprobe uinput; cat > /run/touchpad.py", stdin=(ROOT / "tests/vm/touchpad.py").read_text())
         fingers = lambda n, x, y: self.vm.sh(f"python3 /run/touchpad.py {n} {x} {y}")  # noqa: E731
-        for n in (3, 4):
-            fingers(n, 0, -0.6)
-            self.step(f"{n} fingers pushed up on a touchpad open it", self.vm.until, opened, 5, 0.3, "the page")
-            fingers(n, 0, 0.6)
-            self.step(f"{n} fingers pulled down close it", self.vm.until, shut, 5, 0.3, "the page to close")
+        fingers(3, 0, -0.6)
+        self.step("3 fingers pushed up on a touchpad open it", self.vm.until, opened, 5, 0.3, "the page")
+        fingers(3, 0, 0.6)
+        self.step("3 fingers pulled down close it", self.vm.until, shut, 5, 0.3, "the page to close")
+        self.launch("calculator")
+        self.launch("notes")
+        time.sleep(1.2)
+        before = Image.open(self.shot("windows-as-they-were")).convert("L").crop((200, 80, 1000, 680))
+        spread = lambda: ImageStat.Stat(ImageChops.difference(before, Image.open(self.shot("windows-spread")).convert("L").crop((200, 80, 1000, 680)))).mean[0] > 4  # noqa: E731
+        fingers(4, 0, -0.6)
+        self.step("4 fingers pushed up spread the open windows", self.vm.until, spread, 5, 0.3, "the windows to be spread")
+        self.check("and not the page", shut())
+        fingers(4, 0, 0.6)
+        self.step("4 fingers pulled down put them back", self.vm.until, lambda: not spread(), 5, 0.3, "the windows to go back")
+        self.close_all()
         fingers(3, 0, 0.6)
         self.check("pulled down once more nothing opens", shut())
         fingers(3, -0.5, 0)
@@ -477,6 +506,7 @@ class Desktop:
         self.vm.type("budget")
         self.vm.click(900, 420)
         self.step("a click elsewhere keeps the new name too", self.vm.until, lambda: "budget.txt" in at(), 6, 0.4, "the new name")
+        time.sleep(1)                                        # the pressed icon takes its size again
         before = at()
         self.vm.drag(*mid("plan.txt"), 800, 420)
         self.step("an icon can be dragged to another place", self.vm.until, lambda: abs(at()["plan.txt"][0] + at()["plan.txt"][2] / 2 - 800) < 90, 6, 0.4, "the icon at its place")
@@ -569,10 +599,13 @@ class Desktop:
         time.sleep(1.5)
         self.vm.drag(949, 598, 949, 536)
         self.step("a standing slider follows the pointer upwards", self.vm.until, lambda: float(volume().split()[1]) > 0.65, 5, 0.3, "the sound to get louder")
-        self.vm.click(949, 630)
-        self.step("the key at its foot mutes", self.vm.until, lambda: "MUTED" in volume(), 5, 0.3, "the sound to stop")
-        self.vm.click(949, 630)
-        self.step("and brings the sound back", self.vm.until, lambda: "MUTED" not in volume(), 5, 0.3, "the sound to come back")
+        if self.state()["audio"]:
+            self.vm.click(949, 630)
+            self.step("the key at its foot mutes", self.vm.until, lambda: "MUTED" in volume(), 5, 0.3, "the sound to stop")
+            self.vm.click(949, 630)
+            self.step("and brings the sound back", self.vm.until, lambda: "MUTED" not in volume(), 5, 0.3, "the sound to come back")
+        else:
+            print("SKIP  the key that mutes: this machine has no sound device", flush=True)
         self.ush("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.40")
         self.vm.key("esc")
         self.py(put + "s.reset(*looks.KEYS)")
@@ -606,7 +639,9 @@ class Desktop:
         self.close_all()
         time.sleep(1.5)
         now = {k: self.setting(k) for k in looks.KEYS}
-        self.check("back in the first design everything is as it was", now == home, {k: (home[k], now[k]) for k in home if home[k] != now[k]})
+        self.py(put + "s.reset(*looks.KEYS); s.choose('ashref')")
+        home = {k: self.setting(k) for k in looks.KEYS}
+        self.check("the card gives exactly what the design says", now == home, {k: (home[k], now[k]) for k in home if home[k] != now[k]})
 
     def slides(self, x: int, y: int, seconds: float = 2.2) -> list[int]:
         """Where the taskbar is, over and over, while the pointer goes to (x, y)."""
@@ -684,7 +719,7 @@ class Desktop:
         x, y, w, _h = self.settle("settings")
         self.shot("animations")
         for want in (False, True):
-            self.vm.click(x + w - 61, y + 188)
+            self.vm.click(x + w - 61, y + 192)
             time.sleep(0.8)
             self.check(f"the switch in Settings turns all animations {'on' if want else 'off'}", self.setting("motion.on") is want)
         self.close_all()
@@ -1317,6 +1352,8 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.ush("setsid -f python3 /tmp/model.py > /tmp/model.log 2>&1 < /dev/null")
         self.py(put + "s.update({'ai.ollama_url': 'http://127.0.0.1:11499', 'ai.ollama_model': 'stand-in', 'ai.provider': 'ollama'})")
         ran = lambda: self.ush("test -e ~/made-by-the-assistant && echo yes || echo no")  # noqa: E731
+        self.py(put + "s.set('side.side', 'left')")           # the keys below are measured with the side panel there
+        time.sleep(1.5)
         self.vm.shell("assistant", user=USER)
         time.sleep(1.5)
         for want in (False, True):

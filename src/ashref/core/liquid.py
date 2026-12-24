@@ -22,6 +22,11 @@ gi.require_version("Gsk", "4.0")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Graphene, Gsk, Gtk  # noqa: E402
 
+from . import motion  # noqa: E402
+
+
+STIFF, AHEAD, BEHIND = 900.0, 1250.0, 640.0        # springs of the drop: it arrives within a sixth of a second
+
 
 class State:
     on = False          # the template in use is liquid
@@ -35,7 +40,7 @@ state = State()
 
 def prepare(settings) -> None:
     """To be called whenever the look has changed."""
-    from . import looks, motion, theme
+    from . import looks, theme
     look = looks.of(settings.get("appearance.template"))
     state.on, state.motion = look.liquid, motion.on(settings, "hover")
     state.dark = settings.get("appearance.scheme") == "dark"
@@ -68,16 +73,18 @@ def _round(x, y, w, h, r) -> Gsk.RoundedRect:
 class Drop:
     """`keys()` gives the widgets the drop can lie on. Chosen is a key that is checked or has the style class "active"; with `hover` the
     drop goes to the key under the pointer first. `radius` rounds it, None makes a pill of it; `grow` lets it reach over the key's edge;
-    `face(key)` is the part of a key it lies round, when that is not all of it."""
+    `face(key)` is the part of a key it lies round, when that is not all of it. A `rigid` drop keeps its size on the way: in a grid, where
+    it also goes up and down, one that stretches would cover its neighbours."""
 
-    def __init__(self, row: Gtk.Widget, keys, hover: bool = False, radius: float | None = None, grow: float = 0.0, chosen=None, face=None):
-        self.row, self.keys, self.hover, self.radius, self.grow, self.face = row, keys, hover, radius, grow, face or (lambda k: k)
+    def __init__(self, row: Gtk.Widget, keys, hover: bool = False, radius: float | None = None, grow: float = 0.0, chosen=None, face=None, rigid: bool = False):
+        self.row, self.keys, self.hover, self.radius, self.grow, self.face, self.rigid = row, keys, hover, radius, grow, face or (lambda k: k), rigid
         self.chosen = chosen or (lambda k: k.has_css_class("active") or bool(k.get_state_flags() & Gtk.StateFlags.CHECKED))
         self.edge = None                          # left, right, top, bottom
         self.speed = [0.0] * 4
-        self.goal = None
+        self.goal, self.key = None, None          # where it belongs, and the key that is there
         self.seen, self.lift = 0.0, 0.0           # how visible it is, and how far it is lifted off the row
         self.tick, self.last, self.at = 0, 0.0, None
+        self.under_pointer = None
         if hover:
             m = Gtk.EventControllerMotion()
             m.connect("motion", lambda _c, x, y: self.point(x, y))
@@ -86,43 +93,62 @@ class Drop:
             row.add_controller(m)
 
     def point(self, x, y):
+        """The pointer moved. Between two keys the drop stays where it was: it would run home and back again for every gap."""
         self.at = None if x is None else (x, y)
-        if state.on:
+        if not state.on:
+            return
+        key = self.find(x, y) if x is not None else None
+        if x is not None and key is None:
+            key = self.under_pointer
+        if key is not self.under_pointer:
+            self.under_pointer = key
             self.row.queue_draw()
 
+    def find(self, x, y):
+        w = self.row.pick(x, y, Gtk.PickFlags.INSENSITIVE)
+        if w is None or w is self.row:
+            return None
+        keys = list(self.keys())
+        while w is not None and w is not self.row:
+            if w in keys:
+                return w
+            w = w.get_parent()
+        return None
+
     def place(self, key, g=0.0):
+        if not key.get_mapped():
+            return None
         ok, b = key.compute_bounds(self.row)
-        if not ok or b.get_width() < 2 or not key.get_mapped():
+        if not ok or b.get_width() < 2:
             return None
         return [b.get_x() - g, b.get_x() + b.get_width() + g, b.get_y() - g, b.get_y() + b.get_height() + g]
 
     def look(self):
-        """Where the drop belongs now, or None."""
-        chosen = None
+        """The key the drop belongs on now and where that is, or (None, None)."""
+        if self.under_pointer is not None:
+            if self.under_pointer.is_ancestor(self.row) and (p := self.place(self.face(self.under_pointer), self.grow)):
+                return self.under_pointer, p
+            self.under_pointer = None
         for k in self.keys():
-            if not k.get_visible():
-                continue
-            if self.at or (chosen is None and self.chosen(k)):
-                p = self.place(k)
-                if p and self.at and p[0] <= self.at[0] <= p[1] and p[2] <= self.at[1] <= p[3]:
-                    return self.place(self.face(k), self.grow)
-                if p and chosen is None and self.chosen(k):
-                    chosen = self.place(self.face(k), self.grow)
-        return chosen
+            if self.chosen(k) and k.get_visible() and (p := self.place(self.face(k), self.grow)):
+                return k, p
+        return None, None
 
     def aim(self):
-        goal = self.look()
+        key, goal = self.look()
         if goal is None:
-            self.goal = None
+            self.goal = self.key = None
         else:
             if self.edge is None or self.seen < 0.03 or not state.motion:          # it comes up where it is needed
                 cx, cy = (goal[0] + goal[1]) / 2, (goal[2] + goal[3]) / 2
-                k = 1.0 if self.edge is None or not state.motion else 0.72
+                k = 1.0 if self.edge is None or not state.motion or self.rigid else 0.86
                 self.edge = [cx + (goal[0] - cx) * k, cx + (goal[1] - cx) * k, cy + (goal[2] - cy) * k, cy + (goal[3] - cy) * k]
                 self.speed = [0.0] * 4
                 if not state.motion:
                     self.seen = 1.0
-            self.goal = goal
+            elif key is self.key and self.goal and goal != self.goal:              # its key was moved or resized, with the window: it goes along at once
+                self.edge = [e + g - was for e, g, was in zip(self.edge, goal, self.goal)]
+            self.goal, self.key = goal, key
         if not state.motion:
             self.seen, self.lift = float(goal is not None), 0.0
         elif not self.tick and not self.calm():
@@ -134,24 +160,25 @@ class Drop:
         return self.goal is None or all(abs(a - b) < 0.15 and abs(v) < 2 for a, b, v in zip(self.edge, self.goal, self.speed))
 
     def step(self, _w, clock) -> bool:
-        now = clock.get_frame_time() / 1e6
+        now = motion.pace(clock, self.last)
         dt = min(0.034, now - self.last) if self.last else 0.008
         self.last = now
         far = 0.0
         if self.goal is not None:
             mid = [(self.goal[0] + self.goal[1] - self.edge[0] - self.edge[1]) / 2, (self.goal[2] + self.goal[3] - self.edge[2] - self.edge[3]) / 2]
-            for n in range(max(1, round(dt / 0.004))):
-                h = dt / max(1, round(dt / 0.004))
+            parts = max(1, round(dt / 0.004))
+            h = dt / parts
+            for n in range(parts):
                 for i in range(4):
                     way = mid[i // 2]
-                    ahead = (way > 0) == (i % 2 == 1) if abs(way) > 1 else None
-                    stiff = 460.0 if ahead is None else 620.0 if ahead else 270.0
-                    damp = 2 * math.sqrt(stiff) * (0.80 if ahead else 0.86)
+                    ahead = (way > 0) == (i % 2 == 1) if abs(way) > 1 and not self.rigid else None
+                    stiff = STIFF if ahead is None else AHEAD if ahead else BEHIND
+                    damp = 2 * math.sqrt(stiff) * (0.86 if ahead else 0.94)
                     self.speed[i] += ((self.goal[i] - self.edge[i]) * stiff - self.speed[i] * damp) * h
                     self.edge[i] += self.speed[i] * h
             far = min(1.0, math.hypot(*mid) / 26)
-        self.seen += ((self.goal is not None) - self.seen) * (1 - math.exp(-dt * (16 if self.goal is not None else 11)))
-        self.lift += (far - self.lift) * (1 - math.exp(-dt * (26 if far > self.lift else 9)))
+        self.seen += ((self.goal is not None) - self.seen) * (1 - math.exp(-dt * (24 if self.goal is not None else 14)))
+        self.lift += (far - self.lift) * (1 - math.exp(-dt * (30 if far > self.lift else 14)))
         self.row.queue_draw()
         if self.calm():
             self.tick, self.lift, self.seen = 0, 0.0, float(self.goal is not None)
@@ -170,7 +197,7 @@ class Drop:
     def draw(self, snapshot):
         if not state.on:
             if self.edge is not None:
-                self.edge, self.goal, self.seen, self.lift = None, None, 0.0, 0.0
+                self.edge, self.goal, self.key, self.under_pointer, self.seen, self.lift = None, None, None, None, 0.0, 0.0
             return self.children(snapshot)
         self.aim()
         if self.edge is None or self.seen < 0.01:
@@ -184,36 +211,29 @@ class Drop:
         self.under(snapshot, shape, x, y, w, h, up)
         if up < 0.02:
             return self.children(snapshot)
-        # on its way: the row outside the drop as it is, and inside it larger
-        snapshot.push_mask(Gsk.MaskMode.INVERTED_ALPHA)
-        snapshot.push_rounded_clip(shape)
-        snapshot.append_color(_color(0, 0, 0, 1), shape.bounds)
-        snapshot.pop()
-        snapshot.pop()
-        self.children(snapshot)
-        snapshot.pop()
-        cx, cy = x + w / 2, y + h / 2
-        for inset, k in ((0.0, 1 - 0.16 * up), (3.5, 1 - 0.02 * up), (7.0, 1 + 0.13 * up)):            # the rim draws together, the middle enlarges
-            if w - 2 * inset < 6 or h - 2 * inset < 6:
-                break
-            inner = _round(x + inset, y + inset, w - 2 * inset, h - 2 * inset, radius - inset)
-            deeper = _round(x + inset + 3.5, y + inset + 3.5, w - 2 * inset - 7, h - 2 * inset - 7, radius - inset - 3.5) if inset < 7 and min(w, h) - 2 * inset > 13 else None
-            if deeper:
-                snapshot.push_mask(Gsk.MaskMode.INVERTED_ALPHA)
-                snapshot.push_rounded_clip(deeper)
-                snapshot.append_color(_color(0, 0, 0, 1), deeper.bounds)
-                snapshot.pop()
-                snapshot.pop()
-            snapshot.push_rounded_clip(inner)
+        # On its way: the row outside the drop as it is, and inside it larger. The row is put together once and cut with plain
+        # rectangles round the drop. Masks would need a picture of their own for every frame, and that is what made it halt.
+        part = Gtk.Snapshot()
+        self.children(part)
+        row = part.to_node()
+        if row is not None:
+            b_ = row.get_bounds()
+            x0, y0 = min(b_.get_x(), x) - 2, min(b_.get_y(), y) - 2
+            x1, y1 = max(b_.get_x() + b_.get_width(), x + w) + 2, max(b_.get_y() + b_.get_height(), y + h) + 2
+            for cx, cy, cw, ch in ((x0, y0, x1 - x0, y - y0), (x0, y + h, x1 - x0, y1 - y - h), (x0, y, x - x0, h), (x + w, y, x1 - x - w, h)):
+                if cw > 0 and ch > 0:
+                    snapshot.push_clip(Graphene.Rect().init(cx, cy, cw, ch))
+                    snapshot.append_node(row)
+                    snapshot.pop()
+            k, cx, cy = 1 + 0.10 * up, x + w / 2, y + h / 2
+            snapshot.push_rounded_clip(shape)
             snapshot.save()
             snapshot.translate(Graphene.Point().init(cx, cy))
             snapshot.scale(k, k)
             snapshot.translate(Graphene.Point().init(-cx, -cy))
-            self.children(snapshot)
+            snapshot.append_node(row)
             snapshot.restore()
             snapshot.pop()
-            if deeper:
-                snapshot.pop()
         self.over(snapshot, shape, x, y, w, h, up)
 
     def under(self, snapshot, shape, x, y, w, h, up):
@@ -263,7 +283,7 @@ class Grid(Gtk.FlowBox):
 
     def __init__(self, **props):
         super().__init__(**props)
-        self.drop = Drop(self, lambda: _children(self), True, 24, chosen=lambda k: bool(k.get_state_flags() & Gtk.StateFlags.SELECTED))
+        self.drop = Drop(self, lambda: _children(self), True, 24, chosen=lambda k: bool(k.get_state_flags() & Gtk.StateFlags.SELECTED), rigid=True)
 
     def do_snapshot(self, snapshot):
         self.drop.draw(snapshot)

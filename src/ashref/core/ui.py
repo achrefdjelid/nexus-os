@@ -43,7 +43,7 @@ class Styler:
 
     def __init__(self, settings: Settings, sheets: list[str], app: bool = False, software: bool | None = None):
         """`software` says whether the desktop is drawn without a 3D driver; apps take the shell's word for it."""
-        self.settings, self.app = settings, app
+        self.settings, self.app, self.texts = settings, app, {}
         self.software = software_rendering() if software is None else software
         display = Gdk.Display.get_default()
         self.vars, self.extra = Gtk.CssProvider(), Gtk.CssProvider()
@@ -61,6 +61,12 @@ class Styler:
         self.due = 0
         settings.on_change(lambda key, _v: key.startswith(("appearance.", "motion.")) and self.soon())
 
+    def put(self, provider: Gtk.CssProvider, text: str) -> None:
+        """Every sheet that is loaded makes GTK work out the look of everything anew, also when nothing in it is new."""
+        if self.texts.get(provider) != text:
+            self.texts[provider] = text
+            provider.load_from_string(text)
+
     def soon(self):
         """A template changes many settings at once; the styles are put together once for all of them."""
         def now():
@@ -77,29 +83,37 @@ class Styler:
         self.effects = wfconfig.effects(s.get("appearance.effects"), self.software)
         self.material = theme.material(self.effects, s.get("appearance.high_contrast"))
         self.depth = not self.software and self.effects != "off"   # GTK draws perspective only with a GPU renderer
-        self.vars.load_from_string(theme.css_variables(scheme, s.get("appearance.accent"), s.get("appearance.high_contrast"),
+        self.put(self.vars, theme.css_variables(scheme, s.get("appearance.accent"), s.get("appearance.high_contrast"),
                                                        self.material, self.app, s.get("appearance.template")))
         sheet = paths.SHARE / "css/looks" / f"{s.get('appearance.template')}.css"
-        self.look.load_from_string(sheet.read_text() if sheet.is_file() and not s.get("appearance.high_contrast") else "")
-        Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-icon-theme-name", iconset.name(s))
-        Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-decoration-layout", forms.of(s, "controls"))
-        self.extra.load_from_string(fonts.css(s) + motion.css(s))
+        self.put(self.look, sheet.read_text() if sheet.is_file() and not s.get("appearance.high_contrast") else "")
+        g = Gtk.Settings.get_for_display(Gdk.Display.get_default())
+        for name, value in (("gtk-icon-theme-name", iconset.name(s)), ("gtk-decoration-layout", forms.of(s, "controls"))):
+            if g.get_property(name) != value:
+                g.set_property(name, value)
+        self.put(self.extra, fonts.css(s) + motion.css(s))
         self.set_type()
         liquid.prepare(s)
         if self.app:
-            Gtk.Settings.get_for_display(Gdk.Display.get_default()).set_property("gtk-enable-animations", motion.on(s, "pages"))
+            if g.get_property("gtk-enable-animations") != motion.on(s, "pages"):
+                g.set_property("gtk-enable-animations", motion.on(s, "pages"))
 
 
     def set_type(self):
         """The same as what the shell publishes for other programs, set directly so that it takes effect at once."""
         display = Gdk.Display.get_default()
         monitors, g = display.get_monitors(), Gtk.Settings.get_for_display(display)
+
+        def give(name: str, value) -> None:              # GTK works everything out anew for each of these, also for the value it has
+            if g.get_property(name) != value:
+                g.set_property(name, value)
+        give("gtk-cursor-blink", False)                  # it fades, and for that GTK draws the whole window without a pause, as long as a field has the keyboard
         crisp = fonts.crisp(self.settings, [monitors.get_item(i).get_scale() for i in range(monitors.get_n_items())])
-        g.set_property("gtk-font-name", fonts.name(self.settings))
-        g.set_property("gtk-font-rendering", Gtk.FontRendering.MANUAL if crisp else Gtk.FontRendering.AUTOMATIC)
-        g.set_property("gtk-hint-font-metrics", crisp)
-        g.set_property("gtk-xft-hinting", 1)
-        g.set_property("gtk-xft-hintstyle", "hintslight")
+        give("gtk-font-name", fonts.name(self.settings))
+        give("gtk-font-rendering", Gtk.FontRendering.MANUAL if crisp else Gtk.FontRendering.AUTOMATIC)
+        give("gtk-hint-font-metrics", crisp)
+        give("gtk-xft-hinting", 1)
+        give("gtk-xft-hintstyle", "hintslight")
 
 
 def run_async(work: Callable, done: Callable | None = None, failed: Callable[[Exception], None] | None = None) -> threading.Thread:
@@ -221,6 +235,9 @@ def steady(w: Gtk.Window) -> None:
     w.add_controller(press)
 
 
+ROOMY = 1240          # from this width on a window shows everything a little larger
+
+
 class AshrefApp(Adw.Application):
     """Base class: application id, styling, standard shortcuts, error dialogs and toasts."""
     PREFIX = "org.ashrefos"
@@ -274,6 +291,10 @@ class AshrefApp(Adw.Application):
                 (w.add_css_class if self.settings.get("bar.layout") == "studio" else w.remove_css_class)("studio")
         margins()
         self.settings.on_change(margins)
+        large = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"min-width: {ROOMY}px"))       # a large window has room for larger words
+        large.connect("apply", lambda *_: w.add_css_class("roomy"))
+        large.connect("unapply", lambda *_: w.remove_css_class("roomy"))
+        w.add_breakpoint(large)
         steady(w)
         return w
 

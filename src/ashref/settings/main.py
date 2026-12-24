@@ -42,7 +42,7 @@ class SettingsApp(AshrefApp):
     def __init__(self):
         super().__init__(flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.add_main_option("page", ord("p"), GLib.OptionFlags.NONE, GLib.OptionArg.STRING, "Open this page", "ID")
-        self.pages, self.current, self.want = {}, None, None
+        self.pages, self.current, self.want, self.next = {}, None, None, 0
 
     def do_command_line(self, cl):
         opts = cl.get_options_dict()
@@ -155,6 +155,36 @@ class SettingsApp(AshrefApp):
             if ident != self.current and (page := self.pages.pop(ident, None)):
                 self.stack.remove(page)
 
+    def make(self, ident: str):
+        if ident in self.pages:
+            return
+        try:
+            page = page_class(ident)(self)
+        except Exception as e:  # a page must never take the whole app down
+            self.log.exception("page %s failed to build", ident)
+            page = Adw.StatusPage(icon_name="dialog-error-symbolic", title="This page couldn't be opened", description=str(e))
+            page.shown = page.hidden = lambda: None
+        page.set_visible(False)                          # a page out of sight costs nothing: not when the colours change either
+        self.pages[ident] = page
+        self.stack.add_named(page, ident)
+
+    def put_away(self) -> bool:
+        """The pages that have been left, once they have faded out."""
+        for ident, page in self.pages.items():
+            if ident != self.current and page.get_visible():
+                page.set_visible(False)
+        return False
+
+    def ahead(self) -> bool:
+        """The other pages of this area, one at a time and only while nothing moves: a press on their tab then finds them ready."""
+        self.next = 0
+        for ident in GROUPS[self.area][3]:
+            if ident not in self.pages:
+                self.make(ident)
+                self.next = GLib.timeout_add(120, self.ahead, priority=GLib.PRIORITY_LOW)
+                break
+        return False
+
     def open_page(self, ident: str):
         ident = ALIASES.get(ident, ident)
         if ident not in self.info:                        # a name that is not there leads to the first page, not to an empty window
@@ -164,16 +194,10 @@ class SettingsApp(AshrefApp):
         before = self.current
         if before and before != ident:
             self.pages[before].hidden()
-        if ident not in self.pages:
-            try:
-                page = page_class(ident)(self)
-            except Exception as e:  # a page must never take the whole app down
-                self.log.exception("page %s failed to build", ident)
-                page = Adw.StatusPage(icon_name="dialog-error-symbolic", title="This page couldn't be opened", description=str(e))
-                page.shown = page.hidden = lambda: None
-            self.pages[ident] = page
-            self.stack.add_named(page, ident)
+        self.make(ident)
         self.current = ident
+        self.pages[ident].set_visible(True)
+        GLib.timeout_add(400, self.put_away)
         if before and before != ident and motion.on(self.settings, "pages"):
             self.stack.set_transition_duration(motion.ms(self.settings, 160))
             self.stack.set_visible_child_full(ident, Gtk.StackTransitionType.CROSSFADE)
@@ -186,6 +210,9 @@ class SettingsApp(AshrefApp):
         except Exception as e:
             self.log.exception("page %s failed to refresh", ident)
             self.toast(f"Couldn't refresh this page: {e}")
+        if self.next:
+            GLib.source_remove(self.next)
+        self.next = GLib.timeout_add(450, self.ahead, priority=GLib.PRIORITY_LOW)
 
 
 def main() -> int:

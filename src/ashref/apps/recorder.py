@@ -11,7 +11,7 @@ from ..core.ui import Adw, AshrefApp, Gdk, Gio, GLib, Gtk, box, button, label, r
 
 class Recorder(AshrefApp):
     name = "Recorder"
-    size = (560, 600)
+    size = (560, 720)
 
     def title(self) -> str:
         return "Screen Recorder"
@@ -24,10 +24,14 @@ class Recorder(AshrefApp):
         self.places = [*screens, None]
         self.what = Adw.ComboRow(title="Record", model=Gtk.StringList.new([*names, "A part of the screen"]))
         self.sound = Adw.ComboRow(title="Sound", model=Gtk.StringList.new(list(recording.SOUNDS.values())), selected=list(recording.SOUNDS).index(s.get("record.sound")))
-        self.rate = Adw.ComboRow(title="Pictures a second", subtitle="60 is smoother, and more work for the computer", model=Gtk.StringList.new(["30", "60"]), selected=int(s.get("record.rate") == 60))
+        fastest = max((m.get_refresh_rate() / 1000 for m in Gdk.Display.get_default().get_monitors()), default=60)
+        self.rates, self.qualities = recording.rates(fastest), ("small", "good", "best")
+        self.rate = Adw.ComboRow(title="Frames per second", subtitle="More is smoother, and more work for the computer", model=Gtk.StringList.new([f"{r} FPS" for r in self.rates]),
+                                 selected=self.rates.index(min(s.get("record.rate"), self.rates[-1])))
+        self.quality = Adw.ComboRow(title="Quality", subtitle="A better picture makes a larger file", model=Gtk.StringList.new(["Small file", "Good", "Best"]), selected=self.qualities.index(s.get("record.quality")))
         self.wait = Adw.SwitchRow(title="Count to three first", active=s.get("record.wait"))
         g = Adw.PreferencesGroup()
-        for r in (self.what, self.sound, self.rate, self.wait):
+        for r in (self.what, self.sound, self.rate, self.quality, self.wait):
             g.add(r)
         self.sign = Gtk.Image(icon_name="org.ashrefos.Recorder", pixel_size=96)
         self.head, self.text = label("", "title-1", xalign=0.5), label("", "dim", xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
@@ -71,7 +75,8 @@ class Recorder(AshrefApp):
             return
         s = self.settings
         s.set("record.sound", list(recording.SOUNDS)[self.sound.get_selected()])
-        s.set("record.rate", (30, 60)[self.rate.get_selected()])
+        s.set("record.rate", self.rates[self.rate.get_selected()])
+        s.set("record.quality", self.qualities[self.quality.get_selected()])
         s.set("record.wait", self.wait.get_active())
         place = self.places[self.what.get_selected()]
         if place is None:
@@ -87,7 +92,7 @@ class Recorder(AshrefApp):
             self.begin(place, "")
 
     def begin(self, output: str, area: str):
-        self.asked = {"output": output, "area": area, "sound": self.settings.get("record.sound"), "rate": self.settings.get("record.rate"), "folder": str(self.folder)}
+        self.asked = {"output": output, "area": area, "sound": self.settings.get("record.sound"), "rate": self.settings.get("record.rate"), "quality": self.settings.get("record.quality"), "folder": str(self.folder)}
         if self.settings.get("record.wait"):
             self.count = 4
             self.go.set_label("Cancel")

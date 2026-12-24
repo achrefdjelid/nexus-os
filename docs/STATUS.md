@@ -1,16 +1,30 @@
-# Status of Ashref OS 4.5.1
+# Status of Ashref OS 4.6.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 24 December 2026:
 
-    ashref-os-4.5.1-amd64.iso    1659901952 bytes
-    SHA-256  3321423aca1a7af9a1d784a57aee90d69ac008cb909fc83e0ecfb31c07f315d6
+    ashref-os-4.6.0-amd64.iso    1639481344 bytes
+    SHA-256  510d53e8a3923bf80cf0c778045cfe6018e1cd306e6412b6c8031dfb98980af1
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.5.1: 395 unit tests (16 of them need the installed system and were skipped), the update of an installed 4.5.0 (10 of 10 checks), the security suite (58 of 58), and the sections of the desktop suite for the page with all applications, templates, both arrangements of the bars, the shell, extras and icons (148 of 149; the last one failed because of a mistake in the test's own simulated touchpad, and passed once that was corrected). The other sections of the desktop suite were last run with 4.5.0.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.6.0, in VirtualBox on Windows instead of QEMU: 402 unit tests (37 of them need the installed system and were skipped on the build machine), the update channel with its attacks (50 of 50), the update of the published 4.5.1 (11 of 11), an unencrypted installation through UEFI with its first start and sign-in, the security suite (all, the sign-in screen in a second run), and the desktop suite: windows, shell, studio, icons, allapps, topbar, templates, motion, workspace, clipboard, focus, privacy, displays, files, extras, daily, software, session, browser and apps. What failed there and was not repeated with success: two checks that need a microphone that gives sound, which this machine's does not. The right password was refused once at the sign-in screen while the test typed it; the same steps passed five times after that. The image viewer was measured higher than the screen once while it opened, and had the right size in six openings after that. Not run again: the installation with Secure Boot, with encryption, on BIOS, and the recovery and safe graphics starts; those are results of 4.5.1 and before.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.5.1
+
+- **Lighter and smoother**: measured in VirtualBox on a Windows computer with an RTX 3070, 1280x800 at 60 Hz, with `tests/vm/stalls.py`. Settings
+  standing still with its search field in use: from about 450 drawings a second to none. Changing between day and night: from two halts
+  of 180 to 280 ms each time to about 30 ms. In Liquid Glass, resizing, moving, scrolling a maximised window and the selection frame
+  kept up with the display's 60 pictures a second. The first opening of a menu after a change of template still takes 50 to 170 ms before it moves.
+  Left alone, the desktop uses about 1 % of one processor, and the whole system 950 MB of memory after its start.
+- **Touchpad**: three fingers and four fingers, up and down, with a simulated touchpad.
+- **Screen Recorder**: films asked for with 30, 60 and 120 frames per second hold 30.2, 60.2 and 120.2, made by the processor. The virtual machine's graphics chip has no
+  video encoder: that way was tried only up to its refusal, after which the processor took over as intended.
+- **Weather, "Use my location"**: asked geojs.io from the test machine and got a town.
+- **All templates**: menu, Control Center and all applications by day, Settings by night, seen in pictures.
+- **Not tested**: a real touchpad, a display above 60 Hz, video encoding by a real Intel or AMD chip, and the pink square reported in Haven, which did not appear here.
 
 ## What is new since 4.5.0
 
