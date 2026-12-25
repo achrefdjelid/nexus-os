@@ -97,7 +97,7 @@ class Account(Page):
         info(g, "Home folder", str(Path.home()))
         g = self.group("Signing in")
         action(g, "Password", "Used to sign in, to unlock the screen and to approve changes to the system", "Change…", self.password)
-        action(g, "Other people on this computer", "Add accounts, choose who administers it, log in automatically", "Users", lambda: self.app.open_page("users"))
+        action(g, "Other people on this computer", "Add accounts and choose who administers it", "Users", lambda: self.app.open_page("users"))
         g = self.group("Online account")
         note(g, "There is no Ashref OS online account yet", "Your account lives on this computer only. Nothing about you is sent anywhere.", "network-offline-symbolic")
 
@@ -266,7 +266,7 @@ class Desktop(Page):
         self.switch(g, "usage.count", "Count the time")
         action(g, "What was counted so far", "One number for each day", "Delete…", self.forget)
         g = self.group("Background")
-        action(g, "Wallpaper, colours and effects", "", "Appearance", lambda: self.app.open_page("appearance"))
+        action(g, "Wallpaper", "", "Choose", lambda: self.app.open_page("wallpaper"))
 
     def forget(self):
         self.app.confirm("Delete the counted time?", "The chart in System Hub starts again from nothing.", "Delete", lambda: (usage.clear(), self.app.toast("The counted time was deleted")))

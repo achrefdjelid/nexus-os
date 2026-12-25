@@ -237,7 +237,8 @@ What protects the system, and what does not:
   at the computer may do; installing needs an administrator who sits at the computer, and runs in a unit of its own
   (`ashref-update.service`), because the new packages restart `ashrefd` halfway. See [RELEASING.md](RELEASING.md).
 - **Web content** runs in WebKit's sandbox (bubblewrap), apart from the browser's own process.
-- **AppArmor** is enabled with Debian's profiles.
+- **AppArmor** is enabled with Debian's profiles on an installed system; the live system loads none.
+- **Security Center** (`ashref.apps.security`, `ashref.core.guardian`) shows all of this, the events, and an audit. See [security](security/).
 - **Untrusted programs** can be started with `ashref-sandbox PROGRAM`: read-only system, a private home, no D-Bus,
   no network unless asked for.
 - **Secrets** (the assistant's API key) are stored in the login keyring through libsecret, not in settings files.

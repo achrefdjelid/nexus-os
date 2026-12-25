@@ -1,4 +1,4 @@
-"""Settings: seven areas on the left; the pages of the chosen area are tabs above the page.
+"""Settings: the areas on the left; the pages of the chosen area are tabs above the page.
 
 Pages are built the first time they are opened, so the window appears quickly and a page that needs
 hardware this computer doesn't have costs nothing unless it is looked at.
@@ -13,14 +13,18 @@ from ..core.search import PAGES
 from ..core.ui import Adw, Gio, GLib, Gtk, AshrefApp, Pango, box, label
 
 GROUPS = [("Overview", "This computer at a glance", "go-home-symbolic", ["home"]),
-          ("Personal", "Look, animations, taskbar", "preferences-desktop-appearance-symbolic", ["templates", "icons", "appearance", "animations", "taskbar", "desktop", "account"]),
-          ("Devices", "Displays, sound, keyboard", "preferences-system-devices-symbolic", ["display", "driver", "sound", "keyboard", "mouse", "power", "storage"]),
+          ("Appearance", "Template, wallpaper, text", "preferences-desktop-appearance-symbolic", ["templates", "appearance", "wallpaper", "fonts", "icons", "animations"]),
+          ("Desktop", "Dock, widgets, messages", "user-desktop-symbolic", ["taskbar", "desktop", "notifications", "search"]),
+          ("Display and sound", "Screens, graphics, volume", "video-display-symbolic", ["display", "driver", "sound"]),
+          ("Keyboard and mouse", "Typing, pointer, easier use", "input-keyboard-symbolic", ["keyboard", "mouse", "accessibility"]),
           ("Connections", "Network, Bluetooth, phone", "network-wireless-symbolic", ["network", "bluetooth", "phone"]),
-          ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "developer", "notifications", "assistant", "search", "plugins", "accessibility"]),
-          ("Privacy", "Permissions, security, users", "ashref-privacy-symbolic", ["privacy", "security", "users"]),
-          ("System", "Updates, snapshots, backup", "preferences-system-symbolic", ["updates", "snapshots", "backup", "services", "about"])]
-ALIASES = {"themes": "templates", "input": "keyboard", "bar": "taskbar", "focus": "notifications", "permissions": "privacy", "motion": "animations"}      # names that older shortcuts may still use
-TABS = {"driver": "Graphics", "developer": "Packs", "phone": "Phone", "desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "notifications": "Notifications", "updates": "Updates", "services": "Services", "about": "About"}   # short names
+          ("Power and lock", "Battery, sleep, password", "battery-symbolic", ["power", "sleep", "lock"]),
+          ("Accounts", "You and other people", "system-users-symbolic", ["account", "users"]),
+          ("Apps", "Applications, assistant", "preferences-desktop-apps-symbolic", ["apps", "assistant", "developer", "plugins"]),
+          ("Privacy and security", "Permissions, protection", "ashref-privacy-symbolic", ["privacy", "security"]),
+          ("System", "Updates, backup, storage", "preferences-system-symbolic", ["updates", "snapshots", "backup", "storage", "services", "about"])]
+ALIASES = {"themes": "templates", "input": "keyboard", "bar": "taskbar", "focus": "notifications", "permissions": "privacy", "motion": "animations", "text": "fonts", "password": "lock", "background": "wallpaper"}      # names that older shortcuts may still use
+TABS = {"fonts": "Text", "sleep": "Screen and sleep", "lock": "Password and lock", "driver": "Graphics", "developer": "Packs", "phone": "Phone", "desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "notifications": "Notifications", "updates": "Updates", "services": "Services", "about": "About"}   # short names
 
 
 def area_of(ident: str) -> int:
@@ -80,7 +84,7 @@ class SettingsApp(AshrefApp):
         self.action("page", self.open_page, param="s")
         w.connect("close-request", lambda *_: (self.current and self.pages[self.current].hidden()) and False)
         self.area = None
-        self.settings.on_change(lambda key, _v: key == "appearance.template" and self.forget("home", "appearance", "taskbar", "desktop"))
+        self.settings.on_change(lambda key, _v: key == "appearance.template" and self.forget("home", "appearance", "wallpaper", "fonts", "taskbar", "desktop"))
         self.open_page(self.want or "home")
         return w
 

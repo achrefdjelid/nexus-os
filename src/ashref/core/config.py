@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from . import looks, paths
+from . import looks, paths, termstyle
 
 log = logging.getLogger("ashref.config")
 
@@ -162,14 +162,41 @@ SCHEMA: dict[str, Opt] = {
     "display.dim": Opt({}),                  # software dimming per connector, for screens without a brightness control
     "display.fastest": Opt(True),            # every display at the highest rate it offers, unless a mode was chosen for it
     "display.fast": Opt({}),                 # the modes found for that, per connector; written by the shell
+    "display.calm_on_battery": Opt(True),    # a laptop's own screen at about 60 Hz while nothing charges it
+    "display.calm": Opt({}),                 # the modes for that; written by the shell, empty with the charger
     "display.refused": Opt([]),              # "connector mode" that did not work, or that the user went back from
     "display.offered": Opt([]),              # displays with a chosen mode whose higher rate has been pointed out
     "display.night_light": Opt(False),
     "display.night_temperature": Opt(4000, lo=2500, hi=6000),
+    "terminal.theme": Opt("system", ("system", *termstyle.THEMES)),    # see ashref.core.termstyle; the own colours go over it, "" is the theme's
+    "terminal.text": Opt(""),
+    "terminal.background": Opt(""),
+    "terminal.cursor_colour": Opt(""),
+    "terminal.palette": Opt({}),                                     # number of the colour, 0 to 15 -> #rrggbb
+    "terminal.opacity": Opt(100, lo=30, hi=100),
+    "terminal.font": Opt(termstyle.FONT),
+    "terminal.font_size": Opt(11, lo=6, hi=36),
+    "terminal.line_height": Opt(1.0, lo=1.0, hi=2.0),
+    "terminal.letter_space": Opt(1.0, lo=1.0, hi=2.0),
+    "terminal.bold_bright": Opt(False),
+    "terminal.cursor": Opt("block", ("block", "line", "under")),
+    "terminal.blink": Opt(False),
+    "terminal.padding": Opt(8, lo=0, hi=40),
+    "terminal.columns": Opt(100, lo=40, hi=240),
+    "terminal.rows": Opt(28, lo=10, hi=80),
+    "terminal.tabs": Opt(False),
+    "terminal.scrollbar": Opt(True),
+    "terminal.lines": Opt(10000, termstyle.LINES),                     # 0 keeps everything
+    "terminal.scroll_output": Opt(False),
+    "terminal.scroll_key": Opt(True),
+    "terminal.copy_select": Opt(False),
+    "terminal.bell": Opt(False),
+    "terminal.ask_close": Opt(True),
     "power.lock_after": Opt(0, lo=0, hi=18000),
     "power.lock_on_sleep": Opt(False),       # ask for the password when the computer wakes up
     "power.screen_off_after": Opt(900, lo=0, hi=18000),
     "power.suspend_after": Opt(0, lo=0, hi=18000),
+    "power.off_after": Opt(0, lo=0, hi=43200),            # shut down after that long without a key press; 0 is never
     "power.saver_at": Opt(20, lo=0, hi=50),  # percent of the battery at which the power saver takes over; 0 is never
     "phone.on": Opt(True),                   # counts once the phone link is installed
     "drives.plugged": Opt("open", ("open", "tell", "nothing")),       # a USB drive was plugged in

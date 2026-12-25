@@ -1,10 +1,11 @@
 /* Night light: the picture of every display in the colour of a warmer lamp.
  *
  * It goes there in many small steps and comes back the same way. Graphics cards take new colours at once, in the middle of drawing a
- * picture; changed in a single step, a part of one picture has the old colours and a part the new ones, and that shows as a line across
- * the screen.
+ * picture; a part of one picture then has the old colours and a part the new ones, and that shows as a line across the screen. So no step
+ * may be large enough to be seen: the way takes as long as it needs for that, a small change a moment and a large one some seconds.
  *
- *     ashref-night FILE      FILE holds the temperature in kelvin. SIGHUP reads it again; SIGTERM goes back to daylight and ends. */
+ *     ashref-night FILE      FILE holds the temperature in kelvin, and "end" after it to go there and end. SIGHUP reads it again; SIGTERM,
+ *                            which is how a session closes, goes back to daylight quickly and ends. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <math.h>
@@ -21,8 +22,10 @@
 #include "wlr-gamma-control-unstable-v1-client-protocol.h"
 
 #define DAY 6500.0
-#define WAY 900.0               /* milliseconds from one colour to another */
 #define STEP 16                 /* milliseconds between two steps */
+#define SEEN 0.0016             /* the most a colour may change in one step: less than half of one of the 255 levels of a screen */
+#define LEAST 250.0             /* milliseconds a change takes at least */
+#define HURRY 700.0             /* milliseconds back to daylight when the session closes */
 
 struct output {
     struct wl_output *wl;
@@ -35,7 +38,7 @@ static struct wl_display *display;
 static struct zwlr_gamma_control_manager_v1 *manager;
 static struct output *outputs;
 static volatile sig_atomic_t leave, again;
-static double now_k = DAY, from_k = DAY, to_k = DAY, begun = -1;
+static double now_k = DAY, from_k = DAY, to_k = DAY, begun = -1, way = LEAST;
 
 static double clock_ms(void) {
     struct timespec t;
@@ -139,21 +142,46 @@ static const struct wl_registry_listener registry_events = {on_global, on_gone};
 
 static void on_signal(int s) { if (s == SIGHUP) again = 1; else leave = 1; }
 
-static double wanted(const char *path) {
+static double wanted(const char *path, int *end) {
     double k = 4000;
+    char word[8] = "";
     FILE *f = fopen(path, "r");
     if (f) {
-        if (fscanf(f, "%lf", &k) != 1) k = 4000;
+        if (fscanf(f, "%lf %7s", &k, word) < 1) k = 4000;
         fclose(f);
     }
+    *end = !strcmp(word, "end");
     return k < 1500 ? 1500 : k > DAY ? DAY : k;
 }
 
-static void go(double k) { from_k = now_k; to_k = k; begun = clock_ms(); }
+/* The most any of the three colours changes between two temperatures */
+static double apart(double a, double b) {
+    double x[3], y[3], most = 0;
+    white(a, x);
+    white(b, y);
+    for (int i = 0; i < 3; i++) most = fmax(most, fabs(x[i] - y[i]));
+    return most;
+}
+
+static double along(double at) {
+    double ease = at * at * (3 - 2 * at);
+    return 1 / ((1 - ease) / from_k + ease / to_k);          /* evenly for the eye, which goes by one through the temperature */
+}
+
+static void go(double k) {
+    double steepest = 0;
+    from_k = now_k; to_k = k; begun = clock_ms();
+    for (int i = 0; i < 64; i++) steepest = fmax(steepest, apart(along(i / 64.0), along((i + 1) / 64.0)) * 64);
+    way = fmax(LEAST, steepest / SEEN * STEP);
+}
 
 int main(int argc, char **argv) {
     if (argc != 2) { fprintf(stderr, "usage: ashref-night FILE\n"); return 2; }
     struct sigaction act = {.sa_handler = on_signal};
+    sigset_t held, usual;               /* signals arrive only while the program waits: none is missed, and it need not wake up to look */
+    sigemptyset(&held);
+    sigaddset(&held, SIGTERM); sigaddset(&held, SIGINT); sigaddset(&held, SIGHUP);
+    sigprocmask(SIG_BLOCK, &held, &usual);
     sigaction(SIGTERM, &act, NULL);
     sigaction(SIGINT, &act, NULL);
     sigaction(SIGHUP, &act, NULL);
@@ -163,17 +191,16 @@ int main(int argc, char **argv) {
     if (wl_display_roundtrip(display) < 0) return 1;
     if (!manager) { fprintf(stderr, "the compositor offers no colour control\n"); return 1; }
     if (wl_display_roundtrip(display) < 0) return 1;            /* the sizes of the tables */
-    go(wanted(argv[1]));
-    int ending = 0;
+    int ending = 0, closing = 0;
+    go(wanted(argv[1], &ending));
     struct pollfd p = {.fd = wl_display_get_fd(display), .events = POLLIN};
     for (;;) {
-        if (again) { again = 0; if (!ending) go(wanted(argv[1])); }
-        if (leave && !ending) { ending = 1; go(DAY); }
+        if (again) { again = 0; if (!closing) go(wanted(argv[1], &ending)); }
+        if (leave && !closing) { ending = closing = 1; go(DAY); way = fmin(way, HURRY); }
         if (begun >= 0) {
-            double at = (clock_ms() - begun) / WAY;
+            double at = (clock_ms() - begun) / way;
             if (at > 1) at = 1;
-            double ease = at * at * (3 - 2 * at);
-            now_k = 1 / ((1 - ease) / from_k + ease / to_k);          /* evenly for the eye, which goes by one through the temperature */
+            now_k = along(at);
             if (at >= 1) { now_k = to_k; begun = -1; }
             paint_all();
         } else if (ending) {
@@ -182,7 +209,8 @@ int main(int argc, char **argv) {
         }
         while (wl_display_prepare_read(display)) wl_display_dispatch_pending(display);
         if (wl_display_flush(display) < 0 && errno != EAGAIN) { wl_display_cancel_read(display); return 1; }
-        int n = poll(&p, 1, begun >= 0 ? STEP : again || leave ? 0 : 1000);
+        struct timespec step = {.tv_nsec = STEP * 1000000L}, none = {0};
+        int n = ppoll(&p, 1, begun >= 0 ? &step : ending ? &none : NULL, &usual);
         if (n > 0 && p.revents) {
             if (wl_display_read_events(display) < 0) return 1;
         } else {

@@ -26,6 +26,7 @@ class Extras:
         self.shell, self.before, self.told = shell, "", set()
         self.seen = {"sets": sets.state().get("time", 0), "ollama": ollama.state().get("time", 0)}
         self.watches, self.first = [], False
+        self.fed = None                       # whether the charger was connected when last looked
         for name, path in (("sets", sets.STATE), ("ollama", ollama.STATE)):
             watch = Gio.File.new_for_path(str(path)).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
             watch.connect("changed", lambda *_a, name=name: self.news(name))
@@ -91,6 +92,9 @@ class Extras:
         b = st.battery
         if b is None:
             return
+        if b["charging"] is not self.fed:
+            self.fed = b["charging"]
+            self.shell.calm_displays()
         to, self.before = saver(b, s.get("power.saver_at"), st.profile, st.profiles, self.before)
         if to:
             st.set_profile(to)

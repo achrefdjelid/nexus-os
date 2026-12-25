@@ -22,7 +22,7 @@ import gi
 gi.require_version("Polkit", "1.0")
 from gi.repository import Gio, GLib, Polkit  # noqa: E402
 
-from ..core import autologin, looks, makers, security, sensors, sets, snapshots, updates, validate  # noqa: E402
+from ..core import autologin, guardian, looks, makers, security, sensors, sets, snapshots, updates, validate  # noqa: E402
 from ..core.config import ACCENTS  # noqa: E402
 from ..core.log import setup  # noqa: E402
 
@@ -77,6 +77,9 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="ChangeSets"><arg type="as" direction="in"/><arg type="b" direction="in"/></method>
   <method name="SetContainerAccess"><arg type="b" direction="in"/></method>
   <method name="SetSensor"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+  <method name="InspectSystem"><arg type="s" direction="out"/></method>
+  <method name="GetSecurityEvents"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
+  <method name="CheckIntegrity"><arg type="s" direction="out"/></method>
   <method name="GetAuditLog"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>"""
 log = logging.getLogger("ashrefd")
@@ -376,6 +379,20 @@ class Service:
             run(["udevadm", "trigger", "--settle", *args])
         sensors.settle(name, on)
 
+    # -- for the Security Center; these three only read
+    def InspectSystem(self, uid):
+        return json.dumps(guardian.inspect())
+
+    def GetSecurityEvents(self, uid, days):
+        return json.dumps(guardian.events(max(1, min(days, 90))))
+
+    def CheckIntegrity(self, uid):
+        """Every file that came with a package, against the sums the package brought. Reads the whole system: takes a minute or more."""
+        p = subprocess.run(["dpkg", "--verify"], capture_output=True, text=True, errors="replace", timeout=1800, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"})
+        if p.returncode not in (0, 1):                 # 1: something differs
+            raise Failure("The files could not be checked")
+        return json.dumps(guardian.parse_verify(p.stdout))
+
     def GetAuditLog(self, uid, limit):
         if not AUDIT.exists():
             return "[]"
@@ -384,8 +401,8 @@ class Service:
 
 
 OPEN = {"GetFirewall", "GetAutomaticUpdates", "ListSnapshots"}  # read-only and free of personal data
-ALONGSIDE = {"CheckForUpdates", "SnapshotSize", "SnapshotChanges"}                # waits for the network, so other calls do not wait for it
-ROUTINE = {"GetAuditLog", "CheckForUpdates", "SetLoginLook", "SnapshotSize", "SnapshotChanges"}   # changes nothing worth a line in the audit log
+ALONGSIDE = {"InspectSystem", "GetSecurityEvents", "CheckIntegrity", "CheckForUpdates", "SnapshotSize", "SnapshotChanges"}                # waits for the network, so other calls do not wait for it
+ROUTINE = {"InspectSystem", "GetSecurityEvents", "CheckIntegrity", "GetAuditLog", "CheckForUpdates", "SetLoginLook", "SnapshotSize", "SnapshotChanges"}   # changes nothing worth a line in the audit log
 
 # Before these the system is put into a snapshot, at most one an hour.
 WEIGHTY = {"SetFirewallEnabled": "the firewall", "AddFirewallRule": "the firewall", "DeleteFirewallRule": "the firewall", "SetAutomaticLogin": "the automatic sign-in",
@@ -431,7 +448,7 @@ def action_for(method: str, uid: int, args: tuple) -> str | None:
         return ACTIONS["share"]
     if "Firewall" in method:
         return ACTIONS["firewall"]
-    if method == "GetAuditLog":
+    if method in ("GetAuditLog", "InspectSystem", "GetSecurityEvents", "CheckIntegrity"):
         return ACTIONS["audit"]
     return ACTIONS[{"SetAutomaticUpdates": "updates", "SetAutomaticVersions": "updates", "CheckForUpdates": "check-updates", "SetLoginLook": "login-look",
                     "InstallUpdate": "install-update", "RepairPackages": "repair"}.get(method, "users")]
@@ -449,7 +466,7 @@ def redact(method: str, args: tuple) -> dict:
 class Daemon:
     def __init__(self, bus_type=Gio.BusType.SYSTEM):
         self.service, self.loop, self.last, self.busy = Service(), GLib.MainLoop(), time.monotonic(), 0
-        self.lock, self.checking = threading.Lock(), threading.Lock()
+        self.lock, self.checking, self.reading = threading.Lock(), threading.Lock(), threading.Lock()
         self.door = threading.Lock()                       # for the firewall's rules and self.sharing; taken after self.lock, never before
         self.sharing: dict[str, int] = {}                  # who has the door of Quick Share open -> the watch on their connection
         try:                                               # a door from before a restart, which nobody watches any more
@@ -501,7 +518,7 @@ class Daemon:
             return self.open_share(sender, uid)
         if method == "CloseShare":
             return self.close_share(sender, uid)
-        with self.checking if method in ALONGSIDE else self.lock:
+        with self.reading if method == "CheckIntegrity" else self.checking if method in ALONGSIDE else self.lock:
             keep_a_way_back(method)
             with self.door if method in WEIGHTY and "Firewall" in method else contextlib.nullcontext():      # ufw writes the chains anew that the door is in
                 return getattr(self.service, method)(uid, *args)

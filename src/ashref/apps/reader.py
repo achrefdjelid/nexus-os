@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import math
 import os
+import queue
 import sys
+import threading
 from pathlib import Path
 
 import cairo
@@ -30,6 +32,56 @@ def turned(cr, turn: int, w: float, h: float) -> None:
         cr.rotate(turn * math.pi / 2)
 
 
+def paint(page, w: float, h: float, scale: float, paper: str, turn: int) -> cairo.ImageSurface:
+    """A page of w x h points as a picture."""
+    s = cairo.ImageSurface(cairo.FORMAT_RGB24, max(1, round((h if turn % 2 else w) * scale)), max(1, round((w if turn % 2 else h) * scale)))
+    cr = cairo.Context(s)
+    cr.set_source_rgb(1, 1, 1)
+    cr.paint()
+    cr.scale(scale, scale)
+    turned(cr, turn, w, h)
+    page.render(cr)
+    if paper != "white":                         # at night white paper with black ink becomes dark paper with light ink
+        cr.identity_matrix()
+        cr.set_operator(cairo.OPERATOR_DIFFERENCE if paper == "night" else cairo.OPERATOR_MULTIPLY)
+        cr.set_source_rgb(*PAPERS[paper])
+        cr.paint()
+    return s
+
+
+class Painter:
+    """Paints pages in a thread of its own, so that scrolling never waits for a page. What was asked for last comes first: it is what is
+    in view. Poppler wants one document to stay with one thread, so this one opens the file a second time."""
+
+    def __init__(self, uri: str, password: str | None):
+        self.uri, self.password = uri, password
+        self.jobs: queue.LifoQueue = queue.LifoQueue()
+        threading.Thread(target=self.work, daemon=True, name="painter").start()
+
+    def ask(self, index: int, want: tuple, wanted, done):
+        """`wanted()` says, when its turn has come, whether anybody still needs the picture; `done(picture or None)` is called in the main thread."""
+        self.jobs.put((index, want, wanted, done))
+
+    def close(self):
+        self.jobs.put(None)
+
+    def work(self):
+        try:
+            doc = Poppler.Document.new_from_file(self.uri, self.password)
+        except GLib.Error:
+            doc = None                           # moved away meanwhile: the window paints for itself
+        while (job := self.jobs.get()) is not None:
+            index, want, wanted, done = job
+            picture = None
+            if wanted() and doc is not None and index < doc.get_n_pages():
+                try:
+                    page = doc.get_page(index)
+                    picture = paint(page, *page.get_size(), *want)
+                except (cairo.Error, MemoryError):
+                    pass
+            GLib.idle_add(lambda d=done, p=picture: d(p) and False)
+
+
 class Sheet(Gtk.DrawingArea):
     """One page. It is drawn when it comes into view and forgotten when it has gone far away."""
 
@@ -39,6 +91,8 @@ class Sheet(Gtk.DrawingArea):
         self.page = app.doc.get_page(index)
         self.w, self.h = self.page.get_size()                   # as the document has it; width and height are as it is shown, perhaps turned
         self.picture: tuple | None = None
+        self.asked: tuple | None = None                         # what the painter is at
+        self.changed = 0                                        # marks that only this window's document has
         self.hits: list[Poppler.Rectangle] = []
         self.chosen: Poppler.Rectangle | None = None
         self.set_draw_func(self.draw)
@@ -72,35 +126,44 @@ class Sheet(Gtk.DrawingArea):
         z = self.app.zoom
         self.set_content_width(round(self.width * z))
         self.set_content_height(round(self.height * z))
-        self.picture = None
+        self.asked = None                                       # the old picture stays, stretched, until the new one is there
         self.queue_draw()
 
     def render(self, scale: float) -> cairo.ImageSurface:
-        w, h = max(1, round(self.width * scale)), max(1, round(self.height * scale))
-        s = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)
-        cr = cairo.Context(s)
-        cr.set_source_rgb(1, 1, 1)
-        cr.paint()
-        cr.scale(scale, scale)
-        turned(cr, self.app.turn, self.w, self.h)
-        self.page.render(cr)
-        if self.app.paper != "white":            # at night white paper with black ink becomes dark paper with light ink
-            cr.identity_matrix()
-            cr.set_operator(cairo.OPERATOR_DIFFERENCE if self.app.paper == "night" else cairo.OPERATOR_MULTIPLY)
-            cr.set_source_rgb(*PAPERS[self.app.paper])
-            cr.paint()
-        return s
+        return paint(self.page, self.w, self.h, scale, self.app.paper, self.app.turn)
+
+    def ask(self, scale: float) -> tuple:
+        """Have the page painted for this scale, unless it is there or on its way."""
+        want = (round(scale, 4), self.app.paper, self.app.turn)
+        if want in (self.asked, self.picture and self.picture[0]):
+            return want
+        if self.changed:
+            self.picture = (want, self.render(scale))
+            return want
+        self.asked, painter = want, self.app.painter
+
+        def done(picture):
+            if self.asked != want or self.app.painter is not painter:
+                return
+            self.asked = None
+            if self.app.near(self.index):
+                self.picture = (want, picture or self.render(scale))
+                self.queue_draw()
+        painter.ask(self.index, want, lambda: self.asked == want and self.app.near(self.index), done)
+        return want
 
     def draw(self, _a, cr, w, _h):
         z, device = self.app.zoom, self.get_scale_factor()
-        want = (round(z * device, 4), self.app.paper, self.app.turn)
-        if self.picture is None or self.picture[0] != want:
-            self.picture = (want, self.render(z * device))
-        cr.save()
-        cr.scale(1 / device, 1 / device)
-        cr.set_source_surface(self.picture[1], 0, 0)
-        cr.paint()
-        cr.restore()
+        self.ask(z * device)
+        if self.picture is not None and self.picture[0][1:] == (self.app.paper, self.app.turn):
+            cr.save()
+            cr.scale(1 / self.picture[0][0] * z, 1 / self.picture[0][0] * z)        # one of another size is stretched until the right one is there
+            cr.set_source_surface(self.picture[1], 0, 0)
+            cr.paint()
+            cr.restore()
+        else:
+            cr.set_source_rgb(*{"white": (1, 1, 1), "warm": PAPERS["warm"], "night": tuple(1 - v for v in PAPERS["night"])}[self.app.paper])
+            cr.paint()
         cr.scale(z, z)
         turned(cr, self.app.turn, self.w, self.h)
         for r in self.hits:
@@ -152,11 +215,11 @@ class Small(Gtk.DrawingArea):
 
     def __init__(self, app):
         super().__init__(css_classes=["sheet"], halign=Gtk.Align.CENTER)
-        self.app, self.sheet, self.picture = app, None, None
+        self.app, self.sheet, self.picture, self.asked = app, None, None, None
         self.set_draw_func(self.draw)
 
     def show(self, sheet):
-        self.sheet, self.picture = sheet, None
+        self.sheet, self.picture, self.asked = sheet, None, None
         self.set_content_width(self.WIDE)
         self.set_content_height(round(self.WIDE * sheet.height / sheet.width))
         self.queue_draw()
@@ -165,9 +228,16 @@ class Small(Gtk.DrawingArea):
         if self.sheet is None or not self.sheet.width:
             return
         device = self.get_scale_factor()
-        want = self.app.paper, self.app.turn, device
+        sheet, want = self.sheet, (w * device / self.sheet.width, self.app.paper, self.app.turn)
         if self.picture is None or self.picture[0] != want:
-            self.picture = want, self.sheet.render(w * device / self.sheet.width)
+            def done(picture):
+                if self.asked == want and self.sheet is sheet:
+                    self.asked, self.picture = None, (want, picture or sheet.render(want[0]))
+                    self.queue_draw()
+            if self.asked != want:
+                self.asked = want
+                self.app.painter.ask(sheet.index, want, lambda: self.sheet is sheet and self.asked == want and self.get_mapped(), done)
+            return
         cr.scale(1 / device, 1 / device)
         cr.set_source_surface(self.picture[1], 0, 0)
         cr.paint()
@@ -180,6 +250,7 @@ class Reader(AshrefApp):
     def __init__(self):
         super().__init__(flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.doc, self.path, self.sheets, self.selected = None, None, [], None
+        self.painter: Painter | None = None
         self.zoom, self.hit, self.found = 1.0, None, []
         self.paper, self.turn, self.pair, self.marks = "white", 0, False, 0        # colour of the paper, quarters turned, two pages beside each other, highlights not saved yet
         self.fit: str | None = "width"                  # what the size of the pages follows: "width", "page" or nothing
@@ -338,6 +409,9 @@ class Reader(AshrefApp):
                 return self.ask_password(path, password is not None)
             return self.error("Couldn't open the document", e)
         self.remember()
+        if self.painter is not None:
+            self.painter.close()
+        self.painter = Painter(Gio.File.new_for_path(str(path)).get_uri(), password)
         self.doc, self.path, self.hit, self.found, self.selected = doc, path, None, [], None
         self.turn = 0
         self.sheets = [Sheet(self, i) for i in range(doc.get_n_pages())]
@@ -462,8 +536,14 @@ class Reader(AshrefApp):
                 if self.split.get_show_sidebar():
                     self.small.scroll_to(now, Gtk.ListScrollFlags.NONE, None)
             for s in self.sheets:
-                if s.picture is not None and abs(s.index - now) > 6:
-                    s.picture = None
+                if not self.near(s.index):
+                    s.picture = s.asked = None
+            for i in (now - 1, now + self.stride() + 1, now + self.stride()):       # what comes next is painted before it is in view
+                if 0 <= i < len(self.sheets):
+                    self.sheets[i].ask(self.zoom * self.sheets[i].get_scale_factor())
+
+    def near(self, index: int) -> bool:
+        return abs(index - self.current()) <= 6
 
     def wheel(self, c, _dx, dy) -> bool:
         if self.doc and c.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:
@@ -587,7 +667,8 @@ class Reader(AshrefApp):
     def marked(self, sheet, by: int):
         self.marks += by
         self.unselect()
-        sheet.picture = None
+        sheet.picture = sheet.asked = None
+        sheet.changed += by                      # the painter's own document doesn't have it
         sheet.queue_draw()
         w = self.get_active_window()
         if w is not None:

@@ -56,5 +56,11 @@
             <min>0.2</min>
             <max>6</max>
         </option>
+        <option name="edge" type="double">
+            <_short>How dense glass is at least; what is thinner is a shadow</_short>
+            <default>0.11</default>
+            <min>0.02</min>
+            <max>0.9</max>
+        </option>
     </plugin>
 </wayfire>

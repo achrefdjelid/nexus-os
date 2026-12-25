@@ -1,4 +1,4 @@
-"""Open with: every application that suits a file, all the others behind a search, and a switch that makes the choice last."""
+"""Open with: the applications that suit a file, all the others one step further, and a switch that makes the choice last."""
 from __future__ import annotations
 
 import sys
@@ -16,32 +16,49 @@ class Chooser(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=6, margin_bottom=12, margin_start=12, margin_end=12)
         self.file, self.mime, self.done, self.failed = file, mime, done, failed
         self.offered = openers.suitable(mime)
-        self.others = [a for a in openers.everything() if a.get_id() not in {b.get_id() for b in self.offered}]
-        now = Gio.AppInfo.get_default_for_type(mime, False)
-        self.search = Gtk.SearchEntry(placeholder_text="Search all applications")
+        self.now = Gio.AppInfo.get_default_for_type(mime, False)
+        self.search = Gtk.SearchEntry(placeholder_text="Search all applications", visible=False)
         self.search.connect("search-changed", lambda *_: self.sift())
         self.search.connect("activate", lambda *_: self.first())
         self.search.connect("stop-search", lambda *_: self.leave())
         self.rows: list[tuple[str, Adw.ActionRow, Gtk.ListBox]] = []
         self.lists = []
-        inner = box(vertical=True, spacing=12)
-        for title, apps in (("Suggested", self.offered), ("All applications", self.others)):
-            group = Adw.PreferencesGroup(title=title, visible=bool(apps))
-            for a in apps:
-                row = Adw.ActionRow(title=GLib.markup_escape_text(a.get_display_name()), subtitle="Opens it now" if now and a.get_id() == now.get_id() else "", activatable=True)
-                row.add_prefix(Gtk.Image(gicon=a.get_icon() or Gio.ThemedIcon.new("application-x-executable"), pixel_size=32))
-                row.app = a
-                row.connect("activated", lambda _r, a=a: self.launch(a))
-                group.add(row)
-                self.rows.append((f"{a.get_display_name()} {a.get_id()}".casefold(), row, group))
-            self.lists.append(group)
-            inner.append(group)
+        self.inner = box(vertical=True, spacing=12)
+        self.more = Adw.PreferencesGroup()
+        row = Adw.ActionRow(title="Choose another app…", activatable=True)
+        row.add_prefix(Gtk.Image(icon_name="view-app-grid-symbolic", pixel_size=20, margin_start=6, margin_end=6))
+        row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        row.connect("activated", lambda *_: self.show_all())
+        self.more.add(row)
+        self.add_list("Suggested", self.offered)
+        self.inner.append(self.more)
         self.always = Adw.SwitchRow(title=ALWAYS, subtitle=GLib.markup_escape_text(Gio.content_type_get_description(mime) or mime))
         keep = Adw.PreferencesGroup()
         keep.add(self.always)
         self.append(self.search)
-        self.append(Gtk.ScrolledWindow(child=inner, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, max_content_height=420, vexpand=True))
+        self.append(Gtk.ScrolledWindow(child=self.inner, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, max_content_height=420, vexpand=True))
         self.append(keep)
+        if not self.offered:                          # nothing suits it, so there is nothing to choose from but all of them
+            self.show_all()
+
+    def add_list(self, title: str, apps: list):
+        group = Adw.PreferencesGroup(title=title, visible=bool(apps))
+        for a in apps:
+            row = Adw.ActionRow(title=GLib.markup_escape_text(a.get_display_name()), subtitle="Opens it now" if self.now and a.get_id() == self.now.get_id() else "", activatable=True)
+            row.add_prefix(Gtk.Image(gicon=a.get_icon() or Gio.ThemedIcon.new("application-x-executable"), pixel_size=32))
+            row.app = a
+            row.connect("activated", lambda _r, a=a: self.launch(a))
+            group.add(row)
+            self.rows.append((f"{a.get_display_name()} {a.get_id()}".casefold(), row, group))
+        self.lists.append(group)
+        self.inner.append(group)
+
+    def show_all(self):
+        """The whole list is put together only when somebody asks for it."""
+        self.more.set_visible(False)
+        self.add_list("All applications", [a for a in openers.everything() if a.get_id() not in {b.get_id() for b in self.offered}])
+        self.search.set_visible(True)
+        self.search.grab_focus()
 
     def leave(self):
         """Escape: the search field keeps it for itself, so it is passed on."""

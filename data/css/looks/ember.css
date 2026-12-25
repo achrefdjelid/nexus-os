@@ -12,7 +12,7 @@
 .nx-tile:hover { background-color: var(--nx-key-deep); }
 .nx-tile.on { background-image: linear-gradient(to bottom, #ffffff, #fbf5f0); color: #2a1a11; box-shadow: 0 4px 12px var(--nx-lift); }
 .nx-tile.on .ts { color: #654a3b; }
-.nx-tile.on image { color: #c4481f; }
+.nx-tile.on .tile-sign image { color: #c4481f; }
 .nx-search, entry { border: none; border-radius: 99px; background-color: var(--nx-key-ground); box-shadow: none; }
 .nx-search:focus-within, entry:focus-within { box-shadow: 0 0 0 3px var(--nx-glow); }
 .calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }

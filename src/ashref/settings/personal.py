@@ -89,7 +89,7 @@ class Templates(Page):
         g.add(Gallery(s, 236, across=2, widest=1080))
         g = self.group("This template")
         _row, self.back = action(g, "Start again with it", "Forgets the colours, the wallpaper and the arrangement you chose while it was in use", "Reset", lambda: s.reset(*looks.KEYS))
-        action(g, "Colours, wallpaper and text", "Change parts of the template", "Appearance", lambda: self.app.open_page("appearance"))
+        action(g, "Colours and glass", "Change parts of the template", "Style", lambda: self.app.open_page("appearance"))
         s.on_change(lambda key, _v: key in looks.KEYS + ("appearance.template",) and self.refresh())
         self.refresh()
 
@@ -101,16 +101,14 @@ class Templates(Page):
 class Appearance(Page):
     def build(self):
         s = self.settings
-        g = self.group("Theme")
-        action(g, "Template", f"In use: {looks.of(s.get('appearance.template')).name}", "Templates", lambda: self.app.open_page("templates"))
-        action(g, "Icons", "Those of Ashref OS, those of the template, or your own", "Icons", lambda: self.app.open_page("icons"))
+        g = self.group("Colours")
         row = Adw.ActionRow(title="Style", subtitle="Night is dark, Day is light")
         modes = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
         first = None
         for key, text in (("dark", "Night"), ("light", "Day")):
             b = Gtk.ToggleButton(label=text, active=s.get("appearance.scheme") == key, group=first)
             first = first or b
-            b.connect("toggled", lambda b, key=key: b.get_active() and (s.set("appearance.scheme", key), GLib.idle_add(lambda: self.load_walls() and False)))
+            b.connect("toggled", lambda b, key=key: b.get_active() and s.set("appearance.scheme", key))
             modes.append(b)
         row.add_suffix(modes)
         g.add(row)
@@ -130,24 +128,33 @@ class Appearance(Page):
         row.add_suffix(swatches)
         g.add(row)
 
-        self.walls = Gtk.Box(layout_manager=Cards(least=170, gap=10))
-        g = self.group("Wallpaper", suffix=button(label="Choose a picture…", click=self.choose_wallpaper, css=("flat",)))
-        g.add(self.walls)
-        self.wall_group = None
-        self.load_walls()
+        g = self.group("Glass")
+        self.combo(g, "appearance.effects", "Transparency and blur", [("auto", "Automatic"), ("full", "Full"), ("reduced", "No blur"), ("off", "Off")],
+                   without_card() or "Automatic blurs what is behind windows and menus where the graphics card can do it")
 
-        g = self.group("Text")
+
+class Fonts(Page):
+    def build(self):
+        s = self.settings
+        g = self.group("Letters")
         have = {f.get_name() for f in self.get_pango_context().get_font_map().list_families()}
         self.combo(g, "appearance.typeface", "Typeface", [(k, t) for k, t, family in fonts.FACES if family in have])
         self.choice(g, "appearance.font_weight", "Thickness", [(k, t) for k, t, _w in fonts.WEIGHTS])
         self.spin(g, "appearance.font_size", "Letter size", 8, 18, 1, "In points; 11 is normal")
         self.choice(g, "appearance.font_sharp", "Edges", [("auto", "Automatic"), ("sharp", "Sharp"), ("smooth", "Smooth")], "Sharp fits letters to the pixels, which suits ordinary displays")
+        g = self.group("Reading")
         self.slider(g, "Enlarge everything written", 0.75, 2.0, 0.05, s.get("appearance.text_scale"), lambda v: s.set("appearance.text_scale", round(v, 2)),
                     marks={1.0: "100 %", 1.5: "150 %", 2.0: "200 %"})
-        g = self.group("Glass")
-        self.combo(g, "appearance.effects", "Transparency and blur", [("auto", "Automatic"), ("full", "Full"), ("reduced", "No blur"), ("off", "Off")],
-                   without_card() or "Automatic blurs what is behind windows and menus where the graphics card can do it")
-        action(g, "Animations", "How windows, menus and the taskbar move", "Animations", lambda: self.app.open_page("animations"))
+        action(g, "Windows, words and icons together", "Larger or smaller, for each display", "Displays", lambda: self.app.open_page("display"))
+
+
+class Wallpaper(Page):
+    def build(self):
+        self.walls = Gtk.Box(layout_manager=Cards(least=170, gap=10))
+        g = self.group("Pictures", suffix=button(label="Choose a picture…", click=self.choose_wallpaper, css=("flat",)))
+        g.add(self.walls)
+        self.load_walls()
+        self.settings.on_change(lambda key, _v: key == "appearance.scheme" and self.get_mapped() and GLib.idle_add(lambda: self.load_walls() and False))
 
     def load_walls(self):
         while c := self.walls.get_first_child():
@@ -375,5 +382,5 @@ class Plugins(Page):
         self.list.set(rows or [Adw.ActionRow(title="No plugins are installed")])
 
 
-PAGES = {"templates": Templates, "icons": Icons, "appearance": Appearance, "animations": Animations, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
+PAGES = {"templates": Templates, "icons": Icons, "appearance": Appearance, "wallpaper": Wallpaper, "fonts": Fonts, "animations": Animations, "accessibility": Accessibility, "search": Search, "assistant": Assistant, "plugins": Plugins}
 __all__ = ["PAGES", "label", "info"]

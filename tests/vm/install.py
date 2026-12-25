@@ -46,13 +46,13 @@ def splash_asks(im, w: int, h: int) -> bool:
 
 # The installer window: sidebar rows and the controls the test uses, as they are when the window has the place and size in WINDOW.
 # Where it opens depends on the template of the desktop, so find_window() measures it and tap() moves the points along.
-WINDOW = (164, 62, 1026, 664)
-CHOSEN = (59, 133, 140)      # the row of the sidebar that is lit
-PAGES = {"welcome": 189, "location": 226, "keyboard": 263, "partitions": 300, "users": 337, "developer": 374, "designer": 411, "summary": 448, "install": 485, "finish": 522}
-NEXT, ERASE, ENCRYPT = (1046, 701), (470, 153), (362, 467)
-ENCRYPT_UEFI = (362, 506)
-NAME, LOGIN, HOST, PASSWORD, PASSWORD_AGAIN, AUTOLOGIN = (453, 145), (453, 215), (453, 285), (453, 355), (659, 355), (362, 394)
-INSTALL_NOW = (732, 442)
+WINDOW = (90, 62, 1026, 652)
+CHOSEN = (240, 160, 36)      # the lamp before the step that is lit
+PAGES = {"welcome": 204, "location": 241, "keyboard": 278, "partitions": 315, "users": 352, "developer": 389, "designer": 426, "summary": 463, "install": 500, "finish": 537}
+NEXT, ERASE, ENCRYPT = (957, 688), (500, 180), (333, 450)
+ENCRYPT_UEFI = (333, 494)
+NAME, LOGIN, HOST, PASSWORD, PASSWORD_AGAIN, AUTOLOGIN = (423, 159), (423, 233), (423, 307), (423, 381), (630, 381), (333, 422)
+INSTALL_NOW = (658, 442)
 WELCOME_INSTALL = (676, 522)
 LOG = "/root/.cache/calamares/session.log"
 
@@ -100,7 +100,7 @@ class Run:
         from PIL import Image
         im = Image.open(self.shot("page")).convert("RGB")
         for name, y in PAGES.items():
-            if all(abs(c - t) < 12 for c, t in zip(im.getpixel((175 + self.moved[0], y + self.moved[1])), CHOSEN)):
+            if all(abs(c - t) < 12 for c, t in zip(im.getpixel((115 + self.moved[0], y + self.moved[1])), CHOSEN)):
                 return name
         return ""
 

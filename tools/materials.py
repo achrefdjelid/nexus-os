@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import icons  # noqa: E402
+import logos  # noqa: E402
 
 DATA = icons.DATA
 MARK = (DATA / "hicolor/symbolic/apps/ashref-mark-symbolic.svg").read_text()
@@ -164,12 +165,6 @@ class Material:
             a.rect(32 - wide / 2, 41, wide, 14, 7, self.tag(a, hue))
             icons.word(a, text, 32, 51.300, 9.600, self.label)
         return a
-
-    def language(self, text, top, foot):
-        """A source file: the sheet of this template with the square of its language, in the same colour everywhere."""
-        a = Pen()
-        self.sheet(a, 1)
-        return icons.badge(a, text, top, foot, 16)
 
 
 class Clear(Material):
@@ -525,9 +520,10 @@ def draw(name: str) -> None:
     for ident, (text, sign, hue) in MIMES.items():
         for other in (ident, *icons.ALIASES.get(ident, ())):
             put("mimetypes", other, m.file(text, sign, hue))
-    for ident, look in icons.LANGS.items():
+    for ident, logo in logos.make(icons.Art, icons.word).items():         # a language's logo is the same in every template
+        art = logo()
         for other in (ident, *icons.ALIASES.get(ident, ())):
-            put("mimetypes", other, m.language(*look))
+            put("mimetypes", other, art)
     (root / "index.theme").write_text(
         f"[Icon Theme]\nName=Ashref {name}\nComment=The icons of the template {name} of Ashref OS\nInherits=Ashref,Adwaita,hicolor\nDirectories={','.join('scalable/' + k for k in KINDS)}\n" +
         "".join(f"\n[scalable/{k}]\nContext={c}\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\n" for k, c in KINDS.items()))

@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<wayfire>
+    <plugin name="ashref-overview">
+        <_short>Names and close buttons in the overview</_short>
+        <_long>What the overview of all windows shows besides the windows, and what a press beside them does</_long>
+        <category>Window Management</category>
+        <option name="toggle" type="activator">
+            <_short>Show all windows, or bring them back</_short>
+            <default>none</default>
+        </option>
+        <option name="back" type="color">
+            <_short>Colour of the labels</_short>
+            <default>#202020F2</default>
+        </option>
+        <option name="text" type="color">
+            <_short>Colour of the names</_short>
+            <default>#FFFFFFFF</default>
+        </option>
+        <option name="font" type="string">
+            <_short>Typeface of the names</_short>
+            <default>sans-serif</default>
+        </option>
+        <option name="fade" type="animation">
+            <_short>How long the labels take to appear</_short>
+            <default>180ms linear</default>
+        </option>
+    </plugin>
+</wayfire>

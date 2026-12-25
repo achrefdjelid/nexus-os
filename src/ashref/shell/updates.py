@@ -20,6 +20,7 @@ class Updates(GObject.Object):
         self.now: dict = {"installed": self.running, "available": "", "news": "", "live": updates.live(), "installing": False, "checked": 0.0}
         self.checking, self.pending, self.told, self.online = False, 0, self.running, False
         self.percent, self.poll = None, 0                # how far an installation is
+        self.then = ""                                   # what follows the installation: Reboot, PowerOff, or nothing
         self.note = 0                                    # the notification about the version on offer
         # The version file changes when a new version has been installed, the state folder when somebody checked.
         self.monitors = [Gio.File.new_for_path("/" + updates.VERSION).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None),
@@ -61,11 +62,15 @@ class Updates(GObject.Object):
         if now["installing"]:
             self.soon()
             self.poll = self.poll or GLib.timeout_add(700, self.measure)
+        elif self.waiting and self.then:
+            method, self.then, self.told = self.then, "", now["installed"]
+            run_async(lambda: system.login1(method), None, lambda e: note.post("The update is installed", f"The computer couldn't go down by itself: {e}", "dialog-warning-symbolic", 2))
         elif self.waiting and self.told != now["installed"]:
             self.told = now["installed"]
-            note.post(f"Ashref OS {now['installed']} is installed", "Sign out and in again, or restart, to start using it.", "software-update-available-symbolic",
-                      actions=(("Sign out or restart…", lambda: self.shell.do("power-menu")),))
+            note.post(f"Ashref OS {now['installed']} is installed", "Restart when it suits you. Everything goes on as it is until then.", "software-update-available-symbolic",
+                      actions=(("Restart…", lambda: self.shell.do("restart")),))
         elif failed_before is not None and now["failed_at"] > failed_before:
+            self.then = ""                               # it stays on: somebody has to know
             note.post("The update wasn't installed", now["install_error"], "dialog-warning-symbolic", 2,
                       actions=(("Show the update", lambda: self.shell.settings_page("updates")),))
         if self.offer and s.get("updates.announced") != self.offer:
@@ -74,6 +79,18 @@ class Updates(GObject.Object):
             self.note = note.post(f"Ashref OS {self.offer} is available", text, "software-update-available-symbolic", timeout=20000,
                       actions=(("Show the update", self.open),))
         self.emit("changed")
+
+    def install_then(self, method: str):
+        """Install the version on offer and restart or shut down once it is in place. If it isn't, the computer stays on and says why."""
+        what = "restarts" if method == "Reboot" else "shuts down"
+
+        def begun(_r):
+            self.then = method
+            note = self.shell.notifications.post(f"Installing Ashref OS {self.now['available']}", f"The computer {what} by itself once it is done. Save your work.", "software-update-available-symbolic", timeout=0,
+                                                 actions=(("Show", self.open), ("Stay on", lambda: setattr(self, "then", "")),))
+            self.note = note or self.note
+            self.soon()
+        run_async(lambda: system.ashrefd("InstallUpdate"), begun, lambda e: self.shell.notifications.post("The update wasn't started", str(e), "dialog-warning-symbolic", 2))
 
     def measure(self) -> bool:
         found = updates.progress()

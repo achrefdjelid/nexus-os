@@ -6,5 +6,5 @@ Exec=/usr/lib/ashref/start-installer
 Icon=org.ashrefos.Installer
 Categories=System;
 Keywords=setup;install;disk;
-StartupWMClass=calamares
+StartupWMClass=io.calamares.calamares
 Terminal=false

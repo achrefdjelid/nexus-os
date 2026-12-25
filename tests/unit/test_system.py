@@ -84,7 +84,7 @@ class Search(unittest.TestCase):
 
     def test_settings_pages_and_actions(self):
         idents = [(r.kind, r.target) for r in search.find("wallpaper")]
-        self.assertIn(("setting", "appearance"), idents)
+        self.assertIn(("setting", "wallpaper"), idents)
         self.assertTrue(any(r.kind == "action" for r in search.find("lock")))
         pages = [p[0] for p in search.PAGES]
         self.assertEqual(len(pages), len(set(pages)))
@@ -871,9 +871,11 @@ class Scripts(unittest.TestCase):
                 self.assertIn(name, configured, f"no modules/{name}.conf")
         self.assertLessEqual(ours, steps)
         branding = (etc / "branding/ashref/branding.desc").read_text()
-        for image in ("logo.png", "welcome.png", "slide1.png", "slide4.png", "stylesheet.qss", "check.svg"):
+        for image in ("logo.png", "welcome.png", "slide1.png", "slide4.png", "stylesheet.qss", "check.svg", "side.png", "down.svg", "calamares-sidebar.qml"):
             self.assertTrue((etc / "branding/ashref" / image).is_file(), image)
         self.assertIn("@VERSION@", branding)
+        self.assertIn("noexpand", branding)
+        self.assertIn("qml6-module-qtquick", (ROOT / "build/packages.list").read_text())      # draws the side; without it the installer shows none
 
 
 if __name__ == "__main__":

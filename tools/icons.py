@@ -9,6 +9,8 @@ fills a 64 x 64 field with a margin of 4.
 """
 from pathlib import Path
 
+import logos
+
 DATA = Path(__file__).resolve().parents[1] / "data/icons"
 INK, PAPER, FOLD = "#24364a", "#ffffff", "#cbd8e4"
 SLATE, DEEP, STEEL = ("#6d849c", "#3e5470"), ("#46607c", "#22364d"), ("#a9bccd", "#7189a1")          # light top, dark foot
@@ -539,42 +541,16 @@ ALIASES = {        # the same picture under the other names that file types go b
 }
 
 
-# Source files: name of the type -> (letters, light top, dark foot). Every language keeps its colour in all templates, so that it is found at a glance.
-LANGS = {
-    "text-x-csrc": ("C", "#6f9be0", "#3a66b0"), "text-x-chdr": ("H", "#a08be0", "#6a52b4"), "text-x-c++src": ("C++", "#4f86d6", "#24519c"), "text-x-c++hdr": ("H++", "#8f7bd8", "#5a43a6"),
-    "text-x-csharp": ("C#", "#a272d0", "#6c3a9e"), "text-x-python": ("PY", "#4f8fc8", "#2a5f92"), "text-x-java": ("JAVA", "#e58a5c", "#b85226"), "text-javascript": ("JS", "#e6c34a", "#b08d14"),
-    "text-x-typescript": ("TS", "#4a90d9", "#235f9f"), "text-x-jsx": ("JSX", "#4fb8cf", "#22809a"), "text-html": ("HTML", "#ec8455", "#c04f20"), "text-css": ("CSS", "#5a8ee8", "#2c5bb8"), "text-x-scss": ("SCSS", "#dc7fa8", "#ab4a78"),
-    "text-x-go": ("GO", "#4fc0d8", "#1f8aa4"), "text-rust": ("RS", "#c98a6a", "#8d4f30"), "application-x-ruby": ("RB", "#e0675f", "#a92f2a"), "application-x-php": ("PHP", "#8f97d0", "#5a62a4"), "text-x-kotlin": ("KT", "#b07ae0", "#7a40b4"),
-    "text-x-swift": ("SW", "#f08a5a", "#cc4f26"), "text-x-lua": ("LUA", "#5a6fc8", "#2f3f92"), "application-x-perl": ("PL", "#6f8fae", "#3f5f80"), "application-sql": ("SQL", "#5fb0a0", "#2f7f70"), "application-yaml": ("YML", "#c07a8a", "#8c4656"),
-    "application-toml": ("TOML", "#a8826a", "#74503a"), "application-vnd.dart": ("DART", "#4fb0d8", "#1f7aa4"), "text-x-scala": ("SC", "#e06a6a", "#a83434"), "text-x-haskell": ("HS", "#8a78b8", "#574586"), "text-julia": ("JL", "#8fb86a", "#5a8436"),
-    "text-x-r": ("R", "#6a94cc", "#36619c"), "text-x-objcsrc": ("M", "#7f9ad0", "#4c669c"), "text-x-asm": ("ASM", "#8a949e", "#565f69"), "text-x-vue": ("VUE", "#5fbf92", "#2c8a60"), "application-x-ipynb+json": ("NB", "#ee9a52", "#c2661e"),
-    "text-x-cmake": ("CM", "#6aa872", "#37753f"), "text-x-makefile": ("MK", "#8a8f6a", "#585d3a"), "text-x-dockerfile": ("DOCK", "#58a4e0", "#2570ac"), "text-x-gradle": ("GR", "#5f9a94", "#2f6862"), "text-x-groovy": ("GVY", "#6fa8bc", "#3c7488"),
-    "application-x-powershell": ("PS", "#5f82c8", "#305092"), "application-x-bat": ("BAT", "#7f8a96", "#4c5661"), "text-x-script": ("SH", "#6f7f8f", "#3d4b59"), "application-json": ("{ }", "#8a96a4", "#55616f"), "application-xml": ("XML", "#7fa07a", "#4c6e48"),
-    "text-x-elixir": ("EX", "#9a78c0", "#65438c"), "text-x-erlang": ("ERL", "#cc6a80", "#96364c"), "text-x-vb": ("VB", "#6a8ad0", "#37569c"), "text-x-pascal": ("PAS", "#d0a85a", "#987228"), "text-x-fortran": ("F90", "#8a74c0", "#56428c"),
-    "text-x-ocaml": ("ML", "#e09a50", "#ac661e"), "text-x-nim": ("NIM", "#d8bc50", "#a0861c"), "text-x-verilog": ("V", "#70a8a8", "#3e7474"), "text-x-vhdl": ("VHD", "#7898b8", "#446484"), "text-x-tex": ("TEX", "#6aa8a0", "#38746c"),
-    "text-x-patch": ("DIFF", "#7cb07a", "#477c46"), "text-x-zig": ("ZIG", "#eeaa50", "#bc761c"), "text-x-ini": ("INI", "#949ca6", "#5f6771"),
-}
 ALIASES |= {
     "text-x-python": ["text-x-python3"], "text-javascript": ["application-javascript"], "text-x-script": ["application-x-shellscript", "text-x-shellscript"], "application-xml": ["text-xml"], "text-x-scss": ["text-x-sass", "text-x-less"],
     "application-yaml": ["application-x-yaml", "text-x-yaml"], "application-sql": ["text-x-sql"], "application-vnd.dart": ["text-x-dart"], "text-rust": ["text-x-rust"], "text-x-go": ["text-x-golang"], "text-x-objcsrc": ["text-x-objc++src"],
 }
 
 
-def badge(a, text, top, foot, y=21):
-    """The square with the letters of a language: large enough to be read on the desktop."""
-    size = {1: 25, 2: 19, 3: 14.5}.get(len(text), 11.2)
-    a.block(14, y, 36, 31, 8, top, foot)
-    return word(a, text, 32, y + 14.4 + size * 0.35, size)
-
-
-def language(text, top, foot):
-    return lambda: badge(sheet(Art()), text, top, foot)
-
-
 def main():
     import shutil
     for folder_, icons in ((DATA / "hicolor/scalable/apps", {f"org.ashrefos.{k}": v for k, v in APPS.items()} | {"ashref-logo": tile}), (DATA / "Ashref/scalable/places", PLACES),
-                           (DATA / "Ashref/scalable/devices", DEVICES), (DATA / "Ashref/scalable/mimetypes", MIMES | {k: language(*v) for k, v in LANGS.items()})):
+                           (DATA / "Ashref/scalable/devices", DEVICES), (DATA / "Ashref/scalable/mimetypes", MIMES | logos.make(Art, word))):
         shutil.rmtree(folder_, ignore_errors=True)
         folder_.mkdir(parents=True)
         for name, draw in icons.items():

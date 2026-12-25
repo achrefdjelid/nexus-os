@@ -314,8 +314,8 @@ class Taskbar(Gtk.Window):
             self.landing = pins.Landing(self, self.row, self.upright, "bar", lambda: [(t.info.get_id() if t.info else k, t) for k in self.order if (t := self.tasks.get(k))], self.take, self.most, self.icon_size)
         self.connect("realize", lambda *_: GLib.idle_add(self.shape))
         self.connect("notify::default-width", lambda *_: GLib.idle_add(self.shape))
-        if self.style in ("islands", "dock"):
-            self.timers.append(GLib.timeout_add(500, lambda: self.shape() or True))    # islands change their length
+        if self.style in ("islands", "dock"):       # islands change their length: looked at after each picture that is drawn, so a still bar costs nothing
+            self.connect("realize", lambda *_: self.get_frame_clock().connect("after-paint", lambda *_: self.shape() and None))
         self.slide = motion.Glide(self, lambda at: Layer.set_margin(self, EDGES[self.position], -round(at)))
         if self.auto:
             self.watch_pointer()

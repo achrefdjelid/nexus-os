@@ -62,8 +62,9 @@ class Launcher(Overlay):
         self.empty = Adw.StatusPage(icon_name="system-search-symbolic", title="No results", css_classes=["compact"])
         self.empty.set_child(button(label="Look in the Store", css=("suggested-action",), click=self.to_store))
         self.empty.get_child().set_halign(Gtk.Align.CENTER)
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=130, vexpand=True)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=130, vexpand=True, css_classes=["roomy"])
         for name, child in (("home", home), ("apps", box(self.title, self.grid, vertical=True, spacing=6)), ("results", self.list)):
+            child.add_css_class("room")
             self.stack.add_named(Gtk.ScrolledWindow(child=child, hscrollbar_policy=Gtk.PolicyType.NEVER), name)
         self.stack.add_named(self.empty, "empty")
         self.hello, self.today = label("", "menu-hello"), label("", ("menu-today", "dim"))

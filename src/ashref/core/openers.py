@@ -36,11 +36,13 @@ def everything() -> list:
 
 
 def suitable(mime: str) -> list:
-    """The programs to offer for a type: the one that opens it now, those that say they can, and for text every editor."""
+    """The programs to offer for a type: the one that opens it now, those that name this very type, and for text every editor. Programs that
+    only take some wider kind of file (whatever is text, whatever is an archive) are left for the whole list, unless there is nothing better."""
     now = Gio.AppInfo.get_default_for_type(mime, False)
-    found = ([now] if now else []) + list(Gio.AppInfo.get_all_for_type(mime))
+    found = ([now] if now else []) + list(Gio.AppInfo.get_recommended_for_type(mime))
     if is_text(mime):
-        found += [a for a in everything() if categories(a) & WRITERS] + list(Gio.AppInfo.get_all_for_type("text/plain"))
+        found += [a for a in everything() if categories(a) & WRITERS]
+    found = found or list(Gio.AppInfo.get_all_for_type(mime))
     out, seen = [], set()
     for a in found:
         if a.get_id() not in seen and (a.should_show() or now is not None and a.get_id() == now.get_id()):       # Brave has a second, hidden entry

@@ -299,6 +299,10 @@ def splash():
 
 # ---- installer: logo, welcome picture and the slides shown while files are copied
 def installer():
+    import subprocess
+    import subprocess
+    import subprocess
+    import subprocess
     from PIL import ImageDraw, ImageFilter, ImageFont
     out = ROOT.parent / "packaging/installer/root/etc/calamares/branding/ashref"
     out.mkdir(parents=True, exist_ok=True)
@@ -312,18 +316,32 @@ def installer():
                 return ImageFont.truetype(str(d / f"Quicksand-{FACES[weight]}.ttf"), size)
         sys.exit("make_art: the Quicksand font is needed for the installer pictures (looked in " + ", ".join(map(str, fonts)) + ")")
 
-    def mark_image(size):
-        return Image.open(ROOT / "brand/logo.png").resize((size, size), Image.LANCZOS)
+    def mark_image(size):                                 # the installer wears Haven by day, like the boot menu and the start screen before it
+        made = out / ".logo.png"
+        subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), str(ROOT / "icons/Ashref-haven/scalable/apps/ashref-logo.svg"), "-o", str(made)], check=True)
+        img = Image.open(made).convert("RGBA")
+        img.load()
+        made.unlink()
+        return img
 
     mark_image(256).save(out / "logo.png", optimize=True)
-    wall = Image.open(ROOT / "wallpapers/terrace-night.jpg").convert("RGB")
+    wall = Image.open(ROOT / "wallpapers/haven-day.jpg").convert("RGB")
 
-    def ground(w, h, dim, soft=2):
-        scale = max(w / wall.width, h / wall.height)
+    # the foot of the sidebar: the arch with its lamp, fading out upwards into the plain colour
+    s = wall.width / 900
+    arch = wall.crop((round(368 * s), round(20 * s), round(884 * s), round(400 * s)))
+    arch = arch.resize((488, round(488 * arch.height / arch.width)), Image.LANCZOS).convert("RGBA")
+    fade = Image.new("L", (1, arch.height))
+    fade.putdata([min(255, max(0, round((y - 6) * 255 / 90))) for y in range(arch.height)])
+    arch.putalpha(fade.resize(arch.size))
+    arch.save(out / "side.png", optimize=True)
+
+    def ground(w, h, dim, soft=2, wide=1.0):               # wide: how much of the wall lies beyond the right edge, to give words more room
+        scale = max(w * wide / wall.width, h / wall.height)
         img = wall.resize((round(wall.width * scale), round(wall.height * scale)), Image.LANCZOS)
-        x, y = (img.width - w) // 2, (img.height - h) // 2
+        x, y = (0 if wide > 1 else img.width - w), (img.height - h) // 2
         img = img.crop((x, y, x + w, y + h)).filter(ImageFilter.GaussianBlur(soft))
-        return Image.blend(img, Image.new("RGB", (w, h), (16, 30, 48)), dim)
+        return Image.blend(img, Image.new("RGB", (w, h), (241, 242, 245)), dim)
 
     def wrap(draw, text, face, width):
         lines, line = [], ""
@@ -338,15 +356,18 @@ def installer():
 
     # Welcome page: mark and name
     w, h = 1400, 560
-    img = ground(w, h, 0.35)
+    img = ground(w, h, 0.0)
     d = ImageDraw.Draw(img)
     m = mark_image(150)
-    name, tag = font("SemiBold", 84), font("Regular", 34)
+    name, tag = font("SemiBold", 76), font("Regular", 32)
     total = 150 + 44 + d.textlength("Ashref OS", font=name)
-    x = (w - total) / 2
+    x = 90
     img.paste(m, (round(x), h // 2 - 100), m)
-    d.text((x + 194, h / 2 - 100 + 12), "Ashref OS", font=name, fill="#f3f5f9")
-    d.text((x + 198, h / 2 + 12), "Made to be your own", font=tag, fill="#c9cdc8")
+    d.text((x + 194, h / 2 - 100 + 12), "Ashref OS", font=name, fill="#15171c")
+    d.text((x + 198, h / 2 + 12), "Made to be your own", font=tag, fill="#50545e")
+    shape = Image.new("L", (w * 2, h * 2))
+    ImageDraw.Draw(shape).rounded_rectangle((0, 0, w * 2 - 1, h * 2 - 1), 80, fill=255)
+    img.putalpha(shape.resize((w, h), Image.LANCZOS))
     img.save(out / "welcome.png", optimize=True)
 
     slides = [
@@ -355,23 +376,23 @@ def installer():
         ("Everything you need is already here", "Files, the Brave browser, a terminal, a text editor, notes, a calendar, a media player, and a software store with thousands of Debian packages."),
         ("If something goes wrong", "Choose “Ashref OS recovery” in the start-up menu to repair the system, and use Backup to keep copies of your files on another drive."),
     ]
-    w, h = 1640, 1032                                      # drawn at twice the size of the installer's frame, which shows pictures as they are
-    head, body = font("SemiBold", 76), font("Regular", 40)
+    w, h = 1560, 980                                      # drawn at twice the size of the installer's frame, which shows pictures as they are
+    head, body = font("SemiBold", 64), font("Regular", 36)
     for i, (title, text) in enumerate(slides, 1):
-        img = ground(w, h, 0.55, 26)
+        img = ground(w, h, 0.12, 1, 1.12)
         d = ImageDraw.Draw(img)
         m = mark_image(96)
-        img.paste(m, (140, 150), m)
-        y = 300
-        for line in wrap(d, title, head, w - 280):
-            d.text((140, y), line, font=head, fill="#f3f5f9")
-            y += 92
+        img.paste(m, (96, 90), m)
+        y = 215
+        for line in wrap(d, title, head, 660):
+            d.text((96, y), line, font=head, fill="#15171c")
+            y += 80
         y += 26
-        for line in wrap(d, text, body, w - 360):
-            d.text((140, y), line, font=body, fill="#c2c7c3")
-            y += 56
+        for line in wrap(d, text, body, 600):
+            d.text((96, y), line, font=body, fill="#3f434c")
+            y += 52
         for n in range(len(slides)):
-            d.ellipse((140 + n * 34, h - 130, 154 + n * 34, h - 116), fill="#44898f" if n == i - 1 else "#5a6260")
+            d.rounded_rectangle((96 + n * 40 + (26 if n > i - 1 else 0), h - 110, 96 + n * 40 + (26 if n > i - 1 else 0) + (44 if n == i - 1 else 18), h - 92), 9, fill="#f0a024" if n == i - 1 else "#c3c6cf")
         img.resize((w // 2, h // 2), Image.LANCZOS).save(out / f"slide{i}.png", optimize=True)
 
 

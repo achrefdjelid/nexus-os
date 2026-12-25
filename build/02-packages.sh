@@ -28,11 +28,15 @@ printf '[Manager]\nDefaultTimeoutStopSec=15s\n' > "$D/etc/systemd/user.conf.d/61
 # The sound server's door for programs that may play but not record (ashref.core.guard).
 install -Dm644 "$P/sound/60-ashref-play-only-pulse.conf" "$D/usr/share/pipewire/pipewire-pulse.conf.d/60-ashref-play-only.conf"
 install -Dm644 "$P/sound/60-ashref-play-only-wireplumber.conf" "$D/usr/share/wireplumber/wireplumber.conf.d/60-ashref-play-only.conf"
+install -Dm644 "$P/sound/60-ashref-vm.conf" "$D/usr/share/wireplumber/wireplumber.conf.d/60-ashref-vm.conf"
 install -Dm644 "$P/sound/play-only.lua" "$D/usr/share/wireplumber/scripts/ashref/play-only.lua"
 cp "$P/misc/ashref-portals.conf" "$D/usr/share/xdg-desktop-portal/"; cp "$P/misc/mimeapps.list" "$D/usr/share/applications/ashref-mimeapps.list"
 cp "$ROOT"/data/applications/*.desktop "$D/usr/share/applications/"
 mkdir -p "$D/usr/share/ashref/overrides/applications"; cp "$P"/overrides/*.desktop "$D/usr/share/ashref/overrides/applications/"   # come before the entries of the same name
 update-desktop-database -q "$D/usr/share/ashref/overrides/applications"         # without this list nobody is told that Brave opens PDF files
+install -Dm644 "$P/misc/modprobe-rare.conf" "$D/usr/lib/modprobe.d/ashref-rare.conf"
+install -Dm644 "$P/misc/modprobe-power.conf" "$D/usr/lib/modprobe.d/ashref-power.conf"
+install -Dm644 "$P/misc/60-ashref-power.rules" "$D/usr/lib/udev/rules.d/60-ashref-power.rules"
 install -Dm644 "$P/misc/modprobe-usb.conf" "$D/usr/lib/modprobe.d/ashref-usb.conf"
 install -Dm644 "$P/misc/ashref-languages.xml" "$D/usr/share/mime/packages/ashref-languages.xml"
 [ -x "$WORK/llama/llama-server" ] || "$ROOT/build/engine.sh"

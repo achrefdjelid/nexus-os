@@ -101,7 +101,8 @@ precision highp float;
 @builtin@
 uniform vec2 pixel;
 varying highp vec2 uvpos;
-float glass(vec2 at) { return smoothstep(0.11, 0.15, get_pixel(at).a); }
+uniform float edge;        /* how dense the thinnest glass is, about: what is thinner is the shadow a pane throws, not the pane */
+float glass(vec2 at) { return smoothstep(edge, edge + 0.04, get_pixel(at).a); }
 void main() {
     float sum = glass(uvpos + pixel * vec2(-1.0, -1.0)) + glass(uvpos + pixel * vec2(1.0, -1.0))
               + glass(uvpos + pixel * vec2(-1.0, 1.0)) + glass(uvpos + pixel * vec2(1.0, 1.0));
@@ -131,6 +132,7 @@ uniform float sat;
 uniform float bend;        /* how far the edge throws the light, in pixels */
 uniform float split;       /* how much further blue goes than red */
 uniform float light;
+uniform float edge;        /* see above */
 uniform sampler2D soft;
 uniform sampler2D sharp;
 uniform sampler2D shape;
@@ -146,7 +148,7 @@ vec2 place(vec2 at) { return (behind * vec4(at - 0.5, 0.0, 1.0)).xy + 0.5; }
 void main()
 {
     vec4 pane = get_pixel(uvpos);
-    float inside = smoothstep(0.10, 0.15, pane.a);
+    float inside = smoothstep(edge - 0.01, edge + 0.04, pane.a);
     if (pane.a > 0.995 || inside <= 0.0) {
         gl_FragColor = pane;
         return;
@@ -195,6 +197,7 @@ struct look_t
     wf::option_wrapper_t<double> split{"ashref-glass/split"};
     wf::option_wrapper_t<double> light{"ashref-glass/light"};
     wf::option_wrapper_t<double> rim{"ashref-glass/rim"};
+    wf::option_wrapper_t<double> edge{"ashref-glass/edge"};
 };
 
 static const float whole[] = {-1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f};
@@ -419,6 +422,7 @@ class glass_t
         shape.attrib_pointer("position", 2, 0, whole);
         shape.attrib_pointer("uv_in", 2, 0, corners);
         shape.uniform2f("pixel", 1.0f / (box.width * scale), 1.0f / (box.height * scale));
+        shape.uniform1f("edge", look.edge);
         shape.set_active_texture(pane);
         GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
         shape.deactivate();
@@ -460,6 +464,7 @@ class glass_t
         blend.uniform1f("bend", look.bend);
         blend.uniform1f("split", look.split);
         blend.uniform1f("light", look.light);
+        blend.uniform1f("edge", look.edge);
         blend.set_active_texture(pane);
         GLuint pictures[] = {soft.tex, sharp.tex, mask.tex};
         for (int i = 0; i < 3; i++)
@@ -755,7 +760,7 @@ class ashref_glass_t : public wf::plugin_interface_t
     {
         glass = std::make_unique<glass_t>();
         auto changed = [=] () { again(); };
-        for (auto o : {&glass->look.saturation, &glass->look.offset, &glass->look.bend, &glass->look.split, &glass->look.light, &glass->look.rim})
+        for (auto o : {&glass->look.saturation, &glass->look.offset, &glass->look.bend, &glass->look.split, &glass->look.light, &glass->look.rim, &glass->look.edge})
         {
             o->set_callback(changed);
         }

@@ -49,7 +49,7 @@ fontconfig fonts-liberation fonts-quicksand fonts-vazirmatn-variable fonts-inter
 orca speech-dispatcher speech-dispatcher-espeak-ng at-spi2-core wvkbd
 
 # --- installer and virtual machine support
-calamares qt6-wayland qt6-svg-plugins squashfs-tools qemu-guest-agent
+calamares qml6-module-qtquick qt6-wayland qt6-svg-plugins squashfs-tools qemu-guest-agent
 
 # --- command line basics
 bash-completion less nano file psmisc procps pciutils usbutils dmidecode whiptail man-db locales console-setup

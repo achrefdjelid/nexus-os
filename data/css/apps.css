@@ -5,6 +5,9 @@ window.maximized, window.maximized > widget { border-radius: 0; }
 window.studio.maximized, window.studio.maximized > widget { border-radius: var(--nx-r-tile); }
 headerbar { min-height: 50px; box-shadow: none; border-bottom: none; }
 headerbar .title { font-weight: 650; }
+/* the toolkit's own window for choosing files: its keys keep clear of the round corners, its places have room for tall letters */
+window.filechooser headerbar { padding: 0 14px; }
+placessidebar row label { padding: 3px 0; }
 button, entry, .card, listview row, .navigation-sidebar row, row.activatable { transition: background 140ms ease, border-color 140ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.2, 1.4, 0.4, 1), filter 140ms ease; }
 
 /* buttons have a lit upper edge and press in when clicked */
@@ -33,7 +36,8 @@ switch { transition: background 200ms ease; }
 switch:checked { background-image: var(--nx-accent-fill); box-shadow: none; }
 switch > slider { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); transition: all 220ms cubic-bezier(0.2, 1.4, 0.4, 1); }
 scale highlight, progressbar > trough > progress, levelbar > trough > block.filled { background-image: var(--nx-accent-fill); }
-scale > trough > slider { background: #ffffff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.42); transition: transform 160ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+/* The toolkit turns the knob of a slider with marks by 45 degrees, to point at them; a knob that is not round then lies askew. */
+scale > trough > slider { transform: none; background: #ffffff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.42); transition: transform 160ms cubic-bezier(0.2, 1.5, 0.4, 1); }
 scale > trough > slider:hover { transform: scale(1.14); }
 checkbutton > check:checked, checkbutton > radio:checked { background-image: var(--nx-accent-fill); box-shadow: none; }
 
@@ -92,6 +96,11 @@ gridview.files > child:selected { background: color-mix(in srgb, var(--nx-accent
 .meter-value { font-size: 28px; font-weight: 700; font-feature-settings: "tnum"; letter-spacing: -0.02em; }
 
 /* editor, terminal, media */
+.term-sample { border-radius: 10px; }
+button.term-theme { padding: 7px; border-radius: 16px; }
+button.term-theme:checked { box-shadow: inset 0 0 0 2px var(--accent-bg-color); }
+window.terminal.clear { background: none; }
+window.terminal.clear headerbar, window.terminal.clear tabbar .box, window.terminal.clear searchbar > revealer > box { background-color: var(--nx-window); }
 .editor { font-family: "JetBrains Mono", monospace; font-size: 11pt; }
 .stage { background: #090b0f; color: #f3f5f9; }
 .note-body { font-size: 1.08em; }

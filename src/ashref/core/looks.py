@@ -40,6 +40,14 @@ class Look:
     optics: dict = field(default_factory=dict)        # how the glass bends the light, see src/wayfire/glass.cpp; nothing here: frosted only
 
     @property
+    def glass_edge(self) -> float:
+        """The opacity from which on the compositor takes something for a pane. A pane's shadow is thinner; were it taken for glass too,
+        a second, larger shape with a hard edge would stand behind the pane."""
+        from . import theme                                # it needs this module first
+        thinnest = min(thin for thin, _thick in (self.alpha.get("blur") or theme.ALPHA["blur"]).values())
+        return round(max(0.11, min(0.45, thinnest * 0.78)), 3) if not self.liquid else 0.11       # its shadows are thinner than that
+
+    @property
     def defaults(self) -> dict:
         return {"appearance.accent": self.accent} | self.start
 

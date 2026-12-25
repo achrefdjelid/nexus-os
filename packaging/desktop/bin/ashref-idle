@@ -1,11 +1,14 @@
 #!/bin/sh
-# Lock and suspend after inactivity, and lock before sleeping, each only where the settings ask for it.
+# Lock, suspend and shut down after inactivity, and lock before sleeping, each only where the settings ask for it.
 eval "$(PYTHONPATH=/usr/lib/ashref python3 -c 'from ashref.core.config import Settings
-s = Settings(); print("lock=%d sleep=%d wake=%d" % (s.get("power.lock_after"), s.get("power.suspend_after"), s.get("power.lock_on_sleep")))')"
+s = Settings(); print("lock=%d sleep=%d wake=%d off=%d" % (s.get("power.lock_after"), s.get("power.suspend_after"), s.get("power.lock_on_sleep"), s.get("power.off_after")))')"
 # Neither while the screen is recorded.
 busy="PYTHONPATH=/usr/lib/ashref python3 -c 'import sys; from ashref.core import recording; sys.exit(not recording.state())' 2>/dev/null"
 set -- -w lock ashref-lock
 [ "$wake" = 1 ] && set -- "$@" before-sleep ashref-lock
 [ "$lock" -gt 0 ] && set -- "$@" timeout "$lock" "$busy || loginctl lock-session"
 [ "$sleep" -gt 0 ] && set -- "$@" timeout "$sleep" "$busy || systemctl suspend"
+# A minute's notice first. Any key or movement starts the count again, so the second time is only reached by a computer nobody is at.
+tell="gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify 'Ashref OS' 0 system-shutdown-symbolic 'Shutting down in one minute' 'Press a key or move the pointer to stay.' '[]' '{}' 60000"
+[ "$off" -gt 0 ] && set -- "$@" timeout "$off" "$busy || $tell" timeout "$((off + 60))" "$busy || systemctl poweroff"
 exec swayidle "$@"

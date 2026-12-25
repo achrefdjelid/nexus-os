@@ -1,0 +1,3 @@
+# NVIDIA cards that run with NVIDIA's own driver may sleep while nobody uses them; the kernel wakes them when they are needed.
+# Not the sound chip: the kernel lets those sleep by itself that are known to wake again.
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030[02]*", DRIVER=="nvidia", TEST=="power/control", ATTR{power/control}="auto"

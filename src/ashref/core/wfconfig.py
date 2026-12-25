@@ -71,7 +71,7 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
     elastic = fx == "full" and g("motion.on") and g("appearance.elastic")
     cube = fx == "full" and motion.on(settings, "workspaces") and g("appearance.cube") and g("workspaces.count") >= 3  # a cube needs at least three faces
     plugins = ("ashref-steady autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
-               "oswitch session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
+               "oswitch ashref-overview session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
     plugins += (["animate"] if g("motion.on") else []) + (["blur"] if fx == "full" else []) + (["ashref-glass"] if bent else []) + (["wobbly"] if elastic else [])
     plugins += (["cube"] if cube else []) + (["stipc"] if testing else [])
     bg, bars = _color(t["view"]), looks.of(g("appearance.template")).title
@@ -86,7 +86,7 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
                   "mouse_natural_scroll": yes("input.mouse_natural_scroll"), "middle_emulation": yes("input.middle_emulation"), "left_handed_mode": yes("input.left_handed"),
                   "touchpad_cursor_speed": g("input.touchpad_speed"), "touchpad_scroll_speed": g("input.touchpad_scroll_speed"), "natural_scroll": yes("input.natural_scroll"),
                   "tap_to_click": yes("input.tap_to_click"), "disable_touchpad_while_typing": str(not g("input.touchpad_while_typing")).lower(),
-                  "cursor_theme": "Adwaita", "cursor_size": g("appearance.cursor_size"), "modifier_binding_timeout": 300},
+                  "cursor_theme": "Adwaita", "cursor_size": g("appearance.cursor_size"), "modifier_binding_timeout": 800},
         "autostart": {"autostart_wf_shell": "false", "session": "ashref-session-start"},
         "idle": {"screensaver_timeout": -1, "dpms_timeout": -1 if recording.state() else g("power.screen_off_after") or -1},
         # Wayfire writes the titles in white whatever the colour, so these bars are dark by day as well.
@@ -99,8 +99,10 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         "resize": {"activate": "<super> BTN_RIGHT"},
         "place": {"mode": "center"},
         "wm-actions": {"minimize": "<super> KEY_H", "toggle_showdesktop": "<super> KEY_D", "toggle_fullscreen": "<super> KEY_F11", "toggle_maximize": "<super> KEY_M"},
-        "scale": {"toggle": "<super> KEY_TAB", "duration": span("overview", 420), "spacing": 40, "outer_margin": 30, "title_overlay": "all", "include_minimized": "true",
-                  "bg_color": _color(t["header"], 0.95), "text_color": _color(t["fg"]), "title_font_size": 12},
+        # Gently off and gently in, the same both ways: "circle" is fastest at its first picture, and windows on their way back seemed to jump.
+        "scale": {"toggle": "none", "duration": span("overview", 400).replace("circle", "sigmoid"), "spacing": 44, "outer_margin": 34, "title_overlay": "never", "include_minimized": "true"},
+        "ashref-overview": {"toggle": "<super> KEY_TAB", "back": _color(t["header"], 0.95), "text": _color(t["fg"]), "font": fonts.family(settings),
+                            "fade": f"{motion.ms(settings, 180) if motion.on(settings, 'overview') else 1}ms linear"},
         "expo": {"toggle": "<super> KEY_W", "duration": span("overview", 420), "background": bg, "offset": 14},
         "vswitch": {"duration": span("workspaces", 340), "background": bg, "with_win_left": "<ctrl> <super> <shift> KEY_LEFT",
                     "with_win_right": "<ctrl> <super> <shift> KEY_RIGHT"},
@@ -122,7 +124,7 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         s["vswipe"] = {"enable_horizontal": "true", "enable_vertical": "false", "fingers": 3, "background": bg, "duration": span("workspaces", 180), "threshold": 0.25, "speed_factor": 256}
         s["command"]["binding_apps"] += " | swipe up 3"
         s["expo"]["toggle"] += " | swipe down 3"
-        s["scale"]["toggle"] += " | swipe up 4"
+        s["ashref-overview"]["toggle"] += " | swipe up 4"
     turn = {"rotate_left": "<ctrl> <super> KEY_LEFT", "rotate_right": "<ctrl> <super> KEY_RIGHT"}
     if cube:  # workspaces are the faces of a cube: the same keys turn it, and Ctrl+Alt with a drag spins it freely
         s["cube"] = turn | {"activate": "<ctrl> <alt> BTN_LEFT", "background_mode": "simple", "background": _color(theme._mix(t["view"], "#000000", 0.55)),
@@ -144,10 +146,10 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         s["blur"] = {"blur_by_default": f'{foreign} & !(app_id contains "ashrefos")' if bent else f'({foreign}) | {panes}', "method": "kawase", "kawase_offset": 4.2,
                      "kawase_degrade": 3, "kawase_iterations": 2, "saturation": 1.35}
     if bent:          # the desktop's own surfaces go through its own glass (src/wayfire/glass.cpp), which knows where they end
-        s["ashref-glass"] = {"views": own, "bend": 0, "split": 0, "light": 0, "rim": 1.0, "degrade": 3, "offset": 4.2, "iterations": 2, "saturation": 1.35} | looks.of(g("appearance.template")).optics
+        s["ashref-glass"] = {"views": own, "bend": 0, "split": 0, "light": 0, "rim": 1.0, "edge": looks.of(g("appearance.template")).glass_edge, "degrade": 3, "offset": 4.2, "iterations": 2, "saturation": 1.35} | looks.of(g("appearance.template")).optics
     if elastic:
         s["wobbly"] = {"friction": 3.6, "spring_k": 9.5, "grid_resolution": 8}
-    outputs, fast = g("display.outputs"), g("display.fast") if g("display.fastest") else {}
+    outputs, fast = g("display.outputs"), (g("display.fast") if g("display.fastest") else {}) | (g("display.calm") if g("display.calm_on_battery") else {})
     suits = g("display.size")
     for name in dict.fromkeys((*outputs, *fast, *suits)):
         o = outputs.get(name, {})

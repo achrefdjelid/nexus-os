@@ -53,7 +53,7 @@ print(sorted(n for n in names if not theme.has_icon(n)))
 '''
 ALLOW, DECLINE = (907, 605), (972, 605)   # the keys of the assistant's question, right above its field (Atelier, 1280 x 800)
 APPS = ["files", "terminal", "browser", "editor", "calculator", "calendar", "notes", "images", "media", "monitor", "store", "archive", "backup",
-        "clock", "reader", "screenshot", "welcome", "hub", "workspace", "vault", "weather", "share", "recorder", "memos", "settings"]
+        "clock", "reader", "screenshot", "welcome", "hub", "workspace", "vault", "weather", "share", "recorder", "memos", "security", "settings"]
 
 
 def settings_pages() -> list[str]:
@@ -1418,6 +1418,39 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         # No town, no request
         self.check("the weather asks nothing before a town is chosen", self.setting("weather.place") == {} and self.ush("ls ~/.cache/ashref/weather.json 2>/dev/null") == "")
 
+    def recent(self) -> None:
+        """What came with 4.7."""
+        self.close_all()
+        alive = lambda: self.vm.sh("pgrep -c wayfire")[1].strip()  # noqa: E731
+        names = lambda: sorted(v["app-id"].split(".")[-1] for v in self.views())  # noqa: E731
+        self.vm.key("super+tab")
+        time.sleep(1.2)
+        self.check("the overview answers with no window open, and the desktop goes on", alive() != "0" and "windows" in self.state(), self.state())
+        self.shot("overview-empty")
+        self.vm.key("esc")
+        time.sleep(0.8)
+        self.close_all()
+        for app in ("calculator", "notes"):
+            self.launch(app)
+        time.sleep(1.5)
+        before = {v["app-id"]: tuple(v["geometry"].values()) for v in self.views()}
+        self.vm.key("super+tab")
+        time.sleep(1.2)
+        self.shot("overview")
+        self.vm.click(640, 690)
+        time.sleep(1.3)
+        self.check("a click beside the windows leaves the overview, each window where it was", {v["app-id"]: tuple(v["geometry"].values()) for v in self.views()} == before, (before, names()))
+        self.close_all()
+        # the four questions about passwords and power
+        self.check("no password after the display was off, and none after sleep", self.setting("power.lock_after") in (0, None), self.setting("power.lock_after"))
+        # sound comes out; in VirtualBox it did not until something else had opened the chip once
+        out = self.ush("python3 -c \"import wave;w=wave.open('/tmp/t.wav','w');w.setparams((1,2,48000,0,'NONE',''));w.writeframes(b'\\x00\\x10'*48000)\"; (timeout 8 paplay /tmp/t.wav && echo played) & sleep 0.6; grep -h state /proc/asound/card*/pcm*p/sub*/status; wait")
+        self.check("a sound is played to its end", "RUNNING" in out and out.endswith("played"), out)
+        kinds = self.py("from ashref.core import openers\nimport json\nprint(json.dumps({m: [a.get_id() for a in openers.suitable(m)] for m in ('application/pdf', 'text/x-csrc', 'image/png')}))")
+        self.check("Open with offers suitable programs only", "org.ashrefos.Reader.desktop" in kinds and "org.ashrefos.Calculator.desktop" not in kinds and "org.ashrefos.Terminal.desktop" not in kinds, kinds)
+        icons = self.py("from gi.repository import Gio, Gtk\nGtk.init()\nfrom gi.repository import Gdk\nt = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())\nprint([m for m in ('text-x-python', 'text-css', 'text-x-csrc', 'application-javascript', 'text-rust') if not t.has_icon(m)])")
+        self.check("languages have icons of their own", icons.strip().endswith("[]"), icons)
+
     def session(self) -> None:
         self.close_all()
         self.py("from ashref.core.config import Settings\nSettings().choose('ashref')")
@@ -1464,7 +1497,7 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "allapps", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session", []], default=[])
+    p.add_argument("sections", nargs="*", choices=["windows", "shell", "studio", "icons", "allapps", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "recent", "session", []], default=[])
     p.add_argument("--keep", action="store_true", help="leave the VM running afterwards")
     p.add_argument("--name", default="qa")
     a = p.parse_args()
@@ -1490,7 +1523,7 @@ def main() -> int:
             print(f"desktop shell running {up:.1f} s after the kernel started", flush=True)
             time.sleep(20)
             print("memory in use, desktop idle: " + d.ush("awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d of %d MB\", (t-a)/1024, t/1024}' /proc/meminfo"), flush=True)
-        for name in a.sections or ["windows", "shell", "studio", "icons", "allapps", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "session"]:
+        for name in a.sections or ["windows", "shell", "studio", "icons", "allapps", "topbar", "templates", "motion", "workspace", "clipboard", "focus", "privacy", "browser", "apps", "files", "software", "displays", "extras", "daily", "recent", "session"]:
             t = time.time()
             print(f"-- {name}", flush=True)
             try:

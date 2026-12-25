@@ -46,7 +46,7 @@ window.csd { background-image: radial-gradient(circle at 8% 4%, color-mix(in srg
 .nx-tile.tile-bubbles .tt { font-size: 0.86em; }
 .nx-tile.tile-bubbles.on { color: var(--nx-fg); }
 .nx-tile.tile-bubbles.on .tile-sign { background-image: radial-gradient(circle at 34% 20%, color-mix(in srgb, var(--nx-accent) 45%, white), var(--nx-accent)); }
-.nx-tile.tile-bubbles.on image { color: var(--nx-accent-ink); }
+.nx-tile.tile-bubbles.on .tile-sign image { color: var(--nx-accent-ink); }
 .side-bubbles button.side-place { background-image: radial-gradient(circle at 34% 24%, #ffffff, color-mix(in srgb, var(--nx-ice) 60%, rgba(255, 255, 255, 0.8)) 58%, color-mix(in srgb, var(--nx-lilac) 60%, white)); color: #453a68; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 6px 14px var(--nx-lift); margin: 3px; padding: 15px; }
 .side-bubbles button.side-place image { color: #453a68; }
 .shelf-ball { background-image: radial-gradient(circle at 34% 22%, #ffffff, color-mix(in srgb, var(--nx-mint) 50%, white) 55%, color-mix(in srgb, var(--nx-lilac) 55%, white)); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 8px 18px var(--nx-lift); }

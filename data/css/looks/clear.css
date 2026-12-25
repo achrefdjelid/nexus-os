@@ -37,7 +37,7 @@ window.csd { background-image: linear-gradient(155deg, color-mix(in srgb, var(--
 .menu-sheet .hub-account { border-radius: 99px; }
 .quick-switches .nx-tile { border-radius: 99px; background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0.04)); }
 .quick-switches .nx-tile.on { background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0.04)); color: var(--nx-fg); }
-.quick-switches .nx-tile.on image, .quick-switches .nx-tile.on .ts { color: var(--nx-accent-text); }
+.quick-switches .nx-tile.on .tile-sign image, .quick-switches .nx-tile.on .ts { color: var(--nx-accent-text); }
 .raised.hub-card, .hub-banner { background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0) 60%); }
 .hub-stat { border-radius: 30px; }
 .store-card { border-radius: 99px; background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0.05)); box-shadow: var(--nx-key); }

@@ -6,16 +6,15 @@ instead of showing controls that would do nothing.
 from __future__ import annotations
 
 import json
-import math
 import os
+import pwd
 import stat
-import struct
 import subprocess
 import time
-import wave
 from pathlib import Path
 
-from ..core import fileops, radios, system
+from ..core import autologin, fileops, nets, radios, security, system
+from ..core.tone import test_tone
 from ..core.ui import Adw, Gio, GLib, Gtk, box, button, label, run_async
 from .widgets import Page, Rows, action, choice_row, duration_choices, info, note, secret_entry
 
@@ -23,19 +22,6 @@ AGAIN = 30                   # seconds between two searches for networks and dev
 
 
 # ------------------------------------------------------------------------------------------------------------- sound
-def test_tone(path: Path) -> Path:
-    """A short two-note chime, written once to the runtime folder."""
-    if not path.exists():
-        rate = 44100
-        frames = bytearray()
-        for n, freq in enumerate((660.0, 880.0)):
-            for i in range(int(rate * 0.22)):
-                env = min(1.0, i / 600) * max(0.0, 1 - i / (rate * 0.22))
-                v = int(9000 * env * math.sin(2 * math.pi * freq * i / rate))
-                frames += struct.pack("<hh", v if n == 0 else v // 2, v // 2 if n == 0 else v)
-        with wave.open(str(path), "wb") as w:
-            w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate); w.writeframes(bytes(frames))
-    return path
 
 
 class Sound(Page):
@@ -177,10 +163,6 @@ class Network(Page):
                 parts += [a.get_address() for a in cfg.get_addresses() if not a.get_address().startswith("fe80")]
         return ", ".join(parts)
 
-    def ssid(self, obj) -> str:
-        data = obj.get_ssid()
-        return self.NM.utils_ssid_to_utf8(data.get_data()) if data else ""
-
     def refresh(self):
         NM, c = self.NM, self.client
         if c is None:
@@ -229,15 +211,9 @@ class Network(Page):
             elif on and (busy or wifi.get_state() < NM.DeviceState.DISCONNECTED):
                 rows.append(waiting("Turning Wi-Fi on…"))
             elif on:
-                active = wifi.get_active_access_point()
-                best = {}
-                for ap in wifi.get_access_points():
-                    name = self.ssid(ap)
-                    if name and (name not in best or ap.get_strength() > best[name].get_strength() or (active and ap.get_path() == active.get_path())):
-                        best[name] = ap
-                for name, ap in sorted(best.items(), key=lambda kv: (not (active and kv[1].get_path() == active.get_path()), -kv[1].get_strength())):
-                    rows.append(self.ap_row(name, ap, bool(active and ap.get_path() == active.get_path())))
-                if not best:
+                found = nets.in_reach(wifi)
+                rows += [self.ap_row(name, ap, here) for name, ap, here in found]
+                if not found:
                     rows.append(waiting("Searching for networks…"))
         self.networks.set(rows)
         saved = []
@@ -256,14 +232,13 @@ class Network(Page):
         """Everything the page shows, for comparing. The strength counts in steps of ten."""
         aps, active = (wifi.get_access_points(), wifi.get_active_access_point()) if wifi else ([], None)
         return ([(d.get_iface(), int(d.get_state()), self.addresses(d)) for d in c.get_devices()], c.wireless_get_enabled(), c.wireless_hardware_get_enabled(), self.wish.now(c.wireless_get_enabled()),
-                active.get_path() if active else "", sorted((a.get_path(), self.ssid(a), a.get_strength() // 10) for a in aps), [(n.get_id(), n.get_path()) for n in c.get_connections()])
+                active.get_path() if active else "", sorted((a.get_path(), nets.ssid(a), a.get_strength() // 10) for a in aps), [(n.get_id(), n.get_path()) for n in c.get_connections()])
 
     def ap_row(self, name: str, ap, active: bool) -> Adw.ActionRow:
         strength = ap.get_strength()
-        secured = bool(ap.get_wpa_flags() or ap.get_rsn_flags())
-        icon = "network-wireless-signal-{}-symbolic".format("excellent" if strength > 75 else "good" if strength > 50 else "ok" if strength > 25 else "weak")
+        secured = nets.secured(ap)
         row = Adw.ActionRow(title=GLib.markup_escape_text(name), subtitle=("Connected · " if active else "") + ("Secured" if secured else "Open: others can read what you send") + f" · {strength} %")
-        row.add_prefix(Gtk.Image(icon_name=icon))
+        row.add_prefix(Gtk.Image(icon_name=nets.signal_icon(strength)))
         if secured:
             row.add_suffix(Gtk.Image(icon_name="channel-secure-symbolic"))
         b = button(label="Disconnect", click=lambda: self.wifi.disconnect_async(None, lambda o, r: (self.finish(o.disconnect_finish, r), self.refresh()))) if active \
@@ -292,32 +267,20 @@ class Network(Page):
         self.app.toast("Searching…")
 
     def connect_to(self, name: str, ap, secured: bool):
-        NM = self.NM
-        known = [c for c in self.wifi.filter_connections(self.client.get_connections()) if c.get_setting_wireless() and self.ssid(c.get_setting_wireless()) == name]
-        done = lambda c, r, fin: (self.finish(fin, r, f"Couldn't connect to {name}") and self.app.toast(f"Connecting to {name}…"), GLib.timeout_add_seconds(3, lambda: self.refresh() and False))  # noqa: E731
-        if known:
-            return self.client.activate_connection_async(known[0], self.wifi, ap.get_path(), None, lambda c, r: done(c, r, c.activate_connection_finish))
-        flags = getattr(NM, "80211ApSecurityFlags")
-        rsn = ap.get_rsn_flags() | ap.get_wpa_flags()
-        if secured and rsn & flags.KEY_MGMT_802_1X:
-            return self.app.error("This is an enterprise network", "It needs a user name or certificate. Set it up once with “nmtui” in the Terminal; it then appears here.")
+        def done(error):
+            if error:
+                self.app.error(f"Couldn't connect to {name}", error)
+            else:
+                self.app.toast(f"Connected to {name}")
+            self.refresh()
 
         def start(password: str | None):
-            conn = NM.SimpleConnection.new()
-            s_con = NM.SettingConnection.new()
-            s_con.set_property("id", name); s_con.set_property("type", "802-11-wireless")
-            s_wifi = NM.SettingWireless.new()
-            s_wifi.set_property("ssid", ap.get_ssid())
-            conn.add_setting(s_con); conn.add_setting(s_wifi)
-            if password is not None:
-                s_sec = NM.SettingWirelessSecurity.new()
-                sae_only = bool(rsn & flags.KEY_MGMT_SAE) and not rsn & flags.KEY_MGMT_PSK
-                s_sec.set_property("key-mgmt", "sae" if sae_only else "wpa-psk")
-                s_sec.set_property("psk", password)
-                conn.add_setting(s_sec)
-            self.client.add_and_activate_connection_async(conn, self.wifi, ap.get_path(), None, lambda c, r: done(c, r, c.add_and_activate_connection_finish))
-        if not secured:
+            self.app.toast(f"Connecting to {name}…")
+            nets.join(self.client, self.wifi, ap, password, done)
+        if nets.known(self.client, self.wifi, name) or not secured:
             return start(None)
+        if nets.enterprise(ap):
+            return self.app.error("This is an enterprise network", "It needs a user name or certificate. Set it up once with “nmtui” in the Terminal; it then appears here.")
         entry = secret_entry("Password")
         d = Adw.AlertDialog(heading=f"Password for {name}", extra_child=entry, close_response="cancel", default_response="go")
         d.add_response("cancel", "Cancel"); d.add_response("go", "Connect")
@@ -653,22 +616,14 @@ class Power(Page):
         if self.portable:
             self.combo(self.battery_group, "power.saver_at", "Save power when the battery is low", [(0, "Never"), (10, "From 10 %"), (20, "From 20 %"), (30, "From 30 %"), (50, "From 50 %")],
                        "Switches to the power saver, and back when the charger is connected")
+            self.switch(self.battery_group, "display.calm_on_battery", "Calm screen on battery", "The built-in screen runs at about 60 Hz without the charger, and at full speed with it")
         g = self.group("Power mode")
         self.profile = choice_row("Mode", ["…"], "Trades speed against energy use and fan noise")
         self.profile.connect("notify::selected", self.set_profile)
         g.add(self.profile)
         self.profiles, self.loading = [], False
         self.no_profiles = note(g, "Power modes aren't available", "This hardware (or virtual machine) offers no way to change them.")
-        g = self.group("Screen and sleep", "Times are counted from your last key press or pointer movement. A film that plays keeps the computer awake.")
-        times = duration_choices([60, 120, 180, 300, 600, 900, 1200, 1500, 1800, 2700, 3600, 7200, 10800, 18000, 0])
-        self.combo(g, "power.screen_off_after", "Turn the screen off after", times)
-        row = self.combo(g, "power.suspend_after", "Put the computer to sleep after", times)
-        g = self.group("Lock", "A locked screen asks for your password. Super + L locks it at any time.")
-        self.combo(g, "power.lock_after", "Lock the screen after", times)
-        self.switch(g, "power.lock_on_sleep", "Ask for the password after sleep")
-        if not system.can("Suspend"):
-            row.set_sensitive(False)
-            row.set_subtitle("This computer reports that it can't suspend")
+        action(self.group(), "When the screen and the computer go off", "", "Screen and sleep", lambda: self.app.open_page("sleep"))
         self.timer = 0
 
     def refresh(self):
@@ -717,6 +672,80 @@ class Power(Page):
         name = self.profiles[row.get_selected()]
         n, p = PROFILES
         self.run(lambda: system.call(n, p, "org.freedesktop.DBus.Properties", "Set", "ssv", n, "ActiveProfile", GLib.Variant("s", name), timeout=8000), what="Couldn't change the power mode")
+
+
+TIMES = [60, 120, 180, 300, 600, 900, 1200, 1500, 1800, 2700, 3600, 7200, 10800, 18000, 0]
+
+
+class Sleep(Page):
+    """What the computer does by itself while nobody uses it."""
+    def build(self):
+        g = self.group("Screen", "Times are counted from your last key press or pointer movement. A film that plays keeps the computer awake.")
+        self.combo(g, "power.screen_off_after", "Turn the screen off after", duration_choices(TIMES), "Never keeps it on. The computer goes on working behind a dark screen")
+        g = self.group("Computer")
+        row = self.combo(g, "power.suspend_after", "Put it to sleep after", duration_choices(TIMES), "Everything stays open and is there again within seconds")
+        if not system.can("Suspend"):
+            row.set_sensitive(False)
+            row.set_subtitle("This computer reports that it can't sleep")
+        self.combo(g, "power.off_after", "Shut it down after", duration_choices([900, 1800, 3600, 7200, 10800, 18000, 28800, 43200, 0]),
+                   "A message comes a minute before, and any key or movement stops it. Save your work: whatever is open is closed")
+        action(self.group(), "Whether your password is asked for afterwards", "", "Password and lock", lambda: self.app.open_page("lock"))
+
+
+class Lock(Page):
+    """Every occasion on which the password can be asked for, each with a switch of its own."""
+    def build(self):
+        self.loading = True
+        g = self.group("Now")
+        self.now = note(g, "", "", "dialog-password-symbolic")
+        g = self.group("When the computer starts")
+        self.auto = Adw.SwitchRow(title="Ask for the password after a start or restart", title_lines=0, subtitle_lines=0)
+        self.auto.connect("notify::active", self.set_automatic)
+        g.add(self.auto)
+        g = self.group("While you are signed in", "Super + L locks the screen at any time, whatever is chosen here.")
+        self.away = self.switch(g, "power.lock_on_sleep", "Ask for the password after sleep")
+        self.combo(g, "power.lock_after", "Lock the screen after", duration_choices(TIMES), "Counted from your last key press. Never lets you go on without a password, also after the screen went off")
+        g = self.group("Changes to the system")
+        self.ask = Adw.SwitchRow(title="Ask for the password before changes", title_lines=0, subtitle_lines=0,
+                                 subtitle="Updates, software, firewall, network and clock. Accounts, passwords and programs that run as root always ask.")
+        self.ask.connect("notify::active", self.toggle_ask)
+        g.add(self.ask)
+        action(self.group(), "Your password", "", "Change…", lambda: self.app.open_page("account"))
+        self.settings.on_change(lambda key, _v: key.startswith("power.lock") and self.tell())
+
+    def shown(self):
+        self.loading = True
+        me, chosen = pwd.getpwuid(os.getuid()).pw_name, autologin.current()
+        self.auto.set_active(chosen != me)
+        self.auto.set_subtitle(f"Now {chosen} is signed in by itself. Off signs you in instead" if chosen and chosen != me else
+                               "Off takes you straight to the desktop. The password of an encrypted drive is still asked for: without it nothing can be read")
+        self.ask.set_active(security.asks())
+        self.loading = False
+        self.tell()
+
+    def tell(self):
+        s, when = self.settings, []
+        if self.auto.get_active():
+            when.append("after a start")
+        if s.get("power.lock_on_sleep"):
+            when.append("after sleep")
+        if s.get("power.lock_after"):
+            when.append(f"after {round(s.get('power.lock_after') / 60)} minutes away")
+        self.now.set_title("You go straight in" if not when else "Your password is asked for")
+        self.now.set_subtitle("No password after a restart, after sleep or after the screen went off. Anybody who can reach this computer can use it." if not when else
+                              (", ".join(when[:-1]) + " and " + when[-1] if len(when) > 1 else when[0]).capitalize() + ".")
+
+    def set_automatic(self, row, _p):
+        if self.loading:
+            return
+        name = "" if row.get_active() else pwd.getpwuid(os.getuid()).pw_name
+        self.run(lambda: system.ashrefd("SetAutomaticLogin", "s", name), what="This wasn't changed", after=self.shown,
+                 done=lambda _r: self.app.toast("You will go straight to the desktop" if name else "Your password will be asked for after a start"))
+
+    def toggle_ask(self, row, _p):
+        if not self.loading:
+            on = row.get_active()
+            self.run(lambda: system.ashrefd("SetAskPassword", "b", on), what="The setting wasn't changed", after=self.shown)
 
 
 # ----------------------------------------------------------------------------------------------------------- storage
@@ -839,5 +868,5 @@ class Storage(Page):
                  lambda r: self.app.toast(f"Mounted at {r}" if on else "Unmounted. It is safe to remove."), "Couldn't " + ("mount" if on else "unmount"), after=self.load)
 
 
-PAGES = {"sound": Sound, "network": Network, "bluetooth": Bluetooth, "keyboard": Keyboard, "mouse": Mouse, "power": Power, "storage": Storage}
+PAGES = {"sound": Sound, "network": Network, "bluetooth": Bluetooth, "keyboard": Keyboard, "mouse": Mouse, "power": Power, "sleep": Sleep, "lock": Lock, "storage": Storage}
 __all__ = ["PAGES", "box", "info"]

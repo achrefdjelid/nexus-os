@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import time
 
-from ..core import account, focus, forms, radios, system, ui
-from ..core.ui import Gdk, GLib, Gtk, Pango, box, button, label
+from ..core import account, focus, forms, motion, radios, system, ui
+from ..core.ui import Gdk, GLib, Graphene, Gtk, Pango, box, button, label
 from .layer import Overlay
+from .near import Devices, Networks
 
 UPRIGHT = ("wells", "capsules", "lenses", "drops")         # templates whose sliders stand: thick columns that fill from below
 
@@ -68,8 +69,8 @@ class Slider(Gtk.Box):
 
 
 class Tile(Gtk.Button):
-    def __init__(self, icon: str, title: str, click, more=None, form: str = "tiles"):
-        """`form`: how the template builds it. A knob is a picture of a switch: the whole tile is the button."""
+    def __init__(self, icon: str, title: str, click, more=None, form: str = "tiles", inside=None):
+        """`form`: how the template builds it. A knob is a picture of a switch: the whole tile is the button. `inside` gives it an arrow to what lies behind it."""
         super().__init__(css_classes=["nx-tile", f"tile-{form}"])
         self.image, self.title = Gtk.Image(icon_name=icon), label(title, "tt", ellipsize=Pango.EllipsizeMode.END)
         self.sub = label(css=("small", "ts"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=14)
@@ -83,7 +84,7 @@ class Tile(Gtk.Button):
         sign = box(self.image, css=("tile-sign",), halign=C, valign=C)
         sign.set_hexpand(False)                       # or the picture in it would push the words away
         knob = box(box(css=("knob-dot",), halign=S, valign=S), css=("knob",), halign=E, valign=C)
-        knob.set_visible(title not in ("Screenshot", "Assistant", "Clipboard", "Quick Share", "Record"))      # nothing to switch there
+        knob.set_visible(title not in ("Screenshot", "Assistant", "Clipboard", "Quick Share", "Record") and not (inside and form == "switches"))      # nothing to switch there; or no room beside the arrow
         if form == "devices":                         # a card for a device: what it does in bold, what it is under it, a small switch
             self.sub.remove_css_class("small")
             self.sub.set_max_width_chars(16)
@@ -106,7 +107,35 @@ class Tile(Gtk.Button):
             self.set_child(box(sign, words, knob, spacing=10))
         else:
             self.set_child(box(sign, words, spacing=12))
-        self.connect("clicked", lambda *_: click())
+        self.meant = False                            # the press that is going on is on the arrow
+
+        def clicked(*_):
+            meant, self.meant = self.meant, False
+            (inside if meant else click)()
+        self.connect("clicked", clicked)
+        if inside:
+            arrow = button("go-next-symbolic", tip=f"Show {'networks' if title == 'Network' else 'devices'}", click=inside, css=("flat", "circular", "tile-more"))
+            arrow.set_valign(C)
+            if form in ("bubbles", "pad", "lens", "cards", "devices"):       # built upright, or with a switch at the end: into a corner that is free
+                arrow.add_css_class("small")
+                arrow.set_halign(E)
+                arrow.set_valign(S if form in ("bubbles", "pad", "lens") else E)
+                over = Gtk.Overlay()
+                old = self.get_child()
+                self.set_child(None)
+                over.set_child(old)
+                over.add_overlay(arrow)
+                self.set_child(over)
+            else:
+                self.get_child().append(arrow)
+            # The tile is a button itself and takes every press before what is in it does, so it is the tile that looks whether the arrow was meant.
+            press = Gtk.GestureClick(button=1, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+
+            def pressed(_g, _n, x, y):
+                ok, at = arrow.compute_bounds(self)
+                self.meant = bool(ok and at.inset(-7, -9).contains_point(Graphene.Point().init(x, y)))
+            press.connect("pressed", pressed)
+            self.add_controller(press)
         if more:
             g = Gtk.GestureClick(button=3)
             g.connect("released", lambda *_: more())
@@ -134,11 +163,11 @@ class Quick(Overlay):
         few = {"capsules": "pad", "lenses": "lens", "drops": "bubbles"}.get(form, form)       # these two mix round keys with wide switches
         self.card.add_css_class(f"quick-{form}")
 
-        def tile(icon, title, click, more=None):
-            return Tile(icon, title, click, more, "dial" if form == "capsules" and title == "Dark mode" else "pill" if form == "drops" and title in ("Network", "Bluetooth") else few)
+        def tile(icon, title, click, more=None, inside=None):
+            return Tile(icon, title, click, more, "dial" if form == "capsules" and title == "Dark mode" else "pill" if form == "drops" and title in ("Network", "Bluetooth") else few, inside)
         self.grid = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True)
-        self.net = tile("network-wireless-symbolic", "Network", self.toggle_wifi, lambda: page("network"))
-        self.bt = tile("bluetooth-symbolic", "Bluetooth", lambda: shell.status.set_bluetooth(not shell.status.bluetooth_on()), lambda: page("bluetooth"))
+        self.net = tile("network-wireless-symbolic", "Network", self.toggle_wifi, lambda: page("network"), lambda: self.go("wifi"))
+        self.bt = tile("bluetooth-symbolic", "Bluetooth", lambda: shell.status.set_bluetooth(not shell.status.bluetooth_on()), lambda: page("bluetooth"), lambda: self.go("bluetooth"))
         self.dark = tile("weather-clear-night-symbolic", "Dark mode", lambda: shell.do("theme"), lambda: page("appearance"))
         self.night = tile("night-light-symbolic", "Night light", lambda: s.set("display.night_light", not s.get("display.night_light")), lambda: page("display"))
         self.dnd = tile("notifications-disabled-symbolic", "Focus", lambda: shell.do("dnd"), lambda: page("notifications"))
@@ -177,13 +206,46 @@ class Quick(Overlay):
             self.beside.append(box(label("Today", "now-word"), self.day, box(vexpand=True), self.now, vertical=True, css=("cc-now",), vexpand=True))
         self.grid.add_css_class("cc-grid")
         # On a low display it is higher than the room between the bars, and can be scrolled.
-        self.scroll = Gtk.ScrolledWindow(child=box(self.head, *middle, self.grid, *parts, vertical=True, spacing=10, css=("pad",)), propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.pages = Gtk.Stack(vhomogeneous=False, interpolate_size=True, transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=motion.ms(s, 200) if motion.on(s, "pages") else 0)
+        self.pages.add_named(box(self.head, *middle, self.grid, *parts, vertical=True, spacing=10, css=("pad",)), "main")
+        self.near = {"wifi": Networks(self), "bluetooth": Devices(self)}
+        for name, w in self.near.items():
+            self.pages.add_named(w, name)
+        self.scroll = Gtk.ScrolledWindow(child=self.pages, propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.card.append(self.scroll)
         self.card.set_size_request(404 if stands else 392, -1)
         self.hook = shell.status, shell.status.connect("changed", lambda *_: self.is_open() and self.load())
         self.off = s.on_change(lambda *_: self.is_open() and self.load())
 
+    # -- the lists behind the arrows
+    def go(self, name: str):
+        """The networks or the devices around, in place of the tiles. Without a Wi-Fi adapter there is no list: the Settings know about cables."""
+        if name == "wifi" and not self.shell.status.wifi_device():
+            self.close_panel()
+            return self.shell.settings_page("network")
+        self.near[name].start()
+        self.scroll.get_vadjustment().set_value(0)
+        self.pages.set_visible_child_name(name)
+
+    def back(self):
+        for w in self.near.values():
+            w.stop()
+        self.pages.set_visible_child_name("main")
+
+    def on_key(self, c, key, code, state) -> bool:
+        if key == Gdk.KEY_Escape and self.pages.get_visible_child_name() != "main":
+            self.back()
+            return True
+        return super().on_key(c, key, code, state)
+
+    def close_panel(self):
+        for w in self.near.values():
+            w.stop()
+        super().close_panel()
+
     def dispose_panel(self):
+        for w in self.near.values():
+            w.stop()
         self.hook[0].disconnect(self.hook[1])
         self.off()
         self.destroy()
@@ -203,6 +265,7 @@ class Quick(Overlay):
 
     def refresh(self):
         self.place("end")
+        self.pages.set_visible_child_full("main", Gtk.StackTransitionType.NONE)
         room, screen = self.shell.insets(self.monitor), self.monitor or Gdk.Display.get_default().get_monitors().get_item(0)
         self.scroll.set_max_content_height(max(260, screen.get_geometry().height - room["top"] - room["bottom"] - 24))
         self.scroll.get_vadjustment().set_value(0)
@@ -311,6 +374,8 @@ class Quick(Overlay):
             self.net.title.set_label("Wi-Fi")
             if on and not busy and net["kind"] in ("wifi", "connecting"):
                 self.net.show_state(True, net["label"], net["icon"])
+            elif on and not busy and (joined := st.wifi_name()):          # joined, while a cable carries the connection
+                self.net.show_state(True, joined, "network-wireless-symbolic")
             else:
                 self.net.show_state(on, ("Turning on…" if on else "Turning off…") if busy else "Not connected" if on else "Off",
                                     "network-wireless-symbolic" if on else "network-wireless-disabled-symbolic")

@@ -52,7 +52,7 @@ XML = f"""<node><interface name="{BUS}">
 </interface></node>"""
 PANELS = {"launcher": Launcher, "apps": Apps, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
           "power-menu": PowerMenu, "shortcuts": Shortcuts}
-WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "display.fast", "display.size", "power.screen_off_after")
+WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "display.fast", "display.calm", "display.size", "power.screen_off_after")
 BAR_IN_PLACE = ("bar.labels", "top.apps", "side.places")      # settings the taskbar takes up without being built again
 SIGNOUT = "ashref-session.target"
 
@@ -274,6 +274,8 @@ class Shell(Adw.Application):
             return False
 
         def found(outs):
+            if s.get("display.calm_on_battery") and system.on_battery():         # then its own screen is to be quiet, see calm_displays
+                outs = [o for o in outs if not rates.BUILT_IN.match(o["name"])]
             fast, refused = s.get("display.fast"), s.get("display.refused")
             modes, news = rates.plan(outs, s.get("display.outputs"), fast, refused)
             here = {o["name"] for o in outs}
@@ -299,6 +301,21 @@ class Shell(Adw.Application):
                     s.set("display.fast", {k: v for k, v in s.get("display.fast").items() if k != n["name"]})
         ui.run_async(system.outputs, found, lambda e: self.log.info("display modes: %s", e))
         return False
+
+    def calm_displays(self):
+        """On battery a laptop's own screen runs at about 60 Hz; with the charger it is as fast as before."""
+        s = self.settings
+        if not (s.get("display.calm_on_battery") and system.on_battery()):
+            if s.get("display.calm"):
+                s.set("display.calm", {})
+                GLib.timeout_add(1500, self.faster_displays)
+            return
+
+        def found(outs):
+            want = rates.calm(outs, s.get("display.outputs"))
+            if want != s.get("display.calm") and system.on_battery():
+                s.set("display.calm", want)
+        ui.run_async(system.outputs, found, lambda e: self.log.info("display modes: %s", e))
 
     def fit_displays(self) -> bool:
         """A display that was plugged in gets the size that suits it (core/sizes.py), unless somebody chose one."""
@@ -405,6 +422,8 @@ class Shell(Adw.Application):
             self.apply_night_light()
         if key == "display.fastest" and self.settings.get(key):
             self.faster_displays()
+        if key == "display.calm_on_battery":
+            self.calm_displays()
         if key.startswith("power."):
             self.unit("restart", "ashref-idle.service")
         if key.startswith("search."):
@@ -477,7 +496,7 @@ class Shell(Adw.Application):
             self.unit("start" if s.get(key) else "stop", name)
 
     def apply_night_light(self):
-        self.unit("reload-or-restart" if self.settings.get("display.night_light") else "stop", "ashref-night-light.service")
+        self.unit("reload-or-restart" if self.settings.get("display.night_light") else "try-reload-or-restart", "ashref-night-light.service")
 
     # -- D-Bus
     def called(self, _b, _s, _p, _i, method, params, inv):
@@ -595,6 +614,10 @@ class Shell(Adw.Application):
         elif action in ("apps-open", "apps-close"):       # fingers pushed up or pulled down on a touchpad
             if ("apps" in self.panels and self.panels["apps"].is_open()) != (action == "apps-open"):
                 self.toggle("apps")
+        elif action == "restart":                        # after an update: restart or shut down, and nothing else
+            self.panel("power-menu").ask()
+        elif action == "nothing-open":                   # the overview was asked for on a workspace without windows
+            self.osd.flash("ashref-window-symbolic", None, "Nothing is open")
         elif action == "lock":
             subprocess.Popen(["loginctl", "lock-session"])
         elif action == "update":

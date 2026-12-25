@@ -35,7 +35,7 @@ scale highlight, progressbar progress { min-height: 5px; }
 .tile-devices .ts { font-weight: 700; font-size: 1.12em; color: var(--nx-fg); }
 .nx-tile.tile-devices.on { background-image: none; color: var(--nx-fg); box-shadow: var(--nx-raise); }
 .nx-tile.tile-devices.on .ts { color: var(--nx-fg); opacity: 1; }
-.tile-devices.on image { color: var(--nx-pick-icon); }
+.tile-devices.on .tile-sign image { color: var(--nx-pick-icon); }
 .cc-section { background-color: var(--nx-raised); box-shadow: var(--nx-raise); }
 .store-card { border-radius: 20px; }
 .section-card, .raised { border-radius: 20px; }

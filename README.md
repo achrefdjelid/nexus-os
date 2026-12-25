@@ -35,6 +35,10 @@ and the image. A computer on 4.4.0 or newer goes on with its normal updates; one
 
 New in 4.3: everything you copied (Super + V), what each application may reach, VS Code and many others in the Store, and a focus mode.
 
+![The new installer, Security Center, the overview of all workspaces, and the menu of the template Haven](docs/screenshots/new-4.7.jpg)
+
+New in 4.7: a Security Center that reads the real state of the system, a calmer battery, clean shadows in every template, sorted Settings, a terminal you can dress, and a Reader that scrolls heavy documents.
+
 ![The boot menu, the start screen, icons for source code, and the programs offered for a C file](docs/screenshots/new-4.6.1.jpg)
 
 New in 4.6.1: the programs you choose open your files, everything has a readable size on a small laptop, the PDF reader can present, the start has a new face, and the installer offers packs for developers and designers.
@@ -61,12 +65,12 @@ Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg))
 
 ## Try it
 
-Download `ashref-os-4.6.1-amd64.iso` (1.7 GB) and `ashref-os-4.6.1-amd64.iso.sha256` from the
-[4.6.1 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.6.1), or [build the image yourself](#build-it-yourself). Check the download
+Download `ashref-os-4.7.0-amd64.iso` (1.7 GB) and `ashref-os-4.7.0-amd64.iso.sha256` from the
+[4.7.0 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.0), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c ashref-os-4.6.1-amd64.iso.sha256
+sha256sum -c ashref-os-4.7.0-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -79,7 +83,7 @@ qemu-img create -f qcow2 ashref.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.6.1-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -87,7 +91,7 @@ surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with 
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.6.1-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `ashref` and its password is `live` (asked for by
@@ -106,6 +110,7 @@ also covers encryption, dual-boot limits and how to remove Ashref OS again.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the system is put together, security model, source layout
 - [docs/PLUGINS.md](docs/PLUGINS.md): writing a desktop widget, search provider or quick-settings switch
 - [docs/RELEASING.md](docs/RELEASING.md): sharing the image, hosting the update channel, the signing key
+- [docs/security](docs/security/): the audit, the threat model, what was hardened, and what to do when something is wrong
 - [docs/STATUS.md](docs/STATUS.md): what was tested and how, what was not, and known limits
 
 ## Written in
@@ -150,6 +155,10 @@ Debian's packages under their respective licences, among them the Linux kernel, 
 WebKitGTK, GStreamer, PackageKit, Calamares and the Quicksand, Vazirmatn and JetBrains Mono typefaces. Those packages are Debian's own
 builds, unmodified; their source code is available from Debian (<https://deb.debian.org/debian>, and every past version
 at <https://snapshot.debian.org>). The file `live/filesystem.packages` in the image lists each package with its version.
+
+The icons of source files show the logos of the programming languages, which belong to their projects. Twenty-one of them are
+taken from the [Papirus icon theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (GPL-3.0), listed in
+`tools/logos.json`; the others were drawn for Ashref OS.
 
 Two parts do not come from Debian. **Brave** (`brave-browser`, `brave-keyring`) is Brave Software's own build, unmodified, from
 its signed repository, which also updates it; its source is at <https://github.com/brave/brave-browser>. **llama.cpp** (MIT

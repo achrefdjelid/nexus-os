@@ -2,6 +2,43 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.7.0 (25 December 2026)
+
+A Security Center, a new installer, a quieter battery, and many things that were rough are smooth.
+
+### Installer
+- The installer has a new face after the template Haven, like the boot menu and the start screen before it: white and quiet, every step with its number or a check mark, one warm button for what comes next, a rounded window, new pictures.
+
+### Security
+- Security Center is a new application with fourteen sections: dashboard, firewall, what applications may reach, AppArmor, Secure Boot, kernel, encryption, security updates, known holes, privacy, events, the system's files, backup and recovery, and an audit whose report can be saved. Every line is read from the running system. It shows no score, and it says when something could not be read.
+- The system service answers three more questions for it: how the system stands, what has happened, and whether its files are unchanged. They only read, and only for a person at the computer.
+- Three more kernel protections, and thirteen network protocols nobody uses on a desktop can't be loaded any more.
+- What was looked at, what was changed and what remains is written down in [docs/security](docs/security/).
+
+### Battery
+- On battery, a laptop's own display runs at 60 pictures a second, the assistant's index waits, and updates of applications wait for the charger. The first can be switched off in Settings, Displays. An NVIDIA chip with NVIDIA's own driver may sleep while nothing uses it.
+
+### Settings, display and power
+- Settings is sorted into eleven groups, each about one thing.
+- No password after the display was off, after sleep or after a restart; each can be switched on. The computer can turn itself off after a time you choose.
+- The night light has its own small program and changes the colour without a line on the display.
+- The windows for restart, shutting down and updates are new.
+
+### Sound
+- In VirtualBox the system was silent from its start on, and recorded nothing. The sound system waited for a position the virtual chip gives only after its first interrupt.
+
+### Desktop
+- Shadows had square corners at the edges of lists, and in glass templates a second shape with hard corners stood behind panels, widgets, the dock and windows. Both are gone in all templates.
+- Four fingers up show all workspaces also when nothing is open. Windows there have names and a button to close, a click beside them goes back, and they come back in one movement.
+- Wi-Fi and Bluetooth in Control Center have an arrow that lists what is near.
+- The weather widget is new, and so are the sliders of Liquid Glass.
+
+### Files and programs
+- Source code has the logo of its language as its icon.
+- Open with offers only programs that suit the file; the others are one press away.
+- Terminal: colours, font, size, cursor, transparency and space can be chosen, with a preview.
+- Reader paints its pages beside the window, so that scrolling a heavy PDF no longer waits for them.
+
 ## 4.6.1 (25 December 2026)
 
 Files open with the program you choose, a laptop's small display gets words of a readable size, and the start has a new face.

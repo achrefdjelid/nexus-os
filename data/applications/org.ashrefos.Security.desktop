@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Security Center
+Comment=What protects this computer, and what has happened
+Exec=ashref-app security
+Icon=org.ashrefos.Security
+Categories=System;Security;
+Keywords=firewall;protection;audit;apparmor;privacy;permissions;encryption;virus;
+StartupWMClass=org.ashrefos.Security
+Terminal=false

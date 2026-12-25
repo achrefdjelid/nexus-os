@@ -3,10 +3,11 @@
 componentName:  ashref
 welcomeStyleCalamares:  false
 welcomeExpandingLogo:   true
-windowExpanding:        normal
-windowSize:             1000px,660px
+# A long summary scrolls; growing would push the buttons under the dock.
+windowExpanding:        noexpand
+windowSize:             1020px,680px
 windowPlacement:        center
-sidebar:                widget
+sidebar:                qml,left
 navigation:             widget
 
 strings:
@@ -24,10 +25,10 @@ images:
     productWelcome:      "welcome.png"
 
 style:
-    SidebarBackground:        "#142233"
-    SidebarText:              "#b3c5d7"
-    SidebarTextCurrent:       "#ffffff"
-    SidebarBackgroundCurrent: "#3b858c"
+    SidebarBackground:        "#e6e7eb"
+    SidebarText:              "#50545e"
+    SidebarTextCurrent:       "#15171c"
+    SidebarBackgroundCurrent: "#ffffff"
 
 slideshow:
     - "slide1.png"

@@ -18,33 +18,57 @@ SHORTCUTS = [("Super", "Applications menu"), ("Super + Shift + A", "All applicat
 
 
 class PowerMenu(Overlay):
+    """Lock, log out, suspend, restart, shut down. While a new version waits to be installed, Restart and Shut down first ask whether to install it on the way."""
     kind = "power"
     dim = True
 
     def __init__(self, shell):
         super().__init__(shell)
-        self.row = box(spacing=10, css=("pad",))
+        self.title = label("", "power-title", xalign=0.5, visible=False)
+        self.row = box(spacing=10, css=("pad",), halign=Gtk.Align.CENTER)
+        self.card.append(self.title)
         self.card.append(self.row)
-        self.items = [("lock", "system-lock-screen-symbolic", "Lock", lambda: shell.do("lock"), None),
-                      ("logout", "system-log-out-symbolic", "Log out", shell.logout, None),
-                      ("suspend", "weather-clear-night-symbolic", "Suspend", lambda: self.power("Suspend"), "Suspend"),
-                      ("restart", "system-reboot-symbolic", "Restart", lambda: self.power("Reboot"), "Reboot"),
-                      ("off", "system-shutdown-symbolic", "Shut down", lambda: self.power("PowerOff"), "PowerOff")]
-        self.first = None
-        for _k, icon, text, run, check in self.items:
-            if check and not system.can(check):
-                continue
-            b = Gtk.Button(child=box(Gtk.Image(icon_name=icon, pixel_size=28), label(text, xalign=0.5), vertical=True, spacing=10), css_classes=["nx-power-btn"])
-            b.connect("clicked", lambda _b, run=run: (self.close_panel(), run()))
-            self.row.append(b)
-            self.first = self.first or b
+        self.can = {m: system.can(m) for m in ("Suspend", "Reboot", "PowerOff")}
+        self.asking, self.first = "", None
+
+    def ask(self, what: str = "restart"):
+        """Open with the question at once: what the notification and the Settings lead to after an update."""
+        self.asking = what
+        self.shell.toggle("power-menu") if not self.is_open() else self.refresh()
+
+    def choices(self) -> list[tuple]:
+        new = self.shell.updates.offer if not self.shell.updates.now["live"] else ""
+        restart, off = ("system-reboot-symbolic", "Restart", lambda: self.power("Reboot"), "Reboot"), ("system-shutdown-symbolic", "Shut down", lambda: self.power("PowerOff"), "PowerOff")
+        if self.asking:
+            more = [("software-update-available-symbolic", "Update and restart", lambda: self.shell.updates.install_then("Reboot"), "Reboot"),
+                    ("software-update-available-symbolic", "Update and shut down", lambda: self.shell.updates.install_then("PowerOff"), "PowerOff")] if new else []
+            return [restart, off, *more]
+        if new:
+            restart, off = (restart[0], "Restart…", None, "Reboot"), (off[0], "Shut down…", None, "PowerOff")
+        return [("system-lock-screen-symbolic", "Lock", lambda: self.shell.do("lock"), ""), ("system-log-out-symbolic", "Log out", self.shell.logout, ""),
+                ("weather-clear-night-symbolic", "Suspend", lambda: self.power("Suspend"), "Suspend"), restart, off]
 
     def power(self, method):
         ui.run_async(lambda: system.login1(method), failed=lambda e: self.shell.notifications.post("That didn't work", str(e), "dialog-error-symbolic", 2))
 
     def refresh(self):
         self.place("middle")
+        ui.clear(self.row)
+        updates, self.first = self.shell.updates, None
+        self.title.set_visible(bool(self.asking))
+        self.title.set_label(f"Ashref OS {updates.now['installed']} starts with the next restart" if updates.waiting else f"Ashref OS {updates.offer} is ready to be installed" if updates.offer else "Restart or shut down")
+        for icon, text, run, check in self.choices():
+            if check and not self.can[check]:
+                continue
+            b = Gtk.Button(child=box(Gtk.Image(icon_name=icon, pixel_size=28), label(text, xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=12), vertical=True, spacing=10), css_classes=["nx-power-btn"])
+            b.connect("clicked", lambda _b, run=run: (self.close_panel(), run()) if run else self.ask())
+            self.row.append(b)
+            self.first = self.first or b
         self.first.grab_focus()
+
+    def close_panel(self):
+        super().close_panel()
+        self.asking = ""
 
 
 class Shortcuts(Overlay):

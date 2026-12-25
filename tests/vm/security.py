@@ -195,7 +195,7 @@ class Security:
         seen = self.facts("from ashref.core.config import Settings\nfound = security.checks(Settings().get('power.lock_after'), None)\n"
                           "print(json.dumps({c.key: [c.state, c.text] for c in found}))", user=True)
         self.check("the desktop user's security check reports the same", seen.get("lockout", [""])[0] == "good" and "After 6 wrong passwords" in seen.get("lockout", ["", ""])[1]
-                   and seen.get("kernel", [""])[0] == "good" and seen.get("apparmor", [""])[0] == "good", seen)
+                   and seen.get("kernel", [""])[0] == "good" and seen.get("apparmor", [""])[0] == ("info" if self.sh("test -d /run/live && echo y") else "good"), seen)
         print("      " + "; ".join(f"{key}: {value[1]}" for key, value in seen.items() if isinstance(value, list)), flush=True)
 
     def tried(self) -> None:
@@ -378,8 +378,53 @@ class Security:
         failed = self.sh("systemctl --failed --no-legend")
         self.check("no failed services after all of this", failed == "", failed)
 
+    def centre(self) -> None:
+        print("-- Security Center", flush=True)
+        call = "from ashref.core import system\nimport json\nprint(system.ashrefd(%s))"
+        root = lambda what: self.vm.sh("PYTHONPATH=/usr/lib/ashref python3 -", stdin=call % what + "\n", timeout=110)[1].strip()
+        refused = self.ush("PYTHONPATH=/usr/lib/ashref python3 - 2>&1 <<'PYEOF'\n" + call % "'InspectSystem'" + "\nPYEOF")
+        self.check("the inspection is refused to a program outside the session at the computer", "authorized" in refused, refused[-200:])
+        try:
+            seen = json.loads(root("'InspectSystem'"))
+        except ValueError as e:
+            seen = {}
+            self.check("the inspection answers", False, e)
+        if seen:
+            self.check("the inspection finds no empty password, second root, unsigned source, loose file or strange setuid program",
+                       not any(seen[k] for k in ("empty_passwords", "unsigned_sources", "world_writable", "strange_setuid", "insecure_apt")) and seen["zero"] == ["root"] and seen["root_locked"], str(seen)[:600])
+            self.check("nothing listens to the network", not [e for e in seen["listening"] if e["reach"] == "network"], seen["listening"])
+            self.check("the inspection carries no password hash", "$y$" not in json.dumps(seen) and "$6$" not in json.dumps(seen))
+        # a fault is planted, found and taken away again
+        self.vm.sh("printf 'deb [trusted=yes] http://127.0.0.1/ x y\n' > /etc/apt/sources.list.d/planted.list; install -m 4755 /bin/true /usr/bin/planted; touch /etc/planted; chmod 666 /etc/planted")
+        try:
+            seen = json.loads(root("'InspectSystem'"))
+            self.check("a planted unsigned source, setuid program and loose file are all found",
+                       "planted.list" in str(seen["unsigned_sources"]) and "/usr/bin/planted" in str(seen["strange_setuid"]) and "/etc/planted" in str(seen["world_writable"]), str(seen)[:600])
+        finally:
+            self.vm.sh("rm -f /etc/apt/sources.list.d/planted.list /usr/bin/planted /etc/planted")
+        self.vm.sh("cp -a /usr/share/common-licenses/BSD /root/BSD.kept && echo planted >> /usr/share/common-licenses/BSD")
+        try:
+            found = json.loads(root("'CheckIntegrity'"))
+            self.check("a changed system file is found by its sum", any(f["path"].endswith("common-licenses/BSD") and not f["settings"] for f in found), found[:5])
+        finally:
+            self.vm.sh("cp -a /root/BSD.kept /usr/share/common-licenses/BSD; rm -f /root/BSD.kept")
+        self.vm.sh("logger --id=$$ -t sshd 'Failed password for root from 1.2.3.4 port 5 ssh2'")
+        self.vm.sh("runuser -u " + USER + " -- logger -t kernel '[UFW BLOCK] IN=eth0 SRC=6.6.6.6 PROTO=TCP DPT=22'; sleep 1")
+        self.check("an ordinary program can't put an invented firewall event into the list", "6.6.6.6" not in root("'GetSecurityEvents', 'i', 1"))
+        rare = self.sh("for m in dccp sctp rds tipc n-hdlc; do modprobe -n -v $m 2>&1 | grep -q /bin/false || echo $m; done")
+        self.check("network protocols nobody here uses can't be loaded", rare == "", rare)
+        self.ush("rm -f /tmp/app-security.log")
+        for page in ("dashboard", "firewall", "permissions", "apparmor", "boot", "kernel", "encryption", "updates", "holes", "privacy", "events", "integrity", "recovery", "audit"):
+            self.vm.app("security", "--page", page)
+            time.sleep(1.6)
+        log = self.ush("cat /tmp/app-security.log 2>/dev/null; journalctl --user -o cat --since -60s | grep -A6 'section .* failed'")
+        self.check("all fourteen sections open without errors", "Traceback" not in log and "failed to build" not in log and self.ush("pgrep -fc '[a]shref[.]apps[.]security'") != "0", log[-500:])
+        self.shot("centre")
+        self.ush("pkill -9 -f '[a]shref[.]apps[.]security'; true")
+        self.check("the protection stays when the Security Center is killed", "active" in self.sh("ufw status") and self.sh("sysctl -n kernel.yama.ptrace_scope") != "0")
+
     def run(self) -> int:
-        for section in (self.in_force, self.tried, self.guessing, self.lock_screen, self.settings_page, self.login_screen):
+        for section in (self.in_force, self.tried, self.guessing, self.lock_screen, self.settings_page, self.centre, self.login_screen):
             try:
                 section()
             except VMError as e:

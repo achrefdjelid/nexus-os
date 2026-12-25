@@ -127,11 +127,15 @@ class Index:
 def main() -> int:
     from .config import Settings
     from .log import setup
+    from .system import on_battery
     setup("ashref-indexer")
     os.nice(15)
     interval = 600
     while True:
         cfg = Settings()
+        if "--once" not in sys.argv and (paths.CACHE / "index.db").exists() and on_battery():
+            time.sleep(interval)                 # it can wait for the charger; what is indexed already is found all the same
+            continue
         if cfg.get("search.index"):
             index = Index()
             started = time.monotonic()

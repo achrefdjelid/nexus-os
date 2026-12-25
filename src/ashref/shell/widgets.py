@@ -421,12 +421,11 @@ def note(desk) -> Gtk.Widget:
 
 def outlook(desk) -> Gtk.Widget:
     """The weather on a picture of its sky."""
-    s = desk.shell.settings
-    sky = Sky(radius=max(8, looks.of(s.get("appearance.template")).corners["bar"] - 8))
+    sky = Sky()                                        # as large as the widget, whose own corners cut it
     where, big, what = label("", ("small", "heading"), ellipsize=Pango.EllipsizeMode.END), label("", css=("wx-mid",)), label("", "small", ellipsize=Pango.EllipsizeMode.END)
     icon = Gtk.Image(pixel_size=30, hexpand=True, halign=Gtk.Align.END, valign=Gtk.Align.START)
     over = Gtk.Overlay(child=sky, css_classes=["wx-widget"])
-    words = box(box(box(where, big, vertical=True), icon), what, vertical=True, spacing=2, css=("wx-hero",), margin_top=10, margin_bottom=10, margin_start=14, margin_end=14)
+    words = box(box(box(where, big, vertical=True), icon), what, vertical=True, spacing=2, css=("wx-hero",), margin_top=16, margin_bottom=16, margin_start=18, margin_end=18)
     over.add_overlay(words)
     over.set_measure_overlay(words, True)
     shown = [None]
@@ -453,7 +452,7 @@ OPENS = {"clock": ["clock"], "weather": ["weather"], "performance": ["monitor"],
 
 
 def build(desk, name: str) -> Gtk.Widget:
-    body = box(BUILD[name](desk), css=("w-body",), vertical=True)
+    body = box(BUILD[name](desk), css=("w-body", *(["w-full"] if name == "weather" else [])), vertical=True)
     body.set_size_request(WIDTH, -1)
     body.set_cursor(Gdk.Cursor.new_from_name("pointer"))
     g = Gtk.GestureClick(button=1)

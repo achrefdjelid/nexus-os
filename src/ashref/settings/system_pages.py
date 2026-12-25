@@ -13,7 +13,7 @@ import pwd
 import subprocess
 from pathlib import Path
 
-from ..core import autologin, fileops, glprobe, openers, paths, security, system, updates, validate
+from ..core import fileops, glprobe, openers, paths, security, system, updates, validate
 from ..core.backup import Backup, BackupError
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, box, button, label, run_async
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry
@@ -34,11 +34,7 @@ def admins() -> set[str]:
 class Users(Page):
     def build(self):
         self.rows = Rows(self.group("Accounts", suffix=button("list-add-symbolic", label="Add", click=self.add_user, css=("flat",))))
-        g = self.group("Signing in")
-        self.auto = Adw.ComboRow(title="Log in automatically", subtitle="Skips the login screen when the computer starts. Locking the screen and "
-                                 "administrator prompts still ask for the password.")
-        self.auto.connect("notify::selected", self.set_automatic)
-        g.add(self.auto)
+        g = self.group("Passwords")
         note(g, "Passwords", "Stored as salted yescrypt hashes in /etc/shadow, which only the system can read. Ashref OS has no password hints.",
              "dialog-password-symbolic")
 
@@ -62,20 +58,6 @@ class Users(Page):
                 exp.add_row(row)
             rows.append(exp)
         self.rows.set(rows or [Adw.ActionRow(title="No accounts were found")])
-        self.names = [""] + [u.pw_name for u in accounts()]
-        chosen = autologin.current()
-        self.loading = True
-        self.auto.set_model(Gtk.StringList.new(["Nobody"] + self.names[1:]))
-        self.auto.set_selected(self.names.index(chosen) if chosen in self.names else 0)
-        self.loading = False
-
-    def set_automatic(self, row, _p):
-        if getattr(self, "loading", True) or row.get_selected() >= len(self.names):
-            return
-        name = self.names[row.get_selected()]
-        if name != autologin.current():
-            self.run(lambda: system.ashrefd("SetAutomaticLogin", "s", name), what="Couldn't change automatic login", after=self.shown,
-                     done=lambda _r: self.app.toast(f"{name} will be logged in automatically" if name else "The login screen will always be shown"))
 
     def form(self, heading: str, fields: list[tuple[str, Gtk.Widget]], verb: str, run, body: str = "", destructive: bool = False):
         g = Adw.PreferencesGroup()
@@ -148,12 +130,9 @@ class Security(Page):
         g = self.group("Firewall", suffix=button("list-add-symbolic", label="Add rule", click=self.add_rule, css=("flat",)))
         g.add(self.fw)
         self.rules = Rows(g)
+        action(self.group("More"), "Security Center", "Events, confined programs, the system's files, and an audit", "Open", lambda: subprocess.Popen(["ashref-app", "security"]))
         g = self.group("Password")
-        self.ask = Adw.SwitchRow(title="Ask for the password before changes", title_lines=0, subtitle_lines=0,
-                                 subtitle="Updates, software, firewall, network and clock. Accounts, passwords and programs that run as root always ask.")
-        self.ask.connect("notify::active", self.toggle_ask)
-        g.add(self.ask)
-        action(g, "Lock and sleep", "When the screen locks and when the computer sleeps", "Power", lambda: self.app.open_page("power"))
+        action(g, "When your password is asked for", "After a start, after sleep, and before changes to the system", "Password and lock", lambda: self.app.open_page("lock"))
         g = self.group("Always in place")
         info(g, "Web content", "Runs in WebKit's sandbox (bubblewrap), separated from your files", False)
         info(g, "Software sources", "Packages are installed only when their signature matches the keys of their archive", False)
@@ -162,23 +141,24 @@ class Security(Page):
         self.loading = False
 
     def shown(self):
+        run_async(system.firewall, self.show_rules, lambda e: self.rules.set([Adw.ActionRow(title="The firewall state isn't available", subtitle=str(e))]))
+        self.show_state()
+
+    def show_rules(self, fw):
+        """The firewall's switch and its rules; the Security Center shows them the same way."""
         self.loading = True
-        self.ask.set_active(security.asks())
+        self.fw.set_active(fw["enabled"])
+        rows = []
+        for r in fw["rules"]:
+            row = Adw.ActionRow(title=f"{r['action'].capitalize()} port {r['port']}/{r['proto']}", subtitle="Incoming")
+            b = button("user-trash-symbolic", tip="Delete this rule", css=("flat",), click=lambda r=r: self.run(
+                lambda: system.ashrefd("DeleteFirewallRule", "iss", int(r["port"]), r["proto"], r["action"]), what="The rule wasn't deleted", after=self.shown))
+            b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
+            rows.append(row)
+        self.rules.set(rows or [Adw.ActionRow(title="No extra rules", subtitle="All incoming connections are blocked while the firewall is on")])
         self.loading = False
 
-        def got(fw):
-            self.loading = True
-            self.fw.set_active(fw["enabled"])
-            rows = []
-            for r in fw["rules"]:
-                row = Adw.ActionRow(title=f"{r['action'].capitalize()} port {r['port']}/{r['proto']}", subtitle="Incoming")
-                b = button("user-trash-symbolic", tip="Delete this rule", css=("flat",), click=lambda r=r: self.run(
-                    lambda: system.ashrefd("DeleteFirewallRule", "iss", int(r["port"]), r["proto"], r["action"]), what="The rule wasn't deleted", after=self.shown))
-                b.set_valign(Gtk.Align.CENTER); row.add_suffix(b)
-                rows.append(row)
-            self.rules.set(rows or [Adw.ActionRow(title="No extra rules", subtitle="All incoming connections are blocked while the firewall is on")])
-            self.loading = False
-        run_async(system.firewall, got, lambda e: self.rules.set([Adw.ActionRow(title="The firewall state isn't available", subtitle=str(e))]))
+    def show_state(self):
         lock_after = self.settings.get("power.lock_after")
 
         def read():
@@ -205,11 +185,6 @@ class Security(Page):
         if not self.loading:
             on = row.get_active()
             self.run(lambda: system.ashrefd("SetFirewallEnabled", "b", on), what="The firewall wasn't changed", after=self.shown)
-
-    def toggle_ask(self, row, _p):
-        if not self.loading:
-            on = row.get_active()
-            self.run(lambda: system.ashrefd("SetAskPassword", "b", on), what="The setting wasn't changed", after=self.shown)
 
     def add_rule(self):
         port = Gtk.SpinButton.new_with_range(1, 65535, 1); port.set_value(22); port.set_valign(Gtk.Align.CENTER)
@@ -444,8 +419,8 @@ class Updates(Page):
         if busy:
             title, text = f"Installing Ashref OS {new or ''}…".replace(" …", "…"), "You can keep working. Please don't switch the computer off."
         elif waiting:
-            title, text = f"Ashref OS {have} is installed", f"This desktop still runs {running}. Sign out and in again, or restart, to start using the new version."
-            self.want, button = "finish", "Sign out or restart…"
+            title, text = f"Ashref OS {have} is installed", f"This desktop still runs {running}. Restart to start using the new version."
+            self.want, button = "finish", "Restart…"
         elif new and now["live"]:
             title = f"Ashref OS {new} is available"
             text = f"You are using Ashref OS {have} from a USB stick or disc, which can't be updated. Write the new image to it, or install Ashref OS on a drive: an installed system updates itself."
@@ -518,7 +493,7 @@ class Updates(Page):
         elif self.want == "install":
             self.run(lambda: system.ashrefd("InstallUpdate"), what="The update didn't start", after=self.look)
         else:
-            self.run(lambda: system.call("org.ashrefos.Shell", "/org/ashrefos/Shell", "org.ashrefos.Shell", "Do", "s", "power-menu", session=True), after=self.look)
+            self.run(lambda: system.call("org.ashrefos.Shell", "/org/ashrefos/Shell", "org.ashrefos.Shell", "Do", "s", "restart", session=True), after=self.look)
 
     def toggle_versions(self, row, _p):
         if not self.loading:

@@ -447,7 +447,7 @@ class Desktop(Gtk.Window):
                      [("Open in Files", lambda: sh.spawn(["ashref-app", "files", str(self.folder)])), ("Open terminal here", lambda: sh.spawn(["ashref-app", "terminal", f"--cwd={self.folder}"]))],
                      [(f"{'✓ ' if sh.settings.get('desktop.icon_size') == k else ''}{n} icons", lambda k=k: sh.settings.set("desktop.icon_size", k)) for k, n in (("large", "Large"), ("medium", "Medium"), ("small", "Small"))]
                      + [("Line up the icons", lambda: sh.settings.set("desktop.places", {}))],
-                     [("Change wallpaper", lambda: sh.settings_page("appearance")), ("Display settings", lambda: sh.settings_page("display")),
+                     [("Change wallpaper", lambda: sh.settings_page("wallpaper")), ("Display settings", lambda: sh.settings_page("display")),
                       ("Icons and widgets", lambda: sh.settings_page("desktop")), ("Taskbar settings", lambda: sh.settings_page("taskbar"))]]
         self.show_menu(parts, x, y)
 

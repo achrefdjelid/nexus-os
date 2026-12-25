@@ -1,4 +1,5 @@
 [Unit]
+ConditionACPower=true
 Description=Update the applications from Flathub
 
 [Service]

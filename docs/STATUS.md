@@ -1,16 +1,34 @@
-# Status of Ashref OS 4.6.1
+# Status of Ashref OS 4.7.0
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 25 December 2026:
 
-    ashref-os-4.6.1-amd64.iso    1648451584 bytes
-    SHA-256  56aec4b5266caee69ec677038ca41b855dfcd1907b5957708880f88200fd0326
+    ashref-os-4.7.0-amd64.iso    1642950656 bytes
+    SHA-256  1c65793740401e38d80fadf63461e46c4b576acb04174b2575af274791cf412c
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.6.1, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 414 unit tests, 37 of which need the installed system and were skipped on the build machine; the security suite (58 of 58); the update channel with its attacks (50 of 50); the update of the published 4.6.0; an encrypted installation on BIOS and an unencrypted one through UEFI, both with packs, first start and sign-in. The desktop suite passed 389 of 398 checks in its first run. Of the nine others, eight passed when their sections were run again, five of them after the virtual sound card, which had stopped giving any sound, was started anew; the ninth was a missing picture for PHP, which was put right. Among the eight were the Super key and the hiding taskbar, which failed once each without a reason that was found. After that run the opening of empty files and the spacing of the boot menu were changed; those parts were tested again, the whole suite was not. Not run again: the installation with Secure Boot and the recovery start; those are results of 4.5.1 and before.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.0, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 434 unit tests, 39 of which need the running system and are skipped outside it; the desktop suite (396 of 404 in the first run; the eight failures were explained and corrected, and the sections concerned repeated on a corrected image: 222 of 222); the security suite (68 of 68); the update channel with attacks (51 of 51); the update of the published 4.6.1; an unencrypted installation through UEFI and an encrypted one on BIOS, both started, signed in to and checked. Between the desktop and security suites and the published image only the installer, one heading of Security Center and documents changed.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.6.1
+
+- **Security Center**: all fourteen sections opened on the running system. A planted unsigned source, a setuid program of no package, a file anybody
+  may change and a changed system file were found; an invented firewall event was not believed; the protection stayed after the window was killed. Secure Boot and a security chip
+  were not there to be read. See [security](security/).
+- **Installer**: seen on every page at 1280 x 800; a long summary scrolls and the window keeps its size. AppArmor on the installed system: 127 profiles loaded, 6 of them enforced; the others are Debian's, which name a program without confining it.
+- **Battery**: the virtual machine has none. That 60 pictures a second are chosen, the index waits and updates wait was tested by unit tests and by reading
+  the settings; **how much longer a battery lasts was not measured**.
+- **PDF**: the Reader paints beside its window; a heavy document of forty pages was scrolled, enlarged and darkened without an error. **Brave's own
+  viewer is still heavy**: it paints each frame with the processor (four to five seconds of processor time for ten turns of the wheel through a page
+  that needs a quarter of a second as an ordinary web page), and none of its switches changes that. Use the Reader, which is the default.
+- **Shadows and corners**: menu, Control Center, dock and widgets seen in all templates, some by day, some by night. The cut letters reported in the file chooser of Quick Share did
+  not appear here at five sizes; there is more room above them now.
+- **Overview**: with the keys, with and without windows. Four fingers were tried with a simulated touchpad only.
+- **Wi-Fi list**: with a simulated adapter. **The Bluetooth list was never seen with an adapter.**
+- **Turning off by itself**: the time is worked out and stored; the machine was not left until it turned off.
+- **Super key**: it failed in the first run of the suite, as with 4.6.1. It counted only when it was let go within 0.3 s; that is 0.8 s now.
 
 ## What is new since 4.6.0
 
@@ -250,7 +268,7 @@ The by-hand checks of 1.0.0 and 1.1.0 were not repeated.
 
 - **Any physical computer.** None of these checks ran on one. Graphics drivers, firmware quirks, suspend and resume, laptop keys.
 - **VMware, Hyper-V and GNOME Boxes** were not tried. In VirtualBox the released medium shows its desktop with *safe graphics* only; the ordinary
-  entry leaves an empty screen. The tests of 4.6.0 and 4.6.1 ran in VirtualBox with a workaround for its graphics driver that is not in the image.
+  entry leaves an empty screen. The tests from 4.6.0 on ran in VirtualBox with a workaround for its graphics driver that is not in the image.
 - **Wi-Fi and Bluetooth.** The Settings pages drive NetworkManager and BlueZ. In a VM they report "No Wi-Fi adapter
   was found" and "No Bluetooth adapter was found"; joining a network or pairing a device was never possible to try.
 - **Battery and power modes.** The VM has no battery and nothing that carries out a power mode; the page says so

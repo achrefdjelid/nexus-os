@@ -24,6 +24,9 @@ HARDENING = {
     "kernel.kexec_load_disabled": "1",              # the running kernel cannot be swapped for another
     "kernel.unprivileged_bpf_disabled": "1",        # only administrators load kernel filters
     "kernel.perf_event_paranoid": "3",
+    "kernel.randomize_va_space": "2",               # programs lie at another place in memory each time
+    "kernel.sysrq": "176",                          # the emergency keys can save, unmount and restart, and nothing else
+    "vm.unprivileged_userfaultfd": "0",
     "kernel.core_pattern": "|/bin/false",           # crashed programs leave no memory dump (it can hold passwords)
     "dev.tty.ldisc_autoload": "0",
     "fs.suid_dumpable": "0",
@@ -232,7 +235,10 @@ def checks(lock_after: int | None = None, firewall: dict | None = None, root: Pa
         add("account", "Automatic sign-in", GOOD, "Off: the login screen always asks for a password")
 
     on, profiles = apparmor(root)
-    add("apparmor", "Application confinement (AppArmor)", GOOD if on else ATTENTION, ("On" + (f", {profiles} profiles loaded" if profiles else "")) if on else "Off")
+    if on and is_live:
+        add("apparmor", "Application confinement (AppArmor)", INFO, "The live system loads no profiles; an installed one does")
+    else:
+        add("apparmor", "Application confinement (AppArmor)", GOOD if on else ATTENTION, ("On" + (f", {profiles} profiles loaded" if profiles else "")) if on else "Off")
     good, read, differ = kernel(root)
     if read:
         add("kernel", "Kernel protections", GOOD if good == read else ATTENTION,

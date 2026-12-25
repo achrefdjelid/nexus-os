@@ -5,7 +5,7 @@ import logging
 
 import gi
 
-from ..core import radios, system
+from ..core import nets, radios, system
 from ..core.ui import Gio, GLib, GObject, run_async
 
 gi.require_version("NM", "1.0")
@@ -167,6 +167,12 @@ class Status(GObject.Object):
             return {"kind": "wifi", "label": conn.get_id(), "icon": wifi_icon(ap.get_strength() if ap else 0)}
         return {"kind": "wired", "label": "Wired" if conn.get_connection_type() == "802-3-ethernet" else conn.get_id(),
                 "icon": "network-wired-symbolic"}
+
+    def wifi_name(self) -> str:
+        """The wireless network this computer has joined, also when another connection is the one in use."""
+        device = self.wifi_device()
+        ap = device.get_active_access_point() if device and device.get_state() == NM.DeviceState.ACTIVATED else None
+        return nets.ssid(ap) if ap else ""
 
     # -- bluetooth
     def _bt_ready(self, _src, res):

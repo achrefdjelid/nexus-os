@@ -95,6 +95,17 @@ def portable(root: Path = Path("/sys/class")) -> bool:
         return False
 
 
+def on_battery(root: Path = Path("/sys/class/power_supply")) -> bool:
+    """Whether the computer runs on its own battery now: it has one, and nothing that charges it is connected."""
+    def read(supply, what):
+        try:
+            return (supply / what).read_text().strip()
+        except OSError:
+            return ""
+    own = [s for s in root.glob("*") if read(s, "scope") != "Device"]                      # not the battery of a mouse
+    return any(read(s, "type") == "Battery" for s in own) and not any(read(s, "type") != "Battery" and read(s, "online") not in ("", "0") for s in own)
+
+
 # -- audio through the PulseAudio protocol served by PipeWire
 def _pactl(*args) -> str:
     p = subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=5, env={**os.environ, "LC_ALL": "C"})

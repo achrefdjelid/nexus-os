@@ -2,8 +2,8 @@
  * over the screen. Pulled down they close it again.
  *
  * Wayfire's own bindings know swipes on touchscreens only, and its vswipe takes the ones to the side. This plugin watches the
- * same gesture and acts once, as soon as it is clear that the fingers go up or down. The overview is Wayfire's own "scale", which
- * runs in the same program: it is called directly, without a detour through the desktop.
+ * same gesture and acts once, as soon as it is clear that the fingers go up or down. The overview is that of our own plugin
+ * (overview.cpp), in the same program: it is called directly, without a detour through the desktop.
  */
 #include <cmath>
 #include <wayfire/core.hpp>
@@ -61,11 +61,7 @@ class ashref_swipe_t : public wf::plugin_interface_t
     /* All windows of this workspace side by side, or back to where they were. */
     void overview(bool wanted)
     {
-        auto output = wf::get_core().seat->get_active_output();
-        if (output && (output->is_plugin_active("scale") != wanted))
-        {
-            others->call_method("scale/toggle", nlohmann::json::object());
-        }
+        others->call_method("ashref-overview/show", {{"wanted", wanted}});
     }
 
   public:

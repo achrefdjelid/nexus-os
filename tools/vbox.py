@@ -167,11 +167,13 @@ def serve() -> None:
                         g.setblocking(True)
                         g.sendall(q)
                         a = g.makefile("rb").readline()
-                        if a:
-                            client.sendall(a)
-                            return
                     except OSError:
                         continue
+                    if a:
+                        try:
+                            client.sendall(a)
+                        except OSError:
+                            pass                     # who asked is gone; the command was carried out and must not be sent again
                     return
 
     def ours():
