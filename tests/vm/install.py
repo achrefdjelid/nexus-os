@@ -34,13 +34,21 @@ from vm import VM, VMError, WORK  # noqa: E402
 
 ACCOUNT = Path(__file__).with_name("test-account.env")
 SHOTS = WORK / "test-shots"
-ACCENT = (79, 147, 255)      # the mark on the boot splash
-LIT = (68, 137, 143)         # the chosen row of the boot menu (data/grub/select_c.png)
+LIT = (247, 176, 60)         # the chosen row of the boot menu (data/grub/select_c.png)
+
+
+def splash_asks(im, w: int, h: int) -> bool:
+    """The white key with the logo stands in the arch, and the dark field for the passphrase below it (data/plymouth/ashref.script)."""
+    logo = any(min(im.getpixel((x, int(h * 0.58)))) > 215 for x in range(w // 2 - h // 10, w // 2 + h // 10, 3))
+    field, below = im.getpixel((w // 2 + 100, int(h * 0.824))), im.getpixel((w // 2 + 100, int(h * 0.91)))
+    return logo and sum(below) - sum(field) > 24
+
+
 # The installer window: sidebar rows and the controls the test uses, as they are when the window has the place and size in WINDOW.
 # Where it opens depends on the template of the desktop, so find_window() measures it and tap() moves the points along.
 WINDOW = (164, 62, 1026, 664)
 CHOSEN = (59, 133, 140)      # the row of the sidebar that is lit
-PAGES = {"welcome": 189, "location": 226, "keyboard": 263, "partitions": 300, "users": 337, "summary": 374, "install": 411, "finish": 448}
+PAGES = {"welcome": 189, "location": 226, "keyboard": 263, "partitions": 300, "users": 337, "developer": 374, "designer": 411, "summary": 448, "install": 485, "finish": 522}
 NEXT, ERASE, ENCRYPT = (1046, 701), (470, 153), (362, 467)
 ENCRYPT_UEFI = (362, 506)
 NAME, LOGIN, HOST, PASSWORD, PASSWORD_AGAIN, AUTOLOGIN = (453, 145), (453, 215), (453, 285), (453, 355), (659, 355), (362, 394)
@@ -143,11 +151,7 @@ class Run:
             def prompt():
                 im = Image.open(self.shot(tag)).convert("RGB")
                 w, h = im.size
-                cx, cy = w // 2, int(h * 0.42)
-                mark = any(all(abs(c - t) < 30 for c, t in zip(im.getpixel((x, y)), ACCENT))
-                           for x in range(cx - 30, cx + 31, 3) for y in range(cy - 30, cy + 31, 3))
-                field, beside = im.getpixel((cx + 100, cy + 172)), im.getpixel((cx + 300, cy + 172))
-                return mark and sum(field) - sum(beside) > 24
+                return splash_asks(im, w, h)
             try:
                 self.vm.until(prompt, 45, 0.5, "the passphrase prompt on the boot splash")
                 drawn = True
@@ -227,6 +231,10 @@ class Run:
         if self.a.autologin:
             self.tap(AUTOLOGIN)
         self.shot("users")
+        for page in ("developer", "designer"):
+            self.goto(page)
+            time.sleep(0.5)
+            self.shot(page)
         self.goto("summary")
         self.shot("summary")
         self.tap(NEXT)                               # the same button now reads "Install"

@@ -268,25 +268,42 @@ def denim():
 
 
 # -- 10: white arches in a quiet house, and one warm lamp
-def haven():
+def haven_scene(night: bool, cx: float = 0.40, lamp: bool = True, steps: bool = True):
     x, y = grid()
-    for night in (True, False):
+    if True:
         img = ramp([(0, "#33363d"), (1, "#1f2126")] if night else [(0, "#f5f5f7"), (1, "#dddfe5")], np.clip(0.45 + x * 0.20 + y * 0.5, 0, 1))
         dark = "#000000" if night else "#5b6178"
         for i in range(4):                                     # an arch in an arch
             w, top = 1.12 - i * 0.22, -0.40 + i * 0.105
-            shape = boxed(0.40, top + 0.9, w, 1.8, w / 2)
+            shape = boxed(cx, top + 0.9, w, 1.8, w / 2)
             a, b = (("#363941", "#25282d"), ("#30333a", "#212328"))[i % 2] if night else (("#f4f4f7", "#e0e2e8"), ("#ebecf0", "#d5d8df"))[i % 2]
             img = stand(img, x, y, shape, a, b, night, 0.024, dark) if i % 2 == 0 else press(img, x, y, shape, a, night, 0.026, dark)
-        lamp = disc(0.40, 0.10, 0.115)
-        d = lamp(x, y)
+        d = disc(cx, 0.10, 0.115)(x, y)
         img = mix(img, rgb("#ffab2e"), np.exp(-np.maximum(d, 0) / (0.17 if night else 0.11)) * (0.62 if night else 0.42))
-        ball = ramp([(0, "#fff0cf"), (0.45, "#ffc55a"), (1, "#f09a18")], np.clip(np.hypot(x - 0.365, y - 0.055) / 0.17, 0, 1))
-        img = img + (ball - img) * (1 - smooth(-0.001, 0.001, d))[..., None]
-        for cx, cy, w, h in ((-0.62, 0.66, 0.62, 0.50), (-0.86, 0.50, 0.40, 0.50)):       # steps at the left
-            img = stand(img, x, y, boxed(cx, cy, w, h, 0.045), "#373a42" if night else "#f8f8fa", "#26292e" if night else "#dfe1e8", night, 0.022, dark)
-        img = mix(img, rgb("#ffb84a"), np.exp(-((x - 0.40) ** 2 / 0.9 + (y - 0.75) ** 2 / 0.05)) * (0.16 if night else 0.10))
-        save(f"haven-{'night' if night else 'day'}", img, 0.004)
+        ball = ramp([(0, "#fff0cf"), (0.45, "#ffc55a"), (1, "#f09a18")], np.clip(np.hypot(x - cx + 0.035, y - 0.055) / 0.17, 0, 1))
+        if lamp:
+            img = img + (ball - img) * (1 - smooth(-0.001, 0.001, d))[..., None]
+        for sx, sy, w, h in ((-0.62, 0.66, 0.62, 0.50), (-0.86, 0.50, 0.40, 0.50)) if steps else ():       # steps at the left
+            img = stand(img, x, y, boxed(sx, sy, w, h, 0.045), "#373a42" if night else "#f8f8fa", "#26292e" if night else "#dfe1e8", night, 0.022, dark)
+        img = mix(img, rgb("#ffb84a"), np.exp(-((x - cx) ** 2 / 0.9 + (y - 0.75) ** 2 / 0.05)) * (0.16 if night else 0.10))
+    return img
+
+
+def haven():
+    for night in (True, False):
+        save(f"haven-{'night' if night else 'day'}", haven_scene(night), 0.004)
+
+
+def boot():
+    """The scene of the boot screen and the boot menu: Haven at night. While the system starts, the arch stands in the middle and the logo
+    takes the place of the lamp (data/plymouth/ashref.script); in the menu the lamp burns at the right and the entries are at the left."""
+    global W, H
+    keep, (W, H) = (W, H), (1920, 1080)
+    for path, scene in (("plymouth/scene.png", haven_scene(True, 0.0, lamp=False, steps=False)), ("grub/background.png", haven_scene(True))):
+        wave = (np.random.default_rng(5).random(scene.shape[:2]) - 0.5)[..., None] / 255                # just enough to keep the dark slopes from showing steps
+        img = Image.fromarray((np.clip(scene + wave, 0, 1) * 255 + 0.5).astype(np.uint8))
+        img.save(OUT.parent / path, optimize=True)
+    W, H = keep
 
 
 # -- 11: slabs that stand in the dark
@@ -395,6 +412,6 @@ def liquid():
 if __name__ == "__main__":
     if "--quick" in sys.argv:
         W, H = 1280, 720
-    every = {f.__name__: f for f in (clear, aurora, clay, ember, atelier, denim, haven, monolith, onyx, liquid)}
+    every = {f.__name__: f for f in (clear, aurora, clay, ember, atelier, denim, haven, monolith, onyx, liquid, boot)}
     for name in [a for a in sys.argv[1:] if a in every] or every:
         every[name]()

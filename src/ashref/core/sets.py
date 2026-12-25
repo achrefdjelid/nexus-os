@@ -1,5 +1,5 @@
-"""Optional parts of the system, each installed and removed with one press: tools for developers, NVIDIA's own driver, and the link
-to a phone.
+"""Optional parts of the system, each installed and removed with one press: tools for developers and for designers, NVIDIA's own
+driver, and the link to a phone. What was chosen in the installer is fetched after the first start, see `first`.
 
 The lists are fixed here, so what runs as root (ashref-sets.service, started by ashrefd) never installs anything a caller names
 freely. The work goes on while no window is open; what it is doing stands in STATE, which everyone may read."""
@@ -36,16 +36,33 @@ class Set:
 
 SETS = {
     "git": Set("Git", "Keeps the history of your files, with support for large ones", ("git", "git-lfs"), "ashref-clock-symbolic", download=3, tools=("git", "git-lfs")),
-    "vscode": Set("Visual Studio Code", "Microsoft's code editor, from Microsoft's own archive", ("code",), "ashref-code-symbolic", maker="vscode", download=110, tools=("code",)),
-    "docker": Set("Docker", "Runs programs in containers, with Compose and Buildx", ("docker.io", "docker-cli", "docker-compose", "docker-buildx"), "package-x-generic-symbolic", download=92, tools=("docker",)),
+    "github": Set("GitHub", "GitHub's own command, gh: sign in, copy projects, pull requests", ("gh",), "ashref-share-symbolic", download=8, tools=("gh",)),
+    "vscode": Set("Visual Studio Code", "Microsoft's code editor, from Microsoft's own archive", ("code",), "ashref-code-symbolic", maker="vscode", download=265, tools=("code",)),
+    "docker": Set("Docker", "Runs programs in containers, with Compose and Buildx", ("docker.io", "docker-cli", "docker-compose", "docker-buildx"), "package-x-generic-symbolic", download=93, tools=("docker",)),
     "python": Set("Python", "pip, virtual environments, pipx and the headers for extensions", ("python3-pip", "python3-venv", "python3-dev", "pipx"), "ashref-study-symbolic", download=18, tools=("python3", "pip3", "pipx")),
     "node": Set("Node.js", "JavaScript outside the browser, with npm", ("nodejs", "npm"), "application-x-executable-symbolic", download=29, tools=("node", "npm")),
-    "cpp": Set("C and C++", "GCC, G++, Make, CMake, Ninja and the GDB debugger", ("build-essential", "gdb", "cmake", "ninja-build", "pkgconf"), "utilities-terminal-symbolic", download=92, tools=("gcc", "g++", "make", "cmake", "ninja", "gdb")),
+    "cpp": Set("C and C++", "GCC, G++, Make, CMake, Ninja and the GDB debugger", ("build-essential", "gdb", "cmake", "ninja-build", "pkgconf"), "utilities-terminal-symbolic", download=87, tools=("gcc", "g++", "make", "cmake", "ninja", "gdb")),
+    "codeblocks": Set("Code::Blocks", "An editor for C and C++ with a compiler and debugger built in", ("codeblocks", "codeblocks-contrib", "build-essential", "gdb"), "ashref-window-symbolic", download=96, tools=("codeblocks",)),
+    "java": Set("Java", "The Java development kit, with Maven", ("default-jdk", "maven"), "ashref-work-symbolic", download=141, tools=("java", "javac", "mvn")),
+    "php": Set("PHP", "PHP for the command line and its package manager, Composer", ("php-cli", "php-curl", "php-mbstring", "php-xml", "php-sqlite3", "composer"), "network-server-symbolic", download=6, tools=("php", "composer")),
+    "go": Set("Go", "The Go compiler and its tools", ("golang-go",), "ashref-pulse-symbolic", download=50, tools=("go",)),
+    "rust": Set("Rust", "The Rust compiler, Cargo, the formatter and Clippy", ("rustc", "cargo", "rustfmt", "rust-clippy"), "ashref-star-symbolic", download=127, tools=("rustc", "cargo")),
+    "database": Set("Databases", "DB Browser for SQLite: look into database files and change them", ("sqlitebrowser", "sqlite3"), "drive-harddisk-symbolic", download=14, tools=("sqlitebrowser", "sqlite3")),
+    "gimp": Set("GIMP", "Edits and retouches photos and pictures", ("gimp",), "image-x-generic-symbolic", group="designer", download=48, tools=("gimp",)),
+    "inkscape": Set("Inkscape", "Draws logos, icons and posters that stay sharp at every size", ("inkscape",), "ashref-create-symbolic", group="designer", download=45, tools=("inkscape",)),
+    "krita": Set("Krita", "Digital painting, with brushes for pen tablets", ("krita",), "applications-graphics-symbolic", group="designer", download=150, tools=("krita",)),
+    "blender": Set("Blender", "3D models, animation and rendering", ("blender",), "package-x-generic-symbolic", group="designer", download=127, tools=("blender",)),
+    "scribus": Set("Scribus", "Lays out magazines, books and flyers for printing", ("scribus",), "x-office-document-symbolic", group="designer", download=97, tools=("scribus",)),
+    "darktable": Set("darktable", "Develops raw photos from cameras", ("darktable",), "camera-photo-symbolic", group="designer", download=14, tools=("darktable",)),
+    "kdenlive": Set("Kdenlive", "Cuts videos, with effects and titles", ("kdenlive",), "video-x-generic-symbolic", group="designer", download=164, tools=("kdenlive",)),
+    "fontforge": Set("FontForge", "Makes and changes fonts", ("fontforge",), "font-x-generic-symbolic", group="designer", download=6, tools=("fontforge",)),
     "phone": Set("Phone link", "KDE Connect: files, notifications and the clipboard between this computer and your phone", ("kdeconnect", "qt6-wayland"), "phone-symbolic", group="phone", download=16, tools=("kdeconnect-cli",)),
     "nvidia": Set("NVIDIA driver", "NVIDIA's own driver from the Debian archive", ("nvidia-driver", "nvidia-kernel-dkms", "nvidia-suspend-common", "nvidia-vaapi-driver", "firmware-nvidia-gsp", "linux-headers-amd64"),
                   "ashref-chip-symbolic", group="driver", download=380),
 }
 DEVELOPER = [k for k, s in SETS.items() if s.group == "developer"]
+ALL = {"developer": 810, "designer": 490}               # megabytes for a whole pack: less than the sum, some parts are shared
+DESIGNER = [k for k, s in SETS.items() if s.group == "designer"]
 
 # -- the phone link: KDE Connect talks on these ports, and only addresses of home and office networks may reach them
 PHONE_PORTS = "1714:1764"
@@ -317,6 +334,86 @@ def phone_rules(on: bool, run=ran) -> None:
             run(["ufw", *([] if on else ["--force", "delete"]), "allow", "proto", proto, "from", net, "to", "any", "port", PHONE_PORTS])
 
 
+# -- chosen in the installer. The medium does not carry these programs, so the new system fetches them itself: a timer looks for the list
+# after the start, waits for a network, and goes on until everything on it is there.
+FIRST = "first.json"
+TRIES = 4
+
+
+def installer_page(group: str) -> str:
+    """The settings of an installer page (Calamares' "netinstall") that offers the sets of a group. build/02-packages.sh writes them out."""
+    title = {"developer": "Developer pack", "designer": "Designer pack"}[group]
+    words = "Tick what you want; it is downloaded after the first start. Leave the boxes empty to go on without."      # the page has room for one line
+    lines = ["---", "required: false", "groupsUrl: local", "label:", f"    sidebar: {json.dumps(title)}", f"    title: {json.dumps(words)}", "groups:",
+             f"  - name: {json.dumps('Everything')}", f"    description: {json.dumps(f'About {ALL[group]} MB to download')}",
+             "    selected: false", "    critical: false", "    expanded: true", "    packages:"]
+    for s in SETS.values():
+        if s.group == group:
+            lines += [f"      - name: {json.dumps(s.title)}", f"        description: {json.dumps(f'{s.about} · about {s.download} MB')}"]
+    return "\n".join(lines) + "\n"
+
+
+def chosen(operations: list) -> list[str]:
+    """The sets behind what those pages leave for the installer's jobs: a list of {"install" or "try_install": [title or {"name": title}]}."""
+    keys, found = {s.title: k for k, s in SETS.items() if s.group in ("developer", "designer")}, []
+    for op in operations or []:
+        for kind in ("install", "try_install"):
+            for item in op.get(kind) or []:
+                name = keys.get(item.get("name") if isinstance(item, dict) else item)
+                if name and name not in found:
+                    found.append(name)
+    return found
+
+
+def first_list(folder: Path = FOLDER) -> dict:
+    """{"names", "tries": how often a set was tried}; {} when nothing is left to fetch."""
+    try:
+        found = json.loads((folder / FIRST).read_text())
+        names = [n for n in found["names"] if n in SETS]
+        return {"names": names, "tries": dict(found.get("tries", {}))} if names else {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def online() -> bool:
+    import socket
+    try:
+        socket.create_connection(("deb.debian.org", 80), 8).close()
+        return True
+    except OSError:
+        return False
+
+
+def first(folder: Path = FOLDER, net=online, have=installed, go=None) -> int:
+    """Fetch what was chosen in the installer: everything together, and one by one when that does not work, so that one set that can't be
+    had doesn't keep the others away. Called by the timer until the list is gone."""
+    todo = first_list(folder)
+    if not todo:
+        (folder / FIRST).unlink(missing_ok=True)
+        return 0
+    if not net() or busy(folder):
+        return 0
+
+    def started(names: list[str]) -> None:
+        write(folder / WANTED.name, json.dumps({"names": names, "on": True, "first": True}))
+        subprocess.run(["systemctl", "start", UNIT])                 # comes back when the work is done
+
+    go = go or started
+    names, tries = [n for n in todo["names"] if not have(n)], todo["tries"]
+    if len(names) > 1 and not tries:
+        go(names)
+        names = [n for n in names if not have(n)]
+    for n in list(names):
+        go([n])
+        tries[n] = tries.get(n, 0) + 1
+        if have(n) or tries[n] >= TRIES:
+            names.remove(n)
+        write(folder / FIRST, json.dumps({"names": names, "tries": tries}))
+    if not names:
+        (folder / FIRST).unlink(missing_ok=True)
+    return 0
+
+
 def check(names: list[str]) -> list[str]:
     if not names or any(n not in SETS for n in names):
         raise ValueError("There is no such set of programs.")
@@ -331,6 +428,8 @@ def size(names: list[str]) -> int:
 
 def main() -> int:
     os.umask(0o022)
+    if "--first" in sys.argv:
+        return first()
     try:
         wanted = json.loads(WANTED.read_text())
         names, on = check(wanted["names"]), bool(wanted["on"])
@@ -339,6 +438,8 @@ def main() -> int:
         return 1
     WANTED.unlink(missing_ok=True)
     work = Work(names, on)
+    if wanted.get("first"):
+        work.tell(first=True)
     try:
         (work.add if on else work.remove)(names)
     except (Trouble, RuntimeError, OSError, subprocess.SubprocessError) as e:

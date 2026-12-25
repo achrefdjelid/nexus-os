@@ -88,9 +88,9 @@ DEVICES = {"computer": "desk", "drive-harddisk": "disk", "drive-removable-media"
 MIMES = {
     "text-x-generic": ("", "doc", 0), "text-plain": ("", "doc", 0), "application-octet-stream": ("", "none", 0), "unknown": ("", "none", 0), "empty": ("", "none", 0), "application-x-zerosize": ("", "none", 0),
     "application-pdf": ("PDF", "Reader", 3), "x-office-document": ("DOC", "doc", 1), "x-office-spreadsheet": ("XLS", "grid", 2), "x-office-presentation": ("PPT", "slides", 3), "application-epub+zip": ("EPUB", "Reader", 4),
-    "application-rtf": ("RTF", "doc", 1), "text-csv": ("CSV", "grid", 2), "text-markdown": ("MD", "doc", 0), "text-html": ("HTML", "Browser", 3), "text-css": ("CSS", "code", 1), "text-x-script": ("SH", "Terminal", 0),
-    "text-x-python": ("PY", "code", 1), "application-javascript": ("JS", "code", 3), "application-json": ("JSON", "code", 0), "application-xml": ("XML", "code", 0), "text-x-csrc": ("C", "code", 1), "text-x-c++src": ("C++", "code", 1),
-    "text-x-java": ("JAVA", "code", 3), "application-x-php": ("PHP", "code", 4), "image-x-generic": ("", "Images", 2), "audio-x-generic": ("AUDIO", "music", 4), "video-x-generic": ("VIDEO", "film", 3),
+    "application-rtf": ("RTF", "doc", 1), "text-csv": ("CSV", "grid", 2), "text-markdown": ("MD", "doc", 0), 
+    
+    "image-x-generic": ("", "Images", 2), "audio-x-generic": ("AUDIO", "music", 4), "video-x-generic": ("VIDEO", "film", 3),
     "package-x-generic": ("ZIP", "zip", 2), "application-vnd.debian.binary-package": ("DEB", "Store", 3), "font-x-generic": ("", "letters", 0), "application-x-executable": ("", "Settings", 0),
     "application-certificate": ("KEY", "key", 2), "application-x-cd-image": ("ISO", "disc", 0), "text-calendar": ("", "Calendar", 3), "text-vcard": ("VCF", "person", 1), "application-x-subrip": ("SRT", "doc", 0),
 }
@@ -164,6 +164,12 @@ class Material:
             a.rect(32 - wide / 2, 41, wide, 14, 7, self.tag(a, hue))
             icons.word(a, text, 32, 51.300, 9.600, self.label)
         return a
+
+    def language(self, text, top, foot):
+        """A source file: the sheet of this template with the square of its language, in the same colour everywhere."""
+        a = Pen()
+        self.sheet(a, 1)
+        return icons.badge(a, text, top, foot, 16)
 
 
 class Clear(Material):
@@ -519,6 +525,9 @@ def draw(name: str) -> None:
     for ident, (text, sign, hue) in MIMES.items():
         for other in (ident, *icons.ALIASES.get(ident, ())):
             put("mimetypes", other, m.file(text, sign, hue))
+    for ident, look in icons.LANGS.items():
+        for other in (ident, *icons.ALIASES.get(ident, ())):
+            put("mimetypes", other, m.language(*look))
     (root / "index.theme").write_text(
         f"[Icon Theme]\nName=Ashref {name}\nComment=The icons of the template {name} of Ashref OS\nInherits=Ashref,Adwaita,hicolor\nDirectories={','.join('scalable/' + k for k in KINDS)}\n" +
         "".join(f"\n[scalable/{k}]\nContext={c}\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\n" for k, c in KINDS.items()))

@@ -1,0 +1,12 @@
+[Unit]
+Description=Fetch the programs that were chosen in the installer
+Documentation=file:/usr/share/doc/ashref-desktop/ARCHITECTURE.md
+After=network-online.target
+ConditionPathExists=/var/lib/ashref/sets/first.json
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/usr/lib/ashref
+ExecStart=/usr/bin/python3 -m ashref.core.sets --first
+TimeoutStartSec=infinity

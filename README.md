@@ -35,7 +35,9 @@ and the image. A computer on 4.4.0 or newer goes on with its normal updates; one
 
 New in 4.3: everything you copied (Super + V), what each application may reach, VS Code and many others in the Store, and a focus mode.
 
-![Four fingers show the open windows, the Control Center by night, Settings, and adding applications to a workspace](docs/screenshots/new-4.6.jpg)
+![The boot menu, the start screen, icons for source code, and the programs offered for a C file](docs/screenshots/new-4.6.1.jpg)
+
+New in 4.6.1: the programs you choose open your files, everything has a readable size on a small laptop, the PDF reader can present, the start has a new face, and the installer offers packs for developers and designers.
 
 New in 4.6: lighter and smoother everywhere, larger Settings, a screen recorder with a choice of speed and quality, and the weather of the place you are at.
 
@@ -59,16 +61,16 @@ Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg))
 
 ## Try it
 
-Download `ashref-os-4.6.0-amd64.iso` (1.7 GB) and `ashref-os-4.6.0-amd64.iso.sha256` from the
-[4.6.0 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.6.0), or [build the image yourself](#build-it-yourself). Check the download
+Download `ashref-os-4.6.1-amd64.iso` (1.7 GB) and `ashref-os-4.6.1-amd64.iso.sha256` from the
+[4.6.1 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.6.1), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c ashref-os-4.6.0-amd64.iso.sha256
+sha256sum -c ashref-os-4.6.1-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
-where every test ran; the image is an ordinary BIOS/UEFI ISO, but VirtualBox, VMware and others were not tried.
+where every test ran; the image is an ordinary BIOS/UEFI ISO, VirtualBox needs the *safe graphics* entry of the boot menu, VMware and others were not tried.
 Run the commands in the folder that holds the image. On a host with less than 8 GB of
 memory use `-m 2200`, which is what the tests ran with:
 
@@ -77,7 +79,7 @@ qemu-img create -f qcow2 ashref.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.6.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.6.1-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -85,7 +87,7 @@ surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with 
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.6.0-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.6.1-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `ashref` and its password is `live` (asked for by

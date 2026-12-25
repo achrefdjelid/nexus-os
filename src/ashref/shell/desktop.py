@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ..core import fileops, launchers, looks, motion, places, theme, ui
+from ..core import fileops, launchers, looks, motion, openers, places, theme, ui
 from ..core.ui import Gdk, Gio, GLib, Graphene, Gsk, Gtk, box
 from . import glass, pins, widgets
 from .icons import Field, Icon
@@ -119,7 +119,10 @@ class Desktop(Gtk.Window):
             if info:
                 self.shell.launch(info)
                 return
-        self.shell.open_uri(path.as_uri())
+        try:
+            openers.launch(Gio.File.new_for_path(str(path)), self.get_display().get_app_launch_context())
+        except GLib.Error as e:
+            self.shell.notifications.post(f"Couldn't open {path.name}", e.message, "dialog-warning-symbolic")
 
     def dispose_desktop(self):
         self.off()
@@ -297,7 +300,7 @@ class Desktop(Gtk.Window):
             if p.suffix == ".desktop" and (info := Gio.DesktopAppInfo.new_from_filename(str(p)) if hasattr(Gio, "DesktopAppInfo") else None):
                 name, icon = info.get_display_name(), info.get_icon()
             if icon is None:
-                icon = Gio.content_type_get_icon("inode/directory" if p.is_dir() else Gio.content_type_guess(p.name, None)[0])
+                icon = Gio.content_type_get_icon("inode/directory" if p.is_dir() else openers.type_of(Gio.File.new_for_path(str(p))) if p.is_file() and not p.stat().st_size else Gio.content_type_guess(p.name, None)[0])
             child = self.add_icon(name, icon, p)
             if (Gio.content_type_guess(p.name, None)[0] or "").startswith("image/") and p.is_file():
                 self.preview(p, child.image)
@@ -438,7 +441,7 @@ class Desktop(Gtk.Window):
                 return self.show_menu(parts, x, y)
             self.icons.only(target)
             parts = [[("Open the trash", lambda: self.open(None))], [("Hide this icon", lambda: sh.settings.set("desktop.trash", False))]] if p is None else \
-                [[("Open", lambda: self.open(p)), ("Show in Files", lambda: sh.spawn(["ashref-app", "files", str(self.folder)]))], [("Rename…", lambda: GLib.timeout_add(180, lambda: self.rename(p) or False)), ("Move to trash", lambda: self.to_trash([p]))]]
+                [[("Open", lambda: self.open(p)), *([] if p.is_dir() else [("Open with…", lambda: sh.spawn(["ashref-app", "openwith", str(p)]))]), ("Show in Files", lambda: sh.spawn(["ashref-app", "files", str(self.folder)]))], [("Rename…", lambda: GLib.timeout_add(180, lambda: self.rename(p) or False)), ("Move to trash", lambda: self.to_trash([p]))]]
         else:
             parts = [[("New folder", lambda: self.make(fileops.new_folder)), ("New text file", lambda: self.make(fileops.new_file))],
                      [("Open in Files", lambda: sh.spawn(["ashref-app", "files", str(self.folder)])), ("Open terminal here", lambda: sh.spawn(["ashref-app", "terminal", f"--cwd={self.folder}"]))],

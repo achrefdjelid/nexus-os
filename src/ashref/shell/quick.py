@@ -162,6 +162,10 @@ class Quick(Overlay):
             parts = [self.section("Sound and brightness", "sound", box(self.volume, self.lights, self.mic, spacing=10, css=("columns",)), self.device, self.silent)]
         else:
             parts = [self.section("Sound", "sound", self.volume, self.device, self.mic, self.silent), self.section("Brightness", "display", self.lights)]
+        self.percent = label("", ("tnum", "small"), width_chars=6, xalign=0.5)
+        parts.append(box(Gtk.Image(icon_name="zoom-fit-best-symbolic", margin_start=10, margin_end=4), label("Size of everything", hexpand=True),
+                         button("zoom-out-symbolic", tip="Smaller (Super + −)", click=lambda: self.resize_all("size-down"), css=("flat", "circular")), self.percent,
+                         button("zoom-in-symbolic", tip="Larger (Super + +)", click=lambda: self.resize_all("size-up"), css=("flat", "circular")), spacing=6, css=("cc-section", "cc-size")))
         self.light_rows: dict[str, tuple] = {}
         self.battery = label(self.beneath(), ("small", "dim"), hexpand=True)
         self.head = box(spacing=10)
@@ -204,6 +208,8 @@ class Quick(Overlay):
         self.scroll.get_vadjustment().set_value(0)
         page = self.shell.settings_page
         ui.clear(self.head)
+        if old := self.battery.get_parent():          # the button it stood on may still be about
+            old.remove(self.battery)
         who = Gtk.Button(css_classes=["hub-account"], has_frame=False, hexpand=True, tooltip_text="Your account",
                          child=box(account.avatar(34), box(label(account.name(), "rt", ellipsize=Pango.EllipsizeMode.END, max_width_chars=18), self.battery, vertical=True, valign=Gtk.Align.CENTER), spacing=10))
         who.connect("clicked", lambda *_: (self.close_panel(), page("account")))
@@ -249,6 +255,11 @@ class Quick(Overlay):
             self.grid.attach(t, i % n, i // n, n - i % n if n < 4 and i == len(tiles) - 1 else 1, 1)
         self.load()
         ui.run_async(lambda: system.audio("source"), self.load_mic)
+
+    def resize_all(self, action: str):
+        """The panel goes first: it is about to change its own size."""
+        self.close_panel()
+        GLib.timeout_add(260, lambda: self.shell.do(action) or False)
 
     def toggle_wifi(self):
         st = self.shell.status
@@ -324,6 +335,8 @@ class Quick(Overlay):
         self.send.show_state(False, "To a phone")
         self.film.show_state(bool(self.shell.recorder.now), "Stop" if self.shell.recorder.now else "The screen")
         self.assist.show_state(False, "Ask something")
+        if at := self.monitor or self.shell.focused_monitor():
+            self.percent.set_label(f"{round(at.get_scale() * 100)} %")
         a = st.audio
         for w in (self.volume, self.device):
             w.set_visible(a is not None)

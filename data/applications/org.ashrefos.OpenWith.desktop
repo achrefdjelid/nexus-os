@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Open with
+Comment=Choose the application that opens a file
+Exec=ashref-app openwith %f
+Icon=org.ashrefos.Files
+NoDisplay=true
+StartupWMClass=org.ashrefos.OpenWith
+Terminal=false

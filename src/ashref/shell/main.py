@@ -12,7 +12,7 @@ import psutil
 
 from . import layer  # noqa: F401  (must come first: loads the layer-shell library before GTK)
 from . import glass
-from ..core import account, brightness, focus, fonts, forms, glprobe, guard, iconset, localai, motion, paths, plugins, rates, recording, snapshots, system, ui, usage, wfconfig
+from ..core import account, brightness, focus, fonts, forms, glprobe, guard, iconset, localai, motion, paths, plugins, rates, recording, sizes, snapshots, system, ui, usage, wfconfig
 from ..core.reminders import Reminders
 from ..core.config import Settings
 from ..core.log import setup
@@ -52,7 +52,7 @@ XML = f"""<node><interface name="{BUS}">
 </interface></node>"""
 PANELS = {"launcher": Launcher, "apps": Apps, "quick": Quick, "center": Center, "clipboard": Clipboard, "assistant": Assistant,
           "power-menu": PowerMenu, "shortcuts": Shortcuts}
-WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "display.fast", "power.screen_off_after")
+WAYFIRE_KEYS = ("appearance.", "motion.", "workspaces.", "input.", "display.outputs", "display.fast", "display.size", "power.screen_off_after")
 BAR_IN_PLACE = ("bar.labels", "top.apps", "side.places")      # settings the taskbar takes up without being built again
 SIGNOUT = "ashref-session.target"
 
@@ -72,6 +72,7 @@ class Shell(Adw.Application):
         self.app_monitor = ui.Gio.AppInfoMonitor.get()
         self.app_monitor.connect("changed", self.apps_changed)
         self.desktops: dict = {}
+        self.sized, self.pixels, self.wide = -9.0, {}, {}                  # when a size was last chosen, the pixels of each display, and the room it had when its bars were built
         self.sides: dict = {}
         self.struts: dict = {}
         self.dimmers: dict = {}
@@ -220,6 +221,9 @@ class Shell(Adw.Application):
         for m in [m for m in self.dimmers if m not in current]:
             self.dimmers.pop(m).destroy()
         for m in current:
+            if m not in self.wide:
+                m.connect("notify::geometry", self.display_resized)
+            self.wide[m] = m.get_geometry().width, m.get_geometry().height
             if m not in self.desktops:
                 self.desktops[m] = Desktop(self, m, primary=m is main)
                 self.desktops[m].present()
@@ -242,8 +246,17 @@ class Shell(Adw.Application):
                     strut.present()
         self.apply_dimming()
         ui.run_async(brightness.find_monitors)              # which displays take brightness commands
+        GLib.timeout_add(300, self.fit_displays)
         GLib.timeout_add(1500, self.faster_displays)
         return False
+
+    def display_resized(self, m, _spec):
+        """Another resolution or scale: the bars are measured against the display, so they are built again."""
+        at = m.get_geometry()
+        if m in self.connected() and self.wide.get(m) != (at.width, at.height):
+            if self.bar_timer:
+                GLib.source_remove(self.bar_timer)
+            self.bar_timer = GLib.timeout_add(350, self.bars_changed)
 
     def bars_changed(self):
         """Several settings may change at once: build the taskbars again only once."""
@@ -286,6 +299,34 @@ class Shell(Adw.Application):
                     s.set("display.fast", {k: v for k, v in s.get("display.fast").items() if k != n["name"]})
         ui.run_async(system.outputs, found, lambda e: self.log.info("display modes: %s", e))
         return False
+
+    def fit_displays(self) -> bool:
+        """A display that was plugged in gets the size that suits it (core/sizes.py), unless somebody chose one."""
+        s = self.settings
+        want = s.get("display.size") | sizes.plan(sizes.connected(), s.get("display.outputs"))
+        if want != s.get("display.size"):
+            s.set("display.size", want)
+        return False
+
+    def resize_all(self, by: int, monitor=None) -> float:
+        """Everything on a display one step larger (1) or smaller (-1), or in the size that suits it (0). Returns the new scale."""
+        s, m = self.settings, monitor or self.focused_monitor() or self.connected()[0]
+        name, at, now = m.get_connector(), m.get_geometry(), self.scale_of(m)
+        # A display takes a moment to change; until it has, GTK's numbers belong to the size before.
+        if time.monotonic() - self.sized > 2.5 or name not in self.pixels:
+            self.pixels[name] = round(at.width * m.get_scale()), round(at.height * m.get_scale())
+        elif time.monotonic() - self.sized < 0.4:
+            return now                             # the key bounced, or was held while the picture stood still
+        self.sized = time.monotonic()
+        outs = {k: dict(v) for k, v in s.get("display.outputs").items()}
+        mine = outs.setdefault(name, {})
+        if by:
+            now = mine["scale"] = sizes.step(now, by, *self.pixels[name])
+        else:
+            mine.pop("scale", None)
+            now = s.get("display.size").get(name, 1.0)
+        s.set("display.outputs", {k: v for k, v in outs.items() if v})
+        return now
 
     def choose_mode(self, name: str, mode: str):
         outs = self.settings.get("display.outputs")
@@ -384,9 +425,17 @@ class Shell(Adw.Application):
 
     def look_changed(self) -> bool:
         self.look_due = 0
-        wfconfig.write(self.settings, self.software, testing=paths.testing())
+        back = tuple(m.get_connector() for m in self.connected() if m.get_scale() > 1.0 and self.scale_of(m) == 1.0)
+        wfconfig.write(self.settings, self.software, testing=paths.testing(), through=back)
+        if back:
+            GLib.timeout_add(450, lambda: wfconfig.write(self.settings, self.software, testing=paths.testing()) and False)
         self.apply_desktop()
         return False
+
+    def scale_of(self, monitor) -> float:
+        """The scale the settings give a display; GTK may still have the one before it."""
+        s, name = self.settings, monitor.get_connector()
+        return (s.get("display.outputs").get(name) or {}).get("scale") or s.get("display.size").get(name, 1.0)
 
     def dress_login(self) -> bool:
         """The login screen follows the template."""
@@ -428,7 +477,7 @@ class Shell(Adw.Application):
             self.unit("start" if s.get(key) else "stop", name)
 
     def apply_night_light(self):
-        self.unit("restart" if self.settings.get("display.night_light") else "stop", "ashref-night-light.service")
+        self.unit("reload-or-restart" if self.settings.get("display.night_light") else "stop", "ashref-night-light.service")
 
     # -- D-Bus
     def called(self, _b, _s, _p, _i, method, params, inv):
@@ -533,6 +582,9 @@ class Shell(Adw.Application):
             self.toggle(action)
         elif action.startswith("volume-") or action == "mic-mute":
             self.change_volume(action)
+        elif action in ("size-up", "size-down", "size-auto"):
+            new = self.resize_all({"size-up": 1, "size-down": -1}.get(action, 0))
+            GLib.timeout_add(700, lambda: self.osd.flash("zoom-in-symbolic", min(100, round(new / sizes.STEPS[-1] * 100)), f"{round(new * 100)} %") or False)
         elif action.startswith("brightness-"):
             here = self.focused_monitor()
             entry = next((e for e in self.lights() if e["kind"] == "backlight"), None) or next((e for e in self.lights() if here and e["id"] == here.get_connector()), None)

@@ -3,8 +3,8 @@ set -e
 [ "$1" = remove ] || [ "$1" = upgrade ] || exit 0
 find /usr/lib/ashref -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 [ "$1" != remove ] || rm -f /etc/apt/apt.conf.d/53ashref-automatic
-if [ "$1" = remove ] && [ -d /run/systemd/system ]; then systemctl stop ashref-extras.timer ashrefd.service || true; fi
-[ "$1" != remove ] || systemctl disable ashref-extras.timer ashref-restore.service >/dev/null 2>&1 || true
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then systemctl stop ashref-extras.timer ashref-firstsets.timer ashrefd.service || true; fi
+[ "$1" != remove ] || systemctl disable ashref-extras.timer ashref-firstsets.timer ashref-restore.service >/dev/null 2>&1 || true
 # pam-auth-update must be told before the profiles disappear, or the sign-in rules would name a profile that is gone.
 if [ "$1" = remove ] && command -v pam-auth-update >/dev/null; then
   pam-auth-update --package --remove ashref-faillock-preauth ashref-faillock ashref-faillock-reset ashref-faillock-tally || true

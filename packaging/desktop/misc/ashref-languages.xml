@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Source files that the shared list of file types does not know, or takes for something else (.ts for a translation, .tsx for a map of tiles). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-typescript">
+    <comment>TypeScript source code</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.ts"/>
+    <glob pattern="*.mts"/>
+    <glob pattern="*.cts"/>
+  </mime-type>
+  <mime-type type="text/x-jsx">
+    <comment>React source code</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.jsx"/>
+    <glob pattern="*.tsx"/>
+  </mime-type>
+  <mime-type type="text/x-swift">
+    <comment>Swift source code</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.swift"/>
+  </mime-type>
+  <mime-type type="text/x-r">
+    <comment>R source code</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.R" case-sensitive="true"/>
+    <glob pattern="*.Rmd"/>
+  </mime-type>
+  <mime-type type="text/x-asm">
+    <comment>Assembly source code</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.asm"/>
+    <glob pattern="*.s" case-sensitive="true"/>
+    <glob pattern="*.S" case-sensitive="true"/>
+    <glob pattern="*.nasm"/>
+  </mime-type>
+  <mime-type type="text/x-vue">
+    <comment>Vue component</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.vue"/>
+    <glob pattern="*.svelte"/>
+  </mime-type>
+  <mime-type type="text/x-less">
+    <comment>Less style sheet</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.less"/>
+  </mime-type>
+  <mime-type type="text/x-dockerfile">
+    <comment>Dockerfile</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="Dockerfile"/>
+    <glob pattern="Containerfile"/>
+    <glob pattern="*.dockerfile"/>
+  </mime-type>
+  <mime-type type="text/x-zig">
+    <comment>Zig source code</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.zig"/>
+  </mime-type>
+  <mime-type type="text/x-ini">
+    <comment>Settings file</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.ini"/>
+    <glob pattern="*.cfg"/>
+    <glob pattern="*.conf"/>
+    <glob pattern="*.env"/>
+    <glob pattern=".env"/>
+    <glob pattern=".editorconfig"/>
+    <glob pattern=".gitconfig"/>
+  </mime-type>
+  <mime-type type="application/x-bat">
+    <comment>Windows command file</comment>
+    <glob pattern="*.cmd"/>
+  </mime-type>
+  <mime-type type="text/x-c++src">
+    <comment>C++ source code</comment>
+    <glob pattern="*.ino"/>
+  </mime-type>
+  <mime-type type="application/json">
+    <comment>JSON</comment>
+    <glob pattern="*.jsonc"/>
+    <glob pattern="*.json5"/>
+  </mime-type>
+  <mime-type type="text/vnd.trolltech.linguist">
+    <glob-deleteall/>
+  </mime-type>
+  <mime-type type="application/x-tiled-tsx">
+    <glob-deleteall/>
+  </mime-type>
+</mime-info>

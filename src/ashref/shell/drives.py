@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from ..core.ui import Gio, GLib
 
-SETTLE = 700                           # milliseconds in which the parts of one drive turn up
+SETTLE = 250                           # milliseconds in which the other parts of a drive turn up, once the first can be used
 
 
 def size_of(root: Gio.File) -> str:
@@ -20,8 +20,10 @@ def size_of(root: Gio.File) -> str:
 class Drives:
     def __init__(self, shell):
         self.shell, self.notes = shell, []          # (the drive, its volumes, its mounts, the notification about it)
-        self.fresh: dict[object, list] = {}
+        self.fresh: dict[object, dict] = {}         # drives whose parts are being made available
+        self.first: dict[object, object] = {}       # the note that a drive is there, until what is on it is known
         self.monitor = Gio.VolumeMonitor.get()
+        self.monitor.connect("drive-connected", lambda _m, d: self.seen(d))
         self.monitor.connect("volume-added", lambda _m, v: self.added(v))
         for sig in ("volume-removed", "drive-disconnected"):
             self.monitor.connect(sig, lambda _m, _v: GLib.timeout_add(150, self.removed) and None)
@@ -32,42 +34,54 @@ class Drives:
         drive = volume.get_drive()
         return drive is not None and (drive.is_removable() or drive.is_media_removable()) and (volume.can_mount() or volume.get_mount() is not None)
 
+    def seen(self, drive):
+        """Said at once, because reading what is on a slow stick can take a few seconds."""
+        if self.shell.settings.get("drives.plugged") == "nothing" or not (drive.is_removable() or drive.is_media_removable()) or drive in self.first:
+            return
+        if not drive.has_media() and drive.is_media_check_automatic():
+            return                             # a card reader without a card
+        self.first[drive] = self.shell.notifications.post(drive.get_name(), "Plugged in. Reading what is on it…", "drive-removable-media-symbolic", sure=True)
+
     def added(self, volume):
         if self.shell.settings.get("drives.plugged") == "nothing" or not self.wanted(volume):
             return
         drive = volume.get_drive()
-        if drive not in self.fresh:
-            self.fresh[drive] = []
-            GLib.timeout_add(SETTLE, lambda: self.mount(drive, self.fresh.pop(drive)) and False)
-        self.fresh[drive].append(volume)
+        round_ = self.fresh.setdefault(drive, {"volumes": [], "ready": [], "locked": [], "left": 0, "due": 0})
+        round_["volumes"].append(volume)
+        round_["left"] += 1
 
-    def mount(self, drive, volumes: list):
-        left, ready, locked = [len(volumes)], [], []
-
-        def one(volume, problem=None):
+        def one(problem=None):
             mount = volume.get_mount()
             if mount is not None:
-                ready.append(mount)
+                round_["ready"].append(mount)
             elif problem is not None:
-                locked.append((volume, problem))
-            left[0] -= 1
-            if not left[0]:
-                self.tell(drive, volumes, ready, locked)
+                round_["locked"].append((volume, problem))
+            round_["left"] -= 1
+            if round_["due"]:
+                GLib.source_remove(round_["due"])
+            round_["due"] = 0 if round_["left"] else GLib.timeout_add(SETTLE, end)
 
-        def done(volume, res):
+        def end():
+            if self.fresh.get(drive) is round_:
+                del self.fresh[drive]
+            self.tell(drive, round_["volumes"], round_["ready"], round_["locked"])
+            return False
+
+        def done(v, res):
             try:
-                volume.mount_finish(res)
-                one(volume)
+                v.mount_finish(res)
+                one()
             except GLib.Error as e:
-                one(volume, e)
-        for v in volumes:
-            if v.get_mount() is not None:
-                one(v)
-            else:                              # without anything to ask with: an encrypted drive answers with an error, and Files asks for the password
-                v.mount(Gio.MountMountFlags.NONE, None, None, done)
+                one(e)
+        if volume.get_mount() is not None:
+            one()
+        else:                                  # without anything to ask with: an encrypted drive answers with an error, and Files asks for the password
+            volume.mount(Gio.MountMountFlags.NONE, None, None, done)
 
     def tell(self, drive, volumes: list, ready: list, locked: list):
         s, post = self.shell.settings, self.shell.notifications.post
+        if (first := self.first.pop(drive, None)) is not None:
+            self.shell.notifications.close(first, 3)
         away = ("Safely remove", lambda: self.eject(drive, volumes, ready))
         if ready:
             first = ready[0]
@@ -107,7 +121,9 @@ class Drives:
 
     def removed(self) -> bool:
         """Gone: a message that offers to open it would lead nowhere. The objects of a drive outlive it, so what is still there is asked for."""
-        there = self.monitor.get_volumes()
+        there, drives = self.monitor.get_volumes(), self.monitor.get_connected_drives()
+        for d in [d for d in self.first if d not in drives]:
+            self.shell.notifications.close(self.first.pop(d), 3)
         for entry in [e for e in self.notes if not any(v in there for v in e[1])]:
             self.notes.remove(entry)
             self.shell.notifications.close(entry[2], 3)

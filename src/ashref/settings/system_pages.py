@@ -13,7 +13,7 @@ import pwd
 import subprocess
 from pathlib import Path
 
-from ..core import autologin, fileops, glprobe, paths, security, system, updates, validate
+from ..core import autologin, fileops, glprobe, openers, paths, security, system, updates, validate
 from ..core.backup import Backup, BackupError
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, box, button, label, run_async
 from .widgets import Page, Rows, action, choice_row, info, note, secret_entry
@@ -241,7 +241,8 @@ class Security(Page):
 
 
 # -------------------------------------------------------------------------------------------------------------- apps
-DEFAULTS = [("Web browser", "x-scheme-handler/https", ["x-scheme-handler/http", "text/html"]), ("Text editor", "text/plain", []), ("Images", "image/jpeg", ["image/png", "image/webp", "image/gif"]),
+DEFAULTS = [("Web browser", "x-scheme-handler/https", ["x-scheme-handler/http", "text/html"]), ("Text", "text/plain", ["text/x-log"]), ("Source code", "text/x-csrc", list(openers.CODE)),
+            ("PDF documents", "application/pdf", []), ("Images", "image/jpeg", ["image/png", "image/webp", "image/gif"]),
             ("Video", "video/mp4", ["video/webm", "video/x-matroska"]), ("Music", "audio/mpeg", ["audio/flac", "audio/ogg"]), ("Files", "inode/directory", []),
             ("Archives", "application/zip", ["application/x-tar", "application/x-7z-compressed"])]
 AUTOSTART = paths.CONFIG.parent / "autostart"
@@ -251,7 +252,7 @@ class Apps(Page):
     def build(self):
         g = self.group("Default applications", "Which app opens each kind of file or link")
         for title, mime, also in DEFAULTS:
-            apps = Gio.AppInfo.get_all_for_type(mime)
+            apps = openers.suitable(mime)
             if not apps:
                 continue
             row = choice_row(title, [a.get_display_name() for a in apps])
@@ -261,8 +262,7 @@ class Apps(Page):
                 row.set_selected(ids.index(current.get_id()))
             def chosen(r, _p, apps=apps, mime=mime, also=also):
                 try:
-                    for m in [mime, *also]:
-                        apps[r.get_selected()].set_as_default_for_type(m)
+                    openers.always(apps[r.get_selected()], mime, *also)
                 except GLib.Error as e:
                     self.app.error("Couldn't change the default", e)
             row.connect("notify::selected", chosen)

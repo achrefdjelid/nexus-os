@@ -39,7 +39,41 @@ class Sets(unittest.TestCase):
             self.assertRegex(name, r"^[a-z]+$")
             for p in s.packages:
                 self.assertRegex(p, r"^[a-z0-9][a-z0-9.+-]+$")
-        self.assertEqual(set(sets.DEVELOPER), {"git", "vscode", "docker", "python", "node", "cpp"})
+        self.assertLessEqual({"git", "github", "vscode", "codeblocks", "docker", "python", "node", "cpp"}, set(sets.DEVELOPER))
+        self.assertLessEqual({"gimp", "inkscape", "krita", "blender"}, set(sets.DESIGNER))
+        self.assertEqual(len({s.title for s in sets.SETS.values()}), len(sets.SETS))       # the installer knows a set by its title
+
+    def test_the_installers_choice_becomes_a_list_for_the_first_start(self):
+        for group, names in (("developer", sets.DEVELOPER), ("designer", sets.DESIGNER)):
+            page = sets.installer_page(group)
+            self.assertIn("groupsUrl: local", page)
+            self.assertIn("required: false", page)
+            for n in names:
+                self.assertIn(f'- name: "{sets.SETS[n].title}"', page)
+        self.assertEqual(sets.chosen([{"source": "x", "try_install": ["Python", {"name": "GIMP"}, "rm -rf /"]}, {"install": ["Python", "NVIDIA driver"]}]), ["python", "gimp"])
+        self.assertEqual(sets.chosen(None), [])
+
+    def test_what_was_chosen_is_fetched_until_it_is_there(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            at, have, asked, bad = Path(tmp), set(), [], {"krita"}
+
+            def go(names):
+                asked.append(list(names))
+                if not bad & set(names):
+                    have.update(names)
+            run = lambda net=True: sets.first(at, net=lambda: net, have=have.__contains__, go=go)          # noqa: E731
+            run()
+            self.assertEqual(asked, [])
+            (at / sets.FIRST).write_text(json.dumps({"names": ["git", "krita", "nothing"]}))
+            run(net=False)
+            self.assertEqual(asked, [])                                                        # without a network it only waits
+            run()
+            self.assertEqual(asked, [["git", "krita"], ["git"], ["krita"]])                    # one that can't be had keeps nobody away
+            self.assertEqual(sets.first_list(at)["names"], ["krita"])
+            for _ in range(sets.TRIES):
+                run()
+            self.assertFalse((at / sets.FIRST).exists())                                       # and is given up in the end
+            self.assertEqual(asked.count(["krita"]), sets.TRIES)
 
     def test_only_known_sets_are_accepted(self):
         self.assertEqual(sets.check(["git", "git", "node"]), ["git", "node"])

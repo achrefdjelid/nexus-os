@@ -22,7 +22,7 @@ fi
 # The Brave browser: its key, unless Brave's own package has brought it, and the job that installs the browser once.
 key=/usr/share/keyrings/brave-browser-archive-keyring.gpg
 [ -s "$key" ] || install -Dm644 /usr/share/ashref/brave-browser-archive-keyring.gpg "$key"
-systemctl enable ashref-extras.timer >/dev/null 2>&1 || true
+systemctl enable ashref-extras.timer ashref-firstsets.timer >/dev/null 2>&1 || true
 systemctl enable ashref-restore.service >/dev/null 2>&1 || true
 install -d -m755 /var/lib/ashref /var/lib/ashref/sets        # ashref-sets writes here, the desktop watches it
 # Icons, file associations and boot splash
@@ -34,8 +34,11 @@ for theme in /usr/share/icons/hicolor /usr/share/icons/Ashref*; do gtk-update-ic
 update-desktop-database -q 2>/dev/null || true
 if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme ashref || true; fi
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
-if [ -n "$earlier" ] && command -v update-initramfs >/dev/null; then
-  # The start-up picture is read from the initramfs. Called from here, Debian does this once, at the end of the update.
+# The start-up picture is read from the initramfs, so a new one has to be put there.
+splash=$(cat /usr/share/plymouth/themes/ashref/* 2>/dev/null | sha256sum | cut -d" " -f1)
+if { [ -n "$earlier" ] || [ "$(cat /var/lib/ashref/splash 2>/dev/null)" != "$splash" ]; } && command -v update-initramfs >/dev/null; then
+  echo "$splash" > /var/lib/ashref/splash
+  # Called from here, Debian does this once, at the end of the update.
   update-initramfs -u || echo "ashref-desktop: the start-up picture was not renewed" >&2
 fi
 # Sign-in rules: count wrong passwords and pause the account after too many (/etc/security/ashref-faillock.conf).

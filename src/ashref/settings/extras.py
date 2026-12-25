@@ -317,6 +317,7 @@ class Developer(Page):
             note(self.group(), "Install Ashref OS first", "The live system forgets everything when it is switched off, so nothing can be added to it.", "dialog-information-symbolic")
         self.sets = SetsGroup(self.app, sets.DEVELOPER, "Developer pack", "Everything is optional. The programs come from the Debian archive, Visual Studio Code from Microsoft's own, and they are updated with the system.", "Install all")
         self.add(self.sets)
+        self.add(SetsGroup(self.app, sets.DESIGNER, "Designer pack", "For pictures, drawings, 3D, print and film. All of it is free and comes from the Debian archive.", "Install all"))
         g = self.docker = self.group("Docker")
         self.access = Adw.SwitchRow(title="Use Docker without sudo", subtitle="Whoever can do that can also change everything on this computer, so it asks for your password. It counts from your next sign-in.")
         self.access.connect("notify::active", self.set_access)

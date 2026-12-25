@@ -281,6 +281,8 @@ class Updates:
         self.check("a live system refuses to install it and says why", rc != 0 and "live system" in out, out)
         # From here on the system takes itself for an installed one, and asks for passwords as an installed one does.
         self.sh("mount -t tmpfs none /run/live; rm -f /etc/polkit-1/rules.d/10-ashref-live.rules /etc/sudoers.d/ashref-live; sleep 2")
+        # A snapshot links the files of /usr, but on the live system's overlay every link is a copy in memory. Too little room for one, then.
+        self.sh("free=$(df --output=avail -k /var | tail -1); [ $free -gt 2900000 ] && fallocate -l $((free - 2900000))K /var/tmp/qa-room; true")
         self.vm.click(*OFFER_IN_BAR)
         self.wait_for("a click on the button in the bar opens Settings", self.settings, 30)
         self.check("and takes the notification away", not self.notified(self.v(2), "available"), self.vm.shell()["notifications"])

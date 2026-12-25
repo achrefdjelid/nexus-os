@@ -20,7 +20,7 @@ GROUPS = [("Overview", "This computer at a glance", "go-home-symbolic", ["home"]
           ("Privacy", "Permissions, security, users", "ashref-privacy-symbolic", ["privacy", "security", "users"]),
           ("System", "Updates, snapshots, backup", "preferences-system-symbolic", ["updates", "snapshots", "backup", "services", "about"])]
 ALIASES = {"themes": "templates", "input": "keyboard", "bar": "taskbar", "focus": "notifications", "permissions": "privacy", "motion": "animations"}      # names that older shortcuts may still use
-TABS = {"driver": "Graphics", "developer": "Developer", "phone": "Phone", "desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "notifications": "Notifications", "updates": "Updates", "services": "Services", "about": "About"}   # short names
+TABS = {"driver": "Graphics", "developer": "Packs", "phone": "Phone", "desktop": "Desktop", "mouse": "Mouse", "power": "Power", "apps": "Applications", "search": "Search", "notifications": "Notifications", "updates": "Updates", "services": "Services", "about": "About"}   # short names
 
 
 def area_of(ident: str) -> int:

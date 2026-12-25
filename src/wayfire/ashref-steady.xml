@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<wayfire>
+    <plugin name="ashref-steady">
+        <_short>Steady windows</_short>
+        <_long>Corrections for how windows are moved and tiled</_long>
+        <category>Window Management</category>
+        <option name="restore" type="activator">
+            <_short>Give a tiled window its own size back</_short>
+            <default>none</default>
+        </option>
+    </plugin>
+</wayfire>

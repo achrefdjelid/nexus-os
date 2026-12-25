@@ -157,6 +157,7 @@ SCHEMA: dict[str, Opt] = {
     "input.left_handed": Opt(False),
     "input.gestures": Opt(True),             # three fingers on a touchpad: workspaces; on a touchscreen also all windows
     "display.outputs": Opt({}),
+    "display.size": Opt({}),                 # the scale that suits each display (core/sizes.py), used where none was chosen; written by the shell
     "display.primary": Opt(""),              # connector of the main display; "" is the first one
     "display.dim": Opt({}),                  # software dimming per connector, for screens without a brightness control
     "display.fastest": Opt(True),            # every display at the highest rate it offers, unless a mode was chosen for it

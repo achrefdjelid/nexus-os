@@ -861,7 +861,10 @@ class Scripts(unittest.TestCase):
         no_settings_needed = {"summary", "localecfg", "networkcfg", "hwclock", "initramfscfg"} | ours
         for step in steps:
             name = step.split("@")[0]
-            if "@" in step:
+            if name == "netinstall":                    # written by the build from the list in ashref.core.sets
+                self.assertIn(f"config:   netinstall-{step.split('@')[1]}.conf", text, step)
+                self.assertIn('netinstall-$group.conf', (ROOT / "build/02-packages.sh").read_text())
+            elif "@" in step:
                 self.assertIn(f"config:   {name}-{step.split('@')[1]}.conf", text, step)
                 self.assertIn(f"{name}-{step.split('@')[1]}", configured, step)
             elif name not in no_settings_needed:

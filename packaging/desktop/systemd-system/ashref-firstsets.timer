@@ -1,0 +1,12 @@
+[Unit]
+Description=Look whether programs that were chosen in the installer are still missing
+ConditionPathExists=/var/lib/ashref/sets/first.json
+ConditionPathExists=!/run/live/medium
+
+[Timer]
+OnActiveSec=40s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -340,3 +340,10 @@ progressbar > trough.empty > progress { all: unset; }
 .memo-key { min-width: 72px; min-height: 72px; padding: 0; }
 .memo-key.destructive-action { background-image: none; background-color: #d92d3a; color: #ffffff; }
 .memo-key.destructive-action image { color: #ffffff; }
+
+/* ---- Reader: a document on the whole screen, and its buttons ---- */
+window.slides { background: #000000; }
+.slides-bar { padding: 8px 14px; border-radius: 99px; background-color: rgba(24, 26, 30, 0.86); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.slides-bar label, .slides-bar button, .slides-bar button image { color: #ffffff; }
+.slides-bar button { background: none; box-shadow: none; border: none; min-width: 38px; min-height: 38px; padding: 0; }
+.slides-bar button:hover { background-color: rgba(255, 255, 255, 0.16); }

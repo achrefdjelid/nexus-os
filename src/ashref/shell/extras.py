@@ -25,7 +25,7 @@ class Extras:
     def __init__(self, shell):
         self.shell, self.before, self.told = shell, "", set()
         self.seen = {"sets": sets.state().get("time", 0), "ollama": ollama.state().get("time", 0)}
-        self.watches = []
+        self.watches, self.first = [], False
         for name, path in (("sets", sets.STATE), ("ollama", ollama.STATE)):
             watch = Gio.File.new_for_path(str(path)).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
             watch.connect("changed", lambda *_a, name=name: self.news(name))
@@ -37,6 +37,15 @@ class Extras:
     # -- installed or fetched while nobody looked
     def news(self, name: str):
         now = (sets if name == "sets" else ollama).state()
+        if name == "sets" and now.get("first") and now.get("on"):
+            names = [n for n in now.get("names", []) if n in sets.SETS]
+            if now.get("phase") == "download" and not self.first and names:
+                self.first = True
+                page = sets.SETS[names[0]].group
+                self.shell.notifications.post("Your programs are on the way", ", ".join(sets.SETS[n].title for n in names) + ". You can use the computer meanwhile.", "ashref-bag-symbolic",
+                                              actions=(("Show", lambda: self.shell.settings_page("developer" if page == "designer" else page)),))
+            if now.get("phase") == "failed" and len(names) > 1:           # they are tried again one by one
+                return
         if now.get("phase") not in ("done", "failed") or now.get("time", 0) <= self.seen[name]:
             return
         self.seen[name] = now["time"]

@@ -1,7 +1,10 @@
 """What keeps the desktop light and what the names on the tiles say."""
+import sys
 import unittest
+from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from ashref.core import config, recording, weather
 
 try:

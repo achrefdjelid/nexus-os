@@ -1,16 +1,34 @@
-# Status of Ashref OS 4.6.0
+# Status of Ashref OS 4.6.1
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
-The image of this version, built on 24 December 2026:
+The image of this version, built on 25 December 2026:
 
-    ashref-os-4.6.0-amd64.iso    1639481344 bytes
-    SHA-256  510d53e8a3923bf80cf0c778045cfe6018e1cd306e6412b6c8031dfb98980af1
+    ashref-os-4.6.1-amd64.iso    1648451584 bytes
+    SHA-256  56aec4b5266caee69ec677038ca41b855dfcd1907b5957708880f88200fd0326
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.6.0, in VirtualBox on Windows instead of QEMU: 402 unit tests (37 of them need the installed system and were skipped on the build machine), the update channel with its attacks (50 of 50), the update of the published 4.5.1 (11 of 11), an unencrypted installation through UEFI with its first start and sign-in, the security suite (all, the sign-in screen in a second run), and the desktop suite: windows, shell, studio, icons, allapps, topbar, templates, motion, workspace, clipboard, focus, privacy, displays, files, extras, daily, software, session, browser and apps. What failed there and was not repeated with success: two checks that need a microphone that gives sound, which this machine's does not. The right password was refused once at the sign-in screen while the test typed it; the same steps passed five times after that. The image viewer was measured higher than the screen once while it opened, and had the right size in six openings after that. Not run again: the installation with Secure Boot, with encryption, on BIOS, and the recovery and safe graphics starts; those are results of 4.5.1 and before.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.6.1, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 414 unit tests, 37 of which need the installed system and were skipped on the build machine; the security suite (58 of 58); the update channel with its attacks (50 of 50); the update of the published 4.6.0; an encrypted installation on BIOS and an unencrypted one through UEFI, both with packs, first start and sign-in. The desktop suite passed 389 of 398 checks in its first run. Of the nine others, eight passed when their sections were run again, five of them after the virtual sound card, which had stopped giving any sound, was started anew; the ninth was a missing picture for PHP, which was put right. Among the eight were the Super key and the hiding taskbar, which failed once each without a reason that was found. After that run the opening of empty files and the spacing of the boot menu were changed; those parts were tested again, the whole suite was not. Not run again: the installation with Secure Boot and the recovery start; those are results of 4.5.1 and before.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.6.0
+
+- **Reader**: a document of eight pages was read, shown two pages at a time, turned, darkened, highlighted, saved, and presented over the whole
+  screen with its keys. Printing was tried up to its window: the image has no printer service, so it prints to a file only.
+- **Open with**: a PDF offers the browser, a C and a CSS file offer Visual Studio Code; made the program for C files with the switch, it opened the
+  next one by a double click.
+- **Visual Studio Code**: a C file was dragged from Files into its window. Code itself then asks about files it does not trust, and its answer
+  "Open in Restricted Mode" is what opens a second window. That window was pulled at all edges for minutes. Below 400 x 270 it went back and forth
+  between two sizes; that is corrected. Once, right after its first start, Code reported that its own window had ended ("code 135"); it did not
+  happen again in 20 starts, and the reason is not known.
+- **Sizes**: stepped through 75 to 125 % and back on a display of 1280 x 800. The choice for a 14-inch laptop is worked out from figures of such
+  displays; no laptop was there.
+- **Night light**: it starts, changes and stops in the test machine, which has no real display: whether the yellow line is gone has to be seen on a computer.
+- **Boot menu, start screen, password of the drive**: seen in VirtualBox at 1024 x 768 and 1280 x 800.
+- **Packs**: an installation with Git, Python and Inkscape ticked downloaded them after the first start. The other sets were only checked against the
+  archive (they can be installed together, and nothing is removed for them). Blender, Kdenlive and the like were not started.
+- **USB**: a virtual stick was in Files after 1.4 s, with the old settings after 2.2 to 2.7 s. A real stick needs some time of its own on top.
 
 ## What is new since 4.5.1
 
@@ -231,8 +249,8 @@ The by-hand checks of 1.0.0 and 1.1.0 were not repeated.
 ## Not tested
 
 - **Any physical computer.** None of these checks ran on one. Graphics drivers, firmware quirks, suspend and resume, laptop keys.
-- **Any hypervisor other than QEMU/KVM.** VirtualBox, VMware, Hyper-V and GNOME Boxes were not tried; the kernel
-  carries their display and disk drivers.
+- **VMware, Hyper-V and GNOME Boxes** were not tried. In VirtualBox the released medium shows its desktop with *safe graphics* only; the ordinary
+  entry leaves an empty screen. The tests of 4.6.0 and 4.6.1 ran in VirtualBox with a workaround for its graphics driver that is not in the image.
 - **Wi-Fi and Bluetooth.** The Settings pages drive NetworkManager and BlueZ. In a VM they report "No Wi-Fi adapter
   was found" and "No Bluetooth adapter was found"; joining a network or pairing a device was never possible to try.
 - **Battery and power modes.** The VM has no battery and nothing that carries out a power mode; the page says so

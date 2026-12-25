@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ..core import archive, fileops
+from ..core import archive, fileops, openers
 from ..core.frame import Frame  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, AshrefApp, Pango, box, button, label, run_async
+from .openwith import Chooser
 
 ATTRS = ("standard::name,standard::display-name,standard::icon,standard::content-type,standard::size,standard::type,"
          "standard::is-hidden,standard::is-backup,standard::is-symlink,time::modified,trash::orig-path,trash::deletion-date")
@@ -185,7 +187,7 @@ class FilesWindow:
         self.cell_menu(cell, item)
 
     def grid_bind(self, item):
-        info, cell = item.get_item(), item.get_child()
+        info, cell = openers.named(item.get_item()), item.get_child()
         cell.text.set_label(info.get_display_name())
         cell.set_opacity(0.55 if info.get_is_hidden() or (self.cut and file_of(info).get_uri() in self.app.clip_uris) else 1)
         path = file_of(info).get_path()
@@ -225,7 +227,7 @@ class FilesWindow:
             self.cell_menu(cell, item)
 
         def bind(item):
-            info, cell = item.get_item(), item.get_child()
+            info, cell = openers.named(item.get_item()), item.get_child()
             if fill == self.name_cell:
                 cell.get_first_child().set_from_gicon(info.get_icon() or Gio.ThemedIcon.new("text-x-generic"))
                 cell.get_last_child().set_label(info.get_display_name())
@@ -245,6 +247,17 @@ class FilesWindow:
             self.popup(px, py)
         click.connect("pressed", pressed)
         cell.add_controller(click)
+        # Each entry carries its own drag: one that was not chosen before is chosen by it, and empty space goes on drawing the selection frame.
+        drag = Gtk.DragSource(actions=Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
+
+        def prepare(source, x, y):
+            if not self.selection.is_selected(item.get_position()):
+                self.selection.select_item(item.get_position(), True)
+            chosen = self.selected()
+            source.set_icon(Gtk.WidgetPaintable.new(cell).get_current_image(), int(x), int(y))
+            return Gdk.ContentProvider.new_for_value(Gdk.FileList.new_from_list([file_of(i) for i in chosen])) if chosen else None
+        drag.connect("prepare", prepare)
+        cell.add_controller(drag)
 
     def add_controllers(self, view, scroll):
         click = Gtk.GestureClick(button=3)
@@ -253,10 +266,6 @@ class FilesWindow:
             self.popup(*scroll.translate_coordinates(self.views, x, y))
         click.connect("pressed", pressed)
         scroll.add_controller(click)
-        drag = Gtk.DragSource(actions=Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
-        drag.connect("prepare", lambda *_: Gdk.ContentProvider.new_for_value(Gdk.FileList.new_from_list([file_of(i) for i in self.selected()]))
-                     if self.selected() else None)
-        view.add_controller(drag)
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
         drop.connect("drop", lambda _t, value, *_: self.dropped(value.get_files()))
         drop.connect("enter", lambda *_: scroll.add_css_class("drop-target") or Gdk.DragAction.COPY)
@@ -624,33 +633,15 @@ class FilesWindow:
             self.app.toast("Restore the item to open it")
         else:
             try:
-                Gio.AppInfo.launch_default_for_uri(f.get_uri(), self.win.get_display().get_app_launch_context())
+                openers.launch(f, self.win.get_display().get_app_launch_context())
             except GLib.Error as e:
                 self.app.error(f"Couldn't open {info.get_display_name()}", e)
 
     def open_with(self):
         info = self.selected()[0]
-        f = file_of(info)
-        apps = Gio.AppInfo.get_all_for_type(info.get_content_type() or "application/octet-stream")
-        if not apps:
-            self.app.toast("No installed application can open this type of file")
-            return
-        group = Adw.PreferencesGroup()
-        d = Adw.Dialog(title="Open with", content_width=380)
-        for a in apps:
-            row = Adw.ActionRow(title=a.get_display_name(), activatable=True)
-            row.add_prefix(Gtk.Image(gicon=a.get_icon(), pixel_size=32) if a.get_icon() else Gtk.Image())
-            def launch(_r, a=a):
-                d.close()
-                try:
-                    a.launch([f], self.win.get_display().get_app_launch_context())
-                except GLib.Error as e:
-                    self.app.error("Couldn't start the application", e)
-            row.connect("activated", launch)
-            group.add(row)
-        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box(group, vertical=True, margin_top=12, margin_bottom=12, margin_start=12, margin_end=12),
-                                                          propagate_natural_height=True, max_content_height=460))
-        view.add_top_bar(Adw.HeaderBar())
+        d = Adw.Dialog(title="Open with", content_width=430)
+        view = Adw.ToolbarView(content=Chooser(file_of(info), info.get_content_type() or "application/octet-stream", d.close, lambda e: self.app.error("Couldn't start the application", e)))
+        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Open with", subtitle=info.get_display_name())))
         d.set_child(view)
         d.present(self.win)
 
@@ -832,7 +823,7 @@ class FilesWindow:
 
     def properties(self):
         chosen = self.selected()
-        info = chosen[0] if chosen else self.folder.query_info(ATTRS, Gio.FileQueryInfoFlags.NONE, None)
+        info = openers.named(chosen[0]) if chosen else self.folder.query_info(ATTRS, Gio.FileQueryInfoFlags.NONE, None)
         f = file_of(chosen[0]) if chosen else self.folder
         group = Adw.PreferencesGroup()
         def row(title, value):
@@ -845,6 +836,10 @@ class FilesWindow:
         row("Location", (f.get_parent().get_path() or f.get_parent().get_uri()) if f.get_parent() else "/")
         if info.get_modification_date_time():
             row("Modified", info.get_modification_date_time().to_local().format("%-d %B %Y, %H:%M"))
+        if chosen and not is_dir(info):
+            now = Gio.AppInfo.get_default_for_type(info.get_content_type() or "application/octet-stream", False)
+            opens = row("Opens with", now.get_display_name() if now else "Nothing yet")
+            opens.add_suffix(button(label="Change…", css=("flat",), click=lambda: (d.close(), self.open_with())))
         path = f.get_path()
         if path:
             try:
@@ -905,7 +900,7 @@ class Files(AshrefApp):
     def do_open(self, files, _n, _hint):
         for f in files:
             if f.query_file_type(Gio.FileQueryInfoFlags.NONE, None) != Gio.FileType.DIRECTORY and f.get_uri_scheme() != "trash":
-                f = f.get_parent() or f
+                f = f.get_parent() if f.query_exists(None) and f.get_parent() else Gio.File.new_for_path(str(Path.home()))       # a stick can be gone again by now
             FilesWindow(self, f).win.present()
 
 

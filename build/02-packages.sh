@@ -32,10 +32,13 @@ install -Dm644 "$P/sound/play-only.lua" "$D/usr/share/wireplumber/scripts/ashref
 cp "$P/misc/ashref-portals.conf" "$D/usr/share/xdg-desktop-portal/"; cp "$P/misc/mimeapps.list" "$D/usr/share/applications/ashref-mimeapps.list"
 cp "$ROOT"/data/applications/*.desktop "$D/usr/share/applications/"
 mkdir -p "$D/usr/share/ashref/overrides/applications"; cp "$P"/overrides/*.desktop "$D/usr/share/ashref/overrides/applications/"   # come before the entries of the same name
+update-desktop-database -q "$D/usr/share/ashref/overrides/applications"         # without this list nobody is told that Brave opens PDF files
+install -Dm644 "$P/misc/modprobe-usb.conf" "$D/usr/lib/modprobe.d/ashref-usb.conf"
+install -Dm644 "$P/misc/ashref-languages.xml" "$D/usr/share/mime/packages/ashref-languages.xml"
 [ -x "$WORK/llama/llama-server" ] || "$ROOT/build/engine.sh"
 cp -a "$WORK/llama" "$D/usr/lib/ashref/"        # the engine of the built-in assistant
 "$ROOT/build/steady.sh"; mkdir -p "$D/usr/lib/x86_64-linux-gnu/wayfire" "$D/usr/share/wayfire/metadata"
-install -m644 "$WORK"/steady/libashref-*.so "$D/usr/lib/x86_64-linux-gnu/wayfire/"; install -m644 "$ROOT"/src/wayfire/*.xml "$D/usr/share/wayfire/metadata/"
+install -m644 "$WORK"/steady/libashref-*.so "$D/usr/lib/x86_64-linux-gnu/wayfire/"; install -m755 "$WORK/steady/ashref-night" "$D/usr/lib/ashref/"; install -m644 "$ROOT"/src/wayfire/*.xml "$D/usr/share/wayfire/metadata/"
 cp -r "$ROOT"/data/{css,looks,wallpapers,plugins,brand,store,styles} "$D/usr/share/ashref/"; cp -r "$ROOT"/data/icons/{hicolor,Ashref*} "$D/usr/share/icons/"
 I="$(mktemp -d)"; mv "$D"/usr/share/icons/* "$I/"      # in a short folder: the library that reads SVG does not take long paths
 python3 "$ROOT/tools/icon_sizes.py" "$I"; mv "$I"/* "$D/usr/share/icons/"; rmdir "$I"
@@ -100,7 +103,7 @@ printf 'interest-noawait /usr/lib/grub/i386-pc\ninterest-noawait /usr/lib/grub/x
 B="$S/ashref-branding"; mkdir -p "$B"/{DEBIAN,usr/lib/ashref-branding,usr/share/grub/themes/ashref,etc/default/grub.d}
 sed "s/@VERSION@/$VERSION/g" "$ROOT/packaging/branding/os-release" > "$B/usr/lib/ashref-branding/os-release"
 install -m755 "$ROOT/packaging/branding/install-boot-theme" "$B/usr/lib/ashref-branding/"
-cp "$ROOT"/data/grub/* "$B/usr/share/grub/themes/ashref/"; cp "$ROOT/packaging/branding/theme.txt" "$B/usr/share/grub/themes/ashref/"
+cp -r "$ROOT"/data/grub/* "$B/usr/share/grub/themes/ashref/"; cp "$ROOT/packaging/branding/theme.txt" "$B/usr/share/grub/themes/ashref/"
 # The boot menu's typeface: Quicksand, converted to GRUB's bitmap format in the two sizes theme.txt names. GRUB draws
 # glyphs without anti-aliasing, so the bold weight with forced hinting is used: thinner strokes drop out.
 F="$WORK/fonts"; mkdir -p "$F"
@@ -116,6 +119,9 @@ control ashref-branding all "Depends: ashref-desktop"$'\n'"Conflicts: nexus-bran
 cp "$ROOT/packaging/branding/postinst" "$ROOT/packaging/branding/postrm" "$B/DEBIAN/"; chmod 755 "$B"/DEBIAN/post*
 I="$S/ashref-installer"; mkdir -p "$I/DEBIAN"
 [ -d "$ROOT/packaging/installer/root" ] && { cp -r "$ROOT/packaging/installer/root/." "$I/"; find "$I" -name __pycache__ -prune -exec rm -rf {} +; }
+for group in developer designer; do       # the installer's pages for the packs, from the same list the system uses
+  PYTHONPATH="$ROOT/src" python3 -B -c 'import sys; from ashref.core import sets; sys.stdout.write(sets.installer_page(sys.argv[1]))' "$group" > "$I/etc/calamares/modules/netinstall-$group.conf"
+done
 control ashref-installer all "Depends: calamares, squashfs-tools, ashref-desktop"$'\n' "Ashref OS installer configuration (live system only)" > "$I/DEBIAN/control"
 sed -i "s/@VERSION@/$VERSION/g" "$I/etc/calamares/branding/ashref/branding.desc"
 cp "$ROOT/packaging/installer/postinst" "$ROOT/packaging/installer/postrm" "$I/DEBIAN/"; chmod 755 "$I"/DEBIAN/post* "$I"/usr/lib/ashref/{installer-target,live-setup,start-installer} "$I"/usr/lib/ashref/installer-bin/*

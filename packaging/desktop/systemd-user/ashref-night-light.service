@@ -8,6 +8,8 @@ After=graphical-session-pre.target
 Environment=PYTHONPATH=/usr/lib/ashref
 ExecCondition=/usr/bin/ashref-session-alive
 ExecStart=/usr/bin/python3 -m ashref.session.nightlight
+ExecReload=/usr/bin/python3 -m ashref.session.nightlight again
+TimeoutStopSec=4
 Slice=session.slice
 Restart=on-failure
 RestartSec=5

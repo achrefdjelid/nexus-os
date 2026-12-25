@@ -1,0 +1,6 @@
+---
+type:       "job"
+name:       "ashrefpacks"
+interface:  "python"
+script:     "main.py"
+noconfig:   true

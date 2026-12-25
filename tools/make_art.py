@@ -152,49 +152,149 @@ def wallpapers():
     prism(out / "graphite.jpg", 47, ["#0c0e13", "#181b23", "#08090c"], ["#3a4358", "#252b3a", "#4b5672", "#1d2230"])
 
 
-# ---- boot splash and boot menu
+# ---- boot splash and boot menu, both in the look of the template Haven. Their backgrounds are drawn by tools/looks_art.py boot
+AMBER = ("#ffc55a", "#f09a18")
+
+
 def splash():
+    import subprocess
+    from PIL import ImageDraw, ImageFont
+
     def png(path, w, h, draw):
         s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
         draw(cairo.Context(s))
         s.write_to_png(str(path))
 
-    ply = ROOT / "plymouth"
-    Image.open(ROOT / "brand/logo.png").resize((190, 190), Image.LANCZOS).save(ply / "logo.png", optimize=True)
-    Image.open(ROOT / "brand/logo.png").resize((120, 120), Image.LANCZOS).save(ROOT / "grub/logo.png", optimize=True)
+    ply, grub = ROOT / "plymouth", ROOT / "grub"
+    logo = ROOT / "icons/Ashref-haven/scalable/apps/ashref-logo.svg"
+    for path, size in ((ply / "logo.png", 420), (grub / "logo.png", 112)):
+        subprocess.run(["rsvg-convert", "-w", str(size), str(logo), "-o", str(path)], check=True)
+        Image.open(path).save(path, optimize=True)
     # The name is a picture: with Secure Boot, GRUB refuses font files and would draw it in its small built-in lettering.
-    from PIL import ImageDraw, ImageFont
-    word = Image.new("RGBA", (300, 48), (238, 244, 250, 0))
-    ImageDraw.Draw(word).text((150, 24), "Ashref OS", (238, 244, 250, 255), ImageFont.truetype(str(ROOT.parent / ".work/fonts/Quicksand-Bold.ttf"), 34), "mm")
-    word.save(ROOT / "grub/name.png", optimize=True)
+    face = lambda size: ImageFont.truetype(str(ROOT.parent / ".work/fonts/Quicksand-Bold.ttf"), size)  # noqa: E731
+    word = Image.new("RGBA", (330, 60), (245, 245, 247, 0))
+    ImageDraw.Draw(word).text((2, 30), "Ashref OS", (245, 245, 247, 255), face(46), "lm")
+    word.save(grub / "name.png", optimize=True)
 
-    def dot(c):
-        c.arc(8, 8, 6, 0, math.tau)
-        c.set_source_rgb(*rgb("#44898f"))
+    def dot(c):                                 # a small lamp
+        g = cairo.RadialGradient(24, 24, 7, 24, 24, 24)
+        g.add_color_stop_rgba(0, *rgb("#ffab2e"), 0.55)
+        g.add_color_stop_rgba(1, *rgb("#ffab2e"), 0)
+        c.set_source(g)
+        c.paint()
+        g = cairo.RadialGradient(20, 19, 0, 23, 23, 12)
+        for at, color in ((0, "#fff0cf"), (0.5, AMBER[0]), (1, AMBER[1])):
+            g.add_color_stop_rgb(at, *rgb(color))
+        c.set_source(g)
+        c.arc(24, 24, 10, 0, math.tau)
         c.fill()
-    png(ply / "dot.png", 16, 16, dot)
+    png(ply / "dot.png", 48, 48, dot)
+
+    def off(c):                                 # the hollow a lamp will fill
+        c.arc(24, 24, 9.5, 0, math.tau)
+        g = cairo.LinearGradient(0, 14, 0, 34)
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.55)
+        g.add_color_stop_rgba(1, 0.30, 0.31, 0.35, 0.60)
+        c.set_source(g)
+        c.fill()
+    png(ply / "off.png", 48, 48, off)
+
+    def glow(c):
+        g = cairo.RadialGradient(200, 200, 40, 200, 200, 200)
+        for at, a in ((0, 0.42), (0.45, 0.17), (1, 0)):
+            g.add_color_stop_rgba(at, *rgb("#ffb84a"), a)
+        c.set_source(g)
+        c.paint()
+    png(ply / "glow.png", 400, 400, glow)
+
+    def pill(c, x, y, w, h, r):
+        c.new_sub_path()
+        for cx, cy, a in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
+            c.arc(cx, cy, r, math.radians(a), math.radians(a + 90))
+        c.close_path()
 
     def field(c):
-        c.set_source_rgba(1, 1, 1, 0.10)
-        c.new_sub_path()
-        for x, y, s in ((308, 12, -90), (308, 32, 0), (12, 32, 90), (12, 12, 180)):
-            c.arc(x, y, 12, math.radians(s), math.radians(s + 90))
-        c.close_path()
-        c.fill()
+        pill(c, 1, 1, 318, 42, 21)
+        c.set_source_rgba(0.06, 0.065, 0.08, 0.85)
+        c.fill_preserve()
+        c.set_source_rgba(*rgb(AMBER[0]), 0.55)
+        c.set_line_width(1.5)
+        c.stroke()
     png(ply / "field.png", 320, 44, field)
 
     def bullet(c):
         c.arc(6, 6, 4.5, 0, math.tau)
-        c.set_source_rgb(*rgb("#f3f5f9"))
+        c.set_source_rgb(*rgb(AMBER[0]))
         c.fill()
     png(ply / "bullet.png", 12, 12, bullet)
-    img = Image.open(ROOT / "wallpapers/terrace-night.jpg").resize((1920, 1080), Image.LANCZOS)
-    Image.blend(img, Image.new("RGB", img.size, (12, 24, 39)), 0.45).save(ROOT / "grub/background.png", optimize=True)
-    for n, color, alpha in (("select_c", "#44898f", 1.0),):
-        def tile(c, color=color, alpha=alpha):
-            c.set_source_rgba(*rgb(color), alpha)
-            c.paint()
-        png(ROOT / f"grub/{n}.png", 8, 8, tile)
+
+    # The entry that is chosen lies on a lit key, the list on a plate. GRUB puts both together from nine pieces.
+    def pieces(name, r, paint):
+        n = 2 * r + 8
+        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, n, n)
+        c = cairo.Context(s)
+        paint(c, n, r)
+        s.write_to_png(str(grub / "whole.png"))
+        whole = Image.open(grub / "whole.png")
+        cuts = (0, r, n - r, n)
+        for v, row in enumerate(("nw n ne", "w c e", "sw s se")):
+            for h, part in enumerate(row.split()):
+                whole.crop((cuts[h], cuts[v], cuts[h + 1], cuts[v + 1])).save(grub / f"{name}_{part}.png", optimize=True)
+        (grub / "whole.png").unlink()
+
+    def key(c, n, r):
+        pill(c, 0, 0, n, n, r)
+        c.set_source_rgb(*rgb("#f7b03c"))
+        c.fill()
+
+    def plate(c, n, r):
+        pill(c, 0.75, 0.75, n - 1.5, n - 1.5, r)
+        c.set_source_rgba(*rgb("#17191d"), 0.72)
+        c.fill_preserve()
+        c.set_source_rgba(1, 1, 1, 0.10)
+        c.set_line_width(1.5)
+        c.stroke()
+    pieces("select", 11, key)
+    pieces("menu", 22, plate)
+
+    # A small picture before each entry
+    icons = grub / "icons"
+    icons.mkdir(exist_ok=True)
+
+    def icon(name, draw):
+        def on(c):
+            c.scale(28 / 24, 28 / 24)
+            c.set_source_rgb(*rgb("#f1f1f4"))
+            c.set_line_width(2)
+            c.set_line_cap(cairo.LINE_CAP_ROUND)
+            c.set_line_join(cairo.LINE_JOIN_ROUND)
+            draw(c)
+        png(icons / f"{name}.png", 28, 28, on)
+
+    def screen(c):
+        pill(c, 3, 4.5, 18, 12, 2.4)
+        c.stroke()
+        c.move_to(12, 16.5); c.line_to(12, 20); c.move_to(8, 20); c.line_to(16, 20)      # noqa: E702
+        c.stroke()
+
+    def chip(c):
+        pill(c, 6, 6, 12, 12, 2)
+        for v in (9.5, 14.5):
+            for a, b, x, y in ((v, 3, v, 6), (v, 18, v, 21), (3, v, 6, v), (18, v, 21, v)):
+                c.move_to(a, b)
+                c.line_to(x, y)
+        c.stroke()
+
+    def back(c):
+        c.arc(12, 12.5, 7.5, math.radians(-150), math.radians(150))
+        c.stroke()
+        c.move_to(5, 4.5); c.line_to(5.3, 8.8); c.line_to(9.6, 8.3)                         # noqa: E702
+        c.stroke()
+    icon("windows", screen)
+    icon("os", screen)
+    icon("uefi", chip)
+    icon("recovery", back)
+    subprocess.run(["rsvg-convert", "-w", "28", str(logo), "-o", str(icons / "ashref.png")], check=True)
 
 
 # ---- installer: logo, welcome picture and the slides shown while files are copied

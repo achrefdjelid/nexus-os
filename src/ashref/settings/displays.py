@@ -5,12 +5,12 @@ import json
 import math
 import subprocess
 
-from ..core import brightness, layout, system, theme
+from ..core import brightness, layout, sizes, system, theme
 from ..core.ui import Adw, GLib, Gtk, box, button, label, run_async
 from .widgets import Page, Rows, choice_row, note
 
 TRANSFORMS = [("normal", "Normal"), ("90", "Rotated 90°"), ("180", "Upside down"), ("270", "Rotated 270°")]
-SCALES = [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+SCALES = list(sizes.STEPS)
 SIDES = [("left", "Left of"), ("right", "Right of"), ("above", "Above"), ("below", "Below")]
 
 
@@ -121,6 +121,14 @@ class Display(Page):
         self.where.add(self.canvas)
         self.single = self.group("Display")
         self.rows = Rows(self.single)
+        g = self.group("Size of everything", "Windows, words and icons, in all programs. Super and + or − does the same from anywhere.")
+        row = Adw.ActionRow(title="Larger or smaller", subtitle="On the display this window is on")
+        self.size_now = label("", ("tnum",), width_chars=6, xalign=0.5)
+        for w in (button("zoom-out-symbolic", tip="Smaller", css=("circular",), click=lambda: self.size("size-down")), self.size_now, button("zoom-in-symbolic", tip="Larger", css=("circular",), click=lambda: self.size("size-up")),
+                  button(label="Automatic", tip="The size that suits this display", css=("flat",), click=lambda: self.size("size-auto"))):
+            w.set_valign(Gtk.Align.CENTER)
+            row.add_suffix(w)
+        g.add(row)
         g = self.group("Smoothness")
         self.switch(g, "display.fastest", "Fastest refresh rate", "Each display runs at the highest rate it offers for its resolution: 75, 120, 144, 165, 200 or 240 Hz. A rate you choose above stays as you set it.")
         self.light = Rows(self.group("Brightness"))
@@ -130,6 +138,10 @@ class Display(Page):
         self.slider(g, "Colour temperature", 2500, 6000, 100, self.settings.get("display.night_temperature"),
                     lambda v: self.settings.set("display.night_temperature", int(v)), marks={2500: "Warm", 6000: "Cool"})
         self.asked = False
+
+    def size(self, action: str):
+        ask_shell(action)
+        GLib.timeout_add(900, lambda: self.shown() and False)
 
     # -- the present state
     def main_name(self) -> str:
@@ -187,6 +199,8 @@ class Display(Page):
 
     def refresh(self):
         several = len(self.outs) > 1
+        here = next((o for o in self.outs if o["name"] == self.main_name()), None)
+        self.size_now.set_label(f"{round(float(here.get('scale') or 1) * 100)} %" if here else "")
         self.where.set_visible(several)
         self.canvas.show(self.rects, {o["name"]: o for o in self.outs})
         self.single.set_title("Displays" if several else "Display")

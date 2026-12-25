@@ -6,4 +6,4 @@ src=/usr/share/grub/themes/ashref
 dst=/boot/grub/themes/ashref
 [ -d "$src" ] || exit 0
 mkdir -p "$dst"
-cp -f "$src"/* "$dst"/
+cp -rf "$src"/* "$dst"/

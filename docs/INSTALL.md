@@ -63,10 +63,10 @@ cube, the rotating window switcher) are off. To see all of it, give the machine 
 `-device virtio-vga` with `-device virtio-vga-gl -display gtk,gl=on`. A real computer with a working graphics driver
 gets the full look by itself.
 
-Other hypervisors were **not tested**. The image is a standard hybrid BIOS/UEFI ISO and the kernel carries the
-VirtualBox, VMware and Hyper-V display and disk drivers, so they are expected to work: in VirtualBox choose type
-*Linux / Debian (64-bit)* and graphics controller *VMSVGA*. If the desktop does not appear, use the boot menu's
-*safe graphics* entry.
+In **VirtualBox** (type *Linux / Debian (64-bit)*, graphics controller *VMSVGA*) choose *Ashref OS (safe graphics)* in the
+boot menu, on the medium and after installing. The ordinary entry leaves an empty screen there, or a text sign-in once
+installed: VirtualBox's graphics driver refuses a request the desktop depends on. VMware, Hyper-V and others were **not
+tested**; the kernel carries their display and disk drivers.
 
 After installing, remove the ISO from the virtual drive (or start with `-boot c`) so the machine starts from its disk.
 

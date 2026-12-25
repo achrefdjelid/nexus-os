@@ -15,7 +15,7 @@ log "building the boot images"
 in_root "$R" grub-mkimage -O i386-pc-eltorito -p /boot/grub -o /boot/eltorito.img biosdisk iso9660
 mv "$R/boot/eltorito.img" "$T/boot/grub/"; cp "$R"/usr/lib/grub/i386-pc/*.{mod,lst} "$T/boot/grub/i386-pc/"
 cp "$R/usr/lib/grub/i386-pc/boot_hybrid.img" "$WORK/boot_hybrid.img"
-cp "$R"/usr/share/grub/themes/ashref/* -t "$T/boot/grub/fonts/" 2>/dev/null; mkdir -p "$T/boot/grub/theme"; mv "$T"/boot/grub/fonts/* "$T/boot/grub/theme/"
+cp -r "$R"/usr/share/grub/themes/ashref/* -t "$T/boot/grub/fonts/" 2>/dev/null; mkdir -p "$T/boot/grub/theme"; mv "$T"/boot/grub/fonts/* "$T/boot/grub/theme/"
 cp "$R/usr/share/grub/unicode.pf2" "$T/boot/grub/fonts/"
 cp "$R"/boot/vmlinuz-* "$T/live/vmlinuz"; cp "$R"/boot/initrd.img-* "$T/live/initrd.img"
 mkdir -p "$WORK/kernel"; cp "$T/live/vmlinuz" "$T/live/initrd.img" "$WORK/kernel/"  # for tools/vm.py --dev
@@ -25,19 +25,19 @@ set prefix=($root)/boot/grub
 if loadfont $prefix/fonts/unicode.pf2; then
   set gfxmode=1920x1080,1280x800,1280x720,1024x768,auto; insmod all_video; insmod gfxterm; terminal_output gfxterm
   insmod png; insmod gfxmenu
-  for f in inter15 inter19; do loadfont $prefix/theme/$f.pf2; done
+  for f in soft15 soft19; do loadfont $prefix/theme/$f.pf2; done
   set theme=$prefix/theme/theme.txt; export theme
 fi
 set default=0; set timeout=6
 set live="boot=live noeject"
-menuentry "Try or install Ashref OS" { linux /live/vmlinuz $live quiet splash; initrd /live/initrd.img }
+menuentry "Try or install Ashref OS" --class ashref { linux /live/vmlinuz $live quiet splash; initrd /live/initrd.img }
 # Safe graphics keeps the display driver (the desktop cannot draw without one; "nomodeset" would leave none on this
 # kernel), switches the open NVIDIA driver's acceleration off, and tells the session to run without effects and to
 # let applications draw with the processor (ashref/session/prepare.py).
-menuentry "Ashref OS (safe graphics)" { linux /live/vmlinuz $live ashref.safe nouveau.noaccel=1; initrd /live/initrd.img }
-menuentry "Load Ashref OS into memory" { linux /live/vmlinuz $live toram quiet splash; initrd /live/initrd.img }
-menuentry "Check this medium for errors" { linux /live/vmlinuz $live verify-checksums; initrd /live/initrd.img }
-if [ "$grub_platform" = efi ]; then menuentry "Firmware settings" { fwsetup }; fi
+menuentry "Ashref OS (safe graphics)" --class ashref { linux /live/vmlinuz $live ashref.safe nouveau.noaccel=1; initrd /live/initrd.img }
+menuentry "Load Ashref OS into memory" --class os { linux /live/vmlinuz $live toram quiet splash; initrd /live/initrd.img }
+menuentry "Check this medium for errors" --class recovery { linux /live/vmlinuz $live verify-checksums; initrd /live/initrd.img }
+if [ "$grub_platform" = efi ]; then menuentry "Firmware settings" --class uefi { fwsetup }; fi
 G
 echo "Ashref OS $VERSION" > "$T/.disk/info"; touch "$T/.disk/ashref"
 S="$R/usr/lib/grub/x86_64-efi-signed"

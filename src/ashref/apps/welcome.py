@@ -123,7 +123,11 @@ class Welcome(AshrefApp):
         if card and card["fits"] and card["driver"] != "nvidia":
             self.settings.set("session.driver_offered", True)          # so the desktop doesn't ask a second time
             scrolled("Your NVIDIA graphics card", "It works already. With NVIDIA's own driver, web pages, films and games are much smoother.", DriverGroup(self))
-        scrolled("Do you write programs?", "Pick what you need, or go on without it. The installation continues while you use the computer.", SetsGroup(self, sets.DEVELOPER, "Developer pack", "", "Install all"))
+        coming = sets.first_list().get("names", [])                       # chosen in the installer already: no reason to ask again
+        if not any(sets.SETS[n].group == "developer" for n in coming):
+            scrolled("Do you write programs?", "Pick what you need, or go on without it. The installation continues while you use the computer.", SetsGroup(self, sets.DEVELOPER, "Developer pack", "", "Install all"))
+        if not any(sets.SETS[n].group == "designer" for n in coming):
+            scrolled("Do you draw, paint or edit?", "Free programs for pictures, 3D, print and film. Pick what you like, or go on without them.", SetsGroup(self, sets.DESIGNER, "Designer pack", "", "Install all"))
         scrolled("An assistant that stays on this computer?", "Optional, and off unless you choose a model here. Nothing is downloaded before you have seen how much it is.", OfflineGroup(self))
 
     def try_it(self, what: str):

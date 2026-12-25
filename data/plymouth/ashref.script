@@ -1,60 +1,84 @@
-# Ashref OS boot splash: the mark, five dots that fill with boot progress, and a disk password prompt.
-Window.SetBackgroundTopColor(0.137, 0.216, 0.306);
-Window.SetBackgroundBottomColor(0.059, 0.098, 0.149);
+# Ashref OS boot splash: the arch of the template Haven with the logo where its lamp hangs, five small lamps that light up with the
+# progress of the start, and a prompt for the password of the drive. Everything is placed in parts of the background's height, so it stays
+# in its place on every display.
+# Plymouth's script language has no "a ? b : c": a script using it does not load at all and the screen stays black.
+Window.SetBackgroundTopColor(0.17, 0.18, 0.21);
+Window.SetBackgroundBottomColor(0.12, 0.13, 0.15);
 sw = Window.GetWidth(); sh = Window.GetHeight();
-logo.image = Image("logo.png");
-logo.sprite = Sprite(logo.image);
-logo.sprite.SetPosition(sw / 2 - logo.image.GetWidth() / 2, sh * 0.42 - logo.image.GetHeight() / 2, 1);
-logo.sprite.SetOpacity(0);
-dot.image = Image("dot.png");
-for (i = 0; i < 5; i++) {
-  dots[i] = Sprite(dot.image);
-  dots[i].SetPosition(sw / 2 - 72 + i * 32, sh * 0.42 + 150, 1);
-  dots[i].SetOpacity(0.15);
+
+scene.picture = Image("scene.png");
+k = sw / scene.picture.GetWidth();
+if (sh / scene.picture.GetHeight() > k) k = sh / scene.picture.GetHeight();
+high = scene.picture.GetHeight() * k;
+scene.image = scene.picture.Scale(scene.picture.GetWidth() * k, high);
+scene.sprite = Sprite(scene.image);
+scene.sprite.SetPosition(sw / 2 - scene.image.GetWidth() / 2, sh / 2 - high / 2, 0);
+
+fun place(sprite, image, x, y, z) {
+  sprite.SetPosition(sw / 2 + x * high - image.GetWidth() / 2, sh / 2 + y * high - image.GetHeight() / 2, z);
 }
-progress = 0; frame = 0;
+
+glow.image = Image("glow.png").Scale(high * 0.52, high * 0.52);
+glow.sprite = Sprite(glow.image);
+place(glow.sprite, glow.image, 0, 0.09, 1);
+glow.sprite.SetOpacity(0);
+logo.image = Image("logo.png").Scale(high * 0.235, high * 0.235);
+logo.sprite = Sprite(logo.image);
+place(logo.sprite, logo.image, 0.004, 0.09, 2);
+logo.sprite.SetOpacity(0);
+
+size = high * 0.044;
+lamp.image = Image("dot.png").Scale(size, size);
+lamp.dark = Image("off.png").Scale(size, size);
+for (i = 0; i < 5; i++) {
+  hollow[i] = Sprite(lamp.dark);
+  place(hollow[i], lamp.dark, (i - 2) * 0.042, 0.285, 1);
+  dots[i] = Sprite(lamp.image);
+  place(dots[i], lamp.image, (i - 2) * 0.042, 0.285, 2);
+  dots[i].SetOpacity(0);
+}
+
+progress = 0; frame = 0; prompt.shown = 0;
 fun refresh_callback() {
   frame++;
-  # The mark fades in, then breathes slowly.
+  # The logo fades in, then the light behind it breathes slowly.
   shine = frame / 25;
-  if (shine > 1) shine = 0.90 + 0.10 * Math.Cos((frame - 25) / 22);
+  if (shine > 1) shine = 1;
   logo.sprite.SetOpacity(shine);
+  glow.sprite.SetOpacity(shine * (0.72 + 0.28 * Math.Sin(frame / 24)));
   for (i = 0; i < 5; i++) {
     level = progress * 5 - i;
     if (level > 1) level = 1;
     if (level < 0) level = 0;
-    pulse = 0.10 * (1 + Math.Sin(frame / 9 - i * 0.7));
-    dots[i].SetOpacity(0.15 + 0.80 * level + pulse * (1 - level));
+    pulse = 0.14 * (1 + Math.Sin(frame / 9 - i * 0.7));
+    if (prompt.shown) dots[i].SetOpacity(0);
+    else dots[i].SetOpacity(shine * (level + pulse * (1 - level)));
   }
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 fun progress_callback(duration, value) { if (value > progress) progress = value; }
 Plymouth.SetBootProgressFunction(progress_callback);
 
-# Plymouth's script language has no "a ? b : c": a script using it does not load at all and the screen stays black.
 fun show_dots(on) {
-  for (i = 0; i < 5; i++) {
-    if (on) dots[i].SetX(sw / 2 - 72 + i * 32);
-    else dots[i].SetX(-100);
-  }
+  for (i = 0; i < 5; i++) hollow[i].SetOpacity(on);
 }
-prompt.shown = 0;
 fun password_callback(text, count) {
   show_dots(0);
   if (!prompt.shown) {
-    prompt.field = Sprite(Image("field.png"));
-    prompt.field.SetPosition(sw / 2 - 160, sh * 0.42 + 170, 2);
+    prompt.image = Image("field.png");
+    prompt.field = Sprite(prompt.image);
+    place(prompt.field, prompt.image, 0, 0.325, 3);
     prompt.bullet = Image("bullet.png");
+    # The system's own prompt names the partition by its long identifier; this says the same thing in plain words.
+    label = Image.Text("Enter the passphrase for this computer's drive", 0.96, 0.96, 0.97, 1, "Sans 12");
+    prompt.label = Sprite(label);
+    prompt.label.SetPosition(sw / 2 - label.GetWidth() / 2, sh / 2 + 0.325 * high - 54, 3);
     prompt.shown = 1;
   }
-  # The system's own prompt names the partition by its long identifier; this says the same thing in plain words.
-  label = Image.Text("Enter the passphrase for this computer's drive", 0.95, 0.94, 1.0, 1, "Sans 12");
-  prompt.label = Sprite(label);
-  prompt.label.SetPosition(sw / 2 - label.GetWidth() / 2, sh * 0.42 + 132, 2);
   for (i = 0; prompt.bullets[i]; i++) prompt.bullets[i].SetOpacity(0);
-  for (i = 0; i < count && i < 18; i++) {
+  for (i = 0; i < count && i < 17; i++) {
     prompt.bullets[i] = Sprite(prompt.bullet);
-    prompt.bullets[i].SetPosition(sw / 2 - 146 + i * 16, sh * 0.42 + 186, 3);
+    prompt.bullets[i].SetPosition(sw / 2 - 138 + i * 16, sh / 2 + 0.325 * high - 6, 4);
   }
 }
 Plymouth.SetDisplayPasswordFunction(password_callback);
@@ -68,8 +92,8 @@ fun normal_callback() {
 }
 Plymouth.SetDisplayNormalFunction(normal_callback);
 fun message_callback(text) {
-  image = Image.Text(text, 0.70, 0.66, 0.80, 1, "Sans 11");
+  image = Image.Text(text, 0.80, 0.80, 0.84, 1, "Sans 11");
   message.sprite = Sprite(image);
-  message.sprite.SetPosition(sw / 2 - image.GetWidth() / 2, sh * 0.88, 2);
+  message.sprite.SetPosition(sw / 2 - image.GetWidth() / 2, sh * 0.93, 3);
 }
 Plymouth.SetMessageFunction(message_callback);

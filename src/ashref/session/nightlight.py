@@ -1,8 +1,14 @@
-"""Start wlsunset with a constant colour temperature."""
+"""Start the night light with the temperature of the settings, or tell the one that runs a new temperature ("again")."""
 import os
+import signal
+import sys
+from pathlib import Path
 
 from ..core.config import Settings
 
-t = Settings().get("display.night_temperature")
-# A "day" that lasts one minute keeps the night temperature on until the service is stopped.
-os.execvp("wlsunset", ["wlsunset", "-t", str(t), "-T", str(t + 100), "-S", "23:58", "-s", "00:00", "-d", "1"])
+at = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "ashref-night"
+at.write_text(f"{Settings().get('display.night_temperature')}\n")
+if "again" in sys.argv:
+    os.kill(int(os.environ["MAINPID"]), signal.SIGHUP)
+else:
+    os.execv("/usr/lib/ashref/ashref-night", ["ashref-night", str(at)])

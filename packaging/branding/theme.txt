@@ -1,10 +1,12 @@
-# Ashref OS boot menu. The fonts are soft15/19.pf2 next to this file, built from Quicksand Bold by build/02-packages.sh;
-# GRUB's converter names every upright, non-bold face "<family> Regular <size>".
+# Ashref OS boot menu, in the look of the template Haven: the arch and its lamp at the right, the entries on a plate at the left.
+# The fonts are soft15/19.pf2 next to this file, built from Quicksand Bold by build/02-packages.sh; GRUB's converter names every
+# upright, non-bold face "<family> Regular <size>".
+# item_*.png are clear and as wide as select_*.png: without them the chosen entry sits lower than the others and touches the next one.
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
 title-text: ""
-+ image { left = 50%-60 top = 7% width = 120 height = 120 file = "logo.png" }
-+ image { left = 50%-150 top = 23% width = 300 height = 48 file = "name.png" }
-+ boot_menu { left = 50%-240 top = 33% width = 480 height = 42% item_font = "Quicksand Bold 19" item_color = "#c6d6e5" selected_item_color = "#ffffff" item_height = 36 item_padding = 14 item_spacing = 6 selected_item_pixmap_style = "select_*.png" scrollbar = false }
-+ label { id = "__timeout__" left = 50%-240 top = 80% width = 480 align = "center" color = "#b3c5d7" font = "Quicksand Bold 15" text = "Starting in %d s. Press any key to choose." }
-+ label { left = 50%-240 top = 86% width = 480 align = "center" color = "#8ba1b6" font = "Quicksand Bold 15" text = "Arrow keys choose, Enter starts, E edits an entry" }
++ image { left = 6% top = 9% width = 112 height = 112 file = "logo.png" }
++ image { left = 6%+126 top = 9%+22 width = 330 height = 60 file = "name.png" }
++ boot_menu { left = 6% top = 9%+140 width = 580 height = 54% menu_pixmap_style = "menu_*.png" item_font = "Quicksand Bold 19" item_color = "#d9dae0" selected_item_color = "#1f2126" item_height = 28 item_padding = 4 item_spacing = 20 item_icon_space = 14 icon_width = 28 icon_height = 28 item_pixmap_style = "item_*.png" selected_item_pixmap_style = "select_*.png" scrollbar = false }
++ label { id = "__timeout__" left = 6%+8 top = 88% width = 500 align = "left" color = "#ffc55a" font = "Quicksand Bold 19" text = "Starting in %d s" }
++ label { left = 6%+8 top = 88%+30 width = 560 align = "left" color = "#a9abb5" font = "Quicksand Bold 15" text = "Arrow keys choose, Enter starts, E edits an entry" }

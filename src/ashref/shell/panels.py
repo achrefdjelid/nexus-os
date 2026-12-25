@@ -13,7 +13,7 @@ SHORTCUTS = [("Super", "Applications menu"), ("Super + Shift + A", "All applicat
              ("Super + 1 … 9", "Go to a workspace"), ("Super + Shift + 1 … 9", "Move the window to a workspace"),
              ("Super + P", "Display settings"), ("Super + O", "Go to the next display"), ("Super + Shift + O", "Move the window to the next display"),
              ("Ctrl + Super + ← →", "Turn to the next workspace"), ("Ctrl + Alt + drag", "Spin the workspaces"), ("Super + Arrow keys", "Snap, maximise or restore the window"), ("Super + H", "Minimise the window"),
-             ("Super + Q", "Close the window"), ("Super + Scroll", "Magnify the screen"), ("Print", "Screenshot of everything"),
+             ("Super + Q", "Close the window"), ("Super + Scroll", "Magnify the screen"), ("Super + Plus or Minus", "Everything larger or smaller"), ("Super + 0", "The size that suits the display"), ("Print", "Screenshot of everything"),
              ("Shift + Print", "Screenshot of an area"), ("Super + Shift + S", "Screenshot app"), ("Super + Shift + R", "Record the screen, and end it"), ("Ctrl + Alt + Delete", "Power menu"), ("Super + /", "This list")]
 
 

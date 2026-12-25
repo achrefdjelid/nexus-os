@@ -31,6 +31,13 @@ QHeaderView::section { background-color: #213449; color: #b3c5d7; border: none; 
 QCheckBox, QRadioButton { spacing: 9px; }
 QCheckBox::indicator, QRadioButton::indicator { width: 15px; height: 15px; border: 1px solid #8197ac; background-color: #142233; }
 QCheckBox::indicator { border-radius: 4px; }
+QTreeView::item { background-color: transparent; border: none; min-height: 18px; }
+QTreeView::item:hover { background-color: #24374d; }
+QTreeView::item:selected { background-color: #3b858c; color: #ffffff; }
+QTreeView::indicator { margin-right: 4px; width: 15px; height: 15px; border: 1px solid #8197ac; border-radius: 4px; background-color: #142233; }
+QTreeView::indicator:hover { border-color: #3b858c; }
+QTreeView::indicator:checked { background-color: #3b858c; border-color: #3b858c; image: url(/etc/calamares/branding/ashref/check.svg); }
+QTreeView::indicator:indeterminate { background-color: #3b858c; border: 4px solid #142233; width: 9px; height: 9px; }
 QRadioButton::indicator { border-radius: 8px; }
 QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: #3b858c; }
 QCheckBox::indicator:checked { background-color: #3b858c; border-color: #3b858c; image: url(/etc/calamares/branding/ashref/check.svg); }

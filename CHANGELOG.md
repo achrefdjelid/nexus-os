@@ -2,6 +2,31 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.6.1 (25 December 2026)
+
+Files open with the program you choose, a laptop's small display gets words of a readable size, and the start has a new face.
+
+### Files and programs
+- Open with: every program that suits a file is offered, the browser for a PDF as well as the Reader, Visual Studio Code for source code. A search field finds all others, and "Always open this type with it" keeps the choice. It is in Files, on the desktop, in a file's properties, and in Settings, Applications.
+- About fifty kinds of source code, C, CSS, Python and the others, each have a type and an icon of their own, in all templates, also while the file is still empty.
+- Reader: presentation over the whole screen (F5) with a timer, a black or white page and page numbers to type; two pages side by side, turning, fitting to width or page, pictures of all pages and the chapters at the side, paper in white, warm or dark, highlighting, saving, printing.
+
+### Display
+- The size of everything follows the display: on a 14-inch laptop words and windows are larger from the first start. Super + Plus and Super + Minus change it, Super + 0 goes back to the automatic size; it is also in Control Center and in Settings, Displays.
+- Night light changes the colour of the whole display evenly within a second, on and off. A coloured line appeared first; it did not appear in the test machine, so please look at it on yours.
+
+### Start
+- The start screen and the boot menu are new, both after the template Haven: its arch, its lamp and its logo.
+- The installer has two new pages, a Developer pack (Git, GitHub, Visual Studio Code, Code::Blocks, C and C++, Python, Node.js, Java, PHP, Go, Rust, Docker, databases) and a Designer pack (GIMP, Inkscape, Krita, Blender, Scribus, darktable, Kdenlive, FontForge). What you tick is downloaded after the first start. Both are also in the Welcome tour and in Settings.
+
+### Corrections
+- A window that was made smaller than its program allows, Visual Studio Code for one, went back and forth between two sizes for as long as its edge was pulled. It now stops at the smallest size.
+- Files: a file could be dragged only when it had been selected before; otherwise a selection frame was drawn, or another file came along. Every file can be dragged at once.
+- When the size of everything went back to 100 %, GTK took the display for half its size: the dock was cut off, and widgets were missing. The bars now follow every change of the display.
+- Control Center: the line with the battery, or "Local account", was sometimes missing under the name.
+- Super + Down while no window was in use ended the desktop. It no longer does.
+- A USB stick shows up at once: the kernel waited a second before it looked at it, and the desktop waited until all of its parts were ready.
+
 ## 4.6.0 (24 December 2026)
 
 Everything moves more easily, Settings can be read from a chair, and the screen recorder has a speed and a quality to choose.
