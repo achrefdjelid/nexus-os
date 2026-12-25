@@ -3,14 +3,18 @@
 A small web server runs while the window of Quick Share is open, on one address of the local network only. Who has no key gets nothing:
 the key is in the QR code on the screen, or is given for the six digits beside it.
 
-On the way everything is encrypted (TLS 1.2 or newer) with a certificate this computer makes for itself. Nobody has vouched for it, so
-the phone's browser warns once. That keeps out who listens in; it doesn't keep out who can put himself between the two and shows the
-phone another certificate, as the phone can't tell them apart. It can be switched off for phones that refuse such a certificate.
+What is sent is encrypted inside the page: the browser on the phone and this computer share a key that is in the QR code, behind the "#"
+of the link, which a browser never sends. With the six digits the two agree on a key first (X25519). The cipher is XSalsa20-Poly1305
+(NaCl). The page itself comes over plain HTTP. A certificate this computer makes for itself would not change that for the better: the
+phone warns of it, and can't tell it from one that somebody else has made. So who listens in on the network reads nothing. Who can
+change what is on its way could give the phone another page: this is for networks one trusts, and the window says so.
 """
 from __future__ import annotations
 
+import base64
 import ctypes
 import ctypes.util
+import hashlib
 import html
 import http.server
 import ipaddress
@@ -20,7 +24,6 @@ import re
 import secrets
 import shutil
 import socket
-import ssl
 import threading
 import time
 import urllib.parse
@@ -32,6 +35,8 @@ PORT = 47115                          # the firewall opens this one, and only fo
 WRONG, ENOUGH = 8, 24                 # wrong codes until there is a new one, and until the digits stop working
 TEXT = 200_000                        # bytes of a text
 CHUNK = 256 * 1024
+PIECE = 512 * 1024                    # bytes of a file that are encrypted at a time
+IDLE = 60                             # seconds without a new piece until a file counts as given up
 SPARE = 200 * 1024 * 1024             # bytes that stay free on the drive
 MANY, EACH, SLOW = 32, 8, 30          # connections at a time, those of one address, and the seconds a question may take to arrive
 NOT_REAL = ("lo", "docker", "br-", "veth", "virbr", "tun", "tap", "wg", "zt", "tailscale", "lxc", "vnet")
@@ -121,56 +126,60 @@ def qr(text: str) -> list[list[bool]]:
         lib.QRcode_free(code)
 
 
-# ------------------------------------------------------------------------------------------------------------ the certificate
-def certificate(folder: Path, address: str) -> Path:
-    """Key and certificate for this address, in one file only its owner may read. It is kept, so that a phone warns only once."""
-    import datetime
+# ------------------------------------------------------------------------------------------------------------ secrets
+def text64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
 
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import ec
-    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
-    now, path = datetime.datetime.now(datetime.timezone.utc), Path(folder) / f"share-{address}.pem"
+
+def data64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(str(text) + "=" * (-len(str(text)) % 4))
+
+
+def seal(data: bytes, key: bytes, nonce: bytes | None = None) -> bytes:
+    """Encrypted, and protected against changes. Without a nonce a random one goes in front."""
+    from nacl.secret import SecretBox
+    own = nonce or secrets.token_bytes(24)
+    return (b"" if nonce else own) + SecretBox(key).encrypt(data, own).ciphertext
+
+
+def unseal(data: bytes, key: bytes, nonce: bytes | None = None) -> bytes:
+    """ValueError when it was made with another key, or changed on the way."""
+    from nacl.exceptions import CryptoError
+    from nacl.secret import SecretBox
+    own, rest = (nonce, data) if nonce else (data[:24], data[24:])
     try:
-        old = x509.load_pem_x509_certificate(path.read_bytes())
-        if old.not_valid_before_utc <= now and old.not_valid_after_utc - now > datetime.timedelta(days=30):
-            return path
-    except (OSError, ValueError):
-        pass
-    key, name = ec.generate_private_key(ec.SECP256R1()), x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Quick Share of Ashref OS")])
-    made = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=800))
-            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), critical=False)
-            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False).sign(key, hashes.SHA256()))
-    Path(folder).mkdir(parents=True, exist_ok=True, mode=0o700)
-    paths.atomic_write(path, (key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
-                              + made.public_bytes(serialization.Encoding.PEM)).decode(), 0o600)
-    return path
+        return SecretBox(key).decrypt(rest, own)
+    except (CryptoError, TypeError) as e:
+        raise ValueError("not ours") from e
 
 
-def tls(folder: Path, address: str) -> ssl.SSLContext:
-    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    c.minimum_version = ssl.TLSVersion.TLSv1_2
-    c.load_cert_chain(certificate(folder, address))
-    return c
+def number(i: int) -> bytes:
+    """The nonce of the i-th piece of a file; every file has a key of its own."""
+    return i.to_bytes(24, "little")
 
 
 # ------------------------------------------------------------------------------------------------------------ the server
 class Share:
     """What is on offer and what came in. The callbacks are called from the server's threads."""
 
-    def __init__(self, folder: Path, name: str = "Ashref OS", accent: str = "#2b7cf2", changed=lambda: None, came=lambda what: None, keep: Path | None = None):
+    def __init__(self, folder: Path, name: str = "Ashref OS", accent: str = "#2b7cf2", changed=lambda: None, came=lambda what: None, secure: bool = True):
         self.folder, self.name, self.accent, self.changed, self.came = Path(folder), name, accent, changed, came
-        self.key, self.code, self.wrong = secrets.token_urlsafe(18), "", 0
-        self.new_code()
-        self.keep = keep                             # where the certificate is; None: nothing is encrypted
+        self.secure = secure
+        self.fresh()
         self.offers: dict[str, dict] = {}            # id -> {"name", "path", "size"} or {"name", "text"}
         self.moving: dict[str, dict] = {}            # id -> {"name", "done", "size", "in"}
         self.seen = 0.0                              # when a phone last asked
         self.lock, self.server, self.address = threading.RLock(), None, ""
         self.parts: set[Path] = set()                # files that are still coming in
         self.ended = False
+        self.files: dict[str, dict] = {}             # encrypted files on their way, piece by piece
+
+    def fresh(self):
+        """New secrets: what was opened on a phone before doesn't work any more."""
+        self.key, self.code, self.wrong = secrets.token_urlsafe(18), "", 0
+        self.secret, self.door = secrets.token_bytes(32), secrets.token_bytes(32)        # for the encrypted way: the shared key, and ours for the six digits
+        self.heard: dict[str, set[int]] = {}         # page -> the numbers of its latest questions, so that none counts twice
+        self.new_code()
 
     def new_code(self):
         self.code = f"{secrets.randbelow(10 ** 6):06d}"
@@ -184,17 +193,17 @@ class Share:
     def start(self, address: str, port: int = PORT) -> None:
         self.stop()
         handler = type("Handler", (Handler,), {"share": self})
-        context = tls(self.keep, address) if self.keep else None
         self.server = Server((address, port), handler)
-        self.server.tls = context
-        self.address = f"{'https' if context else 'http'}://{address}:{self.server.server_port}"
+        self.address = f"http://{address}:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()
 
     def stop(self) -> None:
         if self.server:
             self.server.shutdown()
             self.server.server_close()
+            self.server.hang_up()
             self.server, self.address = None, ""
+        self.give_up()
 
     def end(self) -> None:
         """The program ends, and its threads with it: what came in only half goes away."""
@@ -207,6 +216,17 @@ class Share:
                     pass
         self.stop()
 
+    def give_up(self, idle: float = 0) -> None:
+        """Encrypted files nobody goes on with, or all of them."""
+        with self.lock:
+            old = [i for i, f in self.files.items() if time.monotonic() - f["at"] >= idle]
+            gone = [(i, self.files.pop(i)) for i in old]
+        for i, f in gone:
+            if "in" in f:
+                f["in"].drop()
+            else:
+                self.move(i, over=True)
+
     def tidy(self) -> None:
         """Take away the halves an earlier Quick Share left when it ended all of a sudden. Only while nothing is coming in."""
         try:
@@ -218,7 +238,9 @@ class Share:
 
     @property
     def link(self) -> str:
-        return f"{self.address}/{self.key}/" if self.address else ""
+        if not self.address:
+            return ""
+        return f"{self.address}/#{text64(self.secret)}" if self.secure else f"{self.address}/{self.key}/"
 
     # -- on offer
     def offer(self, path: Path) -> bool:
@@ -254,10 +276,61 @@ class Share:
         self.changed()
 
 
+class Coming:
+    """A file that is coming in. It has its real name only once it is complete."""
+
+    def __init__(self, share: Share, name: str, size: int):
+        self.share, self.name, self.size = share, safe_name(name), size
+        self.part = share.folder / f".{secrets.token_hex(8)}.part"
+        self.done, self.told, self.f = 0, 0.0, None
+        share.folder.mkdir(parents=True, exist_ok=True)
+        with share.lock:                                 # in one step, so that two files can't both take the last room
+            if share.ended:
+                raise ConnectionError("Quick Share was closed.")
+            coming = sum(m["size"] - m["done"] for m in share.moving.values() if m["in"])
+            if shutil.disk_usage(share.folder).free - coming - size < SPARE:
+                raise NoRoom("The computer has no room for this file.")
+            self.f = open(self.part, "xb")
+            share.parts.add(self.part)
+            share.move(self.part.name, self.name, 0, size, True)
+
+    def write(self, block: bytes) -> None:
+        self.f.write(block)
+        self.done += len(block)
+        if time.monotonic() - self.told > 0.2:
+            self.told = time.monotonic()
+            self.share.move(self.part.name, self.name, self.done, self.size, True)
+
+    def finish(self) -> None:
+        self.f.close()
+        with self.share.lock:
+            if self.share.ended:                         # the part is gone already, and an empty file would stay
+                raise ConnectionError("Quick Share was closed.")
+            target = claim(self.share.folder, self.name)
+            os.replace(self.part, target)
+        self.drop()
+        self.share.came({"path": target, "size": self.size})
+
+    def drop(self) -> None:
+        if self.f:
+            self.f.close()
+        self.share.move(self.part.name, over=True)
+        with self.share.lock:
+            self.share.parts.discard(self.part)
+        self.part.unlink(missing_ok=True)
+
+
+class NoRoom(OSError):
+    pass
+
+
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
-    tls: ssl.SSLContext | None = None
+
+    @property
+    def share(self) -> Share:
+        return self.RequestHandlerClass.share
 
     def __init__(self, *args):
         self.lock = threading.Lock()
@@ -281,20 +354,26 @@ class Server(http.server.ThreadingHTTPServer):
             raise
 
     def process_request_thread(self, request, address):
-        secure = None
         try:
-            if self.tls:                                 # agreed on in the thread of this connection: a slow one holds up nobody else
-                request.settimeout(SLOW)
-                secure = self.tls.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
-                self.waits(secure, True)
-                secure.do_handshake()
-            super().process_request_thread(secure or request, address)
-        except OSError:                                  # no TLS, or a phone that doesn't trust the certificate yet
-            self.shutdown_request(secure or request)
+            self.waits(request, True)
+            if request.recv(1, socket.MSG_PEEK) == b"\x16":      # a browser that tries HTTPS first: told so at once, it goes on without
+                self.shutdown_request(request)
+            else:
+                super().process_request_thread(request, address)
+        except OSError:
+            self.shutdown_request(request)
         finally:
             self.forget(request)
-            if secure:
-                self.forget(secure)
+
+    def hang_up(self):
+        """End the connections that are still open. A browser keeps one for its next question, and would go on being answered on it."""
+        with self.lock:
+            left = list(self.open)
+        for r in left:
+            try:
+                r.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
     def forget(self, request):
         with self.lock:
@@ -320,6 +399,7 @@ class Server(http.server.ThreadingHTTPServer):
                 r.shutdown(socket.SHUT_RDWR)             # its thread wakes up and ends
             except OSError:
                 pass
+        self.share.give_up(IDLE)
 
     def handle_error(self, request, address):
         pass                                             # a phone that went away in the middle is nothing to report
@@ -384,12 +464,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():
             return
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/":                                  # with encryption this is the only page: the key never comes here
+            self.answer(200, page("safe" if self.share.secure else "code", self.share), "text/html; charset=utf-8")
+            return
+        if self.share.secure:
+            if path.startswith("/d/"):
+                self.piece_out(path)
+            else:                                        # also what was open without encryption before
+                self.answer(404, page("old", self.share), "text/html; charset=utf-8")
+            return
         rest = self.part()
         if rest is None:
-            if urllib.parse.urlsplit(self.path).path == "/":
-                self.answer(200, page("code", self.share), "text/html; charset=utf-8")
-            else:
-                self.answer(404, "Nothing here.")
+            self.answer(404, page("old", self.share), "text/html; charset=utf-8")
         elif rest == "":
             self.answer(200, page("main", self.share), "text/html; charset=utf-8")
         elif rest == "list":
@@ -398,6 +485,145 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.give(rest[4:])
         else:
             self.answer(404, "Nothing here.")
+
+    # -- the encrypted way
+    def body(self, size: int) -> bytes:
+        """What was sent, which has to arrive in good time."""
+        self.server.waits(self.connection, True)
+        try:
+            data = self.rfile.read(size)
+        finally:
+            self.server.waits(self.connection, False)
+        if len(data) < size:
+            self.close_connection = True
+            raise ConnectionError("The phone went away.")
+        return data
+
+    def question(self, size: int):
+        """{"c": page, "n": number, "do": …}, encrypted; so is the answer, which names the question it belongs to."""
+        s = self.share
+        raw = self.body(size)
+        try:
+            q = json.loads(unseal(raw, s.secret))
+            who, n = str(q["c"]), int(q["n"])
+            with s.lock:
+                heard = s.heard.setdefault(who, set())
+                if n in heard or heard and n < max(heard) - 64:
+                    raise ValueError("heard before")
+                heard.add(n)
+                s.heard[who] = {x for x in heard if x >= max(heard) - 64}
+        except (ValueError, KeyError, TypeError):
+            self.answer(403, "Not for this computer.")
+            return
+        s.seen = time.time()
+        try:
+            a = self.act(q)
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            a = {"err": str(e) if isinstance(e, NoRoom) else "The computer couldn't do that."}
+        self.answer(200, seal(json.dumps({"re": raw[:24].hex(), **a}).encode(), s.secret), "application/octet-stream")
+
+    def act(self, q: dict) -> dict:
+        s, do = self.share, q["do"]
+        if do == "list":
+            return {"list": s.list()}
+        if do == "text":
+            if text := str(q["text"])[:TEXT].strip():
+                s.came({"text": text})
+            return {}
+        ident, key = secrets.token_urlsafe(12), secrets.token_bytes(32)
+        if do == "put":
+            size = int(q["size"])
+            if size < 0:
+                raise ValueError
+            coming = Coming(s, str(q["name"]), size)
+            if not size:
+                coming.finish()
+                return {}
+            f = {"in": coming, "next": 0}
+        elif do == "get":
+            o = s.offers.get(str(q["id"]))
+            if not o or "path" not in o:
+                return {"err": "This file isn't offered any more."}
+            size = o["path"].stat().st_size
+            f = {"path": o["path"], "name": o["name"], "size": size}
+        else:
+            raise ValueError
+        with s.lock:
+            s.files[ident] = f | {"key": key, "at": time.monotonic(), "lock": threading.Lock()}
+        return {"id": ident, "key": text64(key), "piece": PIECE, "size": size}
+
+    def piece(self, path: str) -> tuple[str, dict, int]:
+        """/u/FILE/NUMBER or /d/FILE/NUMBER"""
+        try:
+            _, way, ident, i = path.split("/")
+            f = self.share.files[ident]
+            if (way == "u") != ("in" in f) or not i.isascii() or not i.isdigit() or len(i) > 12:
+                raise KeyError
+        except (ValueError, KeyError):
+            self.answer(404, "This file isn't on its way any more.")
+            return "", {}, 0
+        f["at"] = time.monotonic()
+        self.share.seen = time.time()
+        return ident, f, int(i)
+
+    def piece_in(self, path: str, size: int):
+        ident, f, i = self.piece(path)
+        if not f:
+            return
+        c = f["in"]
+        if size > PIECE + 16:
+            self.answer(413, "Too much at a time.")
+            return
+        try:
+            data = self.rfile.read(size)
+            if len(data) < size:
+                raise ConnectionError
+            data = unseal(data, f["key"], number(i))
+        except ValueError:
+            self.answer(400, "That was changed on the way.")
+            return
+        except OSError:
+            self.close_connection = True                 # the phone tries this piece again
+            return
+        try:
+            with f["lock"]:
+                if i == f["next"] - 1:                   # its answer was lost: it is here already
+                    self.answer(200, "")
+                    return
+                if i != f["next"] or c.done + len(data) > c.size or len(data) != min(PIECE, c.size - c.done):
+                    self.answer(409, "Not the next piece.")
+                    return
+                c.write(data)
+                f["next"], f["at"] = i + 1, time.monotonic()
+                if c.done == c.size:
+                    c.finish()
+            self.answer(200, "")
+        except (OSError, ValueError):                    # the drive is full, or Quick Share was closed
+            with self.share.lock:
+                self.share.files.pop(ident, None)
+            c.drop()
+            self.answer(500, "The computer couldn't save the file.")
+
+    def piece_out(self, path: str):
+        ident, f, i = self.piece(path)
+        if not f:
+            return
+        try:
+            with open(f["path"], "rb") as file:
+                if os.fstat(file.fileno()).st_size != f["size"] or i * PIECE >= max(1, f["size"]):
+                    raise OSError
+                file.seek(i * PIECE)
+                data = file.read(PIECE)
+        except OSError:
+            self.answer(404, "This file isn't offered any more.")
+            return
+        done = min(f["size"], (i + 1) * PIECE)
+        self.answer(200, seal(data, f["key"], number(i)), "application/octet-stream")
+        f["at"] = time.monotonic()
+        if done < f["size"]:
+            self.share.move(ident, f["name"], done, f["size"])
+        else:
+            self.share.move(ident, over=True)
 
     def give(self, ident: str):
         o = self.share.offers.get(ident)
@@ -451,6 +677,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if asked.path == "/code":
             self.code(size)
             return
+        if self.share.secure:                            # nothing is taken that isn't encrypted
+            try:
+                if asked.path == "/q" and size <= 8 * TEXT:
+                    self.question(size)
+                elif asked.path.startswith("/u/"):
+                    self.piece_in(asked.path, size)
+                else:
+                    self.answer(404, "That doesn't work.")
+            except ConnectionError:
+                self.close_connection = True
+            return
         rest = self.part()
         if rest == "text" and size <= TEXT:
             data = self.rfile.read(size)
@@ -468,10 +705,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def code(self, size: int):
         """Six digits instead of the QR code. After a few wrong ones there are new digits, so guessing leads nowhere."""
-        s = self.share
-        self.server.waits(self.connection, True)
-        typed = self.rfile.read(min(size, 100)).decode("utf-8", "ignore")
-        self.server.waits(self.connection, False)
+        s, shared = self.share, None
+        try:
+            raw = self.body(min(size, 1000))
+            if s.secure:                                 # the phone's public key, then the digits, encrypted for this computer
+                from nacl.bindings import crypto_box_beforenm
+                shared = crypto_box_beforenm(raw[:32], s.door)
+                raw = unseal(raw[32:], shared)
+            typed = raw[:100].decode("utf-8", "ignore")
+        except ConnectionError:
+            return
+        except Exception:                                # nothing a phone with our page would send
+            self.answer(400, "That doesn't work.")
+            return
         given = "".join(str(int(c)) for c in typed if c.isdecimal()).encode()      # some keyboards type ٠١٢٣ or ۰۱۲۳
         with s.lock:
             right = s.wrong < ENOUGH and secrets.compare_digest(given, s.code.encode())
@@ -482,56 +728,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     s.changed()
             over = s.wrong >= ENOUGH
         if right:
-            self.answer(200, s.key)
+            self.answer(200, text64(seal(text64(s.secret).encode(), shared)) if shared else s.key)
         else:
             time.sleep(1)
             self.answer(403, "Too many wrong tries. Use the QR code, or open Quick Share again." if over else "These aren't the digits on the screen.")
 
     def take(self, size: int, name: str):
-        name, s = safe_name(name), self.share
-        part = s.folder / f".{secrets.token_hex(8)}.part"
-        ident, done, told = part.name, 0, 0.0
+        c = None
         try:
-            s.folder.mkdir(parents=True, exist_ok=True)
-            try:
-                with s.lock:                             # in one step, so that two files can't both take the last room
-                    if s.ended:
-                        raise ConnectionError("Quick Share was closed.")
-                    coming = sum(m["size"] - m["done"] for m in s.moving.values() if m["in"])
-                    f = None
-                    if shutil.disk_usage(s.folder).free - coming - size >= SPARE:
-                        f = open(part, "xb")
-                        s.parts.add(part)
-                        s.move(ident, name, 0, size, True)
-                if f is None:
-                    self.answer(507, "The computer has no room for this file.")
-                    return
-                with f:
-                    while done < size:
-                        block = self.rfile.read1(min(CHUNK, size - done))
-                        if not block:
-                            raise ConnectionError("The phone went away.")
-                        f.write(block)
-                        done += len(block)
-                        if time.monotonic() - told > 0.2:
-                            told = time.monotonic()
-                            s.move(ident, name, done, size, True)
-                with s.lock:
-                    if s.ended:                          # the part is gone already, and an empty file would stay
-                        raise ConnectionError("Quick Share was closed.")
-                    target = claim(s.folder, name)
-                    os.replace(part, target)
-            finally:
-                s.move(ident, over=True)
-                with s.lock:
-                    s.parts.discard(part)
-                part.unlink(missing_ok=True)
+            c = Coming(self.share, name, size)
+            while c.done < size:
+                block = self.rfile.read1(min(CHUNK, size - c.done))
+                if not block:
+                    raise ConnectionError("The phone went away.")
+                c.write(block)
+            c.finish()
         except OSError as e:
+            if c:
+                c.drop()
             self.close_connection = True
             if not isinstance(e, ConnectionError):
-                self.answer(500, "The computer couldn't save the file.")
+                self.answer(507 if isinstance(e, NoRoom) else 500, str(e) if isinstance(e, NoRoom) else "The computer couldn't save the file.")
             return
-        s.came({"path": target, "size": size})
         self.answer(200, "Sent")
 
 
@@ -546,21 +764,65 @@ MAIN = """<h1>NAME</h1><p>On the same network as this phone.</p>
 <section><h2>Send to the computer</h2><label class=b for=f>Choose photos or files</label><input id=f type=file multiple hidden><div id=up></div></section>
 <section><h2>Send a text or a link</h2><textarea id=t rows=3 maxlength=60000></textarea><button class="b q" id=s>Send</button></section>
 <section><h2>From the computer</h2><div id=l><p>Nothing on offer yet.</p></div></section>"""
+OLD = """<h1>NAME</h1><section><h2>This page doesn't work any more</h2><p>Quick Share was closed on the computer, or something was changed there. Point the camera at the code on its screen again.</p></section>"""
 MAIN_JS = """const $=i=>document.getElementById(i),size=n=>{for(const u of['B','kB','MB','GB']){if(n<1000||u=='GB')return(u=='B'?n:n.toFixed(1))+' '+u;n/=1000}};
 const row=(name,small)=>{const r=document.createElement('div');r.className='r';const d=document.createElement('div');d.textContent=name;const s=document.createElement('small');s.textContent=small;d.append(s);r.append(d);return[r,d,s]};
-let queue=[],busy=false;function next(){if(busy||!queue.length)return;busy=true;const[f,d,s]=queue.shift(),p=document.createElement('progress'),x=new XMLHttpRequest();p.max=1;p.value=0;d.append(p);
-x.upload.onprogress=e=>{p.value=e.total?e.loaded/e.total:0;s.textContent=size(e.loaded)+' of '+size(e.total)};const end=t=>{p.remove();s.textContent=t;busy=false;next()};
-x.onload=()=>end(x.status==200?'Sent \\u2713':x.responseText);x.onerror=()=>end('It did not arrive. Is Quick Share still open on the computer?');x.open('POST','file?name='+encodeURIComponent(f.name));x.send(f)}
+let over=false;const old=()=>{over=true;document.querySelector('main').innerHTML=OLD};
+const bar=d=>{const p=document.createElement('progress');p.max=1;p.value=0;d.append(p);return p};
+let queue=[],busy=false;async function next(){if(busy||!queue.length)return;busy=true;const[f,d,s]=queue.shift(),p=bar(d);let t;
+try{t=await wire.put(f,(a,b)=>{p.value=b?a/b:0;s.textContent=size(a)+' of '+size(b)})||'Sent \\u2713'}catch(e){t=e.say||'It did not arrive. Is Quick Share still open on the computer?'}p.remove();s.textContent=t;busy=false;next()}
+function main(){
 $('f').onchange=()=>{for(const f of $('f').files){const[r,d,s]=row(f.name,size(f.size));$('up').append(r);queue.push([f,d,s])}$('f').value='';next()};
-$('s').onclick=async()=>{const t=$('t').value.trim();if(!t)return;try{const r=await fetch('text',{method:'POST',body:t});if(r.ok){$('t').value='';$('s').textContent='Sent \\u2713'}else $('s').textContent='Not sent'}catch(e){$('s').textContent='Not sent'}setTimeout(()=>$('s').textContent='Send',2000)};
-let last='';async function look(){try{const r=await fetch('list',{cache:'no-store'}),t=await r.text();if(r.ok&&t!=last){last=t;const l=$('l');l.textContent='';for(const o of JSON.parse(t)){const[w]=row('text'in o?o.text:o.name,'text'in o?'Text':size(o.size));
+$('s').onclick=async()=>{const t=$('t').value.trim();if(!t)return;try{await wire.text(t);$('t').value='';$('s').textContent='Sent \\u2713'}catch(e){$('s').textContent='Not sent'}setTimeout(()=>$('s').textContent='Send',2000)};look()}
+let last='';async function look(){try{const list=await wire.list(),t=JSON.stringify(list);if(t!=last){last=t;const l=$('l');l.textContent='';for(const o of list){const[w,d,m]=row('text'in o?o.text:o.name,'text'in o?'Text':size(o.size));
 if('text'in o){const b=document.createElement('button');b.className='b q';b.textContent='Copy';b.onclick=()=>{const a=document.createElement('textarea');a.value=o.text;document.body.append(a);a.select();document.execCommand('copy');a.remove();b.textContent='Copied'};w.append(b)}
-else{const a=document.createElement('a');a.className='b';a.textContent='Get';a.href='get/'+o.id;w.append(a)}l.append(w)}if(!l.firstChild)l.innerHTML='<p>Nothing on offer yet.</p>'}}catch(e){}setTimeout(look,2000)}look();"""
+else w.append(wire.get(o,d,m));l.append(w)}if(!l.firstChild)l.innerHTML='<p>Nothing on offer yet.</p>'}}catch(e){if(e.old)return old()}if(!over)setTimeout(look,2000)}
+"""
+# without encryption: the key is part of the address
+OPEN_JS = """const good=async r=>{if(r.status==404)throw{old:1};if(!r.ok)throw{say:await r.text()};return r};
+const wire={list:async()=>(await good(await fetch('list',{cache:'no-store'}))).json(),text:async t=>good(await fetch('text',{method:'POST',body:t})),
+put:(f,on)=>new Promise((ok,no)=>{const x=new XMLHttpRequest();x.upload.onprogress=e=>on(e.loaded,e.total);x.onload=()=>x.status==200?ok():no({say:x.responseText});x.onerror=()=>no({});x.open('POST','file?name='+encodeURIComponent(f.name));x.send(f)}),
+get:o=>{const a=document.createElement('a');a.className='b';a.textContent='Get';a.href='get/'+o.id;return a}};main();"""
+# with it: the key is behind the "#", and every question, answer and piece of a file is encrypted before it leaves the phone
+SAFE_JS = """const un=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+const join=(...p)=>{const r=new Uint8Array(p.reduce((n,a)=>n+a.length,0));let i=0;for(const a of p){r.set(a,i);i+=a.length}return r},nth=i=>{const n=new Uint8Array(24);for(let k=0;i>0;k++){n[k]=i%256;i=Math.floor(i/256)}return n};
+const seal=(d,k)=>{const n=nacl.randomBytes(24);return join(n,nacl.secretbox(d,n,k))},unseal=(d,k)=>nacl.secretbox.open(d.subarray(24),d.subarray(0,24),k);
+const enc=new TextEncoder(),dec=new TextDecoder(),me=hex(nacl.randomBytes(8));let K,count=0;
+async function ask(q){const m=seal(enc.encode(JSON.stringify({...q,c:me,n:++count})),K),r=await fetch('/q',{method:'POST',body:m,cache:'no-store'});if(r.status==403||r.status==404)throw{old:1};if(!r.ok)throw{};
+const d=unseal(new Uint8Array(await r.arrayBuffer()),K);if(!d)throw{old:1};const a=JSON.parse(dec.decode(d));if(a.re!=hex(m.subarray(0,24)))throw{};if(a.err)throw{say:a.err};return a}
+async function again(url,o){for(let i=0;;i++){let r;try{r=await fetch(url,{cache:'no-store',...o})}catch(e){if(i>4)throw{};await new Promise(f=>setTimeout(f,400*2**i));continue}if(!r.ok)throw{say:await r.text()};return new Uint8Array(await r.arrayBuffer())}}
+const bytes=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(new Uint8Array(r.result));r.onerror=()=>no({say:'The phone could not read the file.'});r.readAsArrayBuffer(b)});
+const wire={list:async()=>(await ask({do:'list'})).list,text:t=>ask({do:'text',text:t}),
+put:async(f,on)=>{const a=await ask({do:'put',name:f.name,size:f.size});if(!a.id)return;const k=un(a.key);for(let i=0;i*a.piece<f.size;i++){on(i*a.piece,f.size);await again('/u/'+a.id+'/'+i,{method:'POST',body:nacl.secretbox(await bytes(f.slice(i*a.piece,(i+1)*a.piece)),nth(i),k)})}},
+get:(o,d,m)=>{const b=document.createElement('button');b.className='b';b.textContent='Get';b.onclick=async()=>{b.disabled=true;const p=bar(d);try{const a=await ask({do:'get',id:o.id}),k=un(a.key),all=[];
+for(let i=0;i*a.piece<a.size;i++){const c=nacl.secretbox.open(await again('/d/'+a.id+'/'+i),nth(i),k);if(!c)throw{say:'It was changed on the way.'};all.push(new Blob([c]));p.value=(i+1)*a.piece/a.size;m.textContent=size(Math.min(a.size,(i+1)*a.piece))+' of '+size(a.size)}
+const l=document.createElement('a');l.className='b';l.textContent='Save';l.download=o.name;l.href=URL.createObjectURL(new Blob(all,{type:'application/octet-stream'}));m.textContent=size(a.size);b.replaceWith(l);l.click()}catch(e){m.textContent=e.say||'It did not arrive.';b.disabled=false}p.remove()};return b}};
+const page=document.querySelector('main');function begin(){let k;try{k=un(location.hash.slice(1))}catch(e){}if(k&&k.length==32){K=k;over=false;last='';page.innerHTML=MAIN;main();return}
+page.innerHTML=ASK;const go=async()=>{$('m').textContent='';try{const mine=nacl.box.keyPair(),s=nacl.box.before(un(DOOR),mine.secretKey),r=await fetch('/code',{method:'POST',body:join(mine.publicKey,seal(enc.encode($('code').value),s))}),t=await r.text();
+if(!r.ok){$('m').textContent=t;return}const d=unseal(un(t),s);if(!d)throw 0;location.hash=dec.decode(d)}catch(e){$('m').textContent='The computer did not answer.'}};$('go').onclick=go;$('code').onkeydown=e=>{if(e.key=='Enter')go()}}
+addEventListener('hashchange',()=>location.reload());begin();"""
 ASK = """<h1>NAME</h1><section><h2>Enter the six digits you see on the computer</h2><input id=code type=text inputmode=numeric autocomplete=off maxlength=7><button class=b id=go>Connect</button><p id=m></p></section>"""
 ASK_JS = """const $=i=>document.getElementById(i);$('go').onclick=async()=>{$('m').textContent='';const r=await fetch('/code',{method:'POST',body:$('code').value});const t=await r.text();if(r.ok)location='/'+t+'/';else $('m').textContent=t};$('code').onkeydown=e=>{if(e.key=='Enter')$('go').click()};"""
+NACL = "23a1f1dd3a8ed754afd504954a64858084e2dc94b5d3eab3ba16c4c71f3ea247"         # data/share/nacl-fast.min.js
+
+
+def cipher() -> str:
+    """TweetNaCl for the browser, as it came (see data/share/README)."""
+    text = (paths.SHARE / "share" / "nacl-fast.min.js").read_text()
+    if hashlib.sha256(text.encode()).hexdigest() != NACL:
+        raise OSError("nacl-fast.min.js isn't the file it should be")
+    return text
 
 
 def page(what: str, share: Share) -> str:
-    body, script = (MAIN, MAIN_JS) if what == "main" else (ASK, ASK_JS)
+    """"main" and "code" are the pages without encryption, "safe" is both of them with it, "old" is for a link that has had its time."""
+    named = lambda t: t.replace("NAME", html.escape(share.name))
+    js = lambda t: json.dumps(named(t)).replace("</", "<\\/")
+    pieces = f"const OLD={js(OLD)};"
+    if what == "safe":
+        from nacl.bindings import crypto_scalarmult_base
+        body, script = "", f"{cipher()}</script><script>{pieces}const MAIN={js(MAIN)},ASK={js(ASK)},DOOR={json.dumps(text64(crypto_scalarmult_base(share.door)))};{MAIN_JS}{SAFE_JS}"
+    else:
+        body, script = {"main": (MAIN, pieces + MAIN_JS + OPEN_JS), "code": (ASK, ASK_JS), "old": (OLD, "")}[what]
     return ("<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Quick Share</title><style>" + STYLE.replace("ACCENT", share.accent)
-            + "</style><main>" + body.replace("NAME", html.escape(share.name)) + "</main><script>" + script + "</script></html>")
+            + "</style><main>" + named(body) + "</main><script>" + script + "</script></html>")

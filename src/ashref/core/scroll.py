@@ -53,7 +53,8 @@ class Ride:
         self.at = approach(self.at, self.goal, seconds)
         if abs(self.goal - self.at) < 0.4:
             self.at = self.goal
-        grain = max(1, self.view.get_scale_factor())     # whole pixels of the display keep text sharp
+        surface = self.view.get_native().get_surface() if self.view.get_native() else None
+        grain = max(1.0, surface.get_scale() if surface else 1.0)        # whole dots of the display keep text sharp, at 125 % as well
         self.adj.set_value(round(self.at * grain) / grain)
         self.set = self.adj.get_value()
         return True if self.at != self.goal else self.stop()

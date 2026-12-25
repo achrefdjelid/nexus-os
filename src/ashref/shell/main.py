@@ -36,8 +36,8 @@ from .quick import Quick
 from .status import Status
 from .side import SidePanel
 from .spaces import Keeper
-from .layer import Strut
-from .taskbar import GAP, Taskbar, dock_edge
+from .layer import Strut, afresh
+from .taskbar import GAP, Taskbar, dock_edge, thick
 from .tray import Tray
 from .recorder import Recorder
 from .updates import Updates
@@ -195,14 +195,14 @@ class Shell(Adw.Application):
             return room
         studio = s.get("bar.layout") == "studio"
         if studio:
-            room["top"] = round(s.get("top.size")) + GAP if s.get("top.show") == "always" else 0
+            room["top"] = thick(s, "top", monitor or self.main_monitor()) + GAP if s.get("top.show") == "always" else 0
             if monitor is None or monitor is self.main_monitor():
                 if wide := SidePanel.room(s, monitor or self.main_monitor()):
                     room["start" if s.get("side.side") == "left" else "end"] = wide + GAP
         if not s.get("bar.autohide"):
             edge = dock_edge(s, "dock" if studio else "bar")
             side = {"left": "start", "right": "end"}.get(edge, edge)
-            room[side] += round(s.get("bar.size")) + (8 + GAP + (GAP if room[side] else 0) if studio else GAP if s.get("bar.style") != "full" else 0)
+            room[side] += thick(s, "dock" if studio else "bar", monitor or self.main_monitor()) + (GAP + (GAP if room[side] else 0) if studio else GAP if s.get("bar.style") != "full" else 0)
         return room
 
     def sync_monitors(self, bars_anew: bool = False):
@@ -216,6 +216,7 @@ class Shell(Adw.Application):
             for bar in self.bars.pop(m):
                 bar.dispose_bar()
             for strut in self.struts.pop(m, ()):
+                ui.scrap(strut)
                 strut.destroy()
         studio = self.settings.get("bar.layout") == "studio"
         for m in [m for m in self.dimmers if m not in current]:
@@ -263,6 +264,7 @@ class Shell(Adw.Application):
         self.bar_timer = 0
         before = self.windows.areas()
         self.sync_monitors(bars_anew=True)
+        GLib.timeout_add(900, self.all_afresh)
         GLib.timeout_add(900, lambda: self.windows.make_room(before) or False)      # once the new bars have taken their room
         return False
 
@@ -465,8 +467,15 @@ class Shell(Adw.Application):
 
     def apply_look(self):
         """Tell the glass code which material is in use and whether it may move and lean."""
+        GLib.timeout_add(900, self.all_afresh)
         glass.state.material, glass.state.depth, glass.state.motion = self.styler.material, self.styler.depth, motion.on(self.settings, "hover")
         glass.redraw()
+
+    def all_afresh(self) -> bool:
+        """Every surface that is there all the time, once a new look or scale has settled."""
+        for w in (*self.desktops.values(), *self.sides.values(), *(b for bars in self.bars.values() for b in bars)):
+            afresh(w)
+        return False
 
     def unit(self, verb, name):
         subprocess.Popen(["systemctl", "--user", "--no-block", verb, name])

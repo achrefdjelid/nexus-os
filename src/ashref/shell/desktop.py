@@ -72,7 +72,7 @@ class Desktop(Gtk.Window):
         self.watches = []
         self.naming: Path | None = None
         self.off = shell.settings.on_change(self.on_setting)
-        self.resized = monitor.connect("notify::geometry", lambda *_: self.look_again())
+        self.resized = monitor.connect("notify::geometry", lambda *_: self.other_size())
         self.load_wallpaper()
         if primary:
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -130,9 +130,13 @@ class Desktop(Gtk.Window):
         if self.room_due:
             GLib.source_remove(self.room_due)
             self.room_due = 0
+        if self.wall_due:
+            GLib.source_remove(self.wall_due)
+            self.wall_due = 0
         self.stop_timers()
         for w in self.watches:
             w.cancel()
+        ui.scrap(self)
         self.destroy()
 
     def on_setting(self, key, _value):
@@ -146,6 +150,13 @@ class Desktop(Gtk.Window):
             self.icons.settle()
         if self.primary and key in ("desktop.widgets", "plugins.enabled", "panel.clock_24h", "appearance.template"):
             GLib.idle_add(lambda: self.load_widgets() or False)
+
+    def other_size(self) -> None:
+        """Another resolution or scale. The wallpaper was read for the size the display had, and so was the frosted copy that glass shows:
+        left as it was, that would lie in the wrong place under the widgets and end in the middle of one."""
+        self.look_again()
+        if not self.wall_due:
+            self.wall_due = GLib.timeout_add(250, self.load_wallpaper)
 
     def load_wallpaper(self):
         self.wall_due = 0
@@ -163,7 +174,7 @@ class Desktop(Gtk.Window):
                         _f, w, h = GdkPixbuf.Pixbuf.get_file_info(str(p))
                         k = max(want[0] / w, want[1] / h)
                         picture = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), round(w * min(k, 1)), round(h * min(k, 1)), True)
-                        soft = glass.frosted(picture, geo.width, geo.height, 9 if looks.of(self.shell.settings.get("appearance.template")).liquid else 48)
+                        soft = glass.frosted(picture, geo.width, geo.height, 16 if looks.of(self.shell.settings.get("appearance.template")).liquid else 48)
                         return picture, soft, glass.brightness(soft)
                     except (GLib.Error, ZeroDivisionError) as e:
                         self.shell.log.warning("wallpaper %s: %s", p, e)
@@ -176,6 +187,7 @@ class Desktop(Gtk.Window):
                 # Text that sits straight on the picture (icon names, the clock) is white on a dark picture and dark on a light one.
                 (self.add_css_class if found[2] > 0.62 else self.remove_css_class)("on-bright")
         ui.run_async(decode, show)
+        return False
 
     def show_picture(self, texture: Gdk.Texture):
         """The new wallpaper fades in over the old one."""
@@ -467,7 +479,9 @@ class Desktop(Gtk.Window):
 
     def load_widgets(self):
         self.stop_timers()
-        ui.clear(self.widgets)
+        while w := self.widgets.get_first_child():
+            ui.scrap(w)
+            self.widgets.remove(w)
         for name in self.shell.settings.get("desktop.widgets"):
             if name in widgets.BUILD:
                 self.widgets.append(self.framed(widgets.build(self, name)))
@@ -492,6 +506,15 @@ class Desktop(Gtk.Window):
         self.icons.settle()
         return False
 
+    def over_dock(self) -> bool:
+        """Whether the dock reaches under the column of widgets."""
+        dock = next((b for b in self.shell.bars.get(self.monitor, ()) if b.role == "dock"), None)
+        if dock is None or dock.upright:
+            return False
+        room, wide = self.shell.insets(self.monitor), self.monitor.get_geometry().width
+        end = room["start"] + (wide - room["start"] - room["end"] + dock.long) / 2
+        return end + 8 > wide - self.widgets.get_margin_end() - self.widgets.measure(Gtk.Orientation.HORIZONTAL, -1)[1] + self.widgets.get_margin_start() + self.widgets.get_margin_end()
+
     def leave_out(self):
         """On a low display the widgets that say least are left out, so that none is cut off at the edge."""
         names = [n for n in self.shell.settings.get("desktop.widgets") if n in widgets.BUILD]
@@ -501,8 +524,9 @@ class Desktop(Gtk.Window):
             child.set_visible(True)                      # one that was left out before measures nothing
             child = child.get_next_sibling()
         by_name = dict(zip(names, some))
-        # A taskbar at the bottom spans the display; the dock of the studio stands in the middle, beside the widgets. `tall` counts one gap too many.
-        below = self.widgets.get_margin_bottom() - self.widgets.get_spacing() if self.shell.settings.get("bar.layout") == "taskbar" else 8
+        # A taskbar at the bottom spans the display; the dock of the studio stands in the middle, beside the widgets, or under them where the
+        # display has few points. `tall` counts one gap too many.
+        below = self.widgets.get_margin_bottom() - self.widgets.get_spacing() if self.shell.settings.get("bar.layout") == "taskbar" or self.over_dock() else 8
         room = self.monitor.get_geometry().height - self.widgets.get_margin_top() - below
         wide = self.widgets.measure(Gtk.Orientation.HORIZONTAL, -1)[1] - self.widgets.get_margin_start() - self.widgets.get_margin_end()
         tall = sum(w.measure(Gtk.Orientation.VERTICAL, wide)[1] + self.widgets.get_spacing() for w in some)

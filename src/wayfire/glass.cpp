@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <glm/ext/matrix_transform.hpp>
+#include "snap.hpp"
 #include <wayfire/core.hpp>
 #include <wayfire/geometry.hpp>
 #include <wayfire/matcher.hpp>
@@ -430,21 +431,22 @@ class glass_t
         OpenGL::render_end();
     }
 
-    void render(wf::texture_t pane, wlr_box box, const wf::region_t& damage, const wf::render_target_t& target, wf::framebuffer_t& mask)
+    void render(wf::texture_t pane, wlr_box box, wf::dimensions_t dots, const wf::region_t& damage, const wf::render_target_t& target, wf::framebuffer_t& mask, bool plain)
     {
+        const auto place = snap::place(target, box, dots);        /* sharp at every scale */
         OpenGL::render_begin(target);
         blend.use(pane.type);
         const float at[] = {
-            1.0f * box.x, 1.0f * box.y + box.height,
-            1.0f * box.x + box.width, 1.0f * box.y + box.height,
-            1.0f * box.x + box.width, 1.0f * box.y,
-            1.0f * box.x, 1.0f * box.y,
+            place.at.x1, place.at.y2,
+            place.at.x2, place.at.y2,
+            place.at.x2, place.at.y1,
+            place.at.x1, place.at.y1,
         };
         blend.attrib_pointer("position", 2, 0, at);
         blend.attrib_pointer("uv_in", 2, 0, corners);
 
         /* what is behind was copied for the damaged part only: from places on the pane to places in that copy */
-        auto view = target.framebuffer_box_from_geometry_box(box);
+        auto view = target.wl_transform || target.subbuffer ? target.framebuffer_box_from_geometry_box(box) : place.dots;
         glm::mat4 scale = glm::scale(glm::mat4(1.0), glm::vec3{1.0 * view.width / taken.width, 1.0 * view.height / taken.height, 1.0});
         auto cv = center(view), ct = center(taken);
         glm::mat4 shift = glm::translate(glm::mat4(1.0), glm::vec3{(cv.x - ct.x) / view.width, -(cv.y - ct.y) / view.height, 0.0});
@@ -461,9 +463,9 @@ class glass_t
         blend.uniform4f("sharp_part", {1.0f * taken.width / sharp.viewport_width, 1.0f * taken.height / sharp.viewport_height,
             (taken.width - 0.5f) / sharp.viewport_width, (taken.height - 0.5f) / sharp.viewport_height});
         blend.uniform1f("sat", look.saturation);
-        blend.uniform1f("bend", look.bend);
-        blend.uniform1f("split", look.split);
-        blend.uniform1f("light", look.light);
+        blend.uniform1f("bend", plain ? 0.0f : (float)look.bend);
+        blend.uniform1f("split", plain ? 0.0f : (float)look.split);
+        blend.uniform1f("light", plain ? 0.0f : (float)look.light);
         blend.uniform1f("edge", look.edge);
         blend.set_active_texture(pane);
         GLuint pictures[] = {soft.tex, sharp.tex, mask.tex};
@@ -513,6 +515,7 @@ class glass_node_t : public transformer_base_node_t
   public:
     std::function<glass_t*()> glass;
     wf::framebuffer_t mask;
+    bool plain = false;                   /* frosted, but not bent: the windows of other programs */
     bool changed = true;                  /* the pane has another picture than when its shape was read */
 
     struct saved_t
@@ -525,7 +528,7 @@ class glass_node_t : public transformer_base_node_t
 
     std::list<saved_t> saved;
 
-    glass_node_t(std::function<glass_t*()> glass) : transformer_base_node_t(false), glass(glass)
+    glass_node_t(std::function<glass_t*()> glass, bool plain) : transformer_base_node_t(false), glass(glass), plain(plain)
     {}
 
     ~glass_node_t()
@@ -581,6 +584,20 @@ class glass_instance_t : public transformer_render_instance_t<glass_node_t>
         }
 
         return {};
+    }
+
+    /* The size of the picture of the pane: its own, or that of the buffer its parts were put together in. */
+    wf::dimensions_t dots(float scale, wlr_box box)
+    {
+        if (self->get_children().size() == 1)
+        {
+            if (auto node = dynamic_cast<wlr_surface_node_t*>(self->get_children().front().get()))
+            {
+                return snap::size_of(node);
+            }
+        }
+
+        return {int(scale * box.width), int(scale * box.height)};
     }
 
   public:
@@ -652,7 +669,7 @@ class glass_instance_t : public transformer_render_instance_t<glass_node_t>
             glass->outline(pane, bbox, target.scale, self->mask, self->changed);
             self->changed = false;
             glass->prepare(target, behind);
-            glass->render(pane, bbox, damage, target, self->mask);
+            glass->render(pane, bbox, dots(target.scale, bbox), damage, target, self->mask, self->plain);
         }
 
         OpenGL::render_begin(target);
@@ -689,7 +706,7 @@ void glass_node_t::gen_render_instances(std::vector<render_instance_uptr>& insta
 class ashref_glass_t : public wf::plugin_interface_t
 {
     std::unique_ptr<glass_t> glass;
-    wf::view_matcher_t of{"ashref-glass/views"};
+    wf::view_matcher_t of{"ashref-glass/views"}, frosted{"ashref-glass/plain"};
     std::vector<std::weak_ptr<wf::scene::transform_manager_node_t>> panes;
 
     wf::signal::connection_t<wf::scene::render_pass_begin_signal> on_pass = [=] (wf::scene::render_pass_begin_signal *ev)
@@ -743,9 +760,10 @@ class ashref_glass_t : public wf::plugin_interface_t
     void add(wayfire_view view)
     {
         auto nodes = view->get_transformed_node();
-        if (of.matches(view) && !nodes->get_transformer<wf::scene::glass_node_t>())
+        const bool bent = of.matches(view);
+        if ((bent || frosted.matches(view)) && !nodes->get_transformer<wf::scene::glass_node_t>())
         {
-            nodes->add_transformer(std::make_shared<wf::scene::glass_node_t>([=] () { return glass.get(); }), wf::TRANSFORMER_BLUR);
+            nodes->add_transformer(std::make_shared<wf::scene::glass_node_t>([=] () { return glass.get(); }, !bent), wf::TRANSFORMER_BLUR);
             panes.push_back(nodes);
         }
     }

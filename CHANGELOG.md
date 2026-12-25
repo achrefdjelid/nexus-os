@@ -2,6 +2,31 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.7.2 (25 December 2026)
+
+Everything is sharp at every scale, Liquid Glass is clearer, and Quick Share opens on the phone without a warning.
+
+### Display
+- Sharp letters, icons and windows at 125 %, 150 %, 175 % and every other scale. The picture of a window was stretched by a part of a dot; now it lies on whole dots. Icons in the dock look the same at rest and under the pointer.
+- The whole desktop follows the scale: bars, side panel, widgets, Control Center and windows take less room when the display has fewer points, and a window never opens larger than what the bars leave.
+- No more rectangles with hard edges behind the dock and the widgets after the scale or the resolution was changed.
+- Settings, Displays marks the scale that suits each display with "(recommended)".
+
+### Liquid Glass
+- Made anew: thin bright rims, a stronger blur behind panels, wide capsules for sound and brightness that fill with white, and what is on is solid white with a coloured sign. Switches have a white capsule that turns to glass under the finger. The mark on the chosen key is a quiet capsule, and glass only while it moves.
+
+### Quick Share
+- The page opens without "This connection is not private". It encrypts by itself, with a key that is in the QR code and never goes over the network. The six digits work as before.
+- When encryption is switched, or the window is closed, a page that is still open on the phone ends at once and says so; a refresh doesn't bring it back.
+
+### Speed and memory
+- Reader: scrolling a heavy PDF moves finished pictures instead of painting them again.
+- The bars, panels and widgets that were replaced after a change of scale or template stayed in memory. They are given back now.
+- The assistant's model on this computer gives its memory back after two minutes without a question, not five, and System Monitor calls it by its name.
+
+### Corrections
+- Settings in Liquid Glass marked an area nobody had pointed at when it opened under the pointer.
+
 ## 4.7.1 (25 December 2026)
 
 Taps, swipes and PDF files answer as they should, and Quick Share is encrypted.

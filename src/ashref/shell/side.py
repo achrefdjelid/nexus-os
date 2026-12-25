@@ -4,14 +4,13 @@ It is a wide panel where the display has the room for it and a rail of icons whe
 that is in front is lit."""
 from __future__ import annotations
 
-from ..core import account, forms, liquid, ui
+from ..core import account, forms, liquid, sizes, ui
 from ..core.ui import Gtk, Pango, box, label
 from . import glass, pins
 from .layer import attach
 from .taskbar import popup_menu, quiet
 
-WIDE, RAIL = 196, 66
-GAP = 8
+WIDE, RAIL, GAP = sizes.SIDE_WIDE, sizes.SIDE_RAIL, sizes.GAP
 # (name, icon, what it starts, the id of the window it opens)
 PLACES = (("System Hub", "go-home-symbolic", ["hub"], "org.ashrefos.Hub"), ("Files", "folder-symbolic", ["files"], "org.ashrefos.Files"),
           ("Network", "network-wireless-symbolic", ["settings", "--page=network"], ""), ("Terminal", "utilities-terminal-symbolic", ["terminal"], "org.ashrefos.Terminal"),
@@ -43,11 +42,8 @@ class SidePanel(Gtk.Window):
     @staticmethod
     def shape(settings, monitor) -> str:
         """'wide', 'rail' or 'never' on this display."""
-        how = settings.get("side.show")
-        if how != "auto" or monitor is None:
-            return how if how != "auto" else "wide"
-        geo = monitor.get_geometry()
-        return "wide" if geo.width >= 1500 and geo.height >= 800 else "rail"
+        geo = monitor.get_geometry() if monitor is not None else None
+        return sizes.side(settings, *((geo.width, geo.height) if geo else (1920, 1080)))
 
     @classmethod
     def room(cls, settings, monitor) -> int:
@@ -80,6 +76,7 @@ class SidePanel(Gtk.Window):
         self.off()
         for obj, h in self.hooks:
             obj.disconnect(h)
+        ui.scrap(self)
         self.destroy()
 
     # -- construction

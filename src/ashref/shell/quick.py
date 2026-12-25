@@ -16,7 +16,7 @@ class Slider(Gtk.Box):
     def __init__(self, icon: str, tip: str, apply, click=None, top=100, low=0, upright=False):
         super().__init__(spacing=8)
         self.apply, self.wanted, self.timer, self.busy = apply, None, 0, False
-        self.icon = button(icon, tip=tip, click=click or (lambda: None), css=("flat", "circular"))
+        self.icon = button(icon, tip=tip, click=click or (lambda: None), css=("flat", "circular", f"of-{tip.split()[0].lower()}"))
         self.scale = Gtk.Scale(adjustment=Gtk.Adjustment(lower=low, upper=top, step_increment=5, page_increment=10), hexpand=True, draw_value=False)
         self.scale.update_property([Gtk.AccessibleProperty.LABEL], [tip])
         self.value = label(css=("small", "tnum"), width_chars=5, xalign=1)
@@ -71,7 +71,7 @@ class Slider(Gtk.Box):
 class Tile(Gtk.Button):
     def __init__(self, icon: str, title: str, click, more=None, form: str = "tiles", inside=None):
         """`form`: how the template builds it. A knob is a picture of a switch: the whole tile is the button. `inside` gives it an arrow to what lies behind it."""
-        super().__init__(css_classes=["nx-tile", f"tile-{form}"])
+        super().__init__(css_classes=["nx-tile", f"tile-{form}", "of-" + title.lower().replace(" ", "-")])
         self.image, self.title = Gtk.Image(icon_name=icon), label(title, "tt", ellipsize=Pango.EllipsizeMode.END)
         self.sub = label(css=("small", "ts"), ellipsize=Pango.EllipsizeMode.END, max_width_chars=14)
         C, S, E = Gtk.Align.CENTER, Gtk.Align.START, Gtk.Align.END
@@ -248,6 +248,7 @@ class Quick(Overlay):
             w.stop()
         self.hook[0].disconnect(self.hook[1])
         self.off()
+        ui.scrap(self)
         self.destroy()
 
     def section(self, title: str, page: str, *rows) -> Gtk.Widget:

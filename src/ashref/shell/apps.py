@@ -57,6 +57,7 @@ class Apps(Overlay):
 
     def dispose_panel(self):
         self.hook[0].disconnect(self.hook[1])
+        ui.scrap(self)
         self.destroy()
 
     def beside(self, _g, _n, x, y):

@@ -10,7 +10,6 @@ from ..core.ui import Adw, GLib, Gtk, box, button, label, run_async
 from .widgets import Page, Rows, choice_row, note
 
 TRANSFORMS = [("normal", "Normal"), ("90", "Rotated 90°"), ("180", "Upside down"), ("270", "Rotated 270°")]
-SCALES = list(sizes.STEPS)
 SIDES = [("left", "Left of"), ("right", "Right of"), ("above", "Above"), ("below", "Below")]
 
 
@@ -239,12 +238,12 @@ class Display(Page):
         modes = sorted({(m["width"], m["height"], round(m["refresh"] * 1000)) for m in o.get("modes", [])}, key=lambda m: (-m[0] * m[1], -m[2]))
         now = self.value(o, "mode")
         if modes and on:
-            sizes = list(dict.fromkeys((w, h) for w, h, _r in modes))
+            dims = list(dict.fromkeys((w, h) for w, h, _r in modes))
             best = next(((m["width"], m["height"]) for m in o["modes"] if m.get("preferred")), None)
-            row = choice_row("Resolution", [f"{w} × {h}" + ("  (recommended)" if (w, h) == best else "") for w, h in sizes], "Text is sharpest at the recommended size")
-            if now and now[:2] in sizes:
-                row.set_selected(sizes.index(now[:2]))
-            row.connect("notify::selected", lambda r, _p: self.pick_size(name, sizes[r.get_selected()], modes))
+            row = choice_row("Resolution", [f"{w} × {h}" + ("  (recommended)" if (w, h) == best else "") for w, h in dims], "Text is sharpest at the recommended size")
+            if now and now[:2] in dims:
+                row.set_selected(dims.index(now[:2]))
+            row.connect("notify::selected", lambda r, _p: self.pick_size(name, dims[r.get_selected()], modes))
             exp.add_row(row)
             rates = [r for w, h, r in modes if now and (w, h) == now[:2]]
             if any(rates):
@@ -256,8 +255,10 @@ class Display(Page):
                 exp.add_row(row)
         if on:
             scale = self.value(o, "scale")
-            scales = sorted(set(SCALES) | {scale})
-            row = choice_row("Scale", [f"{round(s * 100)} %" for s in scales], "Makes everything larger. 100 % and 200 % give the sharpest text")
+            size, mm = now[:2] if now else (0, 0), o.get("physical_size") or {}
+            offers = sizes.offers(name, *size, (mm.get("width", 0), mm.get("height", 0)) if isinstance(mm, dict) else tuple(mm), scale)
+            scales = [s for s, _best in offers]
+            row = choice_row("Scale", [f"{round(s * 100)} %" + ("  (recommended)" if best else "") for s, best in offers], "Makes everything larger. The recommended one suits the size of this display")
             row.set_selected(scales.index(scale))
             row.connect("notify::selected", lambda r, _p: self.change(name, scale=scales[r.get_selected()]))
             exp.add_row(row)

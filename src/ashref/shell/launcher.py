@@ -78,6 +78,7 @@ class Launcher(Overlay):
     def dispose_panel(self):
         self.hook[0].disconnect(self.hook[1])
         self.off()
+        ui.scrap(self)
         self.destroy()
 
     def groups(self, show: str, vertical: bool = False, css=(), spacing: int = 4, across: int = 0) -> Strip:

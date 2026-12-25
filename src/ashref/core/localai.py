@@ -34,7 +34,7 @@ from . import paths
 log = logging.getLogger("ashref.localai")
 ENGINE = Path("/usr/lib/ashref/llama")
 FOLDER = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "ashref/models"
-IDLE = 300                 # seconds without a question after which the engine gives its memory back
+IDLE = 120                 # seconds without a question after which the engine gives its memory (up to 3 GB) back
 AGENT = {"User-Agent": "AshrefOS-assistant/2.0"}
 
 

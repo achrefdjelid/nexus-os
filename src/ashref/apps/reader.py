@@ -12,8 +12,9 @@ from pathlib import Path
 import cairo
 import gi
 
+gi.require_version("Graphene", "1.0")
 gi.require_version("Poppler", "0.18")
-from gi.repository import Poppler  # noqa: E402
+from gi.repository import Graphene, Poppler  # noqa: E402
 
 from ..core import paths  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, AshrefApp, Pango, box, button, label  # noqa: E402
@@ -49,6 +50,33 @@ def paint(page, w: float, h: float, scale: float, paper: str, turn: int) -> cair
     return s
 
 
+STRIP = 256                                          # dots: how much of a page goes to the graphics card at once
+
+
+class Picture:
+    """A painted page as strips the graphics card keeps. While a page is scrolled nothing of it is painted or sent anew: as one cairo picture
+    it was both, some twenty megabytes for every frame at 200 %."""
+
+    def __init__(self, s: cairo.ImageSurface):
+        s.flush()
+        self.width, self.height, stride = s.get_width(), s.get_height(), s.get_stride()
+        data = s.get_data()
+        self.strips = [Gdk.MemoryTexture.new(self.width, min(STRIP, self.height - y), Gdk.MemoryFormat.B8G8R8X8 if sys.byteorder == "little" else Gdk.MemoryFormat.X8R8G8B8,
+                                             GLib.Bytes.new(bytes(data[y * stride:min(y + STRIP, self.height) * stride])), stride) for y in range(0, self.height, STRIP)]
+
+    def show(self, snapshot, size: float) -> None:
+        """Draw it `size` times as large as one dot is one point."""
+        for i, t in enumerate(self.strips):
+            snapshot.append_texture(t, Graphene.Rect().init(0, i * STRIP * size, self.width * size, t.get_height() * size))
+
+
+def dots(widget: Gtk.Widget) -> float:
+    """How many dots of the display one point is: 1.25 at 125 %."""
+    native = widget.get_native()
+    surface = native.get_surface() if native else None
+    return surface.get_scale() if surface else float(widget.get_scale_factor())
+
+
 class Painter:
     """Paints pages in a thread of its own, so that scrolling never waits for a page. What was asked for last comes first: it is what is
     in view. Poppler wants one document to stay with one thread, so this one opens the file a second time."""
@@ -76,7 +104,7 @@ class Painter:
             if wanted() and doc is not None and index < doc.get_n_pages():
                 try:
                     page = doc.get_page(index)
-                    picture = paint(page, *page.get_size(), *want)
+                    picture = Picture(paint(page, *page.get_size(), *want))
                 except (cairo.Error, MemoryError):
                     pass
             GLib.idle_add(lambda d=done, p=picture: d(p) and False)
@@ -95,7 +123,6 @@ class Sheet(Gtk.DrawingArea):
         self.changed = 0                                        # marks that only this window's document has
         self.hits: list[Poppler.Rectangle] = []
         self.chosen: Poppler.Rectangle | None = None
-        self.set_draw_func(self.draw)
         self.set_cursor(Gdk.Cursor.new_from_name("text"))
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", lambda *_: app.unselect())
@@ -129,8 +156,8 @@ class Sheet(Gtk.DrawingArea):
         self.asked = None                                       # the old picture stays, stretched, until the new one is there
         self.queue_draw()
 
-    def render(self, scale: float) -> cairo.ImageSurface:
-        return paint(self.page, self.w, self.h, scale, self.app.paper, self.app.turn)
+    def render(self, scale: float) -> Picture:
+        return Picture(paint(self.page, self.w, self.h, scale, self.app.paper, self.app.turn))
 
     def ask(self, scale: float) -> tuple:
         """Have the page painted for this scale, unless it is there or on its way."""
@@ -152,18 +179,24 @@ class Sheet(Gtk.DrawingArea):
         painter.ask(self.index, want, lambda: self.asked == want and self.app.near(self.index), done)
         return want
 
-    def draw(self, _a, cr, w, _h):
-        z, device = self.app.zoom, self.get_scale_factor()
-        self.ask(z * device)
+    def do_snapshot(self, snapshot):
+        w, h, z = self.get_width(), self.get_height(), self.app.zoom
+        self.ask(z * dots(self))
+        area = Graphene.Rect().init(0, 0, w, h)
         if self.picture is not None and self.picture[0][1:] == (self.app.paper, self.app.turn):
-            cr.save()
-            cr.scale(1 / self.picture[0][0] * z, 1 / self.picture[0][0] * z)        # one of another size is stretched until the right one is there
-            cr.set_source_surface(self.picture[1], 0, 0)
-            cr.paint()
-            cr.restore()
+            snapshot.push_clip(area)
+            self.picture[1].show(snapshot, z / self.picture[0][0])                  # one of another size is stretched until the right one is there
+            snapshot.pop()
         else:
-            cr.set_source_rgb(*{"white": (1, 1, 1), "warm": PAPERS["warm"], "night": tuple(1 - v for v in PAPERS["night"])}[self.app.paper])
-            cr.paint()
+            colour = Gdk.RGBA()
+            colour.red, colour.green, colour.blue = {"white": (1, 1, 1), "warm": PAPERS["warm"], "night": tuple(1 - v for v in PAPERS["night"])}[self.app.paper]
+            colour.alpha = 1
+            snapshot.append_color(colour, area)
+        if self.hits or self.chosen is not None:
+            self.mark(snapshot.append_cairo(area), z)
+
+    def mark(self, cr, z: float) -> None:
+        """What was found and what is chosen, over the page."""
         cr.scale(z, z)
         turned(cr, self.app.turn, self.w, self.h)
         for r in self.hits:
@@ -216,7 +249,6 @@ class Small(Gtk.DrawingArea):
     def __init__(self, app):
         super().__init__(css_classes=["sheet"], halign=Gtk.Align.CENTER)
         self.app, self.sheet, self.picture, self.asked = app, None, None, None
-        self.set_draw_func(self.draw)
 
     def show(self, sheet):
         self.sheet, self.picture, self.asked = sheet, None, None
@@ -224,10 +256,11 @@ class Small(Gtk.DrawingArea):
         self.set_content_height(round(self.WIDE * sheet.height / sheet.width))
         self.queue_draw()
 
-    def draw(self, _a, cr, w, _h):
+    def do_snapshot(self, snapshot):
+        w = self.get_width()
         if self.sheet is None or not self.sheet.width:
             return
-        device = self.get_scale_factor()
+        device = dots(self)
         sheet, want = self.sheet, (w * device / self.sheet.width, self.app.paper, self.app.turn)
         if self.picture is None or self.picture[0] != want:
             def done(picture):
@@ -238,9 +271,7 @@ class Small(Gtk.DrawingArea):
                 self.asked = want
                 self.app.painter.ask(sheet.index, want, lambda: self.sheet is sheet and self.asked == want and self.get_mapped(), done)
             return
-        cr.scale(1 / device, 1 / device)
-        cr.set_source_surface(self.picture[1], 0, 0)
-        cr.paint()
+        self.picture[1].show(snapshot, 1 / device)
 
 
 class Reader(AshrefApp):
@@ -255,6 +286,7 @@ class Reader(AshrefApp):
         self.paper, self.turn, self.pair, self.marks = "white", 0, False, 0        # colour of the paper, quarters turned, two pages beside each other, highlights not saved yet
         self.fit: str | None = "width"                  # what the size of the pages follows: "width", "page" or nothing
         self.tops: list[float] = []
+        self.seen = -1                                  # the page `moved` tidied up around last
         self.aim: tuple[int, float] | None = None       # the page, and how far into it, to show once the pages have their size
 
     def build(self):
@@ -535,12 +567,14 @@ class Reader(AshrefApp):
                 self.pages.set_selected(now)
                 if self.split.get_show_sidebar():
                     self.small.scroll_to(now, Gtk.ListScrollFlags.NONE, None)
-            for s in self.sheets:
-                if not self.near(s.index):
-                    s.picture = s.asked = None
+            if now != self.seen:                             # not for every step of the wheel: a book has a thousand pages
+                self.seen = now
+                for s in self.sheets:
+                    if (s.picture or s.asked) and not self.near(s.index):
+                        s.picture = s.asked = None
             for i in (now - 1, now + self.stride() + 1, now + self.stride()):       # what comes next is painted before it is in view
                 if 0 <= i < len(self.sheets):
-                    self.sheets[i].ask(self.zoom * self.sheets[i].get_scale_factor())
+                    self.sheets[i].ask(self.zoom * dots(self.sheets[i]))
 
     def near(self, index: int) -> bool:
         return abs(index - self.current()) <= 6

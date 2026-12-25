@@ -70,9 +70,9 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
     bent = fx == "full" and bends()
     elastic = fx == "full" and g("motion.on") and g("appearance.elastic")
     cube = fx == "full" and motion.on(settings, "workspaces") and g("appearance.cube") and g("workspaces.count") >= 3  # a cube needs at least three faces
-    plugins = ("ashref-steady autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
+    plugins = ("ashref-steady ashref-sharp autostart command decoration expo foreign-toplevel grid gtk-shell idle input-method-v1 ipc ipc-rules move place resize scale "
                "oswitch ashref-overview session-lock shortcuts-inhibit switcher vswitch wayfire-shell window-rules wm-actions xdg-activation zoom").split()
-    plugins += (["animate"] if g("motion.on") else []) + (["blur"] if fx == "full" else []) + (["ashref-glass"] if bent else []) + (["wobbly"] if elastic else [])
+    plugins += (["animate"] if g("motion.on") else []) + (["ashref-glass"] if bent else ["blur"] if fx == "full" else []) + (["wobbly"] if elastic else [])
     plugins += (["cube"] if cube else []) + (["stipc"] if testing else [])
     bg, bars = _color(t["view"]), looks.of(g("appearance.template")).title
     # Ashref OS apps draw their own title bars and say so. Programs that leave the choice open (Qt, some X11 ones) get
@@ -145,10 +145,10 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         panes = 'type is "panel" | (type is "overlay" & !(app_id is "ashref-dimmer") & !(app_id is "selection"))'
         own = f'(type is "toplevel" & app_id contains "ashrefos") | {panes}'
         foreign = 'type is "toplevel" & !(app_id is "brave-browser")'
-        s["blur"] = {"blur_by_default": f'{foreign} & !(app_id contains "ashrefos")' if bent else f'({foreign}) | {panes}', "method": "kawase", "kawase_offset": 4.2,
+        s["blur"] = {"blur_by_default": f'({foreign}) | {panes}', "method": "kawase", "kawase_offset": 4.2,
                      "kawase_degrade": 3, "kawase_iterations": 2, "saturation": 1.35}
-    if bent:          # the desktop's own surfaces go through its own glass (src/wayfire/glass.cpp), which knows where they end
-        s["ashref-glass"] = {"views": own, "bend": 0, "split": 0, "light": 0, "rim": 1.0, "edge": looks.of(g("appearance.template")).glass_edge, "degrade": 3, "offset": 4.2, "iterations": 2, "saturation": 1.35} | looks.of(g("appearance.template")).optics
+    if bent:          # all of it goes through the desktop's own glass (src/wayfire/glass.cpp), which knows where a pane ends and is sharp at every scale
+        s["ashref-glass"] = {"views": own, "plain": f'{foreign} & !(app_id contains "ashrefos")', "bend": 0, "split": 0, "light": 0, "rim": 1.0, "edge": looks.of(g("appearance.template")).glass_edge, "degrade": 3, "offset": 4.2, "iterations": 2, "saturation": 1.35} | looks.of(g("appearance.template")).optics
     if elastic:
         s["wobbly"] = {"friction": 3.6, "spring_k": 9.5, "grid_resolution": 8}
     outputs, fast = g("display.outputs"), (g("display.fast") if g("display.fastest") else {}) | (g("display.calm") if g("display.calm_on_battery") else {})

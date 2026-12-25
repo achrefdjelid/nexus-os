@@ -216,7 +216,7 @@ SCHEMA: dict[str, Opt] = {
     "clipboard.told": Opt(False),
     "clipboard.limit": Opt(50, lo=5, hi=500),
     "privacy.apps": Opt({}),                 # desktop id -> what is switched off for it (core/guard.py)
-    "share.encrypt": Opt(True),              # Quick Share over TLS, with a certificate of this computer
+    "share.encrypt": Opt(True),              # Quick Share encrypts in the page itself, with the key in its address
     "privacy.sign": Opt(True),               # a sign in the bar while the camera or a microphone is in use
     "privacy.muted": Opt([]),                # microphones that were muted because they are switched off for everybody
     "privacy.diary": Opt(True),              # who used them, for two weeks

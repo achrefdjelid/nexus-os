@@ -296,7 +296,7 @@ class VM:
     def sync(self) -> None:
         """Dev mode: put the host's source tree in place of the installed copy and restart the session."""
         self.sh("mkdir -p /mnt/src && (mountpoint -q /mnt/src || mount -t 9p -o trans=virtio,ro,msize=262144 ashref-src /mnt/src)", check=True)
-        self.sh("for p in /usr/lib/ashref/ashref:src/ashref /usr/share/ashref/css:data/css /usr/share/ashref/plugins:data/plugins /usr/share/ashref/icons:data/icons /usr/share/ashref/wallpapers:data/wallpapers /usr/share/ashref/brand:data/brand /usr/share/ashref/store:data/store /usr/share/ashref/styles:data/styles /usr/share/ashref/brave-pdf:data/brave-pdf /usr/lib/ashref/llama:.work/llama; do "
+        self.sh("for p in /usr/lib/ashref/ashref:src/ashref /usr/share/ashref/css:data/css /usr/share/ashref/plugins:data/plugins /usr/share/ashref/icons:data/icons /usr/share/ashref/wallpapers:data/wallpapers /usr/share/ashref/brand:data/brand /usr/share/ashref/store:data/store /usr/share/ashref/styles:data/styles /usr/share/ashref/brave-pdf:data/brave-pdf /usr/share/ashref/share:data/share /usr/lib/ashref/llama:.work/llama; do "
                 "mkdir -p ${p%%:*}; mountpoint -q ${p%%:*} || mount --bind /mnt/src/${p##*:} ${p%%:*}; done", check=True)
         self.sh("cp -r /mnt/src/data/icons/. /usr/share/icons/; touch /usr/share/icons/*/", check=True)       # beside what other packages have put there
         # Scripts, units and policy are plain files in the image: copy the current ones over them.

@@ -3,11 +3,11 @@
    tenth: from there on the compositor takes a point for glass. */
 .pane:not(.bar-pane):not(.side-pane):not(.popup):not(.nx-osd) { box-shadow: 0 10px 26px var(--nx-shadow); }
 .pane > .glass, .floating .pane.bar-pane > .glass, .islands .pane.bar-pane > .glass, .dock .pane.bar-pane > .glass, .pane.side-pane > .glass {
-  border: none; background-color: var(--nx-glass); background-image: linear-gradient(168deg, var(--nx-sheen), rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 72%, var(--nx-sheen));
+  border: none; background-color: var(--nx-glass); background-image: none;
   box-shadow: inset 0 1px 0 0 var(--nx-edge), inset 0 -1px 0 0 var(--nx-edge-soft), inset 0 0 0 1px var(--nx-edge-soft); }
 .pane.nx-menu > .glass, .pane.popup > .glass { background-color: var(--nx-glass-strong); }
 .pane.nx-widget { box-shadow: 0 10px 24px var(--nx-lift); }
-.pane.nx-widget > .glass { background-image: linear-gradient(168deg, var(--nx-sheen), rgba(255, 255, 255, 0) 40%), radial-gradient(circle at 100% 108%, rgba(255, 154, 98, 0.26), rgba(255, 154, 98, 0) 38%), radial-gradient(circle at 0% 108%, rgba(90, 160, 255, 0.24), rgba(90, 160, 255, 0) 36%); }
+.pane.nx-widget > .glass { background-image: none; }
 .top-pieces .pane.bar-pane > .glass { box-shadow: inset 0 1px 0 0 var(--nx-edge), inset 0 0 0 1px var(--nx-edge-soft); }
 
 /* the bars: the drop is the light */
@@ -43,16 +43,14 @@ button.set-tab { border-radius: 99px; padding: 8px 16px; }
 .calc-input, .calc-input:focus-within, row entry { background: none; box-shadow: none; border-radius: 0; }
 button.pill, button.suggested-action, button.nx-go { border-radius: 99px; }
 button.suggested-action { background-image: var(--nx-tab-fill); color: var(--nx-tab-ink); box-shadow: var(--nx-press); }
-/* A switch is a channel cut into the glass, with a clear drop lying in it: light gathers at the edges of the drop, and the colour of the channel shows through it. */
-switch { min-width: 56px; min-height: 30px; border-radius: 99px; background-color: var(--nx-fill-strong); background-image: linear-gradient(to bottom, rgba(12, 28, 56, 0.16), rgba(12, 28, 56, 0.03) 55%, rgba(255, 255, 255, 0.16));
-  box-shadow: inset 0 2px 5px rgba(12, 28, 56, 0.20), inset 0 0 0 1px var(--nx-line), 0 1px 0 0 var(--nx-edge-soft); }
-switch:checked { background-image: linear-gradient(to bottom, rgba(12, 28, 56, 0.22), rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, 0.26)), var(--nx-tab-fill); box-shadow: inset 0 2px 5px rgba(12, 28, 56, 0.24), inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 1px 0 0 var(--nx-edge-soft); }
-switch > slider { min-width: 32px; min-height: 24px; margin: 3px; border-radius: 99px; background-color: rgba(255, 255, 255, 0.50);
-  background-image: radial-gradient(ellipse 62% 40% at 50% 14%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 100%), linear-gradient(to bottom, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.20) 52%, rgba(255, 255, 255, 0.66));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.92), inset 0 -3px 5px rgba(255, 255, 255, 0.66), inset 0 -1px 1px rgba(12, 28, 56, 0.14), 0 3px 8px rgba(12, 28, 56, 0.30), 0 0 1px rgba(12, 28, 56, 0.40); }
+/* A switch: a channel of one colour and a solid white capsule in it, which turns to clear glass under the finger. */
+switch { min-width: 60px; min-height: 28px; border-radius: 99px; background-image: none; background-color: color-mix(in srgb, var(--nx-fg) 20%, transparent); box-shadow: none; transition: background-color 200ms ease; }
+switch:checked { background-image: none; background-color: var(--nx-accent); box-shadow: none; }
+switch > slider { min-width: 38px; min-height: 24px; margin: 2px; border-radius: 99px; background-color: #ffffff; background-image: none; box-shadow: 0 1px 4px rgba(12, 28, 56, 0.22); transition: background-color 160ms ease, box-shadow 160ms ease; }
 /* pressed it may shine, never grow: a slider that changes its size under the finger takes the tap away from the switch */
-switch:active > slider { background-color: rgba(255, 255, 255, 0.82); }
-scale > trough > slider { min-width: 28px; min-height: 20px; border-radius: 99px; background-color: rgba(255, 255, 255, 0.94); background-image: linear-gradient(to bottom, #ffffff, rgba(226, 236, 250, 0.90)); box-shadow: inset 0 0 0 1px #ffffff, 0 2px 8px rgba(12, 28, 56, 0.28); }
+switch:active > slider { background-color: rgba(255, 255, 255, 0.24); box-shadow: inset 0 1px 0 0 #ffffff, inset 0 -1px 0 0 rgba(255, 255, 255, 0.86), inset 0 0 0 1px rgba(255, 255, 255, 0.42), 0 3px 10px rgba(12, 28, 56, 0.28); }
+scale > trough > slider { min-width: 34px; min-height: 22px; border-radius: 99px; background-color: #ffffff; background-image: none; box-shadow: 0 1px 5px rgba(12, 28, 56, 0.28); }
+scale > trough > slider:active { background-color: rgba(255, 255, 255, 0.30); box-shadow: inset 0 1px 0 0 #ffffff, inset 0 -1px 0 0 rgba(255, 255, 255, 0.86), inset 0 0 0 1px rgba(255, 255, 255, 0.42), 0 3px 10px rgba(12, 28, 56, 0.28); }
 check, radio { border-radius: 9px; }
 radio { border-radius: 99px; }
 /* the keys of a window: small, plain, with square corners; no ring and no light of their own */
@@ -74,8 +72,7 @@ flowboxchild, flowboxchild:hover, flowboxchild:selected { background: none; box-
 .tile-bubbles:active .tile-sign { transform: scale(0.93); }
 .nx-tile.tile-bubbles image { color: var(--nx-fg); -gtk-icon-size: 22px; }
 .nx-tile.tile-bubbles .tt { font-size: 0.86em; }
-.nx-tile.tile-bubbles.on .tile-sign { background-image: var(--nx-tab-fill); box-shadow: var(--nx-press); }
-.nx-tile.tile-bubbles.on .tile-sign image { color: #ffffff; }
+.nx-tile.tile-bubbles.on .tile-sign { background-color: #ffffff; background-image: none; box-shadow: 0 2px 8px rgba(8, 20, 44, 0.14); }
 .cc-section, .raised, .section-card { background-color: var(--nx-fill); background-image: var(--nx-key-fill); box-shadow: var(--nx-raise); }
 
 /* the windows of the applications; their shadow counts for the shape of the glass, too */
@@ -105,12 +102,32 @@ window.csd.maximized, window.csd.tiled { box-shadow: none; }
 .menu-stream .menu-body { padding: 18px; }
 .menu-stream .hub-account { border-radius: 99px; background-color: var(--nx-fill); background-image: var(--nx-key-fill); box-shadow: var(--nx-key); }
 .menu-stream-side { padding: 6px; border-radius: 30px; background-color: var(--nx-fill); background-image: var(--nx-key-fill); box-shadow: var(--nx-raise); }
-.nx-tile.tile-pill { border-radius: 99px; padding: 8px 12px 8px 8px; background-color: var(--nx-fill); background-image: var(--nx-key-fill); box-shadow: var(--nx-key); }
-.tile-pill .tile-sign { min-width: 42px; min-height: 42px; border-radius: 99px; background-color: var(--nx-fill-strong); box-shadow: var(--nx-key); }
-.nx-tile.tile-pill.on { color: var(--nx-fg); }
-.nx-tile.tile-pill.on .ts { color: var(--nx-dim); }
-.nx-tile.tile-pill.on .tile-sign { background-image: var(--nx-tab-fill); box-shadow: var(--nx-press); }
-.nx-tile.tile-pill.on .tile-sign image { color: #ffffff; }
+.nx-tile.tile-pill { border-radius: 99px; padding: 8px 14px 8px 10px; min-height: 48px; background-color: var(--nx-fill); background-image: var(--nx-key-fill); box-shadow: var(--nx-key); }
+.tile-pill .tile-sign { min-width: 38px; min-height: 38px; background: none; box-shadow: none; }
+.tile-pill .tile-sign image { -gtk-icon-size: 22px; }
+
+/* What is on is solid white, the whole of it, and only its picture has a colour. */
+.nx-tile.tile-pill.on { background-color: #ffffff; background-image: none; box-shadow: 0 2px 8px rgba(8, 20, 44, 0.14); color: #0a1424; }
+.nx-tile.tile-pill.on .ts { color: #56606f; opacity: 1; }
+.nx-tile.on .tile-sign image { color: #0a7aff; }
+.nx-tile.on.of-dark-mode .tile-sign image, .nx-tile.on.of-focus .tile-sign image { color: #5e5ce6; }
+.nx-tile.on.of-night-light .tile-sign image { color: #e07a00; }
+.nx-tile.on.of-performance .tile-sign image { color: #1f9d49; }
+.nx-tile.on.of-record .tile-sign image { color: #ff3b30; }
+/* what is off is a shade darker than the pane, so that white means on in the day look too */
+.quick-drops .nx-tile.tile-pill:not(.on), .quick-drops .tile-bubbles:not(.on) .tile-sign, .quick-drops .upright scale { background-color: color-mix(in srgb, var(--nx-fg) 9%, transparent); background-image: none; }
+/* the columns: wide capsules that fill with white, with nothing on them but their sign */
+.quick-drops .cc-section { background: none; box-shadow: none; padding: 6px 0; }
+.quick-drops .upright scale { min-width: 74px; border-radius: 37px; background-color: var(--nx-fill); box-shadow: var(--nx-key); }
+.quick-drops .upright scale > trough { min-width: 74px; border-radius: 37px; background: none; box-shadow: none; }
+.quick-drops .upright scale > trough > highlight { min-width: 74px; border-radius: 0 0 37px 37px; background-color: #ffffff; background-image: none; }
+.quick-drops .upright scale > trough > slider, .quick-drops .upright scale > trough > slider:hover, .quick-drops .upright scale > trough > slider:active { min-width: 74px; min-height: 2px; margin: 0; background: none; box-shadow: none; }
+.quick-drops .upright label { opacity: 0; }
+.quick-drops .upright button { background: none; box-shadow: none; -gtk-icon-size: 24px; color: #0a84ff; margin-bottom: 14px; }
+.quick-drops .upright button.of-volume { color: #00a7d6; }
+.quick-drops .upright button.of-brightness { color: #f0a800; }
+.quick-drops .upright button.of-microphone { color: #ff5b4d; }
+.quick-drops .cc-size { padding: 8px 12px; border-radius: 99px; background-color: var(--nx-fill); box-shadow: var(--nx-key); }
 .hub-over { margin: 14px; }
 .hub-over .hub-banner { border-radius: 28px; background-color: color-mix(in srgb, var(--nx-popover) 74%, transparent); background-image: var(--nx-key-fill); box-shadow: inset 0 1px 0 0 var(--nx-edge), inset 0 0 0 1px var(--nx-edge-soft); }
 .hub-poster { border-radius: 36px; }

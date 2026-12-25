@@ -45,12 +45,16 @@ ships it and kept updatable. Everything a person sees and operates is Ashref OS'
    and lock handler, the clipboard service and the file indexer. Applications run in their own systemd scopes, so
    one misbehaving app can be stopped without touching the rest.
 
-Two plugins of our own are loaded into Wayfire. The first is `src/wayfire/steady.cpp`, about fifty lines of C++. GTK 4.18 asks to leave full screen
+Three plugins of our own are loaded into Wayfire. The first is `src/wayfire/steady.cpp`, about fifty lines of C++. GTK 4.18 asks to leave full screen
 right before every move of a window, and Wayfire 0.9 answered that by putting the window back to an older place, so it
 jumped away from the pointer. The plugin says "done" when there is no full screen to leave. `build/steady.sh` compiles it with
 Debian's compiler in a throw-away copy of the base system.
 The second, `src/wayfire/glass.cpp`, belongs to the template Liquid Glass and works only with 3D acceleration: a shader that bends
-and lights what lies behind a panel, along the panel's own outline.
+and lights what lies behind a panel, along the panel's own outline. In the other templates it is the frosted glass, in place of Wayfire's
+own blur, which stretched the windows under it by a fraction of a dot.
+The third, `src/wayfire/sharp.cpp`, lays every picture onto whole dots of the display at scales such as 125 % or 150 %, where Wayfire 0.9
+stretches it over a box that ends between two dots. Wayfire has no place to step in there, so the plugin leads one entry of the table of
+`wlr_surface_node_t` to a function of its own. It looks first whether the entry is the one it knows, and changes nothing otherwise.
 
 ## Processes and privileges
 
@@ -264,7 +268,11 @@ who takes the drive out, which is what disk encryption is for.
 - **Quick Share** (`ashref.core.share`): a small HTTP server on port 47115 that lives as long as its window. An address holds a random key,
   or six digits are typed, which change after eight wrong tries. Requests from outside the local network, or sent by another website, are
   refused. `ashrefd` opens the firewall for local addresses only, and closes it when the application leaves the bus, also after a crash.
-  The transfer is **not encrypted**: whoever can listen in on the network can read it.
+  Everything after the page itself is encrypted with NaCl (libsodium here, TweetNaCl in the page), with a key that stands behind the `#` of
+  the address in the QR code and so never goes over the network; with the six digits, both sides agree on one with X25519. The page itself
+  comes over plain HTTP: who only listens in reads nothing, but who can **change** what goes over the network could change the page. A
+  certificate made by the computer itself wouldn't keep that person out either, and made browsers warn. Closing the window or switching
+  encryption changes all secrets and hangs up on every open connection.
 - **Recording** (`ashref.core.recording`): a caretaker process runs `wf-recorder`, first with the video encoder of the graphics chip (VA-API) and, when that ends at once, with the processor; the shell shows it for as long as it runs.
 - **Weather** (`ashref.core.weather`): asks api.open-meteo.com for the position of the chosen town, at most every half hour. No town, no forecast request; the search sends what is typed to geocoding-api.open-meteo.com. "Use my location" asks get.geojs.io for the town of the internet address, only when it is pressed.
 

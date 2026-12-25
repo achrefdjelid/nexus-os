@@ -1,0 +1,4 @@
+nacl-fast.min.js: TweetNaCl for JavaScript 1.0.3, by the TweetNaCl-js contributors (https://tweetnacl.js.org). Public domain.
+Taken unchanged from Debian's package node-tweetnacl 1.0.3+dfsg-3, which was built from the source; the package itself isn't installed,
+as it would bring Node.js along. SHA-256: 23a1f1dd3a8ed754afd504954a64858084e2dc94b5d3eab3ba16c4c71f3ea247
+It runs in the browser of the phone (src/ashref/core/share.py); this computer's side is libsodium.

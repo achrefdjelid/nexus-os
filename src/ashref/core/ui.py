@@ -1,6 +1,8 @@
 """GTK foundation shared by all Ashref OS apps."""
 from __future__ import annotations
 
+import ctypes
+import gc
 import logging
 import os
 import sys
@@ -17,7 +19,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango  # noqa: E402,F401
 
-from . import fonts, forms, iconset, liquid, motion, paths, theme, wfconfig  # noqa: E402
+from . import fonts, forms, iconset, liquid, motion, paths, sizes, theme, wfconfig  # noqa: E402
 from .config import Settings  # noqa: E402
 from .log import setup  # noqa: E402
 from .scroll import smooth  # noqa: E402
@@ -170,6 +172,53 @@ def box(*children, vertical=False, spacing=0, css: tuple = (), **props) -> Gtk.B
     return b
 
 
+_tidy = 0
+
+
+def tidy() -> bool:
+    """Give the memory of what was thrown away back to the system; the C library keeps it otherwise."""
+    global _tidy
+    _tidy = 0
+    gc.collect()
+    try:
+        ctypes.CDLL(None).malloc_trim(0)
+    except AttributeError:
+        pass                                             # another C library than Debian's
+    return False
+
+
+def scrap(widget: Gtk.Widget) -> None:
+    """Call this right before a window is destroyed, or a part taken out of one, that is never shown again.
+
+    A widget has a handler, the handler knows `self`, and `self` has the widget: Python can't see such a ring when one half of it lies in
+    GTK, so nothing in it was ever freed. Every bar that was built anew stayed in memory, with all its icons. This cuts the rings, a
+    little later, when timers and movements that still know the parts have ended. What has found a new place by then stays whole."""
+    parts, todo = [], [widget]
+    while todo:
+        w = todo.pop()
+        parts.append(w)
+        child = w.get_first_child()
+        while child is not None:
+            todo.append(child)
+            child = child.get_next_sibling()
+
+    def apart():
+        own = {id(w) for w in parts}
+        for w in parts:                                  # from the outside in: whoever holds a part lets go of it first
+            root = w.get_root()
+            if root is None or id(root) in own:
+                for c in [*w.observe_controllers()]:         # GTK keeps these, and their handlers, until the widget itself is freed
+                    w.remove_controller(c)
+                    c.run_dispose()
+                w.run_dispose()
+                getattr(w, "__dict__", {}).clear()
+        parts.clear()
+        global _tidy
+        _tidy = _tidy or GLib.timeout_add(400, tidy)
+        return False
+    GLib.timeout_add(2500, apart)
+
+
 def clear(container) -> None:
     while child := container.get_first_child():
         container.remove(child)
@@ -205,10 +254,12 @@ def fit(width: int, height: int) -> tuple[int, int]:
     """A start size for a window that fits on the smallest connected display and leaves the panel free."""
     display = Gdk.Display.get_default()
     monitors = display.get_monitors() if display else None
-    sizes = [monitors.get_item(i).get_geometry() for i in range(monitors.get_n_items())] if monitors else []
-    if not sizes:
+    every = [monitors.get_item(i).get_geometry() for i in range(monitors.get_n_items())] if monitors else []
+    if not every:
         return width, height
-    return max(360, min(width, min(g.width for g in sizes) - 24)), max(300, min(height, min(g.height for g in sizes) - 84))
+    settings = Settings()
+    rooms = [sizes.free(settings, g.width, g.height) for g in every]
+    return max(360, min(width, min(w for w, _h in rooms))), max(300, min(height, min(h for _w, h in rooms)))
 
 
 CALM, QUICK = 8, 2           # pixels the pointer travels before a drag begins: for files and tabs, and for a window held by its title bar

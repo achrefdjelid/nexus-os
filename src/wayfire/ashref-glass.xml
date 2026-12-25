@@ -8,6 +8,10 @@
             <_short>Views that are made of glass</_short>
             <default>none</default>
         </option>
+        <option name="plain" type="string">
+            <_short>Views that are frosted, but do not bend what is behind them</_short>
+            <default>none</default>
+        </option>
         <option name="saturation" type="double">
             <_short>Strength of the colours behind the glass</_short>
             <default>1.25</default>

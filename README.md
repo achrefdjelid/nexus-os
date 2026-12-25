@@ -156,6 +156,8 @@ WebKitGTK, GStreamer, PackageKit, Calamares and the Quicksand, Vazirmatn and Jet
 builds, unmodified; their source code is available from Debian (<https://deb.debian.org/debian>, and every past version
 at <https://snapshot.debian.org>). The file `live/filesystem.packages` in the image lists each package with its version.
 
+Quick Share's page encrypts with [TweetNaCl.js](https://github.com/dchest/tweetnacl-js) (public domain), taken unchanged from Debian; its file is in `data/share`.
+
 The icons of source files show the logos of the programming languages, which belong to their projects. Twenty-one of them are
 taken from the [Papirus icon theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (GPL-3.0), listed in
 `tools/logos.json`; the others were drawn for Ashref OS.

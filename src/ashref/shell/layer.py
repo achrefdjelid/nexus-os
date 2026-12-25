@@ -49,6 +49,19 @@ def attach(window: Gtk.Window, layer: str, edges: str, name: str, monitor=None, 
         window.connect("map", lambda *_: GLib.timeout_add(400, ready))
 
 
+def afresh(window: Gtk.Window) -> None:
+    """Draw all of a surface again, in each of the pictures it takes turns with. GTK draws only what has changed since a picture was shown last;
+    after a change of scale or template one of them could keep a corner from before, which then came and went behind a bar or a widget."""
+    left = [6]
+
+    def step(*_):
+        left[0] -= 1
+        window.set_opacity(1.0 if left[0] <= 0 or left[0] % 2 == 0 else 254 / 255)        # not to be seen, but nothing of the old picture is taken over
+        return left[0] > 0
+    if window.get_mapped():
+        window.add_tick_callback(step)
+
+
 def give_back():
     """The keyboard goes to the window in use. The shell puts its own function here."""
 

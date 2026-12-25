@@ -111,7 +111,7 @@ class Sharing(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.folder, self.came = Path(self.dir.name) / "in", []
-        self.s = share.Share(self.folder, came=self.came.append)
+        self.s = share.Share(self.folder, came=self.came.append, secure=False)
         self.s.start("127.0.0.1", 0)
         self.addCleanup(self.s.stop)
         self.host = self.s.address.removeprefix("http://")

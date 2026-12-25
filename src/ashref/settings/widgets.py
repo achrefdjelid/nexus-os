@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Callable
 
 from ..core import system
-from ..core.ui import Adw, GLib, Gtk, button, label, run_async
+from ..core.ui import Adw, GLib, Gtk, Pango, button, label, run_async
 
 
 WIDE = 100_000        # no limit: whatever the window has
@@ -115,8 +115,30 @@ class Page(Adw.PreferencesPage):
         run_async(work, ok, bad)
 
 
+def whole(row, listed: bool) -> Gtk.SignalListItemFactory:
+    """Shows longer choices than libadwaita does, in the list with a mark at the one in use."""
+    f = Gtk.SignalListItemFactory()
+
+    def bind(_f, item):
+        text = item.get_item().get_string()
+        words = Gtk.Label(label=text, xalign=0 if listed else 1, hexpand=True, ellipsize=Pango.EllipsizeMode.END, max_width_chars=34, width_chars=min(len(text), 28) if listed else -1)
+        if listed:
+            b = Gtk.Box(spacing=12)
+            b.append(words)
+            b.append(Gtk.Image(icon_name="object-select-symbolic", opacity=float(item.get_position() == row.get_selected())))
+            words = b
+        item.set_child(words)
+    f.connect("bind", bind)
+    f.connect("unbind", lambda _f, item: item.set_child(None))
+    return f
+
+
 def choice_row(title: str, texts: list[str], subtitle: str = "") -> Adw.ComboRow:
-    return Adw.ComboRow(title=title, subtitle=subtitle, model=Gtk.StringList.new(texts))
+    row = Adw.ComboRow(title=title, subtitle=subtitle, model=Gtk.StringList.new(texts))
+    if max(map(len, texts), default=0) > 20:             # libadwaita cuts off what is longer
+        row.set_factory(whole(row, False))
+        row.set_list_factory(whole(row, True))
+    return row
 
 
 def info(group, title: str, value: str, copyable: bool = True) -> Adw.ActionRow:

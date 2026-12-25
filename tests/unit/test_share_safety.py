@@ -1,6 +1,8 @@
 """Quick Share when things go wrong: connections that never ask, a program that ends in the middle, wrong digits, and the door in the firewall."""
 import http.client
+import json
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -17,6 +19,8 @@ if (ROOT / "src").is_dir():
 WHY = ""
 try:
     from ashref.core import share
+    if (ROOT / "data" / "share").is_dir():
+        share.paths.SHARE = ROOT / "data"
 except ImportError as e:
     WHY = f"needs {e.name}"
 try:
@@ -38,7 +42,7 @@ class Safety(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.folder, self.came = Path(self.dir.name) / "in", []
-        self.s = share.Share(self.folder, came=self.came.append)
+        self.s = share.Share(self.folder, came=self.came.append, secure=False)
         self.s.start("127.0.0.1", 0)
         self.addCleanup(self.s.stop)
         self.host = self.s.address.removeprefix("http://")
@@ -83,6 +87,11 @@ class Safety(unittest.TestCase):
             upload.sendall(b"x" * 96)
             self.assertTrue(until(lambda: self.came))
         self.assertEqual(self.came[0]["path"].stat().st_size, 100)
+
+    def test_a_browser_that_tries_https_first(self):
+        begun = time.monotonic()
+        self.assertEqual(self.connect(bytes.fromhex("1603010200010001fc0303")).recv(1), b"")
+        self.assertLess(time.monotonic() - begun, 2)
 
     def test_the_end_in_the_middle_of_a_file(self):
         c = self.begin_file(100)
@@ -139,6 +148,159 @@ class Safety(unittest.TestCase):
         o = self.s.list()[0]
         self.assertEqual(o["name"], "caf\ufffd.txt")
         self.assertEqual(self.ask("GET", f"/{self.s.key}/get/{o['id']}"), (200, b"hello"))
+
+
+@unittest.skipIf(WHY, WHY)
+class Encrypted(Safety):
+    """What the page on the phone does, done here: tests/vm/desktop.py lets a real browser do it."""
+
+    def setUp(self):
+        try:
+            import nacl  # noqa: F401
+        except ImportError as e:
+            self.skipTest(f"needs {e.name}")
+        super().setUp()
+        self.s.stop()
+        self.s.secure = True
+        self.s.start("127.0.0.1", 0)
+        self.host, self.n = self.s.address.removeprefix("http://"), 0
+
+    def q(self, **what):
+        self.n += 1
+        self.sent = share.seal(json.dumps({"c": "page", "n": self.n, **what}).encode(), self.s.secret)
+        status, raw = self.ask("POST", "/q", self.sent)
+        self.assertEqual(status, 200)
+        a = json.loads(share.unseal(raw, self.s.secret))
+        self.assertEqual(a["re"], self.sent[:24].hex())
+        return a
+
+    def put(self, name, data):
+        a = self.q(do="put", name=name, size=len(data))
+        key = share.data64(a["key"])
+        return a["id"], [share.seal(data[i:i + share.PIECE], key, share.number(i // share.PIECE)) for i in range(0, len(data), share.PIECE)]
+
+    def begin_file(self, size, sent=b""):
+        self.up, self.pieces = self.put("a.bin", b"x" * size)
+
+    def test_a_question_that_never_ends(self):
+        with mock.patch.object(share, "SLOW", 0.3):
+            self.assertEqual(self.connect(f"POST /q HTTP/1.1\r\nHost: {self.host}\r\nContent-Length: 100\r\n\r\nx".encode()).recv(1), b"")
+
+    def test_the_end_in_the_middle_of_a_file(self):
+        self.begin_file(share.PIECE + 5)
+        self.assertEqual(self.ask("POST", f"/u/{self.up}/0", self.pieces[0])[0], 200)
+        self.assertEqual(len(list(self.folder.iterdir())), 1)
+        self.s.end()
+        self.assertEqual((list(self.folder.iterdir()), self.came, self.s.moving), ([], [], {}))
+
+    def test_room_for_all_files_together(self):
+        with mock.patch.object(share.shutil, "disk_usage", return_value=mock.Mock(free=share.SPARE + 1000)):
+            self.begin_file(800)
+            self.assertIn("no room", self.q(do="put", name="b", size=300)["err"])
+            self.assertIn("id", self.q(do="put", name="b", size=100))
+
+    def test_half_a_text_is_none(self):
+        c = self.connect(f"POST /q HTTP/1.1\r\nHost: {self.host}\r\nContent-Length: 100\r\n\r\npay 10".encode())
+        c.shutdown(socket.SHUT_WR)
+        self.assertEqual((c.recv(1), self.came), (b"", []))
+
+    def digits(self, typed: str):
+        """(status, what the phone understands)"""
+        from nacl.bindings import crypto_box_beforenm, crypto_scalarmult_base
+        door = share.data64(re.search(r'DOOR="([^"]+)"', self.ask("GET", "/")[1].decode())[1])
+        mine = os.urandom(32)
+        both = crypto_box_beforenm(door, mine)
+        status, raw = self.ask("POST", "/code", crypto_scalarmult_base(mine) + share.seal(typed.encode(), both))
+        self.assertNotIn(share.text64(self.s.secret).encode(), raw)
+        return status, share.unseal(share.data64(raw.decode()), both).decode() if status == 200 else raw.decode()
+
+    def test_digits_of_other_keyboards(self):
+        for zero in "0٠۰":
+            typed = "".join(chr(ord(zero) + int(d)) for d in self.s.code)
+            self.assertEqual(self.digits(typed), (200, share.text64(self.s.secret)))
+        self.assertEqual(self.ask("POST", "/code", self.s.code.encode())[0], 400)          # in the open they are not taken
+
+    def test_too_many_wrong_digits(self):
+        self.s.wrong = share.ENOUGH - 1
+        with mock.patch.object(share.time, "sleep"):
+            self.assertEqual(self.digits("1")[0], 403)
+            self.assertIn("Too many wrong tries", self.digits(self.s.code)[1])
+
+    def test_a_name_that_is_not_utf8(self):
+        pass
+
+    def test_the_link(self):
+        self.assertEqual(self.s.link, f"{self.s.address}/#{share.text64(self.s.secret)}")
+        page = self.ask("GET", "/")[1].decode()
+        self.assertNotIn(share.text64(self.s.secret), page)
+        self.assertIn("nacl", page)
+
+    def test_text_and_files_there_and_back(self):
+        self.q(do="text", text=" héllo ")
+        self.assertEqual(self.came.pop(), {"text": "héllo"})
+        data = os.urandom(share.PIECE * 2 + 77)
+        ident, pieces = self.put("../x/Photo.jpg", data)
+        self.assertEqual(self.ask("POST", f"/u/{ident}/1", pieces[1])[0], 409)             # not out of turn
+        self.assertEqual(self.ask("POST", f"/u/{ident}/0", pieces[1])[0], 400)             # nor in another's place
+        for i, piece in enumerate(pieces):
+            for _ in range(2):                                                             # an answer that was lost: once more
+                self.assertEqual(self.ask("POST", f"/u/{ident}/{i}", piece)[0], 200)
+        path = self.came.pop()["path"]
+        self.assertEqual((path, path.read_bytes() == data, len(list(self.folder.iterdir()))), (self.folder / "Photo.jpg", True, 1))
+        self.q(do="put", name="empty", size=0)
+        self.assertEqual(self.came.pop()["path"].stat().st_size, 0)
+        self.s.offer(path)
+        o = self.q(do="list")["list"][0]
+        a = self.q(do="get", id=o["id"])
+        got = b"".join(share.unseal(self.ask("GET", f"/d/{a['id']}/{i}")[1], share.data64(a["key"]), share.number(i)) for i in range(3))
+        self.assertTrue(got == data)
+        self.assertEqual(self.ask("GET", f"/d/{a['id']}/3")[0], 404)
+        self.assertEqual(self.s.moving, {})
+
+    def test_nothing_without_encryption_and_nothing_twice(self):
+        self.assertEqual([self.ask("GET", f"/{self.s.key}/{x}")[0] for x in ("", "list")], [404, 404])
+        self.assertEqual([self.ask("POST", f"/{self.s.key}/{x}", b"hello")[0] for x in ("text", "file?name=a")], [404, 404])
+        self.assertEqual(self.ask("POST", "/q", b"x" * 80)[0], 403)
+        self.q(do="text", text="pay 10")
+        self.assertEqual(self.ask("POST", "/q", self.sent)[0], 403)
+        changed = bytearray(share.seal(json.dumps({"c": "page", "n": 99, "do": "text", "text": "x"}).encode(), self.s.secret))
+        changed[-1] ^= 1
+        self.assertEqual(self.ask("POST", "/q", bytes(changed))[0], 403)
+        self.assertEqual(len(self.came), 1)
+
+    def test_a_file_nobody_goes_on_with(self):
+        with mock.patch.object(share, "IDLE", 0.2):
+            self.begin_file(50)
+            self.assertTrue(until(lambda: not self.s.moving))
+        self.assertEqual((list(self.folder.iterdir()), self.s.files), ([], {}))
+        self.assertEqual(self.ask("POST", f"/u/{self.up}/0", self.pieces[0])[0], 404)
+
+
+@unittest.skipIf(WHY, WHY)
+class Switched(unittest.TestCase):
+    def test_a_page_from_before_is_over(self):
+        """Encryption is switched on while a phone has the page open and its connection too: opening it again must not work."""
+        with tempfile.TemporaryDirectory() as d:
+            s = share.Share(Path(d), secure=False)
+            s.start("127.0.0.1", 0)
+            self.addCleanup(lambda: s.stop())
+            port, path = s.server.server_port, f"/{s.key}/"
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            c.request("GET", path)
+            self.assertIn(b"Send to the computer", c.getresponse().read())
+            s.stop()
+            s.secure = True
+            s.fresh()
+            s.start("127.0.0.1", port)
+            with self.assertRaises((ConnectionError, http.client.HTTPException)):          # the open connection has ended
+                c.request("GET", path)
+                c.getresponse()
+            c.close()
+            c.request("GET", path)
+            r = c.getresponse()
+            self.assertEqual(r.status, 404)
+            self.assertIn(b"doesn't work any more", r.read())
+            c.close()
 
 
 @unittest.skipUnless(ashrefd, "needs PyGObject")

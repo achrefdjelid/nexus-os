@@ -12,6 +12,54 @@ DRM = Path("/sys/class/drm")
 PANEL = re.compile(r"(eDP|LVDS|DSI)-")
 
 
+def compact(width: int, height: int) -> float:
+    """How much smaller the bars are made on a display that has few points left, because it is small or its scale is large: 1 is their usual size."""
+    k = min(max(width, height) / 1120, min(width, height) / 660)
+    return 1.0 if k >= 0.95 else max(0.62, k)
+
+
+SIDE_WIDE, SIDE_RAIL, GAP = 196, 66, 8                     # the side panel, and what lies between bars, windows and the edges
+
+
+def bar(settings, role: str, width: int, height: int) -> int:
+    """How high a bar is on a display of width x height points: "top", "dock" or "bar". Thinner where there are few points."""
+    size = settings.get("top.size") if role == "top" else settings.get("bar.size")
+    return round(max(min(size, 34 if role == "top" else 36), size * compact(width, height))) + (8 if role == "dock" else 0)
+
+
+def side(settings, width: int, height: int) -> str:
+    """The side panel on a display of that many points: 'wide', 'rail' or 'never'. A large scale leaves no room for more."""
+    how = settings.get("side.show")
+    if how == "never" or width < 760 or height < 440:
+        return "never"
+    if width < 1000 or height < 620:
+        return "rail"
+    return how if how != "auto" else "wide" if width >= 1500 and height >= 800 else "rail"
+
+
+def free(settings, width: int, height: int) -> tuple[int, int]:
+    """What the bars leave for a window, in points."""
+    studio = settings.get("bar.layout") == "studio"
+    if studio:
+        height -= 2 * GAP + (bar(settings, "top", width, height) if settings.get("top.show") == "always" else 0)
+        width -= 2 * GAP + {"wide": SIDE_WIDE + GAP, "rail": SIDE_RAIL + GAP, "never": 0}[side(settings, width, height)]
+    if not settings.get("bar.autohide"):
+        thick = bar(settings, "dock" if studio else "bar", width, height) + 2 * GAP
+        if settings.get("bar.position") in ("left", "right"):
+            width -= thick
+        else:
+            height -= thick
+    return width, height
+
+
+def offers(name: str, width: int, height: int, mm: tuple[int, int], now: float) -> list[tuple[float, bool]]:
+    """The scales a display of this many pixels can be given, and which of them is the one that suits it. One that would leave no room to
+    work in is left out, unless it is in use."""
+    best = suits(name, width, height, mm)
+    fit = {s for s in STEPS if max(width, height) / s >= 640 and min(width, height) / s >= 400}
+    return [(s, s == best) for s in sorted(fit | {1.0, best, now})]
+
+
 def room(width: int, height: int, scale: float) -> bool:
     w, h = max(width, height) / scale, min(width, height) / scale
     return w >= LEAST[0] and h >= LEAST[1]

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+    <plugin name="ashref-sharp">
+        <_short>Sharp at every scale</_short>
+        <_long>Draws windows dot for dot at scales that are no whole number</_long>
+        <category>Desktop</category>
+    </plugin>
+</wayfire>

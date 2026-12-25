@@ -11,7 +11,7 @@ import time
 
 import cairo
 
-from ..core import focus, liquid, motion, recording, ui, weather
+from ..core import focus, liquid, motion, recording, sizes, ui, weather
 from ..core.ui import Gdk, Gio, GLib, GObject, Gtk, Pango, box, label
 from . import glass, pins
 from .glass import Graphene, Gsk
@@ -28,6 +28,12 @@ def dock_edge(settings, role: str = "dock") -> str:
     """The edge the dock lies at. The upper one belongs to the bar of the studio arrangement."""
     p = settings.get("bar.position")
     return "bottom" if role != "bar" and p == "top" else p
+
+
+def thick(settings, role: str, monitor) -> int:
+    """How high a bar is on this display: "top", "dock" or "bar". Thinner where the display has few points (sizes.compact)."""
+    at = monitor.get_geometry() if monitor is not None else None
+    return sizes.bar(settings, role, *((at.width, at.height) if at else (1920, 1080)))
 
 
 def popup_menu(owner: Gtk.Widget, sections: list[list[tuple[str, object]]], position=None) -> Gtk.PopoverMenu:
@@ -56,21 +62,30 @@ def popup_menu(owner: Gtk.Widget, sections: list[list[tuple[str, object]]], posi
 class AppIcon(Gtk.Widget):
     """An icon that comes towards the pointer, dips when pressed and hops while its application starts.
 
-    Only the drawing changes, never the layout. At rest the picture is drawn at its own size, pixel for pixel."""
+    Only the drawing changes, never the layout. At rest the picture is drawn at its own size, pixel for pixel: it is made for the very number of
+    dots it covers at the scale of the display, also at 125 or 175 %, laid onto whole dots, and made again when the scale changes."""
     __gtype_name__ = "AshrefAppIcon"
     GROW = 1.2
 
     def __init__(self, icon, size: int, monitor, settings, name: str | None = None):
         super().__init__(can_target=False, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.size, self.settings = size, settings
-        theme, k = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()), max(1, monitor.get_scale_factor())
-
-        def picture(px):
-            return theme.lookup_icon(name, None, px, k, Gtk.TextDirection.NONE, 0) if name else theme.lookup_by_gicon(icon, px, k, Gtk.TextDirection.NONE, 0)
-        self.rest, self.large = picture(size), picture(math.ceil(size * self.GROW))
+        self.icon, self.called, self.sharp = icon, name, 0.0
+        self.draw_for(monitor.get_scale())
         self.grow, self.goal, self.press, self.hop, self.tick, self.last = 0.0, 0.0, 0.0, 0.0, 0, 0.0
         self.down = False
         self.until = 0.0
+
+    def draw_for(self, sharp: float) -> None:
+        """The two pictures, at rest and under the pointer, for a display of this scale."""
+        if sharp == self.sharp:
+            return
+        self.sharp, theme = sharp, Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+
+        def picture(dots):
+            return theme.lookup_icon(self.called, None, dots, 1, Gtk.TextDirection.NONE, 0) if self.called else theme.lookup_by_gicon(self.icon, dots, 1, Gtk.TextDirection.NONE, 0)
+        self.dots = max(1, round(self.size * sharp))
+        self.rest, self.large = picture(self.dots), picture(math.ceil(self.size * self.GROW * sharp))
 
     def do_measure(self, _orientation, _for_size):
         return self.size, self.size, -1, -1
@@ -114,12 +129,21 @@ class AppIcon(Gtk.Widget):
         return True
 
     def do_snapshot(self, snapshot):
-        s = self.size
+        s, native = self.size, self.get_native()
+        surface = native.get_surface() if native else None
+        if surface:
+            self.draw_for(surface.get_scale())
         more = 0.06 if liquid.state.on else self.GROW - 1        # there the drop of glass shows where the pointer is
         factor = (1 + more * self.grow) * (1 - 0.12 * self.press)
         lift = -math.sin(self.hop * math.pi) * s * 0.26
         if factor == 1 and lift == 0:
-            self.rest.snapshot(snapshot, s, s)
+            k, side = self.sharp, self.dots / self.sharp
+            ok, at = self.compute_point(native, Graphene.Point().init((s - side) / 2, (s - side) / 2)) if native else (False, None)
+            snapshot.save()
+            if ok:                                       # from where it would lie to the nearest whole dot
+                snapshot.translate(Graphene.Point().init(round(at.x * k) / k - at.x + (s - side) / 2, round(at.y * k) / k - at.y + (s - side) / 2))
+            self.rest.snapshot(snapshot, side, side)
+            snapshot.restore()
             return
         side = s * factor
         snapshot.save()
@@ -275,7 +299,8 @@ class Taskbar(Gtk.Window):
         super().__init__(application=shell, css_classes=["nx-panel", "nx-bar", f"role-{role}", self.style, self.position] + ([f"top-{s.get('top.style')}"] if role == "top" else []))
         self.shell, self.monitor = shell, monitor
         self.upright = self.position in ("left", "right")
-        self.thick = round(s.get("top.size")) if role == "top" else round(s.get("bar.size")) + (8 if role == "dock" else 0)
+        self.thick = thick(s, role, monitor)
+        self.tight = 0 if (wide := monitor.get_geometry().width) >= 1000 else 1 if wide >= 760 else 2        # how much has to be left out of a bar
         self.icon_size = max(20, round(self.thick * (0.70 if role == "dock" else 0.66)))
         self.auto = s.get("top.show") == "auto" if role == "top" else s.get("bar.autohide")
         S, E, C = Gtk.Align.START, Gtk.Align.END, Gtk.Align.CENTER
@@ -332,7 +357,8 @@ class Taskbar(Gtk.Window):
         brand = s.get("top.brand") if self.role == "top" else "both"
         self.start.icon.set_visible(brand != "name")
         if self.role == "top" and brand in ("both", "name") or self.role == "bar" and not upright and self.monitor.get_geometry().width >= 1500:
-            face.append(label("Ashref OS", "brand"))
+            if not self.tight or brand == "name":
+                face.append(label("Ashref OS", "brand"))
         self.start.set_child(face)
         name = "System menu" if self.role == "top" else "Applications"
         self.start.update_property([Gtk.AccessibleProperty.LABEL], [name])
@@ -384,7 +410,7 @@ class Taskbar(Gtk.Window):
         middle = box(scroller, css=("bar-part",), **way)
 
         self.update_text = label()
-        self.update = Gtk.Button(child=box(Gtk.Image(icon_name="software-update-available-symbolic"), *([] if upright else [self.update_text]), spacing=6),
+        self.update = Gtk.Button(child=box(Gtk.Image(icon_name="software-update-available-symbolic"), *([] if upright or self.tight else [self.update_text]), spacing=6),
                                  css_classes=["nx-update"], visible=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, focus_on_click=False)
         self.update.connect("clicked", lambda *_: shell.do("update"))
         self.film = Gtk.Button(child=box(Gtk.Image(icon_name="media-record-symbolic"), *([] if upright else [label("0:00", ("small", "tnum"), width_chars=5, xalign=0.5)]), spacing=4), css_classes=["nx-film"], visible=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER,
@@ -546,7 +572,12 @@ class Taskbar(Gtk.Window):
         pane.set_size_request(self.thick if self.upright else -1, -1 if self.upright else self.thick)
         getattr(pane, {"bottom": "set_margin_bottom", "left": "set_margin_start", "right": "set_margin_end"}[self.position])(gap)
         geo = self.monitor.get_geometry()
-        apps.get_first_child().set_property("max-content-height" if self.upright else "max-content-width", round(geo.height * 0.7 if self.upright else geo.width * 0.62))
+        # Never longer than what the other bars leave free: the row of applications then moves under the wheel.
+        room, along = self.shell.insets(self.monitor), Gtk.Orientation.VERTICAL if self.upright else Gtk.Orientation.HORIZONTAL
+        free = geo.height - room["top"] - room["bottom"] if self.upright else geo.width - room["start"] - room["end"]
+        others = sum(w.measure(along, -1)[1] for w in (self.start, self.nine) if w) + 60
+        apps.get_first_child().set_property("max-content-height" if self.upright else "max-content-width",
+                                            max(self.icon_size, round(min(geo.height * 0.7 if self.upright else geo.width * 0.62, free - others - 2 * GAP))))
         self.panes = [pane]
         self.set_child(pane)
         g = Gtk.GestureClick(button=3)
@@ -572,6 +603,7 @@ class Taskbar(Gtk.Window):
         for t in [*self.timers, self.clock_timer, self.hide_timer, self.hint_timer]:
             if t:
                 GLib.source_remove(t)
+        ui.scrap(self)
         self.destroy()
 
     def on_setting(self, key, _value):
@@ -597,6 +629,8 @@ class Taskbar(Gtk.Window):
         long = self.panes[0].measure(along, -1)[1] if self.panes else 0
         if long > 0 and long != self.long:
             self.long = long
+            if desk := self.shell.desktops.get(self.monitor):
+                desk.look_again()                         # whether the widgets have room beside it
             self.set_default_size(-1 if self.upright else long, long if self.upright else -1)
 
     # -- the surface spans the edge, but only the glass takes clicks
@@ -720,6 +754,7 @@ class Taskbar(Gtk.Window):
     def let_go(self, task):
         """Take an application off the bar: it shrinks away first."""
         s = self.shell.settings
+        ui.scrap(task)
         if not motion.on(s, "bar_icons"):
             self.row.remove(task)
             return
@@ -765,6 +800,7 @@ class Taskbar(Gtk.Window):
     def load_kept(self):
         """The applications on the bar along the top, as small icons after the workspaces."""
         for b in self.kept_apps.values():
+            ui.scrap(b)
             self.kept.remove(b)
         self.kept_apps = {}
         s = self.shell.settings
@@ -851,7 +887,7 @@ class Taskbar(Gtk.Window):
         else:
             self.clock.set_label(time.strftime("%H:%M" if day else "%-I:%M %p", now))
             self.date.set_label(time.strftime("%A, %-d %b" if self.role == "top" and self.monitor.get_geometry().width >= 1500 else "%a %-d %b", now))
-        self.date.set_visible(self.shell.settings.get("bar.date"))
+        self.date.set_visible(self.shell.settings.get("bar.date") and self.tight < 2)
         if self.clock_timer:
             GLib.source_remove(self.clock_timer)
         self.clock_timer = GLib.timeout_add(int((60 - time.time() % 60) * 1000) + 50, self._ticked)

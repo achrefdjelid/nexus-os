@@ -1,16 +1,29 @@
-# Status of Ashref OS 4.7.1
+# Status of Ashref OS 4.7.2
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 25 December 2026:
 
-    ashref-os-4.7.1-amd64.iso    1646583808 bytes
-    SHA-256  b96f516425e298bb9ed9985ff42610b8fbf70304ed874aff672a4b966a09607a
+    ashref-os-4.7.2-amd64.iso    1646788608 bytes
+    SHA-256  8bccf6d5a776141468e37f6be2f47a6cf7fa3dcdeb1d55d4ed8510b0842823d8
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.1, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 447 unit tests, 39 of which need the running system and are skipped outside it; the desktop suite in the sections daily, templates, shell, windows, extras, topbar, motion, apps, icons and session (two checks failed at first: one asked without accepting the new certificate, a fault of the test, the other is the taskbar described below, which failed twice before it passed); the security suite, 68 of 68; the update channel with attacks on it, 53 of 53; the update of the published 4.7.0; an encrypted installation on BIOS. The sections files, software and displays were last run with 4.7.0.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.2, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 462 unit tests, of which those that need a graphical session ran inside the test machine; every section of the desktop suite (templates and shell drawn in software: with VirtualBox's graphics driver the desktop process ended once in the middle of the templates, see below); two checks failed at first, one was a real fault in Settings, Displays, repaired before publishing, the other, the selection frame on the desktop, passed when repeated; the security suite, 68 of 68; the update channel with attacks on it, 53 of 53; the update of the published 4.7.1; an encrypted installation on BIOS, started from its drive, 61 checks passed and one, that it powers off cleanly, not seen by this way of testing. UEFI and Secure Boot were not repeated with this version.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.7.1
+
+- **Sharpness at scales between whole numbers**: a window with stripes one dot wide, photographed from the display itself. 4.7.1 showed 96 to 100 % of its dots neither black nor white at 125, 150 and
+  175 %; now it is 0 %. Measured in all templates but Denim, at one to four scales each, at 1280 × 800, 1920 × 1200 and 2560 × 1600.
+- **Size of bars, panels and windows**: desktop, Control Center and Settings looked at in all eleven templates, each at one resolution and scale or more (125 to 200 %). Not every combination.
+- **Quick Share**: a page in WebKit, the engine Safari is made with, sent and got files and texts unchanged through the new encryption, and ended when the secrets changed. **Not tested with an iPhone or
+  any other real phone.** Who only listens in reads nothing; who can change what goes over the network could change the page itself.
+- **Reader**: a heavy PDF of 40 pages at 200 % on the virtual graphics card: 1179 pictures in the time in which 4.7.1 showed 575, with 29 % of one processor core instead of 78 %. With drawing in software it is about as fast as
+  before. Not measured on a real computer.
+- **Memory**: 44 bars were kept in memory after many changes of scale and template, now two, the ones in use. How much 4.7.1 uses on the computer it was reported from, and for what, was not seen: the
+  assistant's model on the computer (up to 3 GB) is the largest single part, and is given back after two minutes now.
+- **Liquid Glass**: compared by eye with a recording. **Two displays** were not there.
 
 ## What is new since 4.7.0
 

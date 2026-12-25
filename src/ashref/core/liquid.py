@@ -84,11 +84,13 @@ class Drop:
         self.goal, self.key = None, None          # where it belongs, and the key that is there
         self.seen, self.lift = 0.0, 0.0           # how visible it is, and how far it is lifted off the row
         self.tick, self.last, self.at = 0, 0.0, None
-        self.under_pointer = None
+        self.under_pointer, self.came = None, None
         if hover:
             m = Gtk.EventControllerMotion()
-            m.connect("motion", lambda _c, x, y: self.point(x, y))
-            m.connect("enter", lambda _c, x, y: self.point(x, y))
+            # Coming in doesn't count, only moving does: a window that opens under a pointer at rest is told where the pointer is before it
+            # is moved to its own place, and a key that nobody points at would be marked.
+            m.connect("enter", lambda _c, x, y: setattr(self, "came", (x, y)))
+            m.connect("motion", lambda _c, x, y: (x, y) != self.came and self.point(x, y))
             m.connect("leave", lambda _c: self.point(None, None))
             row.add_controller(m)
 
@@ -237,19 +239,15 @@ class Drop:
         self.over(snapshot, shape, x, y, w, h, up)
 
     def under(self, snapshot, shape, x, y, w, h, up):
-        """The body of the drop: a little brighter than the row, coloured light at its foot, a bright rim, and its shadow."""
-        see, dark, bounds = self.seen, state.dark, shape.bounds
-        r, g, b = state.accent
-        P = Graphene.Point
-        snapshot.append_outset_shadow(shape, _color(0.03, 0.07, 0.14, (0.10 + 0.10 * up) * see), 0, 2 + 5 * up, 0, 5 + 10 * up)
+        """The body of the drop: at rest a plain capsule a shade off the row, and clear glass with a bright rim while it is on its way."""
+        see, dark = self.seen, state.dark
+        snapshot.append_outset_shadow(shape, _color(0.03, 0.07, 0.14, (0.03 + 0.17 * up) * see), 0, 1 + 6 * up, 0, 3 + 12 * up)
         snapshot.push_rounded_clip(shape)
-        top, mid, low = (0.26, 0.10, 0.20) if dark else (0.66, 0.34, 0.60)
-        snapshot.append_linear_gradient(bounds, P().init(x, y), P().init(x, y + h), _stops((0, (1, 1, 1, top * see)), (0.5, (1, 1, 1, mid * see)), (1, (1, 1, 1, low * see))))
-        snapshot.append_radial_gradient(bounds, P().init(x + w * 0.5, y + h * 1.05), w * 0.62, h * 0.72, 0, 1, _stops((0, (r, g, b, 0.42 * see)), (1, (r, g, b, 0))))
-        snapshot.append_radial_gradient(bounds, P().init(x + w * 0.94, y + h * 0.98), h * 0.62, h * 0.46, 0, 1, _stops((0, (1.0, 0.62, 0.42, 0.40 * see)), (1, (1.0, 0.62, 0.42, 0))))
+        still = (1.0, 1.0, 1.0, 0.18) if dark else (0.10, 0.17, 0.30, 0.10)
+        snapshot.append_color(_color(*still[:3], still[3] * see * (1 - 0.75 * up)), shape.bounds)
         snapshot.pop()
-        wide = 1.2
-        snapshot.append_border(shape, [wide] * 4, [_color(1, 1, 1, a * see * (0.72 if dark else 1.0)) for a in (0.95, 0.46, 0.74, 0.60)])
+        bright = 0.24 + 0.70 * up
+        snapshot.append_border(shape, [1.0] * 4, [_color(1, 1, 1, a * see * bright * (0.8 if dark else 1.0)) for a in (1.0, 0.35, 0.80, 0.35)])
 
     def over(self, snapshot, shape, x, y, w, h, up):
         """Light on a drop that is lifted."""

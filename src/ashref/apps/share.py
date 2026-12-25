@@ -67,16 +67,17 @@ class Share(AshrefApp):
         self.pending, self.where, self.dead = 0, "", False
         self.asked, self.opening, self.seen, self.gone = 0, False, False, False      # questions to the firewall; whether its service was there, and went away
         self.share = share.Share(Path(folder), GLib.get_host_name(), theme.of(self.settings)["accent"], lambda: GLib.idle_add(self.soon), lambda what: GLib.idle_add(self.arrived, what),
-                                 paths.DATA / "share" if self.settings.get("share.encrypt") else None)
+                                 self.settings.get("share.encrypt"))
         self.share.tidy()
+        for old in (paths.DATA / "share").glob("share-*.pem"):      # the certificates of earlier versions
+            old.unlink(missing_ok=True)
         self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)      # held: the firewall closes the door when this connection ends
         self.code = Code()
         self.address, self.digits = label("", ("heading", "tnum"), xalign=0.5, selectable=True, wrap=True, wrap_mode=Pango.WrapMode.CHAR, justify=Gtk.Justification.CENTER), label("", ("title-1", "tnum"), xalign=0.5)
         self.state = label("", ("dim", "small"), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
-        self.warns = label("The phone warns once, because this computer made its certificate itself. Choose Advanced (iPhone: Show Details), then go on to the page.", ("dim", "small"), xalign=0.5, wrap=True, max_width_chars=34, justify=Gtk.Justification.CENTER, visible=False)
         self.enter = label("", ("dim", "small"), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
         left = box(label("Point the phone's camera here", "title-4", xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER), self.code, label("or open this address in its browser", ("dim", "small"), xalign=0.5), self.address,
-                   self.warns, self.enter, self.digits, self.state, vertical=True, spacing=10, css=("card", "share-code"), valign=Gtk.Align.START)
+                   self.enter, self.digits, self.state, vertical=True, spacing=10, css=("card", "share-code"), valign=Gtk.Align.START)
         self.offers = Adw.PreferencesGroup(title="For the phone", description="Drop files on this window, or choose them")
         self.offers.set_header_suffix(box(button("edit-paste-symbolic", tip="Offer the text of the clipboard", css=("flat",), click=self.paste), add := button(label="Add files", css=("suggested-action",), click=self.pick), spacing=6))
         self.moves = Adw.PreferencesGroup(title="On the way", visible=False)
@@ -148,13 +149,14 @@ class Share(AshrefApp):
 
     def explain(self):
         self.secret.set_subtitle_lines(0)
-        self.secret.set_subtitle("Who listens in on the network reads nothing." if self.share.keep else "Off: whoever listens in on the network can read what is sent. Only for a phone that refuses the page otherwise.")
+        self.secret.set_subtitle("Names, texts and files are encrypted on the phone and on this computer. Who listens in on the network reads nothing." if self.share.secure else "Off: whoever listens in on the network can read what is sent. Turning it on again closes the page on the phone.")
 
     def encrypt(self, on: bool):
         """Another address, so another QR code, and what was opened on a phone before doesn't work any more."""
         self.settings.set("share.encrypt", on)
-        self.share.keep, self.where = paths.DATA / "share" if on else None, ""
         self.share.stop()
+        self.share.secure, self.where = on, ""
+        self.share.fresh()
         self.explain()
         self.begin()
 
@@ -185,8 +187,7 @@ class Share(AshrefApp):
 
     def show_code(self):
         self.code.show(self.share.link)
-        self.address.set_label(self.share.address if self.share.keep else self.share.address.removeprefix("http://"))
-        self.warns.set_visible(bool(self.share.keep and self.where))
+        self.address.set_label(self.share.address.removeprefix("http://"))
         digits = self.share.digits
         self.enter.set_label("and enter" if digits else "Too many wrong tries. Use the QR code, or open Quick Share again.")
         self.digits.set_label(f"{digits[:3]} {digits[3:]}" if self.where and digits else "")

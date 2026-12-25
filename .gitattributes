@@ -1,2 +1,4 @@
 # How GitHub counts languages: Qt style sheets use CSS syntax.
 *.qss linguist-language=CSS
+# Not ours, taken as it came: see data/share/README.
+*.min.js linguist-vendored

@@ -9,6 +9,17 @@ from ..core.wayfire import Wayfire, WayfireError
 log = logging.getLogger("ashref.windows")
 
 
+def inside(box: dict, area: dict) -> tuple[int, int, int, int] | None:
+    """A window that is larger than the room there is, after a change of scale or resolution: as large as the room, and wholly in it."""
+    if box["width"] <= area["width"] + 2 and box["height"] <= area["height"] + 2:
+        return None
+    across = area.get("across") or area["x"] + area["width"]
+    desk = (box["x"] + box["width"] // 2) // across * across             # the workspaces lie side by side
+    w, h = min(box["width"], area["width"]), min(box["height"], area["height"])
+    x = min(max(box["x"] - desk, area["x"]), area["x"] + area["width"] - w) + desk
+    return x, min(max(box["y"], area["y"]), area["y"] + area["height"] - h), w, h
+
+
 def beside(g: dict, old: dict, new: dict) -> tuple[int, int, int, int] | None:
     """Where a window goes when the room for windows changes from `old` to `new`; None when it can stay. A side on which it already
     lay outside, because somebody put it there, does not count."""
@@ -55,6 +66,8 @@ class Windows(GObject.Object):
         GLib.timeout_add_seconds(1, self._connect)
 
     def _event(self, e: dict):
+        if e.get("event") == "view-mapped":
+            GLib.timeout_add(450, lambda: self.keep_inside() or False)       # when the window has opened
         if e.get("event", "").startswith(("view-", "wset-", "output-", "plugin-")) and not self._pending:
             self._pending = GLib.timeout_add(25, self._flush)  # merge bursts of events into one refresh
 
@@ -89,7 +102,7 @@ class Windows(GObject.Object):
     def areas(self) -> dict[int, dict]:
         """The room for windows on every display."""
         try:
-            return {o["id"]: o["workarea"] for o in self.wf.outputs()}
+            return {o["id"]: o["workarea"] | {"across": o["geometry"]["width"]} for o in self.wf.outputs()}
         except WayfireError:
             return {}
 
@@ -100,12 +113,19 @@ class Windows(GObject.Object):
             old, new = before.get(v.get("output-id")), now.get(v.get("output-id"))
             if not old or not new or old == new or v.get("tiled-edges") or v.get("fullscreen") or v.get("minimized"):
                 continue
-            to = beside(v["geometry"], old, new)
+            to = inside(v["geometry"], new) or beside(v["geometry"], old, new)
             if to:
                 try:
                     self.wf.place(v["id"], *to)
                 except WayfireError as e:
                     log.warning("%s", e)
+
+    def keep_inside(self):
+        """A program that opens a window larger than the room there is gets it as large as the room."""
+        now = self.areas()
+        for v in list(self.views.values()):
+            if (area := now.get(v.get("output-id"))) and not (v.get("tiled-edges") or v.get("fullscreen") or v.get("minimized")) and (to := inside(v["geometry"], area)):
+                self._try(self.wf.place, v["id"], *to)
 
     @staticmethod
     def without_dialogs(views: dict[int, dict]) -> dict[int, dict]:
