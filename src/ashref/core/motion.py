@@ -29,6 +29,12 @@ def circle(t: float) -> float:
     return (2 * t - t * t) ** 0.5
 
 
+def leave(t: float) -> float:
+    """For what goes away: it sets off gently. The compositor's curve begins with a leap, which looks well on something that appears; something
+    large that is already there seems to break off with it."""
+    return t * t * (3 - 2 * t)
+
+
 def ease_in_out(t: float) -> float:
     return 4 * t ** 3 if t < 0.5 else 1 - (2 - 2 * t) ** 3 / 2
 

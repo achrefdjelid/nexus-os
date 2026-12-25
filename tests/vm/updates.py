@@ -332,6 +332,9 @@ class Updates:
         rc, out = self.daemon("SetAutomaticVersions b true")
         conf = self.sh("apt-config dump | grep -i 'Origins-Pattern'")[1]
         self.check("the switch in Settings hands new versions to the daily job", rc == 0 and "origin=Ashref OS,label=Ashref OS" in conf, out + conf)
+        old = T / "old-state"                              # a good, properly signed state that will be out of date
+        shutil.rmtree(old, ignore_errors=True)
+        shutil.copytree(self.site / "repo", old)
         # 3. A package file is changed on the server after it was signed.
         self.publish(3)
         deb = next((self.site / "repo/pool").rglob("ashref-desktop_*.deb"))
@@ -379,6 +382,15 @@ class Updates:
         self.check("a properly signed release is accepted again afterwards", rc == 0 and not re.search(r"^[WE]:", out, re.M) and self.candidate() == self.v(7), out)
         rc, out = self.daily_job()
         self.check("and installed by the daily job, now that it may", rc == 0 and self.versions() == [self.v(7)] * 3, out)
+        # 8. Somebody between the computer and the server plays back an old state, whose signature is good.
+        shutil.rmtree(self.site / "repo")
+        shutil.copytree(old, self.site / "repo")
+        rc, out = self.refresh()
+        self.check("an old state played back doesn't replace the newer one", self.candidate() == self.v(7), out)
+        self.sh("rm -rf /var/lib/apt/lists/*")
+        rc, out = self.refresh()
+        rc, job = self.daily_job()
+        self.check("and never brings an older version, even to a computer that forgot the newer list", self.versions() == [self.v(7)] * 3 and self.candidate() == self.v(7), out + job)
 
 
 if __name__ == "__main__":

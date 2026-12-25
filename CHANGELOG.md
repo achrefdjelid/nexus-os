@@ -2,6 +2,25 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.7.1 (25 December 2026)
+
+Taps, swipes and PDF files answer as they should, and Quick Share is encrypted.
+
+### Corrections
+- Liquid Glass: a tap on a switch, Wi-Fi for one, did nothing; only pulling it worked. The drop grew under the finger, and that was taken for a pull. Every tap turns it now, in all templates.
+- The page with all applications goes down in one movement to the bottom. It vanished on the way when the computer was busy, and began with a leap. On a touchscreen three fingers down opened the workspaces at the same time; they only close the page now. Four fingers up show the workspaces.
+- PDF files opened with Brave are shown by PDF.js (by Mozilla, Apache License 2.0, from Debian), which paints a page once and then only moves it. "Open in Brave's viewer" in its menu goes back. PDF files on websites still use Brave's own viewer.
+- Calculator: the last row was cut in half in most templates.
+- The login screen shows the logo of the template in use, not always the blue one.
+
+### Security
+- Quick Share encrypts what goes over the network (TLS 1.2 or newer). The phone warns once, because the computer makes its certificate itself; the window says what to press. It can be switched off there for a phone that refuses the page.
+- Settings says what a snapshot does not contain.
+- An outside review of 4.7.0 was checked point by point; what was real and what was not is in [docs/security/ASHREF_AUDIT_4.7.1.md](docs/security/ASHREF_AUDIT_4.7.1.md).
+
+### Not solved
+- The built-in speakers of some Samsung laptops stay silent. They hang on an amplifier that Linux has to be told about for each model; for some there is no driver in the kernel yet.
+
 ## 4.7.0 (25 December 2026)
 
 A Security Center, a new installer, a quieter battery, and many things that were rough are smooth.

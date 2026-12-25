@@ -420,6 +420,7 @@ class Snapshots(Page):
         g = self.group("Good to know")
         self.space = note(g, "Space", "…", "drive-harddisk-symbolic")
         note(g, "Your files are not in it", "Documents, pictures and everything else in your home folder stay as they are when you go back. The Backup app keeps copies of those.", "folder-documents-symbolic")
+        note(g, "It is no backup", "Programs, settings of the system and the boot files are in it. Databases, mail, containers and other data that programs keep in /var are not, nor are Flatpak applications.", "dialog-information-symbolic")
         note(g, "When the desktop does not start", "Choose \u201cRecovery\u201d in the start menu of the computer, then \u201cGo back to a snapshot\u201d.", "document-revert-symbolic")
         note(g, "It is on the same drive", "A snapshot does not help when the drive itself breaks.", "dialog-warning-symbolic")
 

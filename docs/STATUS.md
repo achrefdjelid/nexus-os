@@ -1,16 +1,28 @@
-# Status of Ashref OS 4.7.0
+# Status of Ashref OS 4.7.1
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 25 December 2026:
 
-    ashref-os-4.7.0-amd64.iso    1642950656 bytes
-    SHA-256  1c65793740401e38d80fadf63461e46c4b576acb04174b2575af274791cf412c
+    ashref-os-4.7.1-amd64.iso    1646583808 bytes
+    SHA-256  b96f516425e298bb9ed9985ff42610b8fbf70304ed874aff672a4b966a09607a
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.0, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 434 unit tests, 39 of which need the running system and are skipped outside it; the desktop suite (396 of 404 in the first run; the eight failures were explained and corrected, and the sections concerned repeated on a corrected image: 222 of 222); the security suite (68 of 68); the update channel with attacks (51 of 51); the update of the published 4.6.1; an unencrypted installation through UEFI and an encrypted one on BIOS, both started, signed in to and checked (encrypted: 61 checks and a clean power-off). Between the desktop and security suites and the published image only the installer, one heading of Security Center and documents changed.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.1, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 447 unit tests, 39 of which need the running system and are skipped outside it; the desktop suite in the sections daily, templates, shell, windows, extras, topbar, motion, apps, icons and session (two checks failed at first: one asked without accepting the new certificate, a fault of the test, the other is the taskbar described below, which failed twice before it passed); the security suite, 68 of 68; the update channel with attacks on it, 53 of 53; the update of the published 4.7.0; an encrypted installation on BIOS. The sections files, software and displays were last run with 4.7.0.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.7.0
+
+- **Switches**: in Liquid Glass 8 taps out of 8 did nothing before; every tap turned one afterwards. Three taps in each of the eleven templates are part of the tests now.
+- **Page with all applications**: its way down was drawn slowed, picture by picture, in Liquid Glass and Atelier. Three fingers were tried with a simulated touchpad; a touchscreen was not there.
+- **PDF in Brave**: a heavy file at twice the pixel density ran at 62 to 63 pictures a second instead of 52 to 54, in a virtual machine without a graphics card. Not measured on
+  a real computer. Other browsers keep their own viewers.
+- **Calculator**: its last row is measured in all eleven templates.
+- **Quick Share**: encrypted, with a command-line program in the place of the phone. **Not tested with a real phone**; its browser shows a warning the first time.
+- **Speakers of Samsung laptops**: not solved, and nothing was changed for them. It needs the exact model.
+- **Graphics driver of VirtualBox**: four times in about an hour of tests it ended the desktop process (vmw_ioctl_command error), which came back by itself after a second. Twice that was in the middle of the
+  movement test, where the taskbar then stood still; later runs passed. The published code and the new one were put under the same load, 29 rounds each, without it happening, so its cause is not proven. Real graphics cards use other drivers; none was there.
 
 ## What is new since 4.6.1
 

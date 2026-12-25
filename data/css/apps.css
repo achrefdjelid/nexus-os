@@ -76,7 +76,7 @@ gridview.files > child:selected { background: color-mix(in srgb, var(--nx-accent
 .calc-result.long { font-size: 30px; }
 .calc-result.longer { font-size: 22px; }
 .calc-input { font-size: 18px; background: none; border: none; outline: none; box-shadow: none; }
-.calc-key { font-size: 18px; border-radius: var(--nx-r-item); min-height: 48px; font-weight: 500; background-color: var(--nx-fill); background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0) 90%); border: none; box-shadow: var(--nx-raise); }
+.calc-key { font-size: 18px; border-radius: var(--nx-r-item); min-height: 30px; padding-top: 4px; padding-bottom: 4px; font-weight: 500; background-color: var(--nx-fill); background-image: linear-gradient(to bottom, var(--nx-sheen), rgba(255, 255, 255, 0) 90%); border: none; box-shadow: var(--nx-raise); }
 .calc-key:hover { background-color: var(--nx-fill-strong); }
 .calc-key.fn { background-color: transparent; color: var(--nx-dim); }
 .calc-key.op { color: var(--nx-accent-text); }

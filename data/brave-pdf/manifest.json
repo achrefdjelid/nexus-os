@@ -1,0 +1,19 @@
+{
+ "manifest_version": 3,
+ "name": "PDF files in Ashref OS",
+ "version": "1.0",
+ "description": "Shows the PDF files of this computer with PDF.js, which scrolls them without a stutter. It reads nothing else and sends nothing.",
+ "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAojd31tG/qyBpGUJL9lyiiBhw5MYy/mdEJv9jWSJefSoe9RgYZazjjF0UcFgRPsO/xfeM25j2WaYtE0yVf4POieMnLUpMt6ruBk+xygFq9t6/+YFCBPq2BHDx6yfJCzWnmvH8+GkoGmiQxH9GBHwHvXNpEiKDaWToo08X++Dbc8ctpdMUmyI8KSzA0G5I676D9/eTcOj5xRiMOsVMeBMS0lsI6ZXuIjgOOM3CSASW0Q7kXybYj3fVzz3u4s0uSIGqLe6DtgwNds0s4UinkYEvhBVNZtKnKBiiSCGjaaxNnEUssyIXFsVafhKq7mSm147128Yr8RjWiW5PKb/js+klJwIDAQAB",
+ "permissions": [
+  "webNavigation"
+ ],
+ "host_permissions": [
+  "file:///*"
+ ],
+ "background": {
+  "service_worker": "back.js"
+ },
+ "content_security_policy": {
+  "extension_pages": "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' file: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+ }
+}

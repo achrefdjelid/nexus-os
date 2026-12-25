@@ -1,8 +1,11 @@
 """Quick Share: files and text between this computer and a phone on the same network, through the phone's own browser.
 
 A small web server runs while the window of Quick Share is open, on one address of the local network only. Who has no key gets nothing:
-the key is in the QR code on the screen, or is given for the six digits beside it. What it does not do: encrypt. Everybody who can
-listen in on that network could read along, so it is for a Wi-Fi one trusts (the window says so).
+the key is in the QR code on the screen, or is given for the six digits beside it.
+
+On the way everything is encrypted (TLS 1.2 or newer) with a certificate this computer makes for itself. Nobody has vouched for it, so
+the phone's browser warns once. That keeps out who listens in; it doesn't keep out who can put himself between the two and shows the
+phone another certificate, as the phone can't tell them apart. It can be switched off for phones that refuse such a certificate.
 """
 from __future__ import annotations
 
@@ -17,10 +20,13 @@ import re
 import secrets
 import shutil
 import socket
+import ssl
 import threading
 import time
 import urllib.parse
 from pathlib import Path
+
+from . import paths
 
 PORT = 47115                          # the firewall opens this one, and only for NEARBY (core/sets.py)
 WRONG, ENOUGH = 8, 24                 # wrong codes until there is a new one, and until the digits stop working
@@ -115,14 +121,50 @@ def qr(text: str) -> list[list[bool]]:
         lib.QRcode_free(code)
 
 
+# ------------------------------------------------------------------------------------------------------------ the certificate
+def certificate(folder: Path, address: str) -> Path:
+    """Key and certificate for this address, in one file only its owner may read. It is kept, so that a phone warns only once."""
+    import datetime
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+    now, path = datetime.datetime.now(datetime.timezone.utc), Path(folder) / f"share-{address}.pem"
+    try:
+        old = x509.load_pem_x509_certificate(path.read_bytes())
+        if old.not_valid_before_utc <= now and old.not_valid_after_utc - now > datetime.timedelta(days=30):
+            return path
+    except (OSError, ValueError):
+        pass
+    key, name = ec.generate_private_key(ec.SECP256R1()), x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Quick Share of Ashref OS")])
+    made = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=800))
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False).sign(key, hashes.SHA256()))
+    Path(folder).mkdir(parents=True, exist_ok=True, mode=0o700)
+    paths.atomic_write(path, (key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+                              + made.public_bytes(serialization.Encoding.PEM)).decode(), 0o600)
+    return path
+
+
+def tls(folder: Path, address: str) -> ssl.SSLContext:
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    c.minimum_version = ssl.TLSVersion.TLSv1_2
+    c.load_cert_chain(certificate(folder, address))
+    return c
+
+
 # ------------------------------------------------------------------------------------------------------------ the server
 class Share:
     """What is on offer and what came in. The callbacks are called from the server's threads."""
 
-    def __init__(self, folder: Path, name: str = "Ashref OS", accent: str = "#2b7cf2", changed=lambda: None, came=lambda what: None):
+    def __init__(self, folder: Path, name: str = "Ashref OS", accent: str = "#2b7cf2", changed=lambda: None, came=lambda what: None, keep: Path | None = None):
         self.folder, self.name, self.accent, self.changed, self.came = Path(folder), name, accent, changed, came
         self.key, self.code, self.wrong = secrets.token_urlsafe(18), "", 0
         self.new_code()
+        self.keep = keep                             # where the certificate is; None: nothing is encrypted
         self.offers: dict[str, dict] = {}            # id -> {"name", "path", "size"} or {"name", "text"}
         self.moving: dict[str, dict] = {}            # id -> {"name", "done", "size", "in"}
         self.seen = 0.0                              # when a phone last asked
@@ -142,8 +184,10 @@ class Share:
     def start(self, address: str, port: int = PORT) -> None:
         self.stop()
         handler = type("Handler", (Handler,), {"share": self})
+        context = tls(self.keep, address) if self.keep else None
         self.server = Server((address, port), handler)
-        self.address = f"http://{address}:{self.server.server_port}"
+        self.server.tls = context
+        self.address = f"{'https' if context else 'http'}://{address}:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()
 
     def stop(self) -> None:
@@ -213,6 +257,7 @@ class Share:
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    tls: ssl.SSLContext | None = None
 
     def __init__(self, *args):
         self.lock = threading.Lock()
@@ -236,10 +281,20 @@ class Server(http.server.ThreadingHTTPServer):
             raise
 
     def process_request_thread(self, request, address):
+        secure = None
         try:
-            super().process_request_thread(request, address)
+            if self.tls:                                 # agreed on in the thread of this connection: a slow one holds up nobody else
+                request.settimeout(SLOW)
+                secure = self.tls.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
+                self.waits(secure, True)
+                secure.do_handshake()
+            super().process_request_thread(secure or request, address)
+        except OSError:                                  # no TLS, or a phone that doesn't trust the certificate yet
+            self.shutdown_request(secure or request)
         finally:
             self.forget(request)
+            if secure:
+                self.forget(secure)
 
     def forget(self, request):
         with self.lock:
@@ -295,7 +350,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     # -- who asks
     def allowed(self) -> bool:
         """From the local network, and by the address on the screen: another website can't make the phone's browser ask in its name."""
-        if near(self.client_address[0]) and self.headers.get("Host", "") == self.share.address.removeprefix("http://"):
+        if near(self.client_address[0]) and self.headers.get("Host", "") == self.share.address.partition("://")[2]:
             origin = self.headers.get("Origin")
             if origin in (None, self.share.address):
                 return True

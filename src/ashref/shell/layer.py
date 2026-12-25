@@ -79,17 +79,20 @@ class Stage(Gtk.Overlay):
     def __init__(self):
         super().__init__()
         self.card, self.grow, self.still = None, True, None
+        self.ended = lambda: None        # called when the card has gone for good
         self.rise = False                # a page that fills the screen comes up from below instead
         self.glide = motion.Glide(self, self.step)
 
     def step(self, at: float) -> None:
         if at in (0.0, 1.0) and at == self.glide.goal:
             self.still = None
+            if at == 0.0:
+                self.ended()
         self.queue_draw()
 
     def play(self, goal: float, length: float, grow: bool) -> None:
         self.grow, self.still = grow, None
-        self.glide.to(goal, length, motion.circle)
+        self.glide.to(goal, length, motion.circle if goal else motion.leave)
 
     def picture(self):
         """The card as it looks now, with its shadow, and where it belongs."""
@@ -149,6 +152,7 @@ class Overlay(Gtk.Window):
         self.leaving = 0                 # timer of a panel on its way out: still drawn, but closed for all other purposes
         attach(self, "overlay" if self.dim else self.layer, "top bottom left right", self.kind, exclusive=-1, keyboard="exclusive")
         self.root = Stage()
+        self.root.ended = lambda: self.leaving and GLib.idle_add(self.left)
         backdrop = Gtk.Box(hexpand=True, vexpand=True)
         click = Gtk.GestureClick(button=0)
         click.connect("pressed", lambda *_: self.close_panel())
@@ -236,11 +240,18 @@ class Overlay(Gtk.Window):
         if not motion.on(self.shell.settings, "panels"):
             self.gone()
             return
-        self.leaving = GLib.timeout_add(motion.ms(self.shell.settings, motion.PANEL_OUT) + 20, self.gone)
+        # It is taken off the screen when it has arrived below, not when the clock says so: on a busy computer that was before the end, and it broke off.
+        self.leaving = GLib.timeout_add(motion.ms(self.shell.settings, motion.PANEL_OUT) + 1500, self.gone)      # should no frame come at all
         Layer.set_keyboard_mode(self, Layer.KeyboardMode.NONE)        # typing and clicks go to the windows again at once
         if surface := self.get_surface():
             surface.set_input_region(cairo.Region())
         self.lit(False)
+
+    def left(self) -> bool:
+        if self.leaving and self.root.glide.at == 0.0:
+            GLib.source_remove(self.leaving)
+            self.gone()
+        return False
 
     def gone(self) -> bool:
         self.leaving, self.aside = 0, False

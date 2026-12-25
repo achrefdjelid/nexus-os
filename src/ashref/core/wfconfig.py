@@ -123,7 +123,9 @@ def render(settings, software: bool = False, extra: str = "", testing: bool = Fa
         s["core"]["plugins"] += " vswipe ashref-swipe"
         s["vswipe"] = {"enable_horizontal": "true", "enable_vertical": "false", "fingers": 3, "background": bg, "duration": span("workspaces", 180), "threshold": 0.25, "speed_factor": 256}
         s["command"]["binding_apps"] += " | swipe up 3"
-        s["expo"]["toggle"] += " | swipe down 3"
+        # On a touchscreen, too, three fingers down put the page with all applications away. They used to open the workspaces, also while that page was
+        # closing: it went, the workspaces came, and everything came back.
+        s["command"] |= {"binding_apps_down": "swipe down 3", "command_apps_down": s["command"]["command_apps"].replace("Do s apps", "Do s apps-close")}
         s["ashref-overview"]["toggle"] += " | swipe up 4"
     turn = {"rotate_left": "<ctrl> <super> KEY_LEFT", "rotate_right": "<ctrl> <super> KEY_RIGHT"}
     if cube:  # workspaces are the faces of a cube: the same keys turn it, and Ctrl+Alt with a drag spins it freely

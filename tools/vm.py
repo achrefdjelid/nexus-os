@@ -296,14 +296,14 @@ class VM:
     def sync(self) -> None:
         """Dev mode: put the host's source tree in place of the installed copy and restart the session."""
         self.sh("mkdir -p /mnt/src && (mountpoint -q /mnt/src || mount -t 9p -o trans=virtio,ro,msize=262144 ashref-src /mnt/src)", check=True)
-        self.sh("for p in /usr/lib/ashref/ashref:src/ashref /usr/share/ashref/css:data/css /usr/share/ashref/plugins:data/plugins /usr/share/ashref/icons:data/icons /usr/share/ashref/wallpapers:data/wallpapers /usr/share/ashref/brand:data/brand /usr/share/ashref/store:data/store /usr/share/ashref/styles:data/styles /usr/lib/ashref/llama:.work/llama; do "
+        self.sh("for p in /usr/lib/ashref/ashref:src/ashref /usr/share/ashref/css:data/css /usr/share/ashref/plugins:data/plugins /usr/share/ashref/icons:data/icons /usr/share/ashref/wallpapers:data/wallpapers /usr/share/ashref/brand:data/brand /usr/share/ashref/store:data/store /usr/share/ashref/styles:data/styles /usr/share/ashref/brave-pdf:data/brave-pdf /usr/lib/ashref/llama:.work/llama; do "
                 "mkdir -p ${p%%:*}; mountpoint -q ${p%%:*} || mount --bind /mnt/src/${p##*:} ${p%%:*}; done", check=True)
         self.sh("cp -r /mnt/src/data/icons/. /usr/share/icons/; touch /usr/share/icons/*/", check=True)       # beside what other packages have put there
         # Scripts, units and policy are plain files in the image: copy the current ones over them.
         self.sh("cd /mnt/src/packaging/desktop && for f in bin/*; do [ \"${f##*/}\" = ashref-recovery ] && install -m755 $f /usr/sbin/ || install -m755 $f /usr/bin/; done; "
                 "install -m644 systemd-user/* /usr/lib/systemd/user/; install -m644 systemd-system/* /usr/lib/systemd/system/ 2>/dev/null; "
                 "install -m644 polkit/*.policy /usr/share/polkit-1/actions/; install -m644 /mnt/src/data/applications/*.desktop /usr/share/applications/ 2>/dev/null; "
-                "install -m755 misc/greeter-session misc/recovery-gate misc/refresh-bootloader misc/ashref-update /usr/lib/ashref/; "
+                "install -m755 misc/greeter-session misc/recovery-gate misc/refresh-bootloader misc/ashref-update misc/brave /usr/lib/ashref/; "
                 "I=/mnt/src/packaging/installer/root; if [ -d /etc/calamares ]; then rm -rf /etc/calamares /usr/lib/ashref/calamares-modules; cp -r $I/etc/calamares /etc/; "
                 "cp -r $I/usr/lib/ashref/calamares-modules /usr/lib/ashref/; install -m755 $I/usr/lib/ashref/installer-target $I/usr/lib/ashref/start-installer $I/usr/lib/ashref/live-setup /usr/lib/ashref/; "
                 "install -D -m755 -t /usr/lib/ashref/installer-bin $I/usr/lib/ashref/installer-bin/*; "

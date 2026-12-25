@@ -44,6 +44,7 @@ class Greeter(Adw.Application):
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(paths.SHARE / "icons"))
         look, accent = login_look()
+        Gtk.Settings.get_default().set_property("gtk-icon-theme-name", looks.of(look).icons)      # our mark as this template draws it
         for css in (theme.css_variables("dark", accent, look=look), theme.cover((paths.SHARE / "css/greeter.css").read_text(), look, accent)):
             p = Gtk.CssProvider()
             p.load_from_string(css)

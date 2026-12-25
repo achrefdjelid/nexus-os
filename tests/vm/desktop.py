@@ -561,6 +561,7 @@ class Desktop:
         self.close_all()
         put = "from ashref.core.config import Settings; from ashref.core import looks; s = Settings(); "
         home = {k: self.setting(k) for k in looks.KEYS}
+        self.vm.sh("cat > /tmp/look_probe.py", stdin=(ROOT / "tests/vm/look_probe.py").read_text())
         self.vm.app("settings", "--page", "templates")
         self.wait_view("settings")
         time.sleep(1.5)
@@ -585,6 +586,17 @@ class Desktop:
                 self.shot(f"template-{name}-{panel}")
                 self.vm.key("esc")
                 self.vm.until(lambda p=panel: p not in self.state()["open"], 6, 0.3, f"{panel} to close")
+            low = self.ush("timeout 20 python3 /tmp/look_probe.py calculator 2>/dev/null")
+            self.check(f"{name}: the calculator shows its last row whole", low.endswith("True"), low)
+            self.vm.ush("setsid python3 /tmp/look_probe.py switch >/dev/null 2>&1 &")
+            self.wait_view("tap")
+            time.sleep(1)
+            g = self.view("tap")["geometry"]
+            for _ in range(3):
+                self.vm.click(g["x"] + g["width"] // 2 + 6, g["y"] + (g["height"] + 46) // 2)
+                time.sleep(0.6)
+            taps = self.ush("cat /tmp/switch-probe; pkill -f 'look_[p]robe'")
+            self.check(f"{name}: every tap turns a switch", taps == "3", taps)
             alive = self.ush("pgrep -f 'ashref[.]settings[.]main' | head -1"), self.ush("systemctl --user show ashref-shell -p MainPID --value")
             self.check(f"{name}: the open window and the desktop change without starting again", alive == (pid, shell) and self.view("settings") is not None, alive)
             self.py(put + "s.reset(*looks.KEYS)")
@@ -1382,8 +1394,9 @@ echo '<!doctype html><title>Second page</title>second' > second.html; setsid -f 
         self.launch("share")
         self.step("Quick Share opens its door", self.vm.until, lambda: rules()[0] != "0", 10, 0.5, "the firewall rules")
         address = self.ush("ip -4 -o addr show scope global | head -1 | awk '{print $4}' | cut -d/ -f1")
-        self.check("the page for the phone answers", "Quick Share" in self.ush(f"curl -s -m 8 http://{address}:47115/"), address)
-        self.check("without the key there is nothing", self.ush(f"curl -s -m 8 -o /dev/null -w '%{{http_code}}' http://{address}:47115/abc/list") == "404")
+        self.check("the page for the phone answers", "Quick Share" in self.ush(f"curl -sk -m 8 https://{address}:47115/"), address)
+        self.check("nothing is answered without encryption", "Quick Share" not in self.ush(f"curl -s -m 8 http://{address}:47115/"))
+        self.check("without the key there is nothing", self.ush(f"curl -sk -m 8 -o /dev/null -w '%{{http_code}}' https://{address}:47115/abc/list") == "404")
         self.ush("pkill -9 -f '[a]shref[.]apps[.]share'")
         self.step("the door closes, also when the application dies", self.vm.until, lambda: rules() == ["0", "0"], 10, 0.5, "the rules to go")
         # A recording: sign in the bar's state, a film, nothing left over

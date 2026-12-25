@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from ..core import share, system, theme
+from ..core import paths, share, system, theme
 from ..core.fileops import human_size
 from ..core.ui import Adw, AshrefApp, Gdk, Gio, GLib, Gtk, Pango, box, button, clear, label, run_async
 
@@ -66,15 +66,17 @@ class Share(AshrefApp):
         folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or str(Path.home() / "Downloads")
         self.pending, self.where, self.dead = 0, "", False
         self.asked, self.opening, self.seen, self.gone = 0, False, False, False      # questions to the firewall; whether its service was there, and went away
-        self.share = share.Share(Path(folder), GLib.get_host_name(), theme.of(self.settings)["accent"], lambda: GLib.idle_add(self.soon), lambda what: GLib.idle_add(self.arrived, what))
+        self.share = share.Share(Path(folder), GLib.get_host_name(), theme.of(self.settings)["accent"], lambda: GLib.idle_add(self.soon), lambda what: GLib.idle_add(self.arrived, what),
+                                 paths.DATA / "share" if self.settings.get("share.encrypt") else None)
         self.share.tidy()
         self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)      # held: the firewall closes the door when this connection ends
         self.code = Code()
         self.address, self.digits = label("", ("heading", "tnum"), xalign=0.5, selectable=True, wrap=True, wrap_mode=Pango.WrapMode.CHAR, justify=Gtk.Justification.CENTER), label("", ("title-1", "tnum"), xalign=0.5)
         self.state = label("", ("dim", "small"), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
+        self.warns = label("The phone warns once, because this computer made its certificate itself. Choose Advanced (iPhone: Show Details), then go on to the page.", ("dim", "small"), xalign=0.5, wrap=True, max_width_chars=34, justify=Gtk.Justification.CENTER, visible=False)
         self.enter = label("", ("dim", "small"), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
         left = box(label("Point the phone's camera here", "title-4", xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER), self.code, label("or open this address in its browser", ("dim", "small"), xalign=0.5), self.address,
-                   self.enter, self.digits, self.state, vertical=True, spacing=10, css=("card", "share-code"), valign=Gtk.Align.START)
+                   self.warns, self.enter, self.digits, self.state, vertical=True, spacing=10, css=("card", "share-code"), valign=Gtk.Align.START)
         self.offers = Adw.PreferencesGroup(title="For the phone", description="Drop files on this window, or choose them")
         self.offers.set_header_suffix(box(button("edit-paste-symbolic", tip="Offer the text of the clipboard", css=("flat",), click=self.paste), add := button(label="Add files", css=("suggested-action",), click=self.pick), spacing=6))
         self.moves = Adw.PreferencesGroup(title="On the way", visible=False)
@@ -83,9 +85,14 @@ class Share(AshrefApp):
         self.rows: dict[Adw.PreferencesGroup, list] = {self.offers: [], self.moves: [], self.got: []}
         self.set_rows(self.got, [Adw.ActionRow(title="Nothing yet", css_classes=["dim"])])
         note = Adw.PreferencesGroup()
-        r = Adw.ActionRow(title="For networks you trust", subtitle="Both devices must be on the same network. Nothing goes over the internet, but on the way it isn't encrypted: whoever listens in on the network could read it. The door closes with this window.", subtitle_lines=0)
+        r = Adw.ActionRow(title="For networks you trust", subtitle="Both devices must be on the same network. Nothing goes over the internet. The door closes with this window.", subtitle_lines=0)
         r.add_prefix(Gtk.Image(icon_name="security-medium-symbolic"))
         note.add(r)
+        self.secret = Adw.SwitchRow(title="Encrypt on the way", active=self.settings.get("share.encrypt"))
+        self.secret.add_prefix(Gtk.Image(icon_name="channel-secure-symbolic"))
+        self.secret.connect("notify::active", lambda *_: self.encrypt(self.secret.get_active()))
+        note.add(self.secret)
+        self.explain()
         right = box(self.moves, self.offers, self.got, note, vertical=True, spacing=20, hexpand=True)
         flow = Adw.BreakpointBin(width_request=340, height_request=300)
         both = box(left, right, spacing=22, margin_top=6, margin_bottom=26, margin_start=22, margin_end=22)
@@ -139,6 +146,18 @@ class Share(AshrefApp):
             self.state.set_label("A phone is connected" if GLib.get_real_time() / 1e6 - self.share.seen < 9 else "Waiting for the phone")
         return True
 
+    def explain(self):
+        self.secret.set_subtitle_lines(0)
+        self.secret.set_subtitle("Who listens in on the network reads nothing." if self.share.keep else "Off: whoever listens in on the network can read what is sent. Only for a phone that refuses the page otherwise.")
+
+    def encrypt(self, on: bool):
+        """Another address, so another QR code, and what was opened on a phone before doesn't work any more."""
+        self.settings.set("share.encrypt", on)
+        self.share.keep, self.where = paths.DATA / "share" if on else None, ""
+        self.share.stop()
+        self.explain()
+        self.begin()
+
     def open_door(self):
         """Ask the firewall to let the phone through. Only the answer to the latest question counts."""
         self.asked, self.opening, self.gone = self.asked + 1, True, False
@@ -166,7 +185,8 @@ class Share(AshrefApp):
 
     def show_code(self):
         self.code.show(self.share.link)
-        self.address.set_label(self.share.address.removeprefix("http://"))
+        self.address.set_label(self.share.address if self.share.keep else self.share.address.removeprefix("http://"))
+        self.warns.set_visible(bool(self.share.keep and self.where))
         digits = self.share.digits
         self.enter.set_label("and enter" if digits else "Too many wrong tries. Use the QR code, or open Quick Share again.")
         self.digits.set_label(f"{digits[:3]} {digits[3:]}" if self.where and digits else "")

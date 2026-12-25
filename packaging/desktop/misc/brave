@@ -29,5 +29,9 @@ if [ ! -e "$mark" ]; then
     esac
 fi
 [ -e "$mark" ] && set -- --password-store=basic "$@"
+
+# PDF files of this computer are shown by PDF.js (Debian's package libjs-pdf, with our page around it), see data/brave-pdf/back.js.
+pdf="${ASHREF_PDF:-/usr/share/ashref/brave-pdf}"
+[ -e "$pdf/web/viewer.js" ] && [ -e "$pdf/build/pdf.worker.js" ] && set -- "--load-extension=$pdf" "$@"
 if [ -n "$ASHREF_SHOW" ]; then echo "$@"; exit; fi        # for the tests
 exec "$real" "$@"
