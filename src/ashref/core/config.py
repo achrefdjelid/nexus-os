@@ -226,7 +226,7 @@ SCHEMA: dict[str, Opt] = {
     "ai.provider": Opt("local-commands", ("builtin", "local-commands", "anthropic", "ollama")),
     "ai.local_model": Opt("small", ("small", "large")),
     "ai.lookup": Opt(False),               # asked for when the model is fetched
-    "ai.model": Opt("claude-opus-5-6"),
+    "ai.model": Opt(""),
     "ai.ollama_url": Opt("http://127.0.0.1:11434"),
     "ai.ollama_model": Opt(""),
     "ai.remember": Opt(True),

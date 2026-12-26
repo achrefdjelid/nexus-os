@@ -1,5 +1,5 @@
 """Unit tests for the assistant: the offline commands, reminders, the saved conversation, what files it may touch,
-how answers are shown, and the Claude back end against a local stand-in for the API (never the real service).
+how answers are shown, and the online back end against a local stand-in for the API (never the real service).
 
 python3 -m unittest discover -s tests/unit"""
 import base64
@@ -344,7 +344,7 @@ def sse(blocks, stop):
     """One streamed reply in the Messages API's event format."""
     def event(kind, **data):
         return f"event: {kind}\ndata: {json.dumps({'type': kind, **data})}\n\n"
-    out = event("message_start", message={"id": "msg_test", "type": "message", "role": "assistant", "model": "claude-opus-5-6", "content": [],
+    out = event("message_start", message={"id": "msg_test", "type": "message", "role": "assistant", "model": ai.DEFAULT_MODEL, "content": [],
                                           "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 1}})
     for i, block in enumerate(blocks):
         if block["type"] == "text":
@@ -389,8 +389,8 @@ class FakeAPI(http.server.ThreadingHTTPServer):
             self.wfile.write(data)
 
 
-@unittest.skipUnless(anthropic, "the Claude SDK is installed in the image; these run there")
-class ClaudeBackend(unittest.TestCase):
+@unittest.skipUnless(anthropic, "the SDK is installed in the image; these run there")
+class OnlineBackend(unittest.TestCase):
     KEY = "test-key-for-the-stand-in-server"
 
     def backend(self, script, log=None, extra=()):
@@ -398,26 +398,26 @@ class ClaudeBackend(unittest.TestCase):
         self.addCleanup(self.api.server_close)
         self.addCleanup(self.api.shutdown)
         self.log = [] if log is None else log
-        claude = ai.Claude(tools(self.log, extra), "claude-opus-5-6", self.KEY, base_url=f"http://127.0.0.1:{self.api.server_address[1]}")
-        self.addCleanup(claude.client.close)
-        return claude
+        online = ai.Online(tools(self.log, extra), ai.DEFAULT_MODEL, self.KEY, base_url=f"http://127.0.0.1:{self.api.server_address[1]}")
+        self.addCleanup(online.client.close)
+        return online
 
-    def ask(self, claude, text, confirm=lambda tool, args: True):
+    def ask(self, online, text, confirm=lambda tool, args: True):
         said = []
         with unittest.mock.patch.object(ai.log, "warning"):
-            claude.ask(text, said.append, confirm, lambda: False)
+            online.ask(text, said.append, confirm, lambda: False)
         return "".join(said)
 
     def test_a_question_is_sent_the_way_the_api_expects(self):
-        claude = self.backend([(200, sse([{"type": "text", "text": "Hello from the stand-in."}], "end_turn"))])
-        self.assertEqual(self.ask(claude, "hi"), "Hello from the stand-in.")
+        online = self.backend([(200, sse([{"type": "text", "text": "Hello from the stand-in."}], "end_turn"))])
+        self.assertEqual(self.ask(online, "hi"), "Hello from the stand-in.")
         seen = self.api.seen[0]
         self.assertTrue(seen["path"].startswith("/v1/messages"), seen["path"])
         self.assertEqual(seen["headers"]["authorization"], f"Bearer {self.KEY}")     # how this SDK version presents a key
         self.assertIn("server-side-fallback-2026-07-01", seen["headers"]["anthropic-beta"])
         body = seen["body"]
         self.assertEqual((body["model"], body["fallbacks"], body["thinking"], body["output_config"], body["stream"]),
-                         ("claude-opus-5-6", "default", {"type": "adaptive"}, {"effort": "medium"}, True))
+                         (ai.DEFAULT_MODEL, "default", {"type": "adaptive"}, {"effort": "medium"}, True))
         self.assertIn("Ashref OS", body["system"] if isinstance(body["system"], str) else json.dumps(body["system"]))
         self.assertEqual(body["messages"], [{"role": "user", "content": "hi"}])
         names = [t["name"] for t in body["tools"]]
@@ -425,7 +425,7 @@ class ClaudeBackend(unittest.TestCase):
         self.assertNotIn("web_search", names)                          # only when the user switched it on
         for t in body["tools"]:
             self.assertEqual((t["input_schema"]["additionalProperties"], t["eager_input_streaming"]), (False, True), t["name"])
-        self.assertEqual(len(claude.messages), 2)
+        self.assertEqual(len(online.messages), 2)
 
     def test_web_search_is_asked_for_only_when_switched_on_and_sources_are_listed(self):
         cite = {"type": "web_search_result_location", "url": "https://www.debian.org/releases/trixie/", "title": "Debian 13 release notes",
@@ -434,14 +434,14 @@ class ClaudeBackend(unittest.TestCase):
                  {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": [
                      {"type": "web_search_result", "url": cite["url"], "title": cite["title"], "encrypted_content": "xyz", "page_age": None}]},
                  {"type": "text", "text": "Debian 13 is out.", "citations": [cite]}]
-        claude = self.backend([(200, sse(found, "end_turn")), (200, sse([{"type": "text", "text": "Yes."}], "end_turn"))])
-        claude.web_search = True
-        answer = self.ask(claude, "is debian 13 out?")
+        online = self.backend([(200, sse(found, "end_turn")), (200, sse([{"type": "text", "text": "Yes."}], "end_turn"))])
+        online.web_search = True
+        answer = self.ask(online, "is debian 13 out?")
         self.assertEqual(answer, "Debian 13 is out.\n\nSources:\n- [Debian 13 release notes](https://www.debian.org/releases/trixie/)")
         self.assertIn('<a href="https://www.debian.org/releases/trixie/">Debian 13 release notes</a>', ai.markup(answer))
         self.assertEqual(self.api.seen[0]["body"]["tools"][-1], {"type": "web_search_20260318", "name": "web_search", "max_uses": 5, "allowed_callers": ["direct"]})
         # the next question carries the search results back unchanged, as the API requires
-        self.ask(claude, "sure?")
+        self.ask(online, "sure?")
         earlier = self.api.seen[1]["body"]["messages"][1]["content"]
         self.assertEqual([b["type"] for b in earlier], ["server_tool_use", "web_search_tool_result", "text"])
         self.assertEqual(earlier[1]["content"][0]["encrypted_content"], "xyz")
@@ -451,14 +451,14 @@ class ClaudeBackend(unittest.TestCase):
         call = {"type": "tool_use", "id": "toolu_1", "name": "set_theme", "input": {"scheme": "dark"}}
         script = [(200, sse([{"type": "text", "text": "Switching."}, call], "tool_use")), (200, sse([{"type": "text", "text": "Left as it was."}], "end_turn")),
                   (200, sse([call], "tool_use")), (200, sse([{"type": "text", "text": "Done."}], "end_turn"))]
-        claude, asked = self.backend(script), []
-        answer = self.ask(claude, "go dark", lambda tool, args: asked.append((tool.name, args)) or False)
+        online, asked = self.backend(script), []
+        answer = self.ask(online, "go dark", lambda tool, args: asked.append((tool.name, args)) or False)
         self.assertEqual((self.log, asked), ([], [("set_theme", {"scheme": "dark"})]))
         self.assertTrue(answer.startswith("Switching.") and answer.endswith("Left as it was."))
         back = self.api.seen[1]["body"]["messages"][-1]
         self.assertEqual(back["role"], "user")
         self.assertEqual(back["content"], [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "The user declined this action.", "is_error": True}])
-        self.ask(claude, "please do")
+        self.ask(online, "please do")
         self.assertEqual(self.log, [("set_theme", {"scheme": "dark"})])
         self.assertEqual(self.api.seen[3]["body"]["messages"][-1]["content"], [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "set_theme done"}])
 
@@ -467,8 +467,8 @@ class ClaudeBackend(unittest.TestCase):
                              {"type": "tool_use", "id": "toolu_2", "name": "set_theme", "input": {"scheme": "neon"}},
                              {"type": "tool_use", "id": "toolu_3", "name": "erase_disk", "input": {}}], "tool_use")),
                   (200, sse([{"type": "text", "text": "Nothing was changed."}], "end_turn"))]
-        claude = self.backend(script)
-        self.ask(claude, "do things", lambda tool, args: self.fail(f"asked to confirm {tool.name} {args}"))
+        online = self.backend(script)
+        self.ask(online, "do things", lambda tool, args: self.fail(f"asked to confirm {tool.name} {args}"))
         self.assertEqual(self.log, [])
         results = self.api.seen[1]["body"]["messages"][-1]["content"]
         self.assertEqual([(r["tool_use_id"], r["is_error"]) for r in results], [("toolu_1", True), ("toolu_2", True), ("toolu_3", True)])
@@ -477,8 +477,8 @@ class ClaudeBackend(unittest.TestCase):
         look = ai.Tool("look_at_screen", "look", {}, lambda: ai.Picture(b"\xff\xd8pixels", "The screen.", "image/jpeg"), model_only=True)
         script = [(200, sse([{"type": "tool_use", "id": "toolu_1", "name": "look_at_screen", "input": {}}], "tool_use")),
                   (200, sse([{"type": "text", "text": "I see a terminal."}], "end_turn"))]
-        claude, asked = self.backend(script, extra=(look,)), []
-        self.assertEqual(self.ask(claude, "what is on my screen?", lambda tool, args: asked.append(tool.name) or True).strip(), "I see a terminal.")
+        online, asked = self.backend(script, extra=(look,)), []
+        self.assertEqual(self.ask(online, "what is on my screen?", lambda tool, args: asked.append(tool.name) or True).strip(), "I see a terminal.")
         self.assertEqual(asked, ["look_at_screen"])
         sent = self.api.seen[1]["body"]["messages"][-1]["content"][0]["content"]
         self.assertEqual(sent[0]["source"], {"type": "base64", "media_type": "image/jpeg", "data": base64.standard_b64encode(b"\xff\xd8pixels").decode()})
@@ -488,9 +488,9 @@ class ClaudeBackend(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             saved = ai.Transcript(Path(d) / "assistant.json")
             saved.add("me", "my cat is called Miso"); saved.add("bot", "A good name.")
-            claude = self.backend([(200, sse([{"type": "text", "text": "Miso."}], "end_turn"))])
-            claude.messages = saved.context()
-            self.assertEqual(self.ask(claude, "what is my cat called?"), "Miso.")
+            online = self.backend([(200, sse([{"type": "text", "text": "Miso."}], "end_turn"))])
+            online.messages = saved.context()
+            self.assertEqual(self.ask(online, "what is my cat called?"), "Miso.")
         self.assertEqual(self.api.seen[0]["body"]["messages"], [{"role": "user", "content": "my cat is called Miso"}, {"role": "assistant", "content": "A good name."},
                                                                 {"role": "user", "content": "what is my cat called?"}])
 
@@ -498,20 +498,20 @@ class ClaudeBackend(unittest.TestCase):
         error = lambda kind, text: json.dumps({"type": "error", "error": {"type": kind, "message": text}})   # noqa: E731
         for status, kind, expected in ((401, "authentication_error", "rejected the API key"), (403, "permission_error", "isn't allowed"),
                                        (404, "not_found_error", "isn't available"), (400, "invalid_request_error", "returned an error: .*bad request")):
-            claude = self.backend([(status, error(kind, "bad request"))])
+            online = self.backend([(status, error(kind, "bad request"))])
             with self.assertRaisesRegex(ai.AIError, expected):
-                self.ask(claude, "hi")
-            self.assertEqual(claude.messages, [], status)
-        claude = self.backend([(200, sse([{"type": "text", "text": "I can't help with that."}], "refusal"))])
+                self.ask(online, "hi")
+            self.assertEqual(online.messages, [], status)
+        online = self.backend([(200, sse([{"type": "text", "text": "I can't help with that."}], "refusal"))])
         with self.assertRaisesRegex(ai.AIError, "declined"):
-            self.ask(claude, "hi")
-        self.assertEqual(claude.messages, [])
+            self.ask(online, "hi")
+        self.assertEqual(online.messages, [])
 
     def test_stopping_ends_the_answer(self):
-        claude, said = self.backend([(200, sse([{"type": "text", "text": "A long answer that is stopped."}], "end_turn"))]), []
+        online, said = self.backend([(200, sse([{"type": "text", "text": "A long answer that is stopped."}], "end_turn"))]), []
         with self.assertRaisesRegex(ai.AIError, "Stopped"):
-            claude.ask("hi", said.append, None, lambda: True)
-        self.assertEqual((said, claude.messages), ([], []))
+            online.ask("hi", said.append, None, lambda: True)
+        self.assertEqual((said, online.messages), ([], []))
 
 
 if __name__ == "__main__":

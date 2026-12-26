@@ -7,13 +7,13 @@
 
 **[Website, film and download](https://achrefdjelid.github.io/ashref-os)**
 
+Powered by Achref
+
 A Linux-based operating system with its own desktop, applications, installer and recovery tools. It boots from an
 ISO image as a live system, installs to a disk (BIOS or UEFI, Secure Boot, optional disk encryption) and is then a
 normal, updatable system.
 
-It is a real operating system, not a simulation of one in a browser. It is also not written from the kernel up: the
-kernel, drivers, package manager and compositor come from Debian 13 "trixie". What Ashref OS adds is everything the
-person sitting in front of it touches, plus the parts that tie the system together:
+The kernel, drivers and package manager come from Debian 13 "trixie"; the desktop, the applications and the look are Ashref OS:
 
 | Layer | What it is |
 |---|---|
@@ -26,38 +26,19 @@ person sitting in front of it touches, plus the parts that tie the system togeth
 | Privacy and safety | Per-application limits for camera, microphone, files and internet, enforced by a container; snapshots of the system before every update |
 | Updates | Debian's signed security updates daily; new Ashref OS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
 
-Version 2.0 gave the system its own logo and look, a taskbar and
-applications menu in place of the bar and the dock, a Store with pictures, Brave, new applications, an arrangement for several
-displays, and an AI that answers questions on the computer itself. Version 3.0 redesigned all of it, version 3.1 added seven more designs, version 4.0 made each of them a system of its own, with other icons, menus and windows, version 4.1 added five more, and version 4.2 brought workspaces for work and study and a new browser, kept the ten best designs, and version 4.3 added control over what applications may reach, snapshots of the system, a clipboard with a memory, a focus mode and many more applications; 4.3.1 added an optional offline assistant (Ollama), NVIDIA's driver with one press, a developer pack and a link to the phone. With 4.4 the name Ashref OS is used everywhere: the project's address, the packages, the commands
-and the image. A computer on 4.4.0 or newer goes on with its normal updates; one on 4.3.1 or earlier needs a new installation, because its update address closed with the old name.
-
 ![Workspace in Atelier, the browser in Aurora, a study space in Onyx and the browser in Ember by night](docs/screenshots/overview.jpg)
 
 ![The clipboard's history, what applications may reach, the Store, and notifications with a focus](docs/screenshots/new-4.3.jpg)
 
-New in 4.3: everything you copied (Super + V), what each application may reach, VS Code and many others in the Store, and a focus mode.
-
 ![The new installer, Security Center, the overview of all workspaces, and the menu of the template Haven](docs/screenshots/new-4.7.jpg)
-
-New in 4.7: a Security Center that reads the real state of the system, a calmer battery, clean shadows in every template, sorted Settings, a terminal you can dress, and a Reader that scrolls heavy documents.
 
 ![The boot menu, the start screen, icons for source code, and the programs offered for a C file](docs/screenshots/new-4.6.1.jpg)
 
-New in 4.6.1: the programs you choose open your files, everything has a readable size on a small laptop, the PDF reader can present, the start has a new face, and the installer offers packs for developers and designers.
-
-New in 4.6: lighter and smoother everywhere, larger Settings, a screen recorder with a choice of speed and quality, and the weather of the place you are at.
-
 ![Liquid Glass by day, the password vault, Quick Share with a phone, and Voice Memos](docs/screenshots/new-4.5.jpg)
-
-New in 4.5: a template of real liquid glass, a password vault, the weather, files to and from the phone, screen recording and voice memos.
 
 ![The new icons in Atelier and in Onyx, the apps menu, and the Store](docs/screenshots/new-4.4.jpg)
 
-New in 4.4: one set of icons for every template, which you can change as a whole or one by one, USB sticks that announce themselves and open, Wi-Fi and Bluetooth pages that search by themselves, and calmer movements. [Everything that changed](CHANGELOG.md).
-
 ![The offline assistant asking before it runs a command, developer tools, the first questions, and the phone link](docs/screenshots/new-4.3.1.jpg)
-
-New in 4.3.1: an optional assistant that works without internet and never runs a command without your yes, developer tools with one press, a short tour, and a link to the phone. [Everything that changed](CHANGELOG.md).
 
 **Eleven templates**, each with its own icons, menus, windows and arrangement, by night and by day: Settings, Personal, Templates.
 
@@ -67,25 +48,24 @@ Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg))
 
 ## Try it
 
-Download `ashref-os-4.7.4-amd64.iso` (1.6 GB) and `ashref-os-4.7.4-amd64.iso.sha256` from the
-[4.7.4 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.4), or [build the image yourself](#build-it-yourself). Check the download
+Download `ashref-os-4.7.5-amd64.iso` (1.4 GB) and `ashref-os-4.7.5-amd64.iso.sha256` from the
+[4.7.5 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.5), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c ashref-os-4.7.4-amd64.iso.sha256
+sha256sum -c ashref-os-4.7.5-amd64.iso.sha256
 ```
 
-In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
-where every test ran; the image is an ordinary BIOS/UEFI ISO, VirtualBox needs the *safe graphics* entry of the boot menu, VMware and others were not tried.
+In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. The image is an ordinary BIOS/UEFI ISO; VirtualBox needs the *safe graphics* entry of the boot menu, VMware and others were not tried.
 Run the commands in the folder that holds the image. On a host with less than 8 GB of
-memory use `-m 2200`, which is what the tests ran with:
+memory use `-m 2200`:
 
 ```bash
 qemu-img create -f qcow2 ashref.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.4-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.5-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -93,7 +73,7 @@ surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with 
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.4-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.5-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `ashref` and its password is `live` (asked for by
@@ -112,8 +92,7 @@ also covers encryption, dual-boot limits and how to remove Ashref OS again.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the system is put together, security model, source layout
 - [docs/PLUGINS.md](docs/PLUGINS.md): writing a desktop widget, search provider or quick-settings switch
 - [docs/RELEASING.md](docs/RELEASING.md): sharing the image, hosting the update channel, the signing key
-- [docs/security](docs/security/): the audit, the threat model, what was hardened, and what to do when something is wrong
-- [docs/STATUS.md](docs/STATUS.md): what was tested and how, what was not, and known limits
+- [docs/STATUS.md](docs/STATUS.md): what was tested, what was not, and known limits
 
 ## Written in
 
@@ -146,7 +125,7 @@ other targets.
 
 ## Licence and credits
 
-Copyright (C) 2026 achrefdjelid.
+Copyright (C) 2026 Achref (achrefdjelid).
 
 Ashref OS's own code and artwork, which are in this repository, are free software under the
 [GNU General Public License, version 3](LICENSE). You may use, study, change and share them; if you distribute a

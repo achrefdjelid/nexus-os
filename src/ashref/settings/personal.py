@@ -250,7 +250,7 @@ class Assistant(Page):
         g = self.group("Assistant", "Open it with Super + Space. It can open apps, change settings, set reminders, read files you name and check this "
                        "computer's protection. Whatever a model wants to do or read, it asks you first.")
         self.combo(g, "ai.provider", "Answers come from",
-                   [("local-commands", "Commands only, no AI"), ("ollama", "Offline assistant (Ollama)"), ("builtin", "Built-in small AI"), ("anthropic", "Claude (online, with your API key)")],
+                   [("local-commands", "Commands only, no AI"), ("ollama", "Offline assistant (Ollama)"), ("builtin", "Built-in small AI"), ("anthropic", "API (online, with your own key)")],
                    "Whatever you choose, commands such as “volume 40” or “الوضع الليلي” are carried out at once")
         self.switch(g, "ai.remember", "Remember the conversation", "Kept in a file only you can read, on this computer. Turning this off deletes it.")
         from .extras import OfflineGroup
@@ -268,7 +268,7 @@ class Assistant(Page):
             g.add(row)
             self.model_rows[m.ident] = row, use, drop
         self.switch(g, "ai.lookup", "Look facts up on Wikipedia", "Sends the main words of a question of fact to Wikipedia, never the conversation. Answers name the articles.")
-        g = self.group("Claude", "Your requests, and the results of actions you allow, are sent to Anthropic over HTTPS. Nothing is sent unless Claude is selected above.")
+        g = self.group("API", "Your requests, and the results of actions you allow, are sent over HTTPS to the online service your key belongs to. Nothing is sent unless API is selected above.")
         self.key_state = Adw.ActionRow(title="API key")
         self.key_entry = secret_entry("Paste a key to store it")
         self.key_state.add_suffix(self.key_entry)
@@ -276,10 +276,10 @@ class Assistant(Page):
         self.forget = button(label="Remove", click=lambda: self.save_key(clear=True)); self.forget.set_valign(Gtk.Align.CENTER)
         self.key_state.add_suffix(save); self.key_state.add_suffix(self.forget)
         g.add(self.key_state)
-        row = Adw.EntryRow(title="Model", text=s.get("ai.model"), show_apply_button=True)
-        row.connect("apply", lambda r: s.set("ai.model", r.get_text().strip() or "claude-opus-5-6"))
+        row = Adw.EntryRow(title="Model (empty: the standard one)", text=s.get("ai.model"), show_apply_button=True)
+        row.connect("apply", lambda r: s.set("ai.model", r.get_text().strip()))
         g.add(row)
-        self.switch(g, "ai.web_search", "Let Claude search the web", "Anthropic runs the searches and bills them to your key. Answers list their sources.")
+        self.switch(g, "ai.web_search", "Search the web", "The online service runs the searches and bills them to your key. Answers list their sources.")
         note(g, "Where the key is kept", "In your login keyring, encrypted with your password. It is never written to the settings file or shown again.", "dialog-password-symbolic")
         g = self.group("Another Ollama server", "For somebody who runs Ollama themselves, here or on another computer in the house.")
         row = Adw.EntryRow(title="Address", text=s.get("ai.ollama_url"), show_apply_button=True)

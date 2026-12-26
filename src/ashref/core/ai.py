@@ -3,7 +3,7 @@
 * Built in: a small intent parser for commands, and for everything else a small language model that runs on this
   computer (ashref.core.localai). With the user's agreement it looks facts up on Wikipedia.
 * Commands only: the parser alone. Sends nothing anywhere.
-* Claude: the official Anthropic SDK, used only after the user adds an API key in Settings.
+* Online: a language model behind an API, used only after the user adds an API key in Settings.
 * Ollama: models that run on this computer, set up in Settings (ashref.core.ollama), or a server the user runs elsewhere.
 
 Models may ask to use desktop tools. Each call is validated against its schema, and tools that change something or
@@ -98,7 +98,7 @@ def _secret_schema(name: str = "org.ashrefos.Assistant"):
 def store_key(key: str) -> None:
     secret, schema = _secret_schema()
     if key:
-        secret.password_store_sync(schema, {"provider": "anthropic"}, secret.COLLECTION_DEFAULT, "Ashref OS assistant: Claude API key",
+        secret.password_store_sync(schema, {"provider": "anthropic"}, secret.COLLECTION_DEFAULT, "Ashref OS assistant: API key",
                                    key.strip(), None)
     else:
         secret.password_clear_sync(schema, {"provider": "anthropic"}, None)
@@ -312,14 +312,17 @@ class BuiltIn:
         self.messages += [{"role": "user", "content": text}, {"role": "assistant", "content": answer[:2000]}]
 
 
-class Claude:
+DEFAULT_MODEL = "claude-opus-5-6"       # used while Settings names no other
+
+
+class Online:
     def __init__(self, tools: dict[str, Tool], model: str, api_key: str | None, base_url: str | None = None):
         if VENDOR.is_dir() and str(VENDOR) not in sys.path:
             sys.path.append(str(VENDOR))
         try:
             import anthropic
         except ImportError as e:
-            raise AIError("The Claude SDK isn't installed.") from e
+            raise AIError("The part for the online API isn't installed.") from e
         self.sdk, self.tools, self.model = anthropic, tools, model
         extra = {"base_url": base_url} if base_url else {}
         self.client = anthropic.Anthropic(api_key=api_key, **extra) if api_key else anthropic.Anthropic(**extra)
@@ -332,7 +335,7 @@ class Claude:
     def _definitions(self) -> list[dict]:
         own = [{"name": t.name, "description": t.description, "input_schema": t.schema(), "eager_input_streaming": True}
                for t in self.tools.values()]
-        # Anthropic runs the search itself. Called directly (not from code it writes), which every model accepts.
+        # The service runs the search itself. Called directly (not from code it writes), which every model accepts.
         search = [{"type": "web_search_20260318", "name": "web_search", "max_uses": 5, "allowed_callers": ["direct"]}] if self.web_search else []
         return own + search
 
@@ -345,7 +348,7 @@ class Claude:
             del self.messages[start:]  # a failed turn leaves no half-finished exchange behind
             a = self.sdk
             if isinstance(e, a.AuthenticationError):
-                raise AIError("Claude rejected the API key. Check it in Settings › Assistant.") from e
+                raise AIError("The API key was rejected. Check it in Settings › Assistant.") from e
             if isinstance(e, a.PermissionDeniedError):
                 raise AIError("This API key isn't allowed to use the selected model.") from e
             if isinstance(e, a.NotFoundError):
@@ -353,13 +356,13 @@ class Claude:
             if isinstance(e, a.RateLimitError):
                 raise AIError("Too many requests right now. Try again in a minute.") from e
             if isinstance(e, a.APIStatusError):
-                raise AIError(f"Claude returned an error: {e.message}") from e
+                raise AIError(f"The API returned an error: {e.message}") from e
             if isinstance(e, a.APIConnectionError):
-                raise AIError("Can't reach Claude. Check the network connection.") from e
+                raise AIError("Can't reach the API. Check the network connection.") from e
             if isinstance(e, a.AnthropicError):
-                raise AIError("Claude isn't set up yet. Add an API key in Settings › Assistant.") from e
+                raise AIError("The API isn't set up yet. Add an API key in Settings › Assistant.") from e
             if isinstance(e, ValueError):
-                raise AIError("Claude's reply was damaged. Try again.") from e
+                raise AIError("The reply was damaged. Try again.") from e
             raise
 
     def _loop(self, on_text, confirm, cancelled) -> None:
@@ -379,7 +382,7 @@ class Claude:
             if reply.stop_reason == "pause_turn":
                 continue
             if reply.stop_reason == "refusal":
-                raise AIError("Claude declined to answer this request.")
+                raise AIError("The model declined to answer this request.")
             if reply.stop_reason == "max_tokens":
                 raise AIError("The reply was too long and was cut off.")
             calls = [b for b in reply.content if b.type == "tool_use"]
@@ -624,10 +627,10 @@ def create(settings, tools: list[Tool], context: list[dict] | None = None):
     table = {t.name: t for t in tools}
     provider = settings.get("ai.provider")
     if provider == "anthropic":
-        claude = Claude(table, settings.get("ai.model"), load_key())
-        claude.web_search = bool(settings.get("ai.web_search"))
-        claude.messages = list(context or [])
-        return claude
+        online = Online(table, settings.get("ai.model") or DEFAULT_MODEL, load_key())
+        online.web_search = bool(settings.get("ai.web_search"))
+        online.messages = list(context or [])
+        return online
     if provider == "ollama":
         ollama = Ollama(settings.get("ai.ollama_url"), settings.get("ai.ollama_model"), table)
         ollama.messages = list(context or [])

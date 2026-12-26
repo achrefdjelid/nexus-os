@@ -1,7 +1,6 @@
 # Security architecture
 
-How the parts that protect Ashref OS fit together. What was found is in [ASHREF_SECURITY_AUDIT.md](ASHREF_SECURITY_AUDIT.md), what was
-changed in [ASHREF_HARDENING_REPORT.md](ASHREF_HARDENING_REPORT.md).
+How the parts that protect Ashref OS fit together.
 
 ## Layers
 

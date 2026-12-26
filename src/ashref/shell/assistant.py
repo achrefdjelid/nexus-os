@@ -408,7 +408,7 @@ class Assistant(Overlay):
             rows.append(bar)
             rows.append(box(label(f"{self.fetch.done * now.size / 1e9:.2f} of {now.size / 1e9:.1f} GB", ("dim", "small"), hexpand=True), button(label="Stop", click=self.fetch.stop.set, css=("small",)), spacing=8))
         elif not localai.fits(localai.MODELS["small"]):
-            rows.append(label("This computer has too little memory for the AI model, so I only carry out commands. Claude or an Ollama server can answer questions: see the assistant's settings.", wrap=True, max_width_chars=40))
+            rows.append(label("This computer has too little memory for the AI model, so I only carry out commands. An API key or an Ollama server can answer questions: see the assistant's settings.", wrap=True, max_width_chars=40))
         else:
             rows.append(label("Turn on the AI", "heading"))
             rows.append(label("With a language model I can answer questions, explain, write and translate. It is downloaded once and then runs on this computer: what you write to it stays here. "
@@ -435,7 +435,7 @@ class Assistant(Overlay):
         self.backend = None
         self.where.set_label({"builtin": ("Runs on this computer" + (", looks facts up on Wikipedia" if s.get("ai.lookup") else ", nothing leaves it")) if self.model().ready() else "Commands. The AI isn't set up yet",
                               "local-commands": "Offline commands. Nothing leaves this computer.",
-                              "anthropic": f"Claude ({s.get('ai.model')}). Messages are sent to Anthropic" + (", and it may search the web." if s.get("ai.web_search") else "."),
+                              "anthropic": "API. Messages are sent to the online service of your key" + (", and it may search the web." if s.get("ai.web_search") else "."),
                               "ollama": f"{s.get('ai.ollama_model') or 'Ollama'}, on this computer. Nothing leaves it." if re.match(r"https?://(127\.0\.0\.1|localhost)[:/]", s.get("ai.ollama_url")) else f"Ollama at {s.get('ai.ollama_url')}"}[s.get("ai.provider")])
         if not s.get("ai.remember"):
             self.memory.clear()

@@ -286,7 +286,7 @@ finding software in the Store. "What can you do?" lists them.
 
 A new system starts with these commands alone. Optional back ends are chosen in Settings > Assistant:
 
-- **Claude** (Anthropic API, model `claude-opus-5-6`) with the user's own API key, kept in the login keyring.
+- **API**: an online model with the user's own API key, kept in the login keyring.
   Answers stream and are shown with light formatting. The model can call the same tools, and three more that only a
   model can use well: writing a new file, adding a calendar event, and looking at the screen. Web search by the
   service is a separate switch, off by default; answers that used it list their sources.

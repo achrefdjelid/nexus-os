@@ -33,7 +33,7 @@ PAGES = [  # id, title, keywords, icon
     ("phone", "Phone link", "kde connect android iphone mobile pair files clipboard ring", "phone-symbolic"),
     ("apps", "Applications", "installed default startup autostart remove uninstall browser", "view-grid-symbolic"),
     ("developer", "Developer and designer packs", "programming tools git github vscode visual studio code codeblocks docker python node nodejs npm java php go rust gcc c++ cmake compiler design gimp inkscape krita blender scribus darktable kdenlive fonts drawing", "ashref-code-symbolic"),
-    ("assistant", "Assistant", "ai model claude ollama api key offline", "ashref-spark-symbolic"),
+    ("assistant", "Assistant", "ai model ollama api key online offline", "ashref-spark-symbolic"),
     ("notifications", "Notifications and focus", "do not disturb silence quiet alerts apps timetable study work mode distraction", "ashref-bell-symbolic"),
     ("search", "Search and clipboard", "index files content copied text pictures history paste", "system-search-symbolic"),
     ("plugins", "Plugins", "extensions add-ons", "application-x-addon-symbolic"),
