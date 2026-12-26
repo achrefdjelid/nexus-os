@@ -12,7 +12,7 @@ A better dock, a better Files, and a smoother desktop.
 - Files shows applications with their own name and picture, as on the desktop.
 - An application can be opened and renamed from Files.
 - Control Center, the menu, notifications and the clipboard open more smoothly the first time.
-- The desktop stays quicker when the computer is busy.
+- The desktop gets its turn first when the computer is busy.
 - The hidden dock keeps clear of the side panel.
 - Tested in all eleven templates.
 
