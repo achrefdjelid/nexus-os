@@ -78,7 +78,10 @@ class Repository(unittest.TestCase):
         self.assertIn(" made for the unit tests", index)      # multi-line fields survive
         self.assertTrue((out / "pool/main/a/ashref-desktop/ashref-desktop_9.0.1_amd64.deb").is_file())
         self.assertEqual(release.verify(out, out / release.KEYRING_NAME), [])
-        self.assertIn(self.fpr[-4:], (out / "index.html").read_text())
+        self.assertIn(self.fpr[-4:], (out / "updates.html").read_text())
+        site = Path(release.SITE)
+        for name in ("index.html", "site/site.css", "site/site.js"):        # the website travels with every release
+            self.assertEqual((out / name).read_bytes(), (site / name).read_bytes())
 
     def test_valid_until_is_optional(self):
         out = self.dir / "dated"

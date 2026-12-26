@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NAME = "Ashref OS updates <updates@ashref-os.invalid>"
 ORIGIN, SUITE, COMPONENT, ARCH = "Ashref OS", "stable", "main", "amd64"
 KEYRING_NAME = "ashref-archive-keyring.gpg"
+SITE = Path(__file__).resolve().parent.parent / "site"
 
 
 class Problem(Exception):
@@ -158,7 +159,12 @@ def build_repo(home: Path, packages: Path, out: Path, iso: Path | None = None, v
         digest = sha256(out / "iso" / iso.name)
         (out / "iso" / (iso.name + ".sha256")).write_text(f"{digest}  {iso.name}\n")
         published["iso"] = (iso.name, digest, iso.stat().st_size)
-    (out / "index.html").write_text(front_page(published))
+    # the website comes first, this list of packages is one click away; without the website it is the front page itself
+    (out / "updates.html").write_text(front_page(published))
+    if (SITE / "index.html").is_file():
+        shutil.copytree(SITE, out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("README.md"))
+    else:
+        shutil.copyfile(out / "updates.html", out / "index.html")
     (out / ".nojekyll").write_text("")      # GitHub Pages: serve the folders as they are
     return published
 
@@ -178,7 +184,7 @@ body{{font:16px/1.55 Quicksand,Nunito,system-ui,sans-serif;max-width:46rem;margi
 h1{{font-size:2rem;letter-spacing:-.02em}} h2{{margin-top:2.2rem;font-size:1.15rem}} code{{font-size:.86em;word-break:break-all;color:#a9b1bf}}
 a{{color:#7fb0ff}} .get{{display:inline-block;padding:.6rem 1.1rem;border-radius:.8rem;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;text-decoration:none;font-weight:600}}
 table{{border-collapse:collapse}} td{{padding:.2rem 1.4rem .2rem 0;color:#a9b1bf}}</style>
-<h1>Ashref OS</h1><p>This address serves Ashref OS and its updates. Installed systems check it by themselves and install what
+<h1><a href="./">Ashref OS</a></h1><p>This address serves Ashref OS and its updates. Installed systems check it by themselves and install what
 is signed with the key below; nothing has to be done by hand.</p>{iso}
 <h2>Packages in this repository</h2><table>{rows}</table>
 <h2>Signing key</h2><p><code>{fpr}</code></p><p><a href="{KEYRING_NAME}">{KEYRING_NAME}</a></p></html>

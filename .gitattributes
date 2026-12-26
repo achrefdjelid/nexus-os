@@ -2,3 +2,4 @@
 *.qss linguist-language=CSS
 # Not ours, taken as it came: see data/share/README.
 *.min.js linguist-vendored
+site/** linguist-documentation
