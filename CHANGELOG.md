@@ -4,20 +4,19 @@ The newest version comes first.
 
 ## 4.7.5 (26 December 2026)
 
-Simpler texts in the system, and short notes for every version.
+Simpler and lighter.
 
 ### New
-- The online choice of the assistant is simply called API.
-- The website, the documents and the notes of every version are shorter.
+- A smaller download: 1.4 GB.
+- Simpler settings for the assistant.
 
 ## 4.7.4 (26 December 2026)
 
-The website and the film are sharp.
+A sharper website and film.
 
 ### New
-- "Powered by Achref" in Settings and in Welcome.
-- All pictures of the website taken again in 4K.
-- The film in 4K, wide for the computer and upright for the phone.
+- Website pictures in 4K.
+- The film for the computer and for the phone.
 
 ## 4.7.3 (26 December 2026)
 
@@ -195,4 +194,4 @@ A new look and automatic updates.
 The first version.
 
 ### New
-- A desktop, fifteen applications, an installer and a recovery mode, on Debian 13.
+- A desktop, fifteen applications, an installer and a recovery mode.

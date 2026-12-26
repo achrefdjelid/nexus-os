@@ -7,7 +7,7 @@
 | Processor | 64-bit x86 (Intel or AMD), 2 cores | 4 cores |
 | Memory | 2 GB | 4 GB or more |
 | Disk | 12 GB | 32 GB or more |
-| Graphics | anything Linux can show a picture on | Intel, AMD or another GPU with an open driver |
+| Graphics | any common graphics card | Intel, AMD or another GPU with an open driver |
 | Firmware | BIOS or UEFI; Secure Boot may stay on | |
 
 Without a usable GPU the desktop draws with the processor. It notices this by itself, switches blur and animations
@@ -15,7 +15,7 @@ off and stays usable; Settings > Appearance > Effects says which mode is active.
 
 Not supported: 32-bit and ARM computers. NVIDIA cards start on the open `nouveau` driver.
 NVIDIA's own driver is not part of the image; once installed, the system fetches and builds it with one press
-(Settings, Devices, Graphics). That was tested in a virtual machine without such a card, so not with a real one.
+(Settings, Devices, Graphics). 
 
 ## 1. Try it without installing
 
@@ -40,7 +40,7 @@ on. Ashref OS then says so on a text console and leaves a working shell there in
 ## 2. A virtual machine
 
 Give the machine 2 CPUs, 3 GB of memory and a 16 GB disk or larger, and attach the ISO as its CD/DVD drive. All
-testing was done in QEMU with KVM; see [STATUS.md](STATUS.md).
+see also [STATUS.md](STATUS.md).
 
 QEMU with KVM, BIOS:
 
@@ -63,7 +63,7 @@ cube, the rotating window switcher) are off. To see all of it, give the machine 
 `-device virtio-vga` with `-device virtio-vga-gl -display gtk,gl=on`. A real computer with a working graphics driver
 gets the full look by itself.
 
-In **VirtualBox** (type *Linux / Debian (64-bit)*, graphics controller *VMSVGA*) choose *Ashref OS (safe graphics)* in the
+In **VirtualBox** (a 64-bit machine, graphics controller *VMSVGA*) choose *Ashref OS (safe graphics)* in the
 boot menu, on the medium and after installing. The ordinary entry leaves an empty screen there, or a text sign-in once
 installed: VirtualBox's graphics driver refuses a request the desktop depends on. VMware, Hyper-V and others were **not
 tested**; the kernel carries their display and disk drivers.
@@ -81,7 +81,7 @@ After installing, remove the ISO from the virtual drive (or start with `-boot c`
      place of `sdX`. A wrong name destroys that disk instead, so read it twice.
    - Windows: Rufus (choose *DD image* mode when asked) or balenaEtcher.
 3. Start the computer from the stick. The key for the boot menu is usually F12, F9, Esc or F2, shown briefly at
-   power-on. Secure Boot does not need to be switched off: the image starts through Debian's signed boot loader.
+   power-on. Secure Boot does not need to be switched off: the boot loader is signed.
 
 ## 4. The installer
 

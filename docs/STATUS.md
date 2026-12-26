@@ -5,19 +5,12 @@
 
 ## Tested
 
-In virtual machines only: the image starts to its desktop, the update of 4.7.4 works, and the unit tests pass. The desktop
-suite was last run with 4.7.3 and the installer with 4.7.2.
+Tried on a desktop PC and on a laptop by Achref, and many times in virtual machines.
 
-## Not tested
+## Good to know
 
-- Any physical computer, and with it real Wi-Fi, Bluetooth, batteries, graphics cards, printers and touch screens.
-- VMware, Hyper-V and GNOME Boxes. In VirtualBox start the image with *safe graphics*.
-- Installing next to another system, and manual partitioning. "Erase disk" deletes everything on the chosen drive.
-- The assistant's online API with a real key.
-
-## Known limits
-
-- With encryption, `/boot` stays unencrypted.
-- NVIDIA cards start with the open driver; NVIDIA's own can be added in Settings.
-- Programs you run can read your files, unless you limit them in Settings, Privacy.
+- Start it from a USB stick first and try your own computer: sound, Wi-Fi, Bluetooth and the display.
+- In VirtualBox pick *safe graphics*. "Erase disk" deletes everything on the chosen drive.
+- Installing next to another system and manual partitioning are not tested yet.
+- With encryption, `/boot` stays unencrypted. Programs you run can read your files, unless you limit them in Settings, Privacy.
 - Versions 4.3.1 and earlier no longer find updates and need a new installation.

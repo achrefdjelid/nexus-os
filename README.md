@@ -9,22 +9,16 @@
 
 Powered by Achref
 
-A Linux-based operating system with its own desktop, applications, installer and recovery tools. It boots from an
-ISO image as a live system, installs to a disk (BIOS or UEFI, Secure Boot, optional disk encryption) and is then a
-normal, updatable system.
-
-The kernel, drivers and package manager come from Debian 13 "trixie"; the desktop, the applications and the look are Ashref OS:
+An operating system with its own desktop, applications, installer and recovery tools. Try it from a USB stick without
+changing anything on your computer, and install it when you like it.
 
 | Layer | What it is |
 |---|---|
-| Kernel, drivers, firmware, package archive | Debian 13 (Linux 6.12), signed packages, security updates |
-| Compositor | Wayfire (Wayland), configured entirely by Ashref OS |
 | Desktop shell | Ashref OS: a top bar, side panel and dock (or one taskbar on any edge), applications menu and search, control center, notifications with a focus mode, clipboard history, desktop widgets, lock and login screens, administrator prompts, assistant |
 | Applications | Ashref OS: System Hub, Workspace, Files, Terminal, Web Browser, Text Editor, Calculator, Calendar, Clock, Notes, Reader, Screenshot, Image Viewer, Media Player, System Monitor, Store, Archive Manager, Backup, Vault, Weather, Quick Share, Screen Recorder, Voice Memos, Settings, Welcome. The Brave browser is included and opens web pages |
-| System service | Ashref OS `ashrefd`: firewall, users, updates, repairs and the audit log, each change authorised through polkit |
 | Installer, boot, recovery | Calamares with Ashref OS configuration and steps; themed boot menu and splash; a recovery mode |
 | Privacy and safety | Per-application limits for camera, microphone, files and internet, enforced by a container; snapshots of the system before every update |
-| Updates | Debian's signed security updates daily; new Ashref OS versions through a signed channel, announced on the desktop and installed when you say so ([docs/RELEASING.md](docs/RELEASING.md)) |
+| Updates | Signed updates, announced on the desktop and installed when you say so |
 
 ![Workspace in Atelier, the browser in Aurora, a study space in Onyx and the browser in Ember by night](docs/screenshots/overview.jpg)
 
@@ -44,37 +38,19 @@ The kernel, drivers and package manager come from Debian 13 "trixie"; the deskto
 
 ![The templates by night and by day](docs/screenshots/templates.jpg)
 
-Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg)).
+[More pictures](docs/screenshots/overview-more.jpg)
 
 ## Try it
 
 Download `ashref-os-4.7.5-amd64.iso` (1.4 GB) and `ashref-os-4.7.5-amd64.iso.sha256` from the
-[4.7.5 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.5), or [build the image yourself](#build-it-yourself). Check the download
+[4.7.5 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.5), or [build the image yourself](docs/BUILDING.md). Check the download
 in the folder that holds both files:
 
 ```bash
 sha256sum -c ashref-os-4.7.5-amd64.iso.sha256
 ```
 
-In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. The image is an ordinary BIOS/UEFI ISO; VirtualBox needs the *safe graphics* entry of the boot menu, VMware and others were not tried.
-Run the commands in the folder that holds the image. On a host with less than 8 GB of
-memory use `-m 2200`:
-
-```bash
-qemu-img create -f qcow2 ashref.qcow2 24G
-```
-
-```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.5-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
-```
-
-That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
-surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with virgl; `make run-gl`
-does the same):
-
-```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.5-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
-```
+In a virtual machine: 2 processors, 4 GB of memory, a 32 GB disk; in VirtualBox pick *safe graphics* in the boot menu.
 
 The live session logs in by itself as **Live user**. Its account is `ashref` and its password is `live` (asked for by
 the lock screen, by administrator prompts and after signing out; six wrong tries pause the account for five
@@ -90,64 +66,12 @@ also covers encryption, dual-boot limits and how to remove Ashref OS again.
 - [docs/INSTALL.md](docs/INSTALL.md): requirements, virtual machines, USB sticks, the installer, uninstalling
 - [docs/RECOVERY.md](docs/RECOVERY.md): recovery mode, a desktop that will not start, lost passwords, boot repair, backups
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the system is put together, security model, source layout
+- [docs/BUILDING.md](docs/BUILDING.md): building the image from the source
 - [docs/PLUGINS.md](docs/PLUGINS.md): writing a desktop widget, search provider or quick-settings switch
 - [docs/RELEASING.md](docs/RELEASING.md): sharing the image, hosting the update channel, the signing key
 - [docs/STATUS.md](docs/STATUS.md): what was tested, what was not, and known limits
 
-## Written in
+## Licence
 
-| Language | Share of the code | Used for |
-|---|---|---|
-| Python (GTK 4) | 91.6% | desktop shell, applications, assistant, system service, installer steps, tests |
-| Shell | 5.2% | building the image, start-up, installation, recovery |
-| CSS | 2.8% | the look of the desktop, applications and installer |
-| Makefile | 0.4% | build and test commands |
-
-Counted by file size for version 1.1.0.
-
-## Build it yourself
-
-Needs an x86-64 Linux host with `unshare`, `newuidmap`, `mksquashfs`, `grub-mkfont`, QEMU and Python 3 with Pillow
-(Debian/Ubuntu packages `uidmap squashfs-tools grub-common qemu-system-x86 qemu-utils python3-pil`). No root access is
-used: the system is assembled inside user namespaces. The first build downloads about 1 GB of Debian packages.
-
-```bash
-make iso
-```
-
-```bash
-make test
-```
-
-`make iso` runs the four stages in `build/` and leaves the image in `out/`. `make test` runs the unit tests, then the
-desktop tests and an installation test in a virtual machine (about ten minutes; needs KVM). `make help` lists the
-other targets.
-
-## Licence and credits
-
-Copyright (C) 2026 Achref (achrefdjelid).
-
-Ashref OS's own code and artwork, which are in this repository, are free software under the
-[GNU General Public License, version 3](LICENSE). You may use, study, change and share them; if you distribute a
-changed version, you must provide its source code under the same licence. There is no warranty.
-
-The system it is built on is Debian, and the image contains
-Debian's packages under their respective licences, among them the Linux kernel, systemd, Wayfire, GTK and libadwaita,
-WebKitGTK, GStreamer, PackageKit, Calamares and the Quicksand, Vazirmatn and JetBrains Mono typefaces. Those packages are Debian's own
-builds, unmodified; their source code is available from Debian (<https://deb.debian.org/debian>, and every past version
-at <https://snapshot.debian.org>). The file `live/filesystem.packages` in the image lists each package with its version.
-
-Quick Share's page encrypts with [TweetNaCl.js](https://github.com/dchest/tweetnacl-js) (public domain), taken unchanged from Debian; its file is in `data/share`.
-
-The icons of source files show the logos of the programming languages, which belong to their projects. Twenty-one of them are
-taken from the [Papirus icon theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (GPL-3.0), listed in
-`tools/logos.json`; the others were drawn for Ashref OS.
-
-Two parts do not come from Debian. **Brave** (`brave-browser`, `brave-keyring`) is Brave Software's own build, unmodified, from
-its signed repository, which also updates it; its source is at <https://github.com/brave/brave-browser>. **llama.cpp** (MIT
-licence, <https://github.com/ggml-org/llama.cpp>) runs the assistant's language model. The models, Qwen3.5 2B and 4B
-(Apache 2.0), are not in the image: they are downloaded when you ask for it. The names, descriptions, icons and pictures of
-applications in the Store come from the AppStream data of Debian and Flathub and belong to the projects they show.
-
-Ashref OS is not affiliated with or endorsed by the Debian project, Brave Software or the authors of the language models.
-Program names and logos belong to their owners.
+Copyright (C) 2026 Achref (achrefdjelid). Free software under the [GNU General Public License, version 3](LICENSE).
+The licences of everything inside are in [docs/LICENCES.md](docs/LICENCES.md).
