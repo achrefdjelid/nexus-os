@@ -113,7 +113,8 @@ class Shell(Adw.Application):
         GLib.timeout_add(1200, self.first_steps)
         GLib.timeout_add_seconds(60, self.count_minute)
         GLib.timeout_add(2500, self.went_back)
-        GLib.timeout_add(3500, self.ready_panels)
+        self.warmed, self.ready_timer = set(), 0          # the panels that have been drawn once as they look now
+        self.ready_soon(3000)
         self.spaces = Keeper(self)
         layer.give_back = self.windows.give_back
         self.focus = Focus(self)
@@ -414,7 +415,7 @@ class Shell(Adw.Application):
             for name in ("launcher", "quick"):            # these are built differently in every template
                 if p := self.panels.pop(name, None):
                     p.dispose_panel()
-            GLib.timeout_add(1800, self.ready_panels)
+            self.ready_soon()
         if key in ("appearance.template", "appearance.accent"):
             self.login_due = self.login_due or GLib.timeout_add(1500, self.dress_login)
         if key in ("appearance.effects", "appearance.high_contrast") or key.startswith("motion."):
@@ -475,6 +476,7 @@ class Shell(Adw.Application):
         """Every surface that is there all the time, once a new look or scale has settled."""
         for w in (*self.desktops.values(), *self.sides.values(), *(b for bars in self.bars.values() for b in bars)):
             afresh(w)
+        self.ready_soon()
         return False
 
     def unit(self, verb, name):
@@ -545,14 +547,31 @@ class Shell(Adw.Application):
             self.panels[name] = PANELS[name](self)
         return self.panels[name]
 
-    def ready_panels(self) -> bool:
-        """Those that are opened most are built before anybody asks for them, one at a time."""
-        name = next((n for n in ("quick", "launcher", "apps") if n not in self.panels), None)
-        if name:
-            panel = self.panel(name)
-            if name == "apps" and (monitor := self.focused_monitor()):
-                panel.prepare(monitor)
-        return name is not None
+    def ready_soon(self, wait: int = 1200) -> None:
+        """A new session, look or scale: the panels are made ready for it, once it has settled."""
+        self.warmed.clear()
+        if self.ready_timer:
+            GLib.source_remove(self.ready_timer)
+        self.ready_timer = GLib.timeout_add(wait, lambda: self.ready_panels() and False)
+
+    def ready_panels(self) -> None:
+        """Those that are opened most are built, and drawn once, before anybody asks for them: one step at a time, and none while a panel is open."""
+        self.ready_timer = 0
+        often = ("quick", "launcher", "apps", "center", *(("clipboard",) if self.settings.get("clipboard.enabled") else ()))
+        monitor = self.focused_monitor()
+        if monitor is not None and not any(p.get_visible() for p in self.panels.values()):
+            name = next((n for n in often if n not in self.panels), None) or next((n for n in often if n not in self.warmed), None)
+            if name is None:
+                return
+            if name not in self.panels:
+                panel = self.panel(name)
+                if name == "apps":
+                    panel.prepare(monitor)
+            else:
+                self.warmed.add(name)
+                if not self.styler.software:              # without a graphics card there is nothing to make ready, only work to do
+                    self.panels[name].warm(monitor)
+        self.ready_timer = GLib.timeout_add(700, lambda: self.ready_panels() and False)
 
     def toggle(self, name: str, monitor=None):
         p = self.panel(name)
@@ -733,33 +752,15 @@ class Shell(Adw.Application):
 
     # -- launching: every app runs in its own systemd scope, so it outlives the shell and has its own resource accounting
     def spawn(self, argv: list[str]):
-        name = "".join(c for c in Path(argv[0]).name if c.isalnum() or c in "-_") or "app"
-        unit = f"app-ashref-{name}-{time.monotonic_ns()}.scope"
         try:
-            subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", f"--unit={unit}", "--", *argv],
-                             start_new_session=True, stdin=subprocess.DEVNULL, cwd=Path.home())
+            guard.start(argv)
         except OSError as e:
             self.notifications.post("Couldn't start the app", str(e), "dialog-error-symbolic")
 
     def launch(self, info, sure: bool = False):
         if not sure and self.focus.waits(info):
             return
-        line = info.get_commandline()
-        if not line:
-            return
-        import shlex
-        try:
-            argv = [a.replace("%%", "%") for a in shlex.split(line) if a not in ("%f", "%F", "%u", "%U", "%i", "%c", "%k", "%d", "%D", "%n", "%N", "%v", "%m")]
-        except ValueError:
-            argv = []
-        argv = guard.started_our_way(argv)
-        # The menu learns of a new limit a moment after it was set; the limit counts at once.
-        ident = info.get_id() or ""
-        if argv and guard.STARTER not in argv and guard.rules_of(self.settings, ident) != guard.ALL and not (hasattr(info, "get_string") and info.get_string("X-Flatpak")):
-            argv = [guard.STARTER, ident, "--", *argv]
-        if hasattr(info, "get_boolean") and info.get_boolean("Terminal"):
-            argv = ["ashref-app", "terminal", "--", *argv]
-        if argv:
+        if argv := guard.command(self.settings, info):
             for bars in self.bars.values():
                 bars[-1].launching(info)
             self.spawn(argv)

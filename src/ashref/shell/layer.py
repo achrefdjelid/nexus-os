@@ -209,6 +209,35 @@ class Overlay(Gtk.Window):
     def refresh(self) -> None:
         """Override to update content each time the panel opens."""
 
+    def warm(self, monitor) -> bool:
+        """Draw the card once, out of sight, before anybody asks for it. The first drawing takes many times as long as any later one: the
+        letters are drawn, the pictures read and the programs of the graphics card made. Done at the first press of the key, that was a halt."""
+        if monitor is None or self.get_visible() or self.leaving:
+            return False
+        self.aside = True                                 # not open for any purpose; opening it meanwhile puts an end to this
+        Layer.set_monitor(self, monitor)
+        self.card.monitor = self.monitor = monitor
+        Layer.set_keyboard_mode(self, Layer.KeyboardMode.NONE)
+        self.root.glide.stop()
+        self.root.glide.at = 0.0                          # at nought the stage shows nothing
+        self.refresh()
+        self.realize()
+        self.get_surface().set_input_region(cairo.Region())
+        self.present()
+        frames = [0]
+
+        def drawn(*_):
+            if not self.aside:
+                return False
+            frames[0] += 1
+            if frames[0] < 3:                             # by then everything has its place
+                return True
+            self.root.picture()
+            GLib.idle_add(lambda: self.aside and self.gone())
+            return False
+        self.card.add_tick_callback(drawn)
+        return True
+
     def open_panel(self, monitor=None) -> None:
         if monitor is not None:
             Layer.set_monitor(self, monitor)

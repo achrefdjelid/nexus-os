@@ -7,6 +7,9 @@ during every movement, they overlap by one pixel, and that shows as a dark "+" a
 The drawing programs are read from the GTK that is installed and handed back to it changed, by way of GLib's G_RESOURCE_OVERLAYS.
 If a future GTK has them written differently, nothing is changed. Only the programs of this system do this, each for itself: an
 application from elsewhere may bring another GTK.
+
+GTK also leaves out what it takes to be covered by something else. In a translucent bar with round ends it is wrong about that: the last
+icon was cut off, and the round ends lay in sharp squares. So everything is drawn (`whole`).
 """
 from __future__ import annotations
 
@@ -72,8 +75,15 @@ def overlay() -> str | None:
         return None
 
 
+def whole(now: str) -> str:
+    """The value for GSK_GPU_DISABLE with which nothing is left out of a picture, keeping what was there."""
+    words = now.replace(",", " ").replace(":", " ").split()
+    return ":".join(words if "occlusion" in words or "all" in words else [*words, "occlusion"])
+
+
 def use() -> None:
     """For this process; to be called before GTK is loaded. One renderer on every computer: the one these programs belong to."""
+    os.environ["GSK_GPU_DISABLE"] = whole(os.environ.get("GSK_GPU_DISABLE", ""))
     if os.environ.get("GSK_RENDERER", "ngl") != "ngl" or "G_RESOURCE_OVERLAYS" in os.environ:
         return
     if not (mended := overlay()):

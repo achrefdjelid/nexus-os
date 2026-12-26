@@ -18,6 +18,7 @@ from .glass import Graphene, Gsk
 from .layer import EDGES, Layer, attach
 from .tray import Menu
 
+SMALLEST = 22                # an icon on a crowded bar
 GAP = 8                      # distance of a floating bar from the edges of the screen
 SYSTEM_MENU = [[("about", "About this computer"), ("settings", "Settings"), ("store", "Store"), ("monitor", "System monitor"), ("terminal", "Terminal")],
                [("bar", "Taskbar and dock"), ("shortcuts", "Keyboard shortcuts"), ("theme", "Switch between light and dark")],
@@ -34,6 +35,13 @@ def thick(settings, role: str, monitor) -> int:
     """How high a bar is on this display: "top", "dock" or "bar". Thinner where the display has few points (sizes.compact)."""
     at = monitor.get_geometry() if monitor is not None else None
     return sizes.bar(settings, role, *((at.width, at.height) if at else (1920, 1080)))
+
+
+def crowded(length: float, room: float, icons: int, size: int, base: int) -> int:
+    """How large the icons of a bar are drawn. `length` is what the bar would take now, with `icons` icons of `size`; `room` is what it has.
+    They keep their own size `base` as long as there is room for it, and get smaller together when there is not."""
+    over = length + (base - size) * icons - room
+    return base if over <= 0 or not icons else max(min(SMALLEST, base), base - math.ceil(over / icons))
 
 
 def popup_menu(owner: Gtk.Widget, sections: list[list[tuple[str, object]]], position=None) -> Gtk.PopoverMenu:
@@ -75,6 +83,11 @@ class AppIcon(Gtk.Widget):
         self.grow, self.goal, self.press, self.hop, self.tick, self.last = 0.0, 0.0, 0.0, 0.0, 0, 0.0
         self.down = False
         self.until = 0.0
+
+    def resize(self, size: int) -> None:
+        if size != self.size:
+            self.size, self.sharp = size, 0.0             # other pictures: made when it is drawn next
+            self.queue_resize()
 
     def draw_for(self, sharp: float) -> None:
         """The two pictures, at rest and under the pointer, for a display of this scale."""
@@ -256,7 +269,8 @@ class Task(Gtk.Button):
             (self.add_css_class if on else self.remove_css_class)(css)
         how, name = self.bar.shell.settings.get("bar.labels"), self.name()
         self.title.set_label((active or views[0])["title"] or name if views else name)
-        self.reveal.set_reveal_child(not self.bar.upright and bool(views) and (how == "always" or how == "active" and active is not None))
+        self.worded = not self.bar.upright and bool(views) and (how == "always" or how == "active" and active is not None)
+        self.reveal.set_reveal_child(self.worded and self.bar.words)
         self.tip.get_child().set_label(name)
         self.update_property([Gtk.AccessibleProperty.LABEL], [f"{name}, {len(views)} windows" if len(views) > 1 else name])
 
@@ -317,8 +331,8 @@ class Taskbar(Gtk.Window):
         self.tasks: dict[str, Task] = {}
         self.order: list[str] = []
         self.region, self.held, self.timers, self.hide_timer, self.hint_timer = None, set(), [], 0, 0
-        self.long = 0
-        if role == "dock":
+        self.long, self.words, self.now_size, self.shown = 0, True, self.icon_size, None
+        if role != "top":
             self.connect("realize", lambda *_: self.get_frame_clock().connect_after("layout", self.fit))
         self.build(gap)
         tasks = [(shell.windows, "changed", self.load_tasks)]
@@ -369,12 +383,13 @@ class Taskbar(Gtk.Window):
         g.connect("released", lambda *_: self.system_menu(self.start))
         self.start.add_controller(g)
         head = box(*([] if brand == "none" else [self.start]), spacing=4, css=("bar-part",), **way)
-        self.nine = None
+        self.nine, self.dots = None, None
         self.opens: dict[str, list[Gtk.Button]] = {}      # the keys that open a panel; while it is open they stay pressed
         if self.role != "top" and s.get("bar.apps"):       # nine dots: the page with all applications
             size = round(self.icon_size * (0.94 if self.role == "dock" else 1.0))
             dots = box(Gtk.Image(icon_name="ashref-nine-symbolic", pixel_size=round(size * 0.52), hexpand=True), css=("nine-face",), halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
             dots.set_size_request(size, size)
+            self.dots = dots
             self.nine = Gtk.Button(child=box(dots, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, css=("task-face",)), css_classes=["task", "nx-nine"], has_frame=False, focus_on_click=False)
             self.nine.set_hexpand(False)                    # its picture wants the middle of its tile, not a share of the bar
             self.nine.update_property([Gtk.AccessibleProperty.LABEL], ["All applications"])
@@ -407,6 +422,7 @@ class Taskbar(Gtk.Window):
             wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
             wheel.connect("scroll", lambda _c, _x, y: scroller.get_hadjustment().set_value(scroller.get_hadjustment().get_value() + y * 60) or True)
             scroller.add_controller(wheel)
+        self.scroller = scroller
         middle = box(scroller, css=("bar-part",), **way)
 
         self.update_text = label()
@@ -481,6 +497,7 @@ class Taskbar(Gtk.Window):
             bar.set_start_widget(parts[0])
             bar.set_center_widget(parts[1])
         bar.set_end_widget(parts[2])
+        self.line, self.parts = bar, parts
         edges = {"top": gap if self.position != "bottom" else 0, "bottom": gap if self.position != "top" else 0,
                  "start": gap if self.position != "right" else 0, "end": gap if self.position != "left" else 0} if gap else {}
         if self.style == "islands":
@@ -571,13 +588,6 @@ class Taskbar(Gtk.Window):
         pane.append(inner)
         pane.set_size_request(self.thick if self.upright else -1, -1 if self.upright else self.thick)
         getattr(pane, {"bottom": "set_margin_bottom", "left": "set_margin_start", "right": "set_margin_end"}[self.position])(gap)
-        geo = self.monitor.get_geometry()
-        # Never longer than what the other bars leave free: the row of applications then moves under the wheel.
-        room, along = self.shell.insets(self.monitor), Gtk.Orientation.VERTICAL if self.upright else Gtk.Orientation.HORIZONTAL
-        free = geo.height - room["top"] - room["bottom"] if self.upright else geo.width - room["start"] - room["end"]
-        others = sum(w.measure(along, -1)[1] for w in (self.start, self.nine) if w) + 60
-        apps.get_first_child().set_property("max-content-height" if self.upright else "max-content-width",
-                                            max(self.icon_size, round(min(geo.height * 0.7 if self.upright else geo.width * 0.62, free - others - 2 * GAP))))
         self.panes = [pane]
         self.set_child(pane)
         g = Gtk.GestureClick(button=3)
@@ -623,8 +633,11 @@ class Taskbar(Gtk.Window):
             self.load_status()
 
     def fit(self, *_) -> None:
-        """A dock is as long as what it holds. The layer shell library asks for a window's length when it appears and when its default size is
+        """Whole icons, however many there are. And a dock is as long as what it holds. The layer shell library asks for a window's length when it appears and when its default size is
         set, not when its content changes, so it is told here; the measures are remembered by GTK and cost nothing while nothing changed."""
+        self.make_room()
+        if self.role != "dock":
+            return
         along = Gtk.Orientation.VERTICAL if self.upright else Gtk.Orientation.HORIZONTAL
         long = self.panes[0].measure(along, -1)[1] if self.panes else 0
         if long > 0 and long != self.long:
@@ -632,6 +645,75 @@ class Taskbar(Gtk.Window):
             if desk := self.shell.desktops.get(self.monitor):
                 desk.look_again()                         # whether the widgets have room beside it
             self.set_default_size(-1 if self.upright else long, long if self.upright else -1)
+
+    def space(self) -> float:
+        """How much room there is for the parts of the bar. A dock gets no longer than what the other bars leave free."""
+        if self.role != "dock":
+            return self.line.get_height() if self.upright else self.line.get_width()
+        geo, room = self.monitor.get_geometry(), self.shell.insets(self.monitor)
+        near, far = (room["top"], room["bottom"]) if self.upright else (room["start"], room["end"])
+        if self.edgeways:                                 # it stands in the middle of the whole display, not of what is free
+            near = far = max(near, far)
+        return (geo.height if self.upright else geo.width) - near - far - 2 * GAP
+
+    def make_room(self) -> None:
+        """When the applications need more room than there is, the names of the windows go first, then all icons get smaller together. Only a
+        row that is too long even then moves under the wheel, and it ends after a whole icon."""
+        space, parts = self.space(), self.panes if self.role == "dock" else self.parts
+        tasks = [t for k in self.order if (t := self.tasks.get(k))]
+        if space <= 1 or not tasks:
+            return
+        along = Gtk.Orientation.VERTICAL if self.upright else Gtk.Orientation.HORIZONTAL
+
+        def long(w) -> int:
+            return w.measure(along, -1)[1]
+        row = long(self.row)
+        rest = sum(long(p) for p in parts) - long(self.scroller) + (0 if self.role == "dock" else 2 * GAP)      # everything on the bar but the applications
+        now = 0 if self.upright else sum(long(t.reveal) for t in tasks)
+        named = 0 if self.upright else sum(long(t.title) for t in tasks if t.worded)
+        fixed = [self.start.icon, *([self.dots] if self.dots else [])] if self.role == "dock" else []
+        n = len(tasks) + len(fixed)
+        bare = rest + row - now
+        words = crowded(bare + named, space, n, self.now_size, self.icon_size) == self.icon_size
+        size = crowded(bare + (named if words else 0), space, n, self.now_size, self.icon_size)
+        if words != self.words:
+            self.words = words
+            for t in tasks:
+                t.reveal.set_reveal_child(t.worded and words)
+        if size != self.now_size:
+            self.now_size = size
+            for t in tasks:
+                t.icon.resize(size)
+            if fixed:
+                self.start.icon.resize(size)
+                if self.dots:
+                    self.dots.set_size_request(round(size * 0.94), round(size * 0.94))
+                    self.dots.get_first_child().set_pixel_size(round(size * 0.94 * 0.52))
+            if not self.hint_timer:
+                self.hint_timer = GLib.timeout_add(350, self.point_out)
+            return                                        # measured again before anything is drawn
+        left = space - rest
+        fits = row <= left + 0.5
+        if not fits:
+            cell = max(long(t) for t in tasks) + self.row.get_spacing()
+            left = max(cell, (left + self.row.get_spacing()) // cell * cell) - self.row.get_spacing()
+        most = -1 if fits else int(left)
+        side = "max-content-height" if self.upright else "max-content-width"
+        if self.scroller.get_property(side) != most:
+            self.scroller.set_property(side, most)
+        # Shadows reach out of the row. Only a row that moves is cut off at its ends.
+        cut = Gtk.Overflow.VISIBLE if fits else Gtk.Overflow.HIDDEN
+        for w in (self.scroller, self.scroller.get_child()):
+            if w.get_overflow() != cut:
+                w.set_overflow(cut)
+        if fits:
+            self.shown = None
+        elif (active := next((t for t in tasks if t.has_css_class("active")), None)) is not None and active is not self.shown:
+            ok, b = active.compute_bounds(self.row)
+            if ok and b.get_width() > 1:
+                self.shown = active
+                at, size = (b.get_y(), b.get_height()) if self.upright else (b.get_x(), b.get_width())
+                (self.scroller.get_vadjustment() if self.upright else self.scroller.get_hadjustment()).clamp_page(at, at + size)
 
     # -- the surface spans the edge, but only the glass takes clicks
     def shape(self) -> bool:
@@ -742,6 +824,7 @@ class Taskbar(Gtk.Window):
                 self.tasks[key].update(views)
             else:
                 self.tasks[key] = Task(self, key, info, views)
+                self.tasks[key].icon.resize(self.now_size)
                 if self.order:                            # not when the bar itself appears
                     self.tasks[key].add_css_class("fresh")
                 self.row.append(self.tasks[key])
@@ -781,12 +864,16 @@ class Taskbar(Gtk.Window):
             t.icon.start_hopping()
 
     def most(self) -> float:
-        """How long the row of icons may get before it has to move under the pointer."""
-        geo = self.monitor.get_geometry()
-        if self.role == "dock":
-            return (geo.height if self.upright else geo.width) * 0.62
-        rest = sum((p.get_height() if self.upright else p.get_width()) for p in self.ends)
-        return (self.get_height() if self.upright else self.get_width()) - rest - 40
+        """How long the row of icons may get while it is carried to: without an end as long as one more finds room, if need be with smaller icons."""
+        tasks = [t for t in self.tasks.values() if t.get_parent() is self.row]
+        if not tasks:
+            return math.inf
+        length = [(w.get_height() if self.upright else w.get_width()) for w in (self.panes[0] if self.role == "dock" else self.row, *tasks)]
+        rest = length[0] if self.role == "dock" else length[0] + sum((p.get_height() if self.upright else p.get_width()) for p in self.ends) + 40
+        fixed = 1 + bool(self.dots) if self.role == "dock" else 0
+        small = min(SMALLEST, self.icon_size)
+        one = min(length[1:]) - self.now_size + small + self.row.get_spacing()
+        return math.inf if rest - (self.now_size - small) * (len(tasks) + fixed) + one <= self.space() else 0.0
 
     def take(self, ident: str, place: int, instead: str | None) -> None:
         """Keep an application at a place of the bar. The place counts running applications too, which are not kept."""

@@ -36,7 +36,8 @@ class Tab:
         user = pwd.getpwuid(os.getuid())
         argv = command or [os.environ.get("SHELL") or user.pw_shell or "/bin/bash"]
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
-        env.pop("GSK_RENDERER", None)
+        for own in ("GSK_RENDERER", "GSK_GPU_DISABLE"):    # meant for this window, not for what is started in it
+            env.pop(own, None)
         t.spawn_async(Vte.PtyFlags.DEFAULT, cwd if cwd and os.path.isdir(cwd) else user.pw_dir, argv, [f"{k}={v}" for k, v in env.items()],
                       GLib.SpawnFlags.SEARCH_PATH, None, None, -1, None, self.spawned)
         t.connect("bell", lambda *_: win.bell())

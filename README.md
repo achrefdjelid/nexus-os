@@ -42,12 +42,12 @@ changing anything on your computer, and install it when you like it.
 
 ## Try it
 
-Download `ashref-os-4.7.5-amd64.iso` (1.4 GB) and `ashref-os-4.7.5-amd64.iso.sha256` from the
-[4.7.5 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.5), or [build the image yourself](docs/BUILDING.md). Check the download
+Download `ashref-os-4.7.6-amd64.iso` (1.4 GB) and `ashref-os-4.7.6-amd64.iso.sha256` from the
+[4.7.6 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.6), or [build the image yourself](docs/BUILDING.md). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c ashref-os-4.7.5-amd64.iso.sha256
+sha256sum -c ashref-os-4.7.6-amd64.iso.sha256
 ```
 
 In a virtual machine: 2 processors, 4 GB of memory, a 32 GB disk; in VirtualBox pick *safe graphics* in the boot menu.

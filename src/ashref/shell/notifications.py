@@ -323,7 +323,7 @@ class Center(Overlay):
 
     def refresh(self):
         self.place("end")
-        if self.shell.notifications.popups:  # the same notifications are listed here
+        if self.shell.notifications.popups and not self.aside:  # the same notifications are listed here
             self.shell.notifications.popups.clear()
         self.open.clear()
         self.month.select_day(GLib.DateTime.new_now_local())

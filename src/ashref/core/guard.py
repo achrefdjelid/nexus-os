@@ -22,9 +22,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -69,6 +71,30 @@ def started_our_way(argv: list[str]) -> list[str]:
         if argv and argv[0].startswith("/") and argv[0].rsplit("/", 1)[1] in names and os.access(starter, os.X_OK):
             return [starter, *argv[1:]]
     return argv
+
+
+def command(settings, info) -> list[str]:
+    """What is run to start an application from its menu entry or from a copy of it on the desktop, with the limits the person has set for it."""
+    try:
+        argv = [a.replace("%%", "%") for a in shlex.split(info.get_commandline() or "") if a not in ("%f", "%F", "%u", "%U", "%i", "%c", "%k", "%d", "%D", "%n", "%N", "%v", "%m")]
+    except ValueError:
+        argv = []
+    argv = started_our_way(argv)
+    # The menu learns of a new limit a moment after it was set; the limit counts at once.
+    ident = info.get_id() or (Path(info.get_filename()).name if hasattr(info, "get_filename") and info.get_filename() else "")
+    if argv and STARTER not in argv and rules_of(settings, ident) != ALL and not (hasattr(info, "get_string") and info.get_string("X-Flatpak")):
+        argv = [STARTER, ident, "--", *argv]
+    if argv and hasattr(info, "get_boolean") and info.get_boolean("Terminal"):
+        argv = ["ashref-app", "terminal", "--", *argv]
+    return argv
+
+
+def start(argv: list[str]) -> None:
+    """Run a program in a scope of its own, so that it doesn't end with the program it was started from."""
+    name = "".join(c for c in Path(argv[0]).name if c.isalnum() or c in "-_") or "app"
+    unit = f"app-ashref-{name}-{time.monotonic_ns()}.scope"
+    subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", f"--unit={unit}", "--", *argv],
+                     start_new_session=True, stdin=subprocess.DEVNULL, cwd=Path.home())
 
 
 def original(ident: str) -> Path | None:

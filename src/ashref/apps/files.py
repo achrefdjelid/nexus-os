@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ..core import archive, fileops, openers
+from ..core import archive, fileops, guard, openers
 from ..core.frame import Frame  # noqa: E402
 from ..core.ui import Adw, Gdk, Gio, GLib, Gtk, AshrefApp, Pango, box, button, label, run_async
 from .openwith import Chooser
@@ -32,6 +32,12 @@ def file_of(info: Gio.FileInfo) -> Gio.File:
 
 def is_dir(info: Gio.FileInfo) -> bool:
     return info.get_file_type() == Gio.FileType.DIRECTORY
+
+
+def kind(info: Gio.FileInfo) -> str:
+    if openers.application(info, file_of(info).get_path() if file_of(info) else None):
+        return "Application"
+    return Gio.content_type_get_description(info.get_content_type() or "") or ""
 
 
 def when(info: Gio.FileInfo) -> str:
@@ -70,7 +76,7 @@ class FilesWindow:
         self.columns = Gtk.ColumnView(model=self.selection, enable_rubberband=True, show_row_separators=False)
         self.columns.connect("activate", lambda _v, pos: self.open_item(self.selection.get_item(pos)))
         for title, fill, expand in (("Name", self.name_cell, True), ("Size", lambda i: "" if is_dir(i) else fileops.human_size(i.get_size()), False),
-                                    ("Modified", when, False), ("Type", lambda i: Gio.content_type_get_description(i.get_content_type() or "") or "", False)):
+                                    ("Modified", when, False), ("Type", kind, False)):
             self.columns.append_column(Gtk.ColumnViewColumn(title=title, expand=expand, resizable=True, factory=self.column_factory(fill)))
         self.views = Gtk.Stack()
         for name, view in (("grid", self.grid), ("list", self.columns)):
@@ -152,6 +158,7 @@ class FilesWindow:
     def visible(self, info) -> bool:
         if not self.hidden and (info.get_is_hidden() or info.get_is_backup()):
             return False
+        openers.application(info, file_of(info).get_path())      # asked first, so that it is sorted and found by its own name
         text = self.search.get_text().strip().casefold()
         return not text or self.deep is not None or text in info.get_display_name().casefold()
 
@@ -340,14 +347,20 @@ class FilesWindow:
         """
         if self.watcher is not None:
             self.watcher.cancel()
-        self.watcher, self.mismatches = None, 0
+        self.watcher, self.mismatches, self.stale = None, 0, False
         if folder.get_path() is None:
             return
         try:
             self.watcher = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
         except GLib.Error:
             return
-        self.watcher.connect("changed", lambda *_: self.compare_soon())
+        self.watcher.connect("changed", self.folder_changed)
+
+    def folder_changed(self, _watcher, file, _other, event):
+        """The model doesn't look at a file again when only its content changes; the name and the picture of an application stand in there."""
+        if event == Gio.FileMonitorEvent.CHANGES_DONE_HINT and (file.get_basename() or "").endswith(".desktop"):
+            self.stale = True
+        self.compare_soon()
 
     def relist_trash(self):
         """The trash is not a folder on disk that watch() could compare against: list it again after changing it."""
@@ -375,13 +388,13 @@ class FilesWindow:
         except OSError:
             return False
         listed = {self.dir.get_item(i).get_name() for i in range(self.dir.get_n_items())}
-        if on_disk == listed:
+        if on_disk == listed and not self.stale:
             self.mismatches = 0
-        elif self.mismatches == 0:
+        elif self.mismatches == 0 and not self.stale:
             self.mismatches = 1                # the model may still be catching up: look once more
             self.compare_soon()
         else:
-            self.mismatches = 0
+            self.mismatches, self.stale = 0, False
             self.dir.set_file(None)
             self.dir.set_file(self.folder)
         return False
@@ -631,6 +644,9 @@ class FilesWindow:
             self.go(f)
         elif self.in_trash():
             self.app.toast("Restore the item to open it")
+        elif openers.application(info, f.get_path()):
+            own = Gio.DesktopAppInfo.new_from_filename(f.get_path())
+            self.guard(f"Couldn't open {info.get_display_name()}", lambda: guard.start(guard.command(self.app.settings, own)))
         else:
             try:
                 openers.launch(f, self.win.get_display().get_app_launch_context())
@@ -736,7 +752,11 @@ class FilesWindow:
         self.app.prompt("New file", "New file.txt", "Create", lambda name: self.guard("Couldn't create the file", lambda: fileops.new_file(self.path(), name), self.select_path), select=(0, 8))
 
     def rename(self):
-        path = self.selected_paths()[0]
+        info, path = self.selected()[0], self.selected_paths()[0]
+        if openers.application(info, str(path)):          # the name it is shown with, not the one of the file
+            old = info.get_display_name()
+            self.app.prompt("Rename", old, "Rename", lambda name: self.guard("Couldn't rename", lambda: fileops.name_launcher(path, name)), select=(0, len(old)))
+            return
         stem = len(path.name) - len("".join(path.suffixes[-1:])) if path.is_file() else len(path.name)
         self.app.prompt("Rename", path.name, "Rename", lambda name: self.guard("Couldn't rename", lambda: fileops.rename(path, name), self.select_path), select=(0, stem or len(path.name)))
 
@@ -831,12 +851,12 @@ class FilesWindow:
             group.add(r)
             return r
         row("Name", info.get_display_name() if chosen else self.folder_name(self.folder))
-        row("Type", Gio.content_type_get_description(info.get_content_type() or "") or "Unknown")
+        row("Type", kind(info) or "Unknown")
         size = row("Size", "Calculating…" if is_dir(info) else f"{fileops.human_size(info.get_size())} ({info.get_size():,} bytes)")
         row("Location", (f.get_parent().get_path() or f.get_parent().get_uri()) if f.get_parent() else "/")
         if info.get_modification_date_time():
             row("Modified", info.get_modification_date_time().to_local().format("%-d %B %Y, %H:%M"))
-        if chosen and not is_dir(info):
+        if chosen and not is_dir(info) and not openers.application(info, f.get_path()):
             now = Gio.AppInfo.get_default_for_type(info.get_content_type() or "application/octet-stream", False)
             opens = row("Opens with", now.get_display_name() if now else "Nothing yet")
             opens.add_suffix(button(label="Change…", css=("flat",), click=lambda: (d.close(), self.open_with())))

@@ -5,7 +5,11 @@ files. So an application that calls itself a text editor or a development tool i
 everything else that takes files stays one step away."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from gi.repository import Gio, GLib
+
+from . import fileops
 
 # Every type of source file that Ashref OS gives an icon of its own; they change their application together in Settings
 CODE = ("text/x-csrc text/x-chdr text/x-c++src text/x-c++hdr text/x-csharp text/x-python text/x-python3 text/x-java text/javascript application/javascript text/x-typescript text/x-jsx text/css text/x-scss "
@@ -68,6 +72,28 @@ def named(info: Gio.FileInfo) -> Gio.FileInfo:
         info.set_content_type(mime)
         info.set_icon(Gio.content_type_get_icon(mime))
     return info
+
+
+IS_APPLICATION = "ashref::application"
+
+
+def application(info: Gio.FileInfo, path: str | None) -> bool:
+    """Whether this file starts an application when it is opened. If so it gets the name and the picture of the application, as on the desktop.
+
+    Only a launcher that may be started (see fileops.trusted_launcher): any other file could call itself what it likes, and stays a file."""
+    if not info.has_attribute(IS_APPLICATION):
+        own = None
+        if path and path.endswith(".desktop") and hasattr(Gio, "DesktopAppInfo") and fileops.trusted_launcher(Path(path)):
+            try:
+                own = Gio.DesktopAppInfo.new_from_filename(path)
+            except TypeError:                             # an entry without a program, or for another desktop
+                own = None
+        if own:
+            info.set_display_name(own.get_display_name() or info.get_display_name())
+            if own.get_icon():
+                info.set_icon(own.get_icon())
+        info.set_attribute_boolean(IS_APPLICATION, own is not None)
+    return info.get_attribute_boolean(IS_APPLICATION)
 
 
 def type_of(file: Gio.File) -> str:

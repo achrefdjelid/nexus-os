@@ -25,6 +25,12 @@ mkdir -p "$D/usr/share/ashref/keys"; cp "$P"/keys/*.gpg "$D/usr/share/ashref/key
 mkdir -p "$D/usr/lib/systemd/user/xdg-document-portal.service.d" "$D/etc/systemd/user.conf.d"
 printf '[Service]\nTimeoutStopSec=3\n' > "$D/usr/lib/systemd/user/xdg-document-portal.service.d/60-ashref.conf"
 printf '[Manager]\nDefaultTimeoutStopSec=15s\n' > "$D/etc/systemd/user.conf.d/61-ashref-stop.conf"
+# The desktop comes before the programs on it: when the processor is busy the compositor, the bars and the panels get their turn first, and
+# when memory runs short (8 GB and less) what they need stays in it. An idle computer notices nothing of this.
+for u in system/session-.scope:Scope:400:192M system/user@.service:Service:100:256M system/user-.slice:Slice:100:448M system/user.slice:Slice:100:448M user/session.slice:Slice:400:256M; do
+  IFS=: read -r unit kind weight low <<< "$u"; mkdir -p "$D/usr/lib/systemd/$unit.d"
+  printf '[%s]\nCPUWeight=%s\nMemoryLow=%s\n' "$kind" "$weight" "$low" > "$D/usr/lib/systemd/$unit.d/60-ashref-first.conf"
+done
 # The sound server's door for programs that may play but not record (ashref.core.guard).
 install -Dm644 "$P/sound/60-ashref-play-only-pulse.conf" "$D/usr/share/pipewire/pipewire-pulse.conf.d/60-ashref-play-only.conf"
 install -Dm644 "$P/sound/60-ashref-play-only-wireplumber.conf" "$D/usr/share/wireplumber/wireplumber.conf.d/60-ashref-play-only.conf"
