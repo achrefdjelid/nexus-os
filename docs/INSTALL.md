@@ -39,8 +39,7 @@ on. Ashref OS then says so on a text console and leaves a working shell there in
 
 ## 2. A virtual machine
 
-Give the machine 2 CPUs, 3 GB of memory and a 16 GB disk or larger, and attach the ISO as its CD/DVD drive. All
-see also [STATUS.md](STATUS.md).
+Give the machine 2 CPUs, 3 GB of memory and a 16 GB disk or larger, and attach the ISO as its CD/DVD drive.
 
 QEMU with KVM, BIOS:
 
