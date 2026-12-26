@@ -47,15 +47,17 @@ function face() {
     ar() ? 'اختر وجهًا آخر من الشريط في الأسفل، وستلبسه هذه الصفحة أيضًا.' : 'Pick another from the dock below and this page wears it too.');
   document.querySelectorAll('#faces button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.look === look); b.style.backgroundImage = `url(site/faces/${b.dataset.look}-${scheme}.webp)` });
 }
+let want = null;       // the last press wins, also when an earlier picture arrives later
 async function dress(change, from) {
-  const next = {look: root.dataset.look, scheme: root.dataset.scheme, ...change};
+  const next = want = {look: root.dataset.look, scheme: root.dataset.scheme, ...want, ...change};
   keep('look', next.look); keep('scheme', next.scheme);
   const pic = new Image(); pic.src = `site/shots/${next.look}-${next.scheme}.webp`;
   await Promise.race([pic.decode().catch(() => {}), new Promise(r => setTimeout(r, 900))]);
+  if (want !== next) return;
   const put = () => { Object.assign(root.dataset, next); face() };
   if (!document.startViewTransition || calm.matches) return put();
   const b = from.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  const t = document.startViewTransition(put); await t.ready;
+  const t = document.startViewTransition(put); try { await t.ready } catch (e) { return }
   root.animate({clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`]}, {duration: 620, easing: 'cubic-bezier(.5,0,.2,1)', pseudoElement: '::view-transition-new(root)'});
 }
 function tell() {
@@ -77,7 +79,7 @@ $('#dock').onkeydown = e => {
   const d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (!d) return;
   const k = Object.keys(APPS), n = k[(k.indexOf(app) + (ar() ? -d : d) + k.length) % k.length]; e.preventDefault(); open(n); $('#tab-' + n).focus();
 };
-$('#scheme').onclick = e => dress({scheme: root.dataset.scheme === 'dark' ? 'light' : 'dark'}, e.currentTarget);
+$('#scheme').onclick = e => dress({scheme: (want || root.dataset).scheme === 'dark' ? 'light' : 'dark'}, e.currentTarget);
 $('#lang').onclick = () => { root.lang = ar() ? 'en' : 'ar'; root.dir = ar() ? 'rtl' : 'ltr'; keep('lang', root.lang); words() };
 $('#watch').onclick = e => { e.preventDefault(); $('#film').scrollIntoView(); $('#video').play().catch(() => {}) };
 
