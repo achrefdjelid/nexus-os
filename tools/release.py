@@ -18,10 +18,12 @@ it means no update can be published for the images built with it. Keep a copy so
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import email.utils
 import gzip
 import hashlib
 import html
+import json
 import lzma
 import os
 import re
@@ -163,10 +165,33 @@ def build_repo(home: Path, packages: Path, out: Path, iso: Path | None = None, v
     (out / "updates.html").write_text(front_page(published))
     if (SITE / "index.html").is_file():
         shutil.copytree(SITE, out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("README.md"))
+        write_news(out)
     else:
         shutil.copyfile(out / "updates.html", out / "index.html")
     (out / ".nojekyll").write_text("")      # GitHub Pages: serve the folders as they are
     return published
+
+
+def news(changelog: str) -> list[dict]:
+    """The changelog as the website shows it: every version with its date, the sentence about it, and its parts."""
+    out = []
+    for v, date, body in re.findall(r"^## (\d+\.\d+(?:\.\d+)?) \((\d+ \w+ \d{4})\)\n(.*?)(?=^## |\Z)", changelog, re.S | re.M):
+        plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", body).replace("`", "").replace("**", "")
+        lead, *parts = re.split(r"^### ", plain, flags=re.M)
+        found = []
+        for part in parts:
+            title, _, rest = part.partition("\n")
+            items = [" ".join(i.split()) for i in re.split(r"^- ", rest, flags=re.M)[1:]]
+            if items:
+                found.append([title.strip(), items])
+        out.append({"v": v, "date": dt.datetime.strptime(date, "%d %B %Y").date().isoformat(), "line": " ".join(lead.split("\n- ")[0].split()), "parts": found})
+    return out
+
+
+def write_news(out: Path) -> None:
+    """The website announces a version by itself: this file comes from the changelog whenever the site is published."""
+    (out / "site").mkdir(parents=True, exist_ok=True)
+    (out / "site" / "news.json").write_text(json.dumps(news((SITE.parent / "CHANGELOG.md").read_text("utf-8")), ensure_ascii=False, separators=(",", ":")), "utf-8")
 
 
 def front_page(p: dict) -> str:
@@ -234,6 +259,7 @@ def main() -> int:
             p.add_argument("--valid-days", type=int, default=0,
                            help="make computers refuse this copy of the repository after N days (protects against an old copy "
                                 "being served in its place; the repository must then be signed again at least that often)")
+    sub.add_parser("news", help="write only the website's news from the changelog").add_argument("--out", type=Path, required=True)
     p = sub.add_parser("verify")
     p.add_argument("--repo", type=Path, required=True)
     p.add_argument("--keyring", type=Path, required=True)
@@ -247,6 +273,8 @@ def main() -> int:
             a.out.parent.mkdir(parents=True, exist_ok=True)
             a.out.write_bytes(public_key(a.key))
             print(f"public key {fingerprint(a.key)} written to {a.out}")
+        elif a.command == "news":
+            write_news(a.out)
         elif a.command == "repo":
             p = build_repo(a.key, a.packages, a.out, a.iso, a.valid_days, a.origin)
             print(f"repository ready in {a.out}, signed by {p['fingerprint']}")

@@ -1,16 +1,23 @@
-# Status of Ashref OS 4.7.2
+# Status of Ashref OS 4.7.3
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
-The image of this version, built on 25 December 2026:
+The image of this version, built on 26 December 2026:
 
-    ashref-os-4.7.2-amd64.iso    1646788608 bytes
-    SHA-256  8bccf6d5a776141468e37f6be2f47a6cf7fa3dcdeb1d55d4ed8510b0842823d8
+    ashref-os-4.7.3-amd64.iso    1646788608 bytes
+    SHA-256  12bdb0407584aeb6ca36ae2219dd6fdbfca2163664cc6ccd39eafe08cdfe6ae0
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.2, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 462 unit tests, of which those that need a graphical session ran inside the test machine; every section of the desktop suite (templates and shell drawn in software: with VirtualBox's graphics driver the desktop process ended once in the middle of the templates, see below); two checks failed at first, one was a real fault in Settings, Displays, repaired before publishing, the other, the selection frame on the desktop, passed when repeated; the security suite, 68 of 68; the update channel with attacks on it, 53 of 53; the update of the published 4.7.1; an encrypted installation on BIOS, started from its drive, 61 checks passed and one, that it powers off cleanly, not seen by this way of testing. UEFI and Secure Boot were not repeated with this version.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.3, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 462 unit tests; the sections of the desktop suite that open every application and every page of Settings, and the extras: 129 of 130 checks, the one that failed was a real fault in System Hub, repaired before publishing and looked at in all eleven templates; the update of the published 4.7.2, 22 of 22. The other desktop sections, the security suite, the attacks on the update channel and the installation were last run with 4.7.2 and not repeated, because nothing they test was changed.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
+
+## What is new since 4.7.2
+
+- **"Powered by Ashref"**: seen in Settings, on its first page and in About, and on the last page of Welcome, in the test machine.
+- **System Hub**: opened in all eleven templates; the fault that hid "Recent files" was seen before the repair and in none of them after it.
+- **Website**: looked at in Chromium at 390, 768 and 1440 dots, light and dark, English and Arabic. **Not tested in Safari or Firefox, or on a real phone.**
+- Nothing else in the system changed, so of the desktop suite only the sections that touch these windows were run again.
 
 ## What is new since 4.7.1
 

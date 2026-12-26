@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ashref OS</title>
-<meta name="description" content="A free operating system with its own desktop, its own applications and eleven complete designs. Built on Debian 13.">
-<meta property="og:title" content="Ashref OS"><meta property="og:description" content="A free operating system with its own desktop, its own applications and eleven complete designs.">
+<meta name="description" content="A free operating system with its own desktop, twenty-six applications and eleven complete designs. Built on Debian 13.">
+<meta property="og:title" content="Ashref OS"><meta property="og:description" content="A free operating system with its own desktop, twenty-six applications and eleven complete designs.">
 <meta property="og:image" content="https://achrefdjelid.github.io/ashref-os/site/og.jpg"><meta property="og:type" content="website"><meta property="og:url" content="https://achrefdjelid.github.io/ashref-os/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="site/icons/logo.svg" type="image/svg+xml">
-<link rel="preload" href="site/fonts/quicksand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="site/icons/logo-atelier.svg" type="image/svg+xml" id="tab">
+<link rel="preload" href="site/fonts/quicksand-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site/looks.css"><link rel="stylesheet" href="site/site.css">
 <script>
 /* before the first picture is drawn: the design and the language of the last visit */
@@ -20,79 +20,120 @@ if(l)d.dataset.look=l;d.dataset.scheme=s;if(a==='ar'){d.lang='ar';d.dir='rtl'}})
 <body>
 <a class="skip" href="#main" data-ar="إلى المحتوى">Skip to content</a>
 <header class="top">
-  <a class="brand" href="#main"><img id="logo" src="site/icons/logo.svg" alt="" width="32" height="32"><span dir="ltr">Ashref OS</span></a>
+  <a class="brand" href="#main"><img class="logo" alt="" width="34" height="34"><span dir="ltr">Ashref OS</span></a>
   <nav>
     <a href="#film" data-ar="الفيديو">Film</a>
     <a href="#apps" data-ar="التطبيقات">Applications</a>
     <a href="#safe" data-ar="الأمان">Safety</a>
-    <a href="#get" data-ar="التحميل">Download</a>
+    <a href="#news" data-ar="الجديد">What’s new</a>
+    <a href="#contact" data-ar="تواصل">Contact</a>
   </nav>
   <button id="lang" type="button" lang="ar">العربية</button>
+  <a class="btn main small" href="#get" data-ar="تحميل">Download</a>
 </header>
 
 <main id="main">
-<section class="hero">
-  <div class="words">
-    <h1 data-ar="نظام تشغيل واحد، بأحد عشر وجهًا.">One operating system, eleven faces.</h1>
-    <p data-ar="نظام مجاني لحاسوبك، له سطح مكتب خاص به وتطبيقات خاصة به. جرّبه من ذاكرة USB قبل أن تثبّت أي شيء.">A free system for your computer, with a desktop and applications of its own. Try it from a USB stick before you install anything.</p>
+<section class="hero" id="hero">
+  <div class="ring" id="ring" role="group" aria-label="Eleven designs"></div>
+  <div class="mid">
+    <h1 dir="ltr">Ashref OS</h1>
+    <p data-ar="نظام تشغيل مجاني لحاسوبك، بسطح مكتب خاص به وستة وعشرين تطبيقًا وأحد عشر تصميمًا كاملًا.">A free operating system for your computer, with a desktop of its own, twenty-six applications and eleven complete designs.</p>
     <div class="acts">
-      <a class="btn main iso" href="https://github.com/achrefdjelid/ashref-os/releases/latest"><span data-ar="تحميل">Download</span> <span class="ver" dir="ltr">4.7.2</span></a>
+      <a class="btn main iso" href="https://github.com/achrefdjelid/ashref-os/releases/latest"><span data-ar="تحميل">Download</span> <span class="ver" dir="ltr"></span></a>
       <a class="btn" href="#film" id="watch" data-ar="شاهد الفيديو">Watch the film</a>
     </div>
+    <p class="hint" data-ar="اضغط على أي شعار، وستلبس الصفحة تصميمه.">Press any logo and this page wears its design.</p>
   </div>
-  <figure class="screen" id="screen"><img id="shot" width="1920" height="1080" alt="The Ashref OS desktop in the chosen design" fetchpriority="high"></figure>
-  <div class="face">
-    <p id="about" aria-live="polite"></p>
-  </div>
+</section>
+
+<section class="desk">
+  <div class="say"><h2 id="facename"></h2><p id="about" aria-live="polite"></p></div>
+  <figure class="screen"><img id="shot" width="1920" height="1080" alt="The Ashref OS desktop in the chosen design"></figure>
 </section>
 
 <section id="film" class="film">
-  <h2 data-ar="شاهده يتحرّك">See it move</h2>
+  <div class="say"><h2 data-ar="النظام كاملًا في دقيقتين">The whole system in two minutes</h2>
+  <p data-ar="كل نافذة وسطح مكتب هنا صورة حقيقية من النظام، والحركة أُضيفت أثناء صنع الفيديو. شغّل الصوت.">Every desktop and window is a real picture of the system; the camera moves were added afterwards. Best with sound.</p></div>
   <video id="video" controls preload="none" playsinline poster="site/film.jpg" width="1920" height="1080">
     <source src="site/film.mp4" type="video/mp4">
+    <track kind="subtitles" src="site/film-ar.vtt" srclang="ar" label="العربية">
   </video>
-  <p class="note" data-ar="كل نافذة وسطح مكتب في الفيديو صورة حقيقية من الإصدار 4.7.2، والحركة أُضيفت أثناء صنعه. شغّل الصوت.">Every desktop and window in the film is a real picture of version 4.7.2; the camera moves were added afterwards. Best with sound.</p>
+</section>
+
+<section class="does">
+  <h2 data-ar="ماذا يفعل من أجلك">What it does for you</h2>
+
+  <article class="ask">
+    <div><h3 data-ar="قل ما تريد">Say what you want</h3>
+    <p data-ar="المساعد يفهم الأوامر من دون إنترنت: افتح ملفاتي، ذكّرني بعد عشر دقائق، ما حالة النظام. ويمكنك أن تضيف نموذج ذكاء اصطناعي يبقى على حاسوبك، أو Claude بمفتاحك الخاص. ولا ينفّذ أي أمر في الطرفية قبل موافقتك.">The assistant understands commands without internet: open files, remind me in ten minutes, system status. You can add an AI model that stays on your computer, or Claude with your own key. It never runs a terminal command before you say yes.</p>
+    <p data-ar="جرّبه على هذه الصفحة:">Try it on this page:</p>
+    <div class="chips"><button type="button" class="btn" data-say="dark" data-ar="الوضع الليلي">dark mode</button><button type="button" class="btn" data-say="light" data-ar="الوضع النهاري">light mode</button><button type="button" class="btn" data-say="liquid" data-ar="تصميم الزجاج السائل">Liquid Glass</button></div></div>
+    <figure><img id="askshot" src="site/shots/ask-light.webp" alt="The assistant beside the desktop, asked for dark mode" loading="lazy" width="1920" height="1080"></figure>
+  </article>
+
+  <article class="phone">
+    <figure class="stage"><img src="site/apps/share.webp" alt="Quick Share with its code for the phone" loading="lazy" width="920" height="640"><span class="hand"><img src="site/apps/phone.webp" alt="The Quick Share page on a phone" loading="lazy" width="585" height="1266"></span></figure>
+    <div><h3 data-ar="ملفاتك إلى الهاتف، ومنه">Files to your phone, and back</h3>
+    <p data-ar="وجّه الكاميرا إلى الرمز فتُفتح الصفحة في الهاتف. لا تطبيق ولا حساب. الاثنان على الشبكة نفسها، والملفات تُشفَّر في الطريق.">Point the camera at the code and the page opens on the phone. No application, no account. Both are on the same network, and files are encrypted on the way.</p></div>
+  </article>
+
+  <article class="wide">
+    <figure><img src="site/shots/overview.webp" alt="All open windows side by side, each with its name" loading="lazy" width="1920" height="1080"></figure>
+    <div class="cols">
+      <div><h3 data-ar="كل النوافذ أمامك">All your windows at once</h3><p data-ar="Super + Tab، أو أربعة أصابع إلى الأعلى. لكل نافذة اسمها وزر إغلاقها.">Super + Tab, or four fingers up on the touchpad. Each window has its name and a close button.</p></div>
+      <div><h3 data-ar="مفتاح واحد يجد كل شيء">One key finds everything</h3><p data-ar="اضغط Super واكتب: تطبيق أو ملف أو إعداد، أو حتى عملية حسابية مثل ‎1250 / 4.">Press Super and type: an app, a file, a setting, even a sum such as 1250 / 4.</p></div>
+      <div><h3 data-ar="لكل عمل مكانه">A place for each task</h3><p data-ar="Workspace يفتح تطبيقات الدراسة أو العمل وملفاتها بضغطة واحدة، على سطح مكتب خاص بها.">Workspace opens the apps and files for study or work in one press, on a desktop of their own.</p></div>
+    </div>
+  </article>
 </section>
 
 <section id="apps" class="apps">
-  <h2 data-ar="افتح أي تطبيق">Open something</h2>
-  <p class="lead" data-ar="ستة وعشرون تطبيقًا تأتي مع النظام، ومتصفح Brave، ومتجر لكل ما عداها. اضغط على أيقونة لترى نافذتها.">Twenty-six applications come with the system, along with the Brave browser and a Store for everything else. Press an icon to see its window.</p>
-  <div class="dock" id="dock" role="tablist"></div>
+  <div class="say"><h2 data-ar="ستة وعشرون تطبيقًا من البداية">Twenty-six applications from the first start</h2>
+  <p data-ar="ومعها متصفح Brave، ومتجر لكل ما عداها. اضغط على أيقونة لترى نافذتها.">With the Brave browser beside them, and a Store for everything else. Press an icon to see its window.</p></div>
   <div class="window" id="window" role="tabpanel" aria-live="polite">
-    <div class="tell"><h3 id="appname"></h3><p id="apptext"></p></div>
-    <img id="appshot" alt="" width="1600" height="1000" loading="lazy">
+    <div class="stage" id="stage"><img id="appshot" alt="" width="1600" height="1000" loading="lazy"></div>
+    <div class="tell"><img id="appicon" alt="" width="72" height="72"><div><h3 id="appname"></h3><p id="apptext"></p></div></div>
+  </div>
+  <div class="grid" id="dock" role="tablist" aria-label="Applications"></div>
+</section>
+
+<section id="safe" class="safe band" data-look="onyx" data-scheme="dark">
+  <h2 data-ar="حاسوبك يبقى لك">Your computer stays yours</h2>
+  <div class="two">
+    <img src="site/apps/kernel.webp" alt="Security Center, the page about the protections of the kernel" loading="lazy" width="1100" height="740">
+    <dl>
+      <dt data-ar="التحديثات موقّعة">Updates are signed</dt>
+      <dd data-ar="لا يثبّت مدير الحزم إلا ما وُقّع بمفتاح النظام أو بمفتاح Debian. وقبل كل إصدار جديد يحفظ النظام المثبّت لقطة يمكنك الرجوع إليها.">The package manager installs only what carries the system’s signature or Debian’s. Before each new version an installed system keeps a snapshot you can go back to.</dd>
+      <dt data-ar="القرص يمكن تشفيره">The drive can be encrypted</dt>
+      <dd data-ar="خيار واحد في المثبّت، بتقنية LUKS2. من دون عبارة المرور لا تُقرأ ملفاتك.">One choice in the installer, with LUKS2. Without the passphrase your files can’t be read.</dd>
+      <dt data-ar="ترى ما تصل إليه التطبيقات">You see what applications reach</dt>
+      <dd data-ar="تطبيقات Flathub تعمل في بيئة معزولة، ويعرض مركز الأمان ما يصل إليه كل منها: الملفات والأجهزة والشبكة.">Applications from Flathub run in a sandbox, and Security Center lists what each may reach outside it: files, devices, network.</dd>
+      <dt data-ar="الجدار الناري يعمل من البداية">The firewall is on from the start</dt>
+      <dd data-ar="الاتصالات القادمة ممنوعة حتى تسمح بها أنت.">Incoming connections are blocked until you allow them.</dd>
+    </dl>
   </div>
 </section>
 
-<section id="safe" class="safe">
-  <h2 data-ar="حاسوبك يبقى لك">Your computer stays yours</h2>
-  <div class="two">
-    <img src="site/apps/security.webp" alt="Security Center, with the state of the firewall, updates and encryption" loading="lazy" width="1600" height="1000">
-    <dl>
-      <dt data-ar="التحديثات موقّعة">Updates are signed</dt>
-      <dd data-ar="لا يثبّت النظام إلا ما وُقّع بمفتاحه أو بمفتاح Debian. وقبل كل تحديث لـAshref OS يحفظ لقطة يمكنك الرجوع إليها.">The system installs only what carries its own signature or Debian’s. Before each new version it keeps a snapshot you can go back to.</dd>
-      <dt data-ar="القرص يمكن تشفيره">The drive can be encrypted</dt>
-      <dd data-ar="خيار واحد في المثبّت، بتقنية LUKS2. من دون عبارة المرور لا تُقرأ ملفاتك.">One choice in the installer, with LUKS2. Without the passphrase your files can’t be read.</dd>
-      <dt data-ar="أنت تحدّد ما تصل إليه التطبيقات">You set what applications reach</dt>
-      <dd data-ar="الكاميرا والميكروفون والملفات والإنترنت، لكل تطبيق على حدة.">Camera, microphone, files and internet, for each application on its own.</dd>
-      <dt data-ar="المساعد يستأذن">The assistant asks first</dt>
-      <dd data-ar="يمكنه العمل من دون إنترنت، ولا ينفّذ أي أمر قبل موافقتك.">It can work without internet, and it never runs a command before you say yes.</dd>
-    </dl>
-  </div>
+<section id="news" class="news">
+  <div class="say"><h2><span data-ar="الجديد في">New in</span> <span id="newsver" dir="ltr"></span></h2><p id="newsline" dir="ltr"></p></div>
+  <div class="changes" id="changes" dir="ltr" lang="en"></div>
+  <details id="older"><summary data-ar="الإصدارات السابقة">Earlier versions</summary><div id="olders" dir="ltr" lang="en"></div></details>
 </section>
 
 <section id="get" class="get">
   <h2 data-ar="احصل على Ashref OS">Get Ashref OS</h2>
   <div class="two">
     <div class="card">
-      <p class="big"><span data-ar="الإصدار">Version</span> <span class="ver" dir="ltr">4.7.2</span></p>
+      <img class="logo" alt="" width="92" height="92">
+      <p class="big"><span dir="ltr">Ashref OS <span class="ver"></span></span></p>
       <p id="when" class="dim"></p>
       <a class="btn main iso" href="https://github.com/achrefdjelid/ashref-os/releases/latest" data-ar="تحميل ملف ISO">Download the ISO</a>
-      <p class="small"><a class="sum" href="https://github.com/achrefdjelid/ashref-os/releases/latest" data-ar="ملف التحقق SHA-256">SHA-256 checksum</a> <a href="https://github.com/achrefdjelid/ashref-os/releases" data-ar="كل الإصدارات">All versions</a></p>
+      <p class="links"><a class="sum" href="https://github.com/achrefdjelid/ashref-os/releases/latest" data-ar="ملف التحقق SHA-256">SHA-256 checksum</a> <a href="https://github.com/achrefdjelid/ashref-os/releases" data-ar="كل الإصدارات">All versions</a></p>
       <table>
         <tr><th data-ar="المعالج">Processor</th><td data-ar="Intel أو AMD، ‏64 بت، نواتان أو أكثر">64-bit Intel or AMD, 2 cores or more</td></tr>
         <tr><th data-ar="الذاكرة">Memory</th><td data-ar="2 غيغابايت، والأفضل 4 أو أكثر">2 GB, better 4 GB or more</td></tr>
         <tr><th data-ar="القرص">Disk</th><td data-ar="12 غيغابايت، والأفضل 32 أو أكثر">12 GB, better 32 GB or more</td></tr>
+        <tr><th data-ar="السعر">Price</th><td data-ar="مجاني، والكود مفتوح برخصة GPL 3.0">Free, open source under the GPL 3.0</td></tr>
       </table>
     </div>
     <div>
@@ -101,19 +142,44 @@ if(l)d.dataset.look=l;d.dataset.scheme=s;if(a==='ar'){d.lang='ar';d.dir='rtl'}})
         <li><b data-ar="شغّل الحاسوب منها">Start the computer from it</b><span data-ar="يعمل سطح المكتب مباشرة، ولا يُكتب شيء على قرصك.">The desktop runs straight from the stick, and nothing is written to your disk.</span></li>
         <li><b data-ar="ثبّته إن أعجبك">Install it if you like it</b><span data-ar="انسخ ملفاتك المهمة أولًا: خيار «محو القرص» يحذف كل ما على القرص الذي تختاره.">Back up first: “Erase disk” removes everything on the disk you pick.</span></li>
       </ol>
-      <p class="note" data-ar="اختُبر هذا الإصدار في أجهزة افتراضية. وعلى الحواسيب الحقيقية قد لا تعمل بعض القطع بعد، مثل مكبّرات الصوت في بعض حواسيب Samsung، فجرّب من ذاكرة USB أولًا. في VirtualBox اختر «safe graphics» من قائمة الإقلاع.">This version was tested in virtual machines. On real computers some parts may not work yet, the built-in speakers of some Samsung laptops for one, so try it from the stick first. In VirtualBox, pick “safe graphics” in the boot menu.</p>
-      <p><a href="https://github.com/achrefdjelid/ashref-os/blob/main/docs/INSTALL.md" data-ar="دليل التثبيت الكامل">Full installation guide</a></p>
+      <img src="site/apps/installer.webp" alt="The installer of Ashref OS" loading="lazy" width="1000" height="680">
+      <p class="links"><a href="https://github.com/achrefdjelid/ashref-os/blob/main/docs/INSTALL.md" data-ar="دليل التثبيت الكامل">Full installation guide</a></p>
     </div>
   </div>
 </section>
+
+<section class="faq">
+  <h2 data-ar="قبل أن تجرّبه">Before you try it</h2>
+  <div>
+  <details><summary data-ar="هل يعمل على حاسوبي؟">Will it work on my computer?</summary><p data-ar="اختُبر النظام في أجهزة افتراضية فقط. على الحواسيب الحقيقية قد لا تعمل بعض القطع بعد، مثل مكبّرات الصوت في بعض حواسيب Samsung. لذلك شغّله من ذاكرة USB أولًا وجرّب الصوت وWi-Fi قبل التثبيت.">It has been tested in virtual machines only. On real computers some parts may not work yet, the built-in speakers of some Samsung laptops for one. So start it from the stick first, and try sound and Wi-Fi before you install.</p></details>
+  <details><summary data-ar="هل يحذف Windows؟">Does it delete Windows?</summary><p data-ar="التشغيل من ذاكرة USB لا يغيّر شيئًا. أما في المثبّت فأنت تختار: خيار «محو القرص» يحذف كل ما على القرص، ومنه Windows.">Starting from the stick changes nothing. In the installer you choose: “Erase disk” removes everything on that disk, Windows included.</p></details>
+  <details><summary data-ar="هل تعمل برامج Windows عليه؟">Do Windows programs run on it?</summary><p data-ar="لا، ليس مباشرة. يجد المتجر بدائل كثيرة، وبعض البرامج المعروفة لها نسخة Linux، مثل Discord وSpotify وSteam وVS Code.">Not by themselves. The Store has many replacements, and well-known programs such as Discord, Spotify, Steam and VS Code have a Linux version.</p></details>
+  <details><summary data-ar="كيف تصلني التحديثات؟">How do updates arrive?</summary><p data-ar="يبحث النظام عنها بنفسه ويخبرك. تثبّتها من الإعدادات، النظام، التحديثات.">The system looks for them by itself and tells you. Install them in Settings, System, Updates.</p></details>
+  <details><summary data-ar="كيف أجرّبه في VirtualBox؟">How do I try it in VirtualBox?</summary><p data-ar="أنشئ آلة Debian 64 بت بذاكرة 4 غيغابايت، وشغّل ملف ISO، واختر «safe graphics» من قائمة الإقلاع.">Make a 64-bit Debian machine with 4 GB of memory, start the ISO, and pick “safe graphics” in the boot menu.</p></details>
+  </div>
+</section>
+
 </main>
+<div class="end">
+<section id="contact" class="contact">
+  <div class="say"><h2 data-ar="تحدّث مع أشرف">Talk to Ashref</h2>
+  <p data-ar="سؤال أو فكرة أو مشكلة وجدتها: اكتب مباشرة لمن يصنع النظام.">A question, an idea, a fault you found: write straight to the person who makes the system.</p></div>
+  <div class="ways">
+    <a href="https://wa.me/213796500474" rel="noopener"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7C14 7 6 14 6 23c0 5 2.500 9.300 6.500 12.200L11 42l8.200-3.700c1.500.4 3.100.7 4.800.7 10 0 18-7 18-16S34 7 24 7z"/><path class="in" d="M15 20h18M15 27h11"/></svg><b>WhatsApp</b><span dir="ltr">07 96 50 04 74</span></a>
+    <a href="https://www.instagram.com/achraf_djelid/" rel="noopener"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 11l3-4h8l3 4h6a5 5 0 0 1 5 5v19a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V16a5 5 0 0 1 5-5z"/><circle class="in" cx="24" cy="25" r="8"/></svg><b>Instagram</b><span dir="ltr">@achraf_djelid</span></a>
+    <a href="https://github.com/achrefdjelid" rel="noopener"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 8h26a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z"/><path class="in" d="M18 18l-6 6 6 6M30 18l6 6-6 6"/></svg><b>GitHub</b><span dir="ltr">achrefdjelid</span></a>
+  </div>
+</section>
 
 <footer>
+  <div class="all" id="all" aria-hidden="true"></div>
+  <p class="by">Powered by Ashref</p>
   <p data-ar="Ashref OS برنامج حر برخصة GPL 3.0. النواة والتعريفات ومدير الحزم من Debian 13، ومدير النوافذ هو Wayfire.">Ashref OS is free software under the GPL 3.0. Its kernel, drivers and package manager come from Debian 13, its compositor is Wayfire.</p>
-  <p><a href="https://github.com/achrefdjelid/ashref-os" data-ar="الكود على GitHub">Source on GitHub</a> <a href="https://github.com/achrefdjelid/ashref-os/issues" data-ar="أبلغ عن مشكلة">Report a problem</a> <a href="updates.html" data-ar="عنوان التحديثات والمفتاح">Update address and key</a></p>
+  <p class="links"><a href="https://github.com/achrefdjelid/ashref-os" data-ar="الكود على GitHub">Source on GitHub</a> <a href="https://github.com/achrefdjelid/ashref-os/issues" data-ar="أبلغ عن مشكلة">Report a problem</a> <a href="updates.html" data-ar="عنوان التحديثات والمفتاح">Update address and key</a></p>
 </footer>
+</div>
 
-<div class="faces" role="group" aria-label="Design of this page">
+<div class="faces" id="bar" role="group" aria-label="Design of this page">
   <div id="faces"></div>
   <button id="scheme" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="sun" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM3.500 4.900 4.900 3.500 7 5.600 5.600 7zM17 18.400l1.400-1.400 2.100 2.100-1.400 1.400zM17 5.600l2.100-2.100 1.400 1.400L18.400 7zM3.500 19.100 5.600 17 7 18.400l-2.100 2.100z"/><path class="moon" d="M20.500 14.500A9 9 0 0 1 9.500 3.500a9 9 0 1 0 11 11z"/></svg></button>
 </div>

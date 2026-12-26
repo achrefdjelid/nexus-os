@@ -93,7 +93,7 @@ class Hub(AshrefApp):
         self.levels: dict[str, float] = {}
         self.pictures: list[Gtk.Picture] = []
         words, charts, files, look = self.banner(), self.charts(), *self.lower()
-        lower = box(files, look, spacing=16)
+        lower = box(files, look, spacing=16) if form not in ("rooms", "gallery", "mosaic", "stack", "lenses", "glass") else None    # these place the files by themselves
         if form == "orbs":                       # everything in the middle, the figures in bubbles
             parts = [words, self.stats(4), charts, lower]
         elif form == "blocks":                   # a tray of blocks of different sizes

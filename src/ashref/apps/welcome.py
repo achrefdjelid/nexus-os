@@ -93,7 +93,7 @@ class Welcome(AshrefApp):
         for text, app in (("Open Settings", "settings"), ("Browse the Store", "store"), ("Set up backups", "backup")):
             links.append(button(label=text, css=("pill",), click=lambda app=app: GLib.spawn_async(["ashref-app", app], flags=GLib.SpawnFlags.SEARCH_PATH)))
         self.carousel.append(self.page("You're set", "The assistant (Super + Space) carries out commands like “dark mode” or “open files” without any AI. "
-                                                     "An offline AI model, or Claude with your own key, can be added in Settings whenever you want.", links, icon="object-select-symbolic"))
+                                                     "An offline AI model, or Claude with your own key, can be added in Settings whenever you want.", links, label("Powered by Ashref", ("dim", "small"), xalign=0.5), icon="object-select-symbolic"))
         self.back = button(label="Back", click=lambda: self.move(-1))
         self.next = button(label="Next", click=lambda: self.move(1), css=("suggested-action",))
         dots = Adw.CarouselIndicatorDots(carousel=self.carousel, hexpand=True)

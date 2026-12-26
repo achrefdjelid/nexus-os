@@ -1,4 +1,6 @@
 """The update channel: building and signing the repository (tools/release.py) and reading the channel on a system."""
+import re
+import json
 import os
 import shutil
 import subprocess
@@ -82,6 +84,9 @@ class Repository(unittest.TestCase):
         site = Path(release.SITE)
         for name in ("index.html", "site/site.css", "site/site.js"):        # the website travels with every release
             self.assertEqual((out / name).read_bytes(), (site / name).read_bytes())
+        told = json.loads((out / "site/news.json").read_text())          # and announces the version by itself
+        self.assertEqual(told[0]["v"], (site.parent / "VERSION").read_text().strip())
+        self.assertTrue(told[0]["line"] and told[0]["parts"][0][1] and re.fullmatch(r"\d{4}-\d\d-\d\d", told[0]["date"]))
 
     def test_valid_until_is_optional(self):
         out = self.dir / "dated"

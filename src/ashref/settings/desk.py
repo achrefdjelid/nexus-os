@@ -22,7 +22,7 @@ class Home(Page):
         g = self.group()
         logo = Gtk.Image(icon_name="ashref-logo", pixel_size=84)
         self.version = label("", "title-1")
-        text = box(self.version, label(s["host"], "heading"), label(f"{s['cpu']}\n{fileops.human_size(s['memory'])} memory · {fileops.human_size(s['disk_free'])} free", ("dim", "small"), wrap=True),
+        text = box(self.version, label("Powered by Ashref", ("dim", "small")), label(s["host"], "heading"), label(f"{s['cpu']}\n{fileops.human_size(s['memory'])} memory · {fileops.human_size(s['disk_free'])} free", ("dim", "small"), wrap=True),
                    vertical=True, spacing=3, valign=Gtk.Align.CENTER, hexpand=True)
         self.state = button(label="Updates", click=lambda: self.app.open_page("updates"), css=("pill",))
         self.state.set_valign(Gtk.Align.CENTER)
