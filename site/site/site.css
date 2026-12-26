@@ -39,7 +39,7 @@ section,footer{max-width:1480px;margin:0 auto;padding:clamp(96px,13vw,208px) cla
 .mid{position:relative;z-index:30;text-align:center;display:grid;justify-items:center;padding:0 20px;pointer-events:none}.mid a{pointer-events:auto}
 .mid p{max-width:44ch;margin-top:22px;font-size:1.16rem;line-height:1.5;text-wrap:balance}.mid .acts{margin-top:28px;justify-content:center}.mid .hint{font-size:1rem;margin-top:20px}
 .ring{position:absolute;inset:0;top:44px;z-index:2}
-.ring button{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);will-change:transform;border-radius:26%}
+.ring button{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);border-radius:26%}
 .ring{--s:clamp(84px,11.5vw,176px)}
 .ring img{width:100%;height:100%;filter:drop-shadow(0 18px 20px rgba(0,0,0,.3));transition:transform .3s cubic-bezier(.3,1.7,.5,1)}
 .ring button:hover img,.ring button:focus-visible img{transform:scale(1.16) rotate(-5deg)}
@@ -54,6 +54,8 @@ section,footer{max-width:1480px;margin:0 auto;padding:clamp(96px,13vw,208px) cla
   @keyframes lay{from{transform:rotateX(34deg) scale(.86)}}}}
 .film video{width:100%;border-radius:clamp(12px,1.6vw,26px);background:#000;aspect-ratio:16/9;box-shadow:0 60px 110px -30px rgba(0,0,0,.5)}
 
+.film video.tall{aspect-ratio:9/16;max-width:440px;margin-inline:auto;display:block}
+.film .links{margin-top:22px}
 .does>h2{margin-bottom:clamp(48px,6vw,96px)}
 .does article+article{margin-top:clamp(96px,12vw,190px)}
 .does article>div>p{margin-top:18px}

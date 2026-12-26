@@ -572,7 +572,7 @@ class About(Page):
     def build(self):
         s = system.summary()
         self.summary = s
-        head = box(Gtk.Image(icon_name="ashref-logo", pixel_size=84), label(s["os"], "title-1", xalign=0.5), label("Powered by Ashref", "dim", xalign=0.5), vertical=True, spacing=10, halign=Gtk.Align.CENTER, margin_bottom=6)
+        head = box(Gtk.Image(icon_name="ashref-logo", pixel_size=84), label(s["os"], "title-1", xalign=0.5), label("Powered by Achref", "dim", xalign=0.5), vertical=True, spacing=10, halign=Gtk.Align.CENTER, margin_bottom=6)
         g = self.group()
         g.add(head)
         g = self.group("This computer")

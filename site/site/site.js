@@ -105,6 +105,13 @@ $('#dock').onkeydown = e => {
 $('#scheme').onclick = e => dress({scheme: (want || root.dataset).scheme === 'dark' ? 'light' : 'dark'}, e.currentTarget);
 $$('[data-say]').forEach(b => b.onclick = () => dress(b.dataset.say === 'liquid' ? {look: 'liquid'} : {scheme: b.dataset.say}, b));
 $('#lang').onclick = () => { root.lang = ar() ? 'en' : 'ar'; root.dir = ar() ? 'rtl' : 'ltr'; keep('lang', root.lang); words() };
+// the film exists twice: wide for a computer, tall for a phone held upright; a film that is already playing is left alone
+const tall = matchMedia('(max-aspect-ratio: 3/4) and (max-width: 760px)'), film = () => {
+  const v = $('#video'), up = tall.matches, src = up ? 'site/film-phone.mp4' : 'site/film.mp4', s = v.querySelector("source");
+  if (!v.paused || v.currentTime || s.getAttribute('src') === src) return;
+  s.src = src; v.poster = up ? 'site/film-phone.jpg' : 'site/film.jpg'; v.classList.toggle('tall', up); v.load();
+};
+film(); tall.addEventListener('change', film);
 $('#watch').onclick = e => { e.preventDefault(); $('#film').scrollIntoView(); $('#video').play().catch(() => {}) };
 
 /* the eleven logos go round the name; they wait while one is pointed at, and stand still for people who asked for calm */

@@ -1,20 +1,26 @@
-# Status of Ashref OS 4.7.3
+# Status of Ashref OS 4.7.4
 
 What was tested, how, and what was not. Nothing in this file is a promise about hardware it does not name.
 
 The image of this version, built on 26 December 2026:
 
-    ashref-os-4.7.3-amd64.iso    1646788608 bytes
-    SHA-256  12bdb0407584aeb6ca36ae2219dd6fdbfca2163664cc6ccd39eafe08cdfe6ae0
+    ashref-os-4.7.4-amd64.iso    1646790656 bytes
+    SHA-256  2f844dff4e308ba307caf7a059a4a5ae50ec8aa603d9904acab9dddba4addd98
 
-The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.3, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 462 unit tests; the sections of the desktop suite that open every application and every page of Settings, and the extras: 129 of 130 checks, the one that failed was a real fault in System Hub, repaired before publishing and looked at in all eleven templates; the update of the published 4.7.2, 22 of 22. The other desktop sections, the security suite, the attacks on the update channel and the installation were last run with 4.7.2 and not repeated, because nothing they test was changed.
+The numbers in the table below are those of 1.2.0 unless they say otherwise. Done with 4.7.4, in VirtualBox on Windows (with a workaround for its graphics driver, see "VMware, Hyper-V and GNOME Boxes" below): 462 unit tests, 41 of them left out because the build machine has no desktop and lacks some libraries; the update of the published 4.7.3 to this version, 22 of 22 checks; Settings opened with the new version. The desktop suite was last run with 4.7.3, the security suite, the installer and the attacks on the update channel with 4.7.2.
 
 **Not tested**: any physical computer, and with it real Wi-Fi and Bluetooth adapters, a real USB stick, a real graphics card, a battery, a
 real phone, and two monitors of different sizes.
 
+## What is new since 4.7.3
+
+- **"Powered by Achref"**: the maker's name as the maker writes it; the three places read in the built package.
+- **Website and film**: every picture taken again at 3840 × 2160 from 4.7.3, whose windows are the same but for that name; the film drawn again, wide and upright. Looked at in Chromium only.
+- Nothing else in the system changed, so the desktop suite was not run again; the unit tests and the update of the published 4.7.3 were.
+
 ## What is new since 4.7.2
 
-- **"Powered by Ashref"**: seen in Settings, on its first page and in About, and on the last page of Welcome, in the test machine.
+- **The maker's name**: seen in Settings, on its first page and in About, and on the last page of Welcome, in the test machine.
 - **System Hub**: opened in all eleven templates; the fault that hid "Recent files" was seen before the repair and in none of them after it.
 - **Website**: looked at in Chromium at 390, 768 and 1440 dots, light and dark, English and Arabic. **Not tested in Safari or Firefox, or on a real phone.**
 - Nothing else in the system changed, so of the desktop suite only the sections that touch these windows were run again.

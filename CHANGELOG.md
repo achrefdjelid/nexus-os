@@ -2,16 +2,28 @@
 
 The newest version comes first. What was tested, and what was not, is in [docs/STATUS.md](docs/STATUS.md).
 
+## 4.7.4 (26 December 2026)
+
+The maker's name is written the way the maker writes it, and the website and the film are sharp.
+
+### Ashref OS
+- "Powered by Achref" in Settings, on its first page and in About, and on the last page of Welcome. The system keeps its name, Ashref OS.
+
+### Website
+- Logos, desktops and windows are sharp on every display: all pictures were taken again in 4K.
+- The film was drawn again in 4K from the new pictures.
+- The film also comes upright, for phones: the page shows that one on a phone held upright.
+
 ## 4.7.3 (26 December 2026)
 
 The system names its maker, and the website is new.
 
 ### Ashref OS
-- "Powered by Ashref" in Settings, on its first page and in About, and on the last page of Welcome.
+- The maker's name in Settings, on its first page and in About, and on the last page of Welcome.
 - System Hub shows "Recent files" in Atelier, Liquid Glass, Onyx, Ember, Monolith and Denim again. The card was missing there since 4.4.0.
 
 ### Website
-- New from the ground up: all eleven logos, a window for each of the twenty-six applications, a film of almost two minutes, and a way to write to Ashref.
+- New from the ground up: all eleven logos, a window for each of the twenty-six applications, a film of almost two minutes, and a way to write to Achref.
 - Every new version announces itself there: the page reads this list and the newest release.
 
 ## 4.7.2 (25 December 2026)

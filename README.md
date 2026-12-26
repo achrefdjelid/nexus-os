@@ -67,12 +67,12 @@ Taken in a virtual machine ([more pictures](docs/screenshots/overview-more.jpg))
 
 ## Try it
 
-Download `ashref-os-4.7.3-amd64.iso` (1.6 GB) and `ashref-os-4.7.3-amd64.iso.sha256` from the
-[4.7.3 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.3), or [build the image yourself](#build-it-yourself). Check the download
+Download `ashref-os-4.7.4-amd64.iso` (1.6 GB) and `ashref-os-4.7.4-amd64.iso.sha256` from the
+[4.7.4 release](https://github.com/achrefdjelid/ashref-os/releases/tag/v4.7.4), or [build the image yourself](#build-it-yourself). Check the download
 in the folder that holds both files:
 
 ```bash
-sha256sum -c ashref-os-4.7.3-amd64.iso.sha256
+sha256sum -c ashref-os-4.7.4-amd64.iso.sha256
 ```
 
 In a virtual machine with 2 CPUs, 3 GB of memory or more and a 16 GB disk or larger. QEMU/KVM is shown because it is
@@ -85,7 +85,7 @@ qemu-img create -f qcow2 ashref.qcow2 24G
 ```
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.3-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.4-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga -boot d
 ```
 
 That command draws the desktop with the processor, without live blur and with short, light motion. For the blurred
@@ -93,7 +93,7 @@ surfaces and the 3D workspace cube, give the machine 3D acceleration (QEMU with 
 does the same):
 
 ```bash
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.3-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 3072 -smp 2 -cdrom ashref-os-4.7.4-amd64.iso -drive file=ashref.qcow2,if=virtio -device virtio-vga-gl -display gtk,gl=on -boot d
 ```
 
 The live session logs in by itself as **Live user**. Its account is `ashref` and its password is `live` (asked for by
