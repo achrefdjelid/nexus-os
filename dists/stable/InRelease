@@ -5,18 +5,18 @@ Origin: Ashref OS
 Label: Ashref OS
 Suite: stable
 Codename: stable
-Date: Fri, 25 Dec 2026 19:17:15 GMT
+Date: Sat, 26 Dec 2026 11:32:37 GMT
 Architectures: amd64
 Components: main
 Description: Updates for Ashref OS
 SHA256:
- d9d31a47d31742e8a4ca727640e82523b3f8254c47b237b99e827ed00926f016 2849 main/binary-amd64/Packages
- 8655e8fb56f99f10a92860033f27642061ac1521c6e644d103d5031d447c90a1 1406 main/binary-amd64/Packages.gz
- ef096f13ee41b573d92802bcad44b59c443b7baceff73d65541f8ef4461ebd76 1460 main/binary-amd64/Packages.xz
+ 2f6273dd1a2f10d4862531b7e9373ce2d119ce3267a39178745a99ff4f3749eb 2786 main/binary-amd64/Packages
+ 7e9d20b1bf6ed09bd1a6e6ffa56eda30bc7a60e5190ff68b6e119b48e06d3a4f 1359 main/binary-amd64/Packages.gz
+ 4613ffdba64f83635db9c41af715e50f92f5190314934e697970912ca4287a19 1412 main/binary-amd64/Packages.xz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQT/ojsHUk50QqhHtp9lxElu9Y2cfQUCay7BOwAKCRBlxElu9Y2c
-fSZCAP4l44YlBT2VBszQAj8pThCLU423gf1eWIyE6GCErGDdgAEAvtMe2TLS05pA
-vXQPiBtNAxvbb/q94vm9PfBqQa+5yQc=
-=iO5l
+iHUEARYKAB0WIQT/ojsHUk50QqhHtp9lxElu9Y2cfQUCay+l1QAKCRBlxElu9Y2c
+fVyUAQCNPVJmcplEVIdgPShLPXtCd/9K/XL1KESi2eDWMxsv1gD/Z7GfNEw1ZnAJ
+u6hsByq5ODekpzVGtYA/08mYwjRp0gQ=
+=vrBn
 -----END PGP SIGNATURE-----
