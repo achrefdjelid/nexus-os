@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ashref OS</title>
-<meta name="description" content="A free operating system with its own desktop, twenty-six applications and eleven complete designs. Built on Debian 13.">
+<meta name="description" content="A free operating system with its own desktop, twenty-six applications and eleven complete designs.">
 <meta property="og:title" content="Ashref OS"><meta property="og:description" content="A free operating system with its own desktop, twenty-six applications and eleven complete designs.">
 <meta property="og:image" content="https://achrefdjelid.github.io/ashref-os/site/og.jpg"><meta property="og:type" content="website"><meta property="og:url" content="https://achrefdjelid.github.io/ashref-os/">
 <meta name="twitter:card" content="summary_large_image">
@@ -104,7 +104,7 @@ if(l)d.dataset.look=l;d.dataset.scheme=s;if(a==='ar'){d.lang='ar';d.dir='rtl'}})
     <img src="site/apps/kernel.webp" alt="Security Center, the page about the protections of the kernel" loading="lazy" width="1100" height="740">
     <dl>
       <dt data-ar="التحديثات موقّعة">Updates are signed</dt>
-      <dd data-ar="لا يثبّت مدير الحزم إلا ما وُقّع بمفتاح النظام أو بمفتاح Debian. وقبل كل إصدار جديد يحفظ النظام المثبّت لقطة يمكنك الرجوع إليها.">The package manager installs only what carries the system’s signature or Debian’s. Before each new version an installed system keeps a snapshot you can go back to.</dd>
+      <dd data-ar="لا يُثبَّت إلا ما هو موقّع. وقبل كل إصدار جديد يحفظ النظام المثبّت لقطة يمكنك الرجوع إليها.">Only signed packages are installed. Before each new version an installed system keeps a snapshot you can go back to.</dd>
       <dt data-ar="القرص يمكن تشفيره">The drive can be encrypted</dt>
       <dd data-ar="خيار واحد في المثبّت، بتقنية LUKS2. من دون عبارة المرور لا تُقرأ ملفاتك.">One choice in the installer, with LUKS2. Without the passphrase your files can’t be read.</dd>
       <dt data-ar="ترى ما تصل إليه التطبيقات">You see what applications reach</dt>
@@ -152,11 +152,11 @@ if(l)d.dataset.look=l;d.dataset.scheme=s;if(a==='ar'){d.lang='ar';d.dir='rtl'}})
 <section class="faq">
   <h2 data-ar="قبل أن تجرّبه">Before you try it</h2>
   <div>
-  <details><summary data-ar="هل يعمل على حاسوبي؟">Will it work on my computer?</summary><p data-ar="اختُبر النظام في أجهزة افتراضية فقط. على الحواسيب الحقيقية قد لا تعمل بعض القطع بعد، مثل مكبّرات الصوت في بعض حواسيب Samsung. لذلك شغّله من ذاكرة USB أولًا وجرّب الصوت وWi-Fi قبل التثبيت.">It has been tested in virtual machines only. On real computers some parts may not work yet, the built-in speakers of some Samsung laptops for one. So start it from the stick first, and try sound and Wi-Fi before you install.</p></details>
+  <details><summary data-ar="هل يعمل على حاسوبي؟">Will it work on my computer?</summary><p data-ar="يحتاج حاسوبًا بمعالج Intel أو AMD ‏64 بت. جُرّب على حاسوب مكتبي وعلى حاسوب محمول، ومرات كثيرة في أجهزة افتراضية. شغّله من ذاكرة USB أولًا وجرّبه على حاسوبك قبل التثبيت.">It needs a 64-bit Intel or AMD computer. It has been tried on a desktop PC and on a laptop, and many times in virtual machines. Start it from a USB stick first and try it on yours before you install.</p></details>
   <details><summary data-ar="هل يحذف Windows؟">Does it delete Windows?</summary><p data-ar="التشغيل من ذاكرة USB لا يغيّر شيئًا. أما في المثبّت فأنت تختار: خيار «محو القرص» يحذف كل ما على القرص، ومنه Windows.">Starting from the stick changes nothing. In the installer you choose: “Erase disk” removes everything on that disk, Windows included.</p></details>
-  <details><summary data-ar="هل تعمل برامج Windows عليه؟">Do Windows programs run on it?</summary><p data-ar="لا، ليس مباشرة. يجد المتجر بدائل كثيرة، وبعض البرامج المعروفة لها نسخة Linux، مثل Discord وSpotify وSteam وVS Code.">Not by themselves. The Store has many replacements, and well-known programs such as Discord, Spotify, Steam and VS Code have a Linux version.</p></details>
+  <details><summary data-ar="هل تعمل برامج Windows عليه؟">Do Windows programs run on it?</summary><p data-ar="لا، ليس مباشرة. في المتجر بدائل كثيرة، وبرامج معروفة مثل Discord وSpotify وSteam وVS Code.">Not by themselves. The Store has many replacements, and well-known programs such as Discord, Spotify, Steam and VS Code.</p></details>
   <details><summary data-ar="كيف تصلني التحديثات؟">How do updates arrive?</summary><p data-ar="يبحث النظام عنها بنفسه ويخبرك. تثبّتها من الإعدادات، النظام، التحديثات.">The system looks for them by itself and tells you. Install them in Settings, System, Updates.</p></details>
-  <details><summary data-ar="كيف أجرّبه في VirtualBox؟">How do I try it in VirtualBox?</summary><p data-ar="أنشئ آلة Debian 64 بت بذاكرة 4 غيغابايت، وشغّل ملف ISO، واختر «safe graphics» من قائمة الإقلاع.">Make a 64-bit Debian machine with 4 GB of memory, start the ISO, and pick “safe graphics” in the boot menu.</p></details>
+  <details><summary data-ar="كيف أجرّبه في VirtualBox؟">How do I try it in VirtualBox?</summary><p data-ar="أنشئ آلة 64 بت بذاكرة 4 غيغابايت، وشغّل ملف ISO، واختر «safe graphics» من قائمة الإقلاع.">Make a 64-bit machine with 4 GB of memory, start the ISO, and pick “safe graphics” in the boot menu.</p></details>
   </div>
 </section>
 
@@ -175,7 +175,7 @@ if(l)d.dataset.look=l;d.dataset.scheme=s;if(a==='ar'){d.lang='ar';d.dir='rtl'}})
 <footer>
   <div class="all" id="all" aria-hidden="true"></div>
   <p class="by">Powered by Achref</p>
-  <p data-ar="Ashref OS برنامج حر برخصة GPL 3.0. النواة والتعريفات ومدير الحزم من Debian 13، ومدير النوافذ هو Wayfire.">Ashref OS is free software under the GPL 3.0. Its kernel, drivers and package manager come from Debian 13, its compositor is Wayfire.</p>
+  <p><span data-ar="Ashref OS برنامج حر برخصة GPL 3.0.">Ashref OS is free software under the GPL 3.0.</span> <a href="https://github.com/achrefdjelid/ashref-os/blob/main/docs/LICENCES.md" data-ar="الرخص">Licences</a></p>
   <p class="links"><a href="https://github.com/achrefdjelid/ashref-os" data-ar="الكود على GitHub">Source on GitHub</a> <a href="https://github.com/achrefdjelid/ashref-os/issues" data-ar="أبلغ عن مشكلة">Report a problem</a> <a href="updates.html" data-ar="عنوان التحديثات والمفتاح">Update address and key</a></p>
 </footer>
 </div>
